@@ -35,6 +35,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(wp_style_is('sparksprint-portal-native-login','enqueued'),'scoped native login stylesheet enqueued');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'WordPress administration and recovery')!==false && strpos($html,'Sign out')!==false,'administrator recovery card renders');
+        $check(strpos($html,'Signed in as: Administrator')!==false,'administrator actual role badge visible');
+        $check(strpos($html,'Viewing: Admin')!==false,'separate Admin view label');
         $check(strpos($html,'Staff preview')!==false && strpos($html,'Customer preview')!==false,'administrator can navigate all three views');
         if (class_exists('SparkSprint_Sales') && current_user_can(SparkSprint_Sales::WORK_CAP)) {
             $check(strpos($html,'page=sparksprint-sales')!==false,'Sales administration uses existing permitted route');
@@ -51,6 +53,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(SparkSprint_Portal::admin_view()===$view,'authorized admin preview route');
             ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
             $check(strpos($html,$heading)!==false && strpos($html,'Read-only administrator preview')!==false,'read-only preview heading and disclosure');
+            $view_label=$view==='staff' ? 'Staff preview' : 'Customer preview';
+            $check(strpos($html,'Signed in as: Administrator')!==false && strpos($html,'Viewing: '.$view_label)!==false,'admin badge unchanged in separate preview');
             $check(strpos($html,'<form')===false && strpos($html,'admin-post.php')===false,'preview has no write form or posting endpoint');
             $check(get_current_user_id()===$admin_id && wp_get_current_user()->roles===$admin_roles && wp_get_current_user()->allcaps===$admin_caps,'identity and roles unchanged');
         }
@@ -68,6 +72,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(!is_wp_error($other) && $other,'unassigned fixture created'); $ids[]=$other;
         $check(SparkSprint_Portal::role(get_user_by('id',$customer))==='customer','customer role resolved');
         $check(SparkSprint_Portal::role(get_user_by('id',$other))==='other','unassigned role resolved');
+        $check(SparkSprint_Portal::role_label(get_user_by('id',$customer))==='Customer' && SparkSprint_Portal::role_label(get_user_by('id',$other))==='Unassigned','actual customer and unassigned role labels');
         wp_set_current_user($customer);
         $expected=(defined('SPARKSPRINT_RESTRICT_WP_ADMIN') && SPARKSPRINT_RESTRICT_WP_ADMIN===true && class_exists('SparkSprint_Customers')) ? SparkSprint_Portal::url() : admin_url();
         $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===$expected,'login redirect respects opt-in and dependency');
@@ -90,6 +95,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(SparkSprint_Portal::admin_view()===null,'customer direct staff preview parameter ignored');
             ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
             $check(strpos($html,$business_names[0])!==false && strpos($html,$business_names[1])===false,'customer sees own business only despite supplied account ID');
+            $check(strpos($html,'Signed in as: Customer')!==false,'customer actual badge rendered');
             $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
         }
         wp_set_current_user($other);
@@ -97,7 +103,22 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $_GET=array('ss_portal'=>'1','ss_view'=>'admin');
         $check(SparkSprint_Portal::admin_view()===null,'ordinary user direct admin URL ignored');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+        $check(strpos($html,'Signed in as: Unassigned')!==false,'unassigned actual badge rendered');
         $check(strpos($html,'No workspace is assigned')!==false && strpos($html,'WordPress administration and recovery')===false,'unassigned account does not see administrative workspace');
+        wp_set_current_user($admin_id);
+        if (class_exists('SparkSprint_Sales')) {
+            foreach (array('sparksprint_sales_manager'=>'Sales Manager','sparksprint_sales_agent'=>'Sales Staff') as $role=>$label) {
+                $uid=wp_insert_user(array('user_login'=>$role.'-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>$role.'-'.$suffix.'@example.invalid','role'=>$role));
+                $check(!is_wp_error($uid) && $uid,'synthetic sales role user');
+                $ids[]=$uid;
+                wp_set_current_user($uid);
+                $_GET=array('ss_portal'=>'1','ss_view'=>'admin');
+                $check(SparkSprint_Portal::role_label(wp_get_current_user())===$label && SparkSprint_Portal::admin_view()===null,'actual sales role and admin preview ignored');
+                ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+                $check(strpos($html,'Signed in as: '.$label)!==false && strpos($html,'Administrator workspace views')===false,'sales role badge rendered without admin preview');
+                wp_set_current_user($admin_id);
+            }
+        }
     } finally {
         wp_set_current_user($admin_id); $_GET=$old_get; $_REQUEST=$old_request;
         wp_dequeue_style('sparksprint-portal'); wp_dequeue_style('sparksprint-portal-native-login');

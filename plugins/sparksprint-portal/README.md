@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.1.2
+# SparkSprint Portal 0.1.3
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -21,3 +21,7 @@ Verify desktop/mobile appearance with the actual active site theme, login and in
 ## 0.1.2 administrator view navigation
 
 Administrators have Admin, Staff preview and Customer preview navigation. Query parameter ss_view selects only those presentation options for existing administrators; non-admin users ignore it and retain their real role-scoped workspace. Previews display explicitly labelled neutral cards with no actual account, assignment or service records, write forms or external actions. The Admin view links to the existing Sales and Customer administration modules only when available and permitted. Administrator identity and permissions never change.
+
+## 0.1.3 identity badge
+
+Every authenticated workspace displays a badge reflecting the current actual role: Administrator, Sales Manager, Sales Staff, Customer or Unassigned. Administrator view navigation separately identifies the selected view; preview badges remain Administrator. No username, email or cross-account data is displayed.

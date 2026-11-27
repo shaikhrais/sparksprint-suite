@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.2';
+    const VERSION = '0.1.3';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -43,6 +43,18 @@ final class SparkSprint_Portal {
         if (user_can($user, 'sparksprint_sales_work')) return 'sales_agent';
         if (in_array(self::CUSTOMER_ROLE, $user->roles, true)) return 'customer';
         return 'other';
+    }
+
+    public static function role_label($user) {
+        $labels = array(
+            'administrator' => 'Administrator',
+            'sales_manager' => 'Sales Manager',
+            'sales_agent' => 'Sales Staff',
+            'customer' => 'Customer',
+            'other' => 'Unassigned',
+            'guest' => 'Guest',
+        );
+        return $labels[self::role($user)] ?? 'Unassigned';
     }
 
     public static function restricted($user) {
@@ -132,7 +144,8 @@ final class SparkSprint_Portal {
             printf('<a href="%s"%s>%s</a>', esc_url(add_query_arg('ss_view', $key, self::url())),
                 $view === $key ? ' aria-current="page"' : '', esc_html($label));
         }
-        echo '</nav><p class="ss-portal__identity">Signed in as administrator. Preview changes the displayed layout, not your account or permissions.</p>';
+        $view_labels = array('admin'=>'Admin', 'staff'=>'Staff preview', 'customer'=>'Customer preview');
+        echo '</nav><p class="ss-portal__identity"><span class="ss-portal__view-label">Viewing: ' . esc_html($view_labels[$view]) . '</span> Preview changes the displayed layout, not your account or permissions.</p>';
     }
 
     private static function render_admin_workspace() {
@@ -184,7 +197,7 @@ final class SparkSprint_Portal {
             return;
         }
         $role = self::role(wp_get_current_user());
-        echo '<div class="ss-portal__workspace-header"><div><p class="ss-portal__eyebrow">SparkSprint Media · Assigned workspace</p><h1>SparkSprint workspace</h1><p>Access the tools available to your account.</p></div><p><a class="ss-portal__button ss-portal__button--outline" href="' . esc_url(wp_logout_url(self::url())) . '">Sign out</a></p></div>';
+        echo '<div class="ss-portal__workspace-header"><div><p class="ss-portal__eyebrow">SparkSprint Media · Assigned workspace</p><h1>SparkSprint workspace</h1><p><span class="ss-portal__role-badge">Signed in as: ' . esc_html(self::role_label(wp_get_current_user())) . '</span></p><p>Access the tools available to your account.</p></div><p><a class="ss-portal__button ss-portal__button--outline" href="' . esc_url(wp_logout_url(self::url())) . '">Sign out</a></p></div>';
         if ($role === 'administrator') {
             self::render_admin_workspace();
         } elseif (in_array($role, array('sales_agent', 'sales_manager'), true) && class_exists('SparkSprint_Sales')) {
