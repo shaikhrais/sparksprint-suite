@@ -1,0 +1,61 @@
+name: SparkSprint safe integration checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  standalone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PHP test extensions
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php-cli php-zip php-mbstring php-xml
+      - name: PHP syntax checks
+        run: find plugins themes -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Python and JavaScript standalone checks
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' test; do python3 "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.py' -print0)
+          while IFS= read -r -d '' test; do node "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.cjs' -print0)
+      - name: PHP synthetic fixtures
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' test; do php "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.php' ! -name 'wp-smoke.php' -print0)
+      - name: Verify independent installable packages
+        run: python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
+  wordpress-synthetic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-ci-root-only
+          MARIADB_DATABASE: sparksprint_ci
+          MARIADB_USER: sparksprint_ci
+          MARIADB_PASSWORD: synthetic-ci-db-only
+        ports: [3307:3306]
+        options: >-
+          --health-cmd='healthcheck.sh --connect --innodb_initialized'
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare standalone WordPress on disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-curl
+          curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
+          unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
+          cp -a plugins/. "$RUNNER_TEMP/wordpress/wp-content/plugins/"
+          cp -a themes/. "$RUNNER_TEMP/wordpress/wp-content/themes/"
+          cp tools/wp-synthetic.php "$RUNNER_TEMP/wordpress/wp-synthetic.php"
+      - name: Verify plugin activation and WordPress smoke functions
+        env:
+          SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
+        run: php "$SS_CI_WP_ROOT/wp-synthetic.php"
