@@ -14,6 +14,8 @@ $admin = get_current_user_id();
 $old_https = $_SERVER['HTTPS'] ?? null;
 $old_query = $GLOBALS['wp_query'] ?? null;
 $old_post = $GLOBALS['post'] ?? null;
+$had_screen = array_key_exists('current_screen',$GLOBALS);
+$old_screen = $GLOBALS['current_screen'] ?? null;
 $was_script = wp_script_is('sparksprint-analytics','enqueued');
 $was_style = wp_style_is('sparksprint-analytics','enqueued');
 $fixture = array('measurement_id'=>'G-SYNTH123456','enabled'=>1,'reviewed'=>1,'paths'=>"/\n/services/");
@@ -42,6 +44,11 @@ try {
 
     // Exercise plugin frontend entrypoints with a synthetic published WP page object.
     $_SERVER['HTTPS']='on';
+    // CI bootstraps administrative APIs under WP_ADMIN=true. WordPress's own
+    // front screen explicitly makes is_admin() false without changing that
+    // immutable constant or weakening the plugin's production visibility guard.
+    $GLOBALS['current_screen']=WP_Screen::get('front');
+    $assert(!is_admin(),'WordPress frontend screen fixture established');
     wp_set_current_user(0);
     $q=new WP_Query();
     $q->is_page=true; $q->is_singular=true;
@@ -67,6 +74,7 @@ try {
     remove_filter('pre_option_active_plugins',$conflicts_filter);
     wp_set_current_user($admin);
     $GLOBALS['wp_query']=$old_query; $GLOBALS['post']=$old_post;
+    if ($had_screen) $GLOBALS['current_screen']=$old_screen; else unset($GLOBALS['current_screen']);
     if ($old_https===null) unset($_SERVER['HTTPS']); else $_SERVER['HTTPS']=$old_https;
     if (!$was_script) wp_dequeue_script('sparksprint-analytics');
     if (!$was_style) wp_dequeue_style('sparksprint-analytics');

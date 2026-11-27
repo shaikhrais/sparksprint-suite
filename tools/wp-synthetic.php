@@ -44,14 +44,23 @@ foreach($expected as $module){
   if(!is_plugin_active($file)){throw new RuntimeException($slug.' was not activated');}
   echo "Activated $slug\n";
 }
+$failures=array(); $passed=0;
 foreach($expected as $module){
   wp_set_current_user((int)$installation['user_id']);
   $test=WP_PLUGIN_DIR.'/sparksprint-'.$module.'/tests/wp-smoke.php';
-  if(!file_exists($test)){throw new RuntimeException("Missing runtime smoke: $module");}
-  (static function($file){require $file;})($test);echo "Smoke check: $module\n";
+  try {
+    if(!file_exists($test)){throw new RuntimeException("Missing runtime smoke: $module");}
+    (static function($file){require $file;})($test);
+    ++$passed; echo "Smoke check: $module\n";
+  } catch(Throwable $e) {
+    $failures[]=$module;
+    fwrite(STDERR,"Smoke failure: $module: ".$e->getMessage()."\n");
+  }
 }
 $theme=wp_get_theme('sparksprint-agency');
 if(!$theme->exists()){throw new RuntimeException('Custom theme not registered');}
 switch_theme('sparksprint-agency');
 if(get_stylesheet()!=='sparksprint-agency'){throw new RuntimeException('Theme activation failed');}
+echo "Synthetic runtime results: $passed/".count($expected)." smoke suites passed. Failures: ".implode(', ',$failures)."\n";
+if($failures || $passed !== count($expected)) exit(1);
 echo "Synthetic WordPress: 25 module activations, 25 runtime smoke files and theme registration verified.\n";

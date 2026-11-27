@@ -63,4 +63,7 @@ jobs:
       - name: Verify plugin activation and WordPress smoke functions
         env:
           SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
-        run: php "$SS_CI_WP_ROOT/wp-synthetic.php"
+        run: |
+          set -o pipefail
+          php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
+          grep -Fx 'Synthetic WordPress: 25 module activations, 25 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
