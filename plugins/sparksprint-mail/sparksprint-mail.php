@@ -1,0 +1,341 @@
+<?php
+/**
+ * Plugin Name: SparkSprint Mail
+ * Description: Private Hostinger mailbox workspace. Inbox and Sent read-only; manual, confirmed single-message delivery.
+ * Version: 0.1.0
+ * Requires at least: 6.5
+ * Requires PHP: 7.4
+ * Author: Spark Sprint Media Inc.
+ */
+defined('ABSPATH') || exit;
+final class SparkSprint_Mail {
+    const PAGE = 'ss-mail';
+    const IMAP = '{imap.hostinger.com:993/imap/ssl/validate-cert}';
+    const SMTP = 'smtp.hostinger.com';
+    const PREVIEW_TTL = 900;
+    const MAX_BODY = 65536;
+    const MAX_FETCH = 131072;
+    public static function boot() {
+        add_action('admin_menu',array(__CLASS__,'menu'));
+        add_action('admin_post_ss_mail_preview',array(__CLASS__,'preview'));
+        add_action('admin_post_ss_mail_send',array(__CLASS__,'send'));
+        add_action('admin_post_ss_mail_discard',array(__CLASS__,'discard'));
+    }
+    public static function menu() {
+        add_menu_page('SparkSprint Mail','Mail','manage_options',self::PAGE,array(__CLASS__,'screen'),'dashicons-email',65);
+    }
+    private static function guard($action) {
+        if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') wp_die('POST required.','',array('response'=>405));
+        check_admin_referer($action);
+    }
+    private static function input($key) {
+        return isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
+    }
+    public static function address($value) {
+        return is_string($value) && strlen($value)<=254 && !preg_match('/[\r\n\x00,;]/',$value) && is_email($value) === $value ? $value : '';
+    }
+    public static function clean_subject($value) {
+        if (!is_string($value) || strlen($value)>250 || preg_match('/[\x00-\x1F\x7F]/',$value)) return '';
+        return trim(wp_check_invalid_utf8($value));
+    }
+    public static function clean_body($value) {
+        if (!is_string($value) || strlen($value)>self::MAX_BODY || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$value)) return '';
+        return wp_check_invalid_utf8(str_replace(array("\r\n","\r"),"\n",$value));
+    }
+    public static function reference($value) {
+        return is_string($value) && preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$value) ? strtolower($value) : '';
+    }
+    private static function configured() {
+        return defined('SPARKSPRINT_MAIL_USER') && defined('SPARKSPRINT_MAIL_PASSWORD') &&
+            self::address(SPARKSPRINT_MAIL_USER) !== '' && is_string(SPARKSPRINT_MAIL_PASSWORD) && SPARKSPRINT_MAIL_PASSWORD !== '';
+    }
+    private static function inbox_enabled() {
+        return self::configured() && defined('SPARKSPRINT_MAIL_ENABLE_INBOX') && SPARKSPRINT_MAIL_ENABLE_INBOX === true && function_exists('imap_open');
+    }
+    private static function send_enabled() {
+        return self::configured() && defined('SPARKSPRINT_MAIL_ENABLE_SEND') && SPARKSPRINT_MAIL_ENABLE_SEND === true;
+    }
+    private static function blocked($reference) {
+        return class_exists('SparkSprint_Notifications') && is_callable(array('SparkSprint_Notifications','blocked')) &&
+            SparkSprint_Notifications::blocked($reference,'email');
+    }
+    private static function back($result) {
+        wp_safe_redirect(add_query_arg(array('page'=>self::PAGE,'result'=>$result),admin_url('admin.php')),303);
+        exit;
+    }
+    private static function draft_key() {
+        return 'ss_mail_pending_' . get_current_user_id();
+    }
+    private static function pending() {
+        $draft = get_option(self::draft_key(),false);
+        if (!is_array($draft) || empty($draft['token']) || empty($draft['expires']) || $draft['expires'] < time()) {
+            if ($draft !== false) delete_option(self::draft_key());
+            return false;
+        }
+        return $draft;
+    }
+    public static function preview() {
+        self::guard('ss_mail_preview');
+        $to = self::address(trim(self::input('to')));
+        $subject = self::clean_subject(self::input('subject'));
+        $body = self::clean_body(self::input('body'));
+        $ref = self::reference(trim(self::input('reference')));
+        if (!$to || !$subject || trim($body)==='' || !$ref) self::back('invalid');
+        if (self::blocked($ref)) self::back('blocked');
+        $draft = array('to'=>$to,'subject'=>$subject,'body'=>$body,'reference'=>$ref,'token'=>bin2hex(random_bytes(16)),'expires'=>time()+self::PREVIEW_TTL);
+        if (!update_option(self::draft_key(),$draft,false)) self::back('failed');
+        self::back('preview');
+    }
+    // Consume exactly the preview that the administrator confirmed. The SQL compare-and-delete
+    // prevents replay and prevents a concurrent edit from substituting or deleting a different draft.
+    private static function consume($draft) {
+        global $wpdb;
+        $key = self::draft_key();
+        $deleted = $wpdb->delete($wpdb->options,array('option_name'=>$key,'option_value'=>maybe_serialize($draft)),array('%s','%s'));
+        wp_cache_delete($key,'options');
+        wp_cache_delete('notoptions','options');
+        wp_cache_delete('alloptions','options');
+        return $deleted === 1;
+    }
+    public static function discard() {
+        self::guard('ss_mail_discard');
+        $draft = self::pending();
+        if ($draft && hash_equals($draft['token'],self::input('token'))) self::consume($draft);
+        self::back('discarded');
+    }
+    public static function send() {
+        $token = self::input('token');
+        if (!preg_match('/^[a-f0-9]{32}$/D',$token)) wp_die('Invalid confirmation.','',array('response'=>400));
+        self::guard('ss_mail_send_' . $token);
+        $draft = self::pending();
+        if (!$draft || !hash_equals($draft['token'],$token) || self::input('confirm')!=='1' || self::input('permission')!=='1') self::back('invalid');
+        if (!self::send_enabled()) self::back('not_configured');
+        if (self::blocked($draft['reference'])) self::back('blocked');
+        if (!self::consume($draft)) self::back('expired');
+        // Never send automatically and never retry after an uncertain SMTP result.
+        self::back(self::smtp($draft) ? 'accepted' : 'uncertain');
+    }
+    private static function smtp($draft) {
+        if (!self::send_enabled() || self::address($draft['to'])==='' || self::clean_subject($draft['subject'])!==$draft['subject'] || self::clean_body($draft['body'])!==$draft['body']) return false;
+        $base = ABSPATH . WPINC . '/PHPMailer/';
+        foreach (array('Exception.php','PHPMailer.php','SMTP.php') as $file) {
+            if (!is_readable($base.$file)) return false;
+            require_once $base.$file;
+        }
+        try {
+            $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+            $mail->isSMTP();
+            $mail->Host=self::SMTP;
+            $mail->Port=465;
+            $mail->SMTPSecure='ssl';
+            $mail->SMTPAuth=true;
+            $mail->Username=SPARKSPRINT_MAIL_USER;
+            $mail->Password=SPARKSPRINT_MAIL_PASSWORD;
+            $mail->SMTPDebug=0;
+            $mail->Timeout=10;
+            $mail->SMTPOptions=array('ssl'=>array('verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false));
+            $mail->CharSet='UTF-8';
+            $mail->setFrom(SPARKSPRINT_MAIL_USER);
+            $mail->addAddress($draft['to']);
+            $mail->isHTML(false);
+            $mail->Subject=$draft['subject'];
+            $mail->Body=$draft['body'];
+            return $mail->send()===true;
+        } catch (Throwable $e) {
+            // Never surface provider errors, credentials or message content.
+            return false;
+        }
+    }
+    public static function sent_folder($mailboxes) {
+        if (!is_array($mailboxes)) return '';
+        $matches=array();
+        foreach ($mailboxes as $name) {
+            if (!is_string($name) || strpos($name,self::IMAP)!==0) continue;
+            $name=substr($name,strlen(self::IMAP));
+            if (preg_match('/^(?:INBOX[.\/])?(?:Sent|Sent Items|Sent Messages)$/iD',$name)) $matches[]=$name;
+        }
+        $matches=array_unique($matches);
+        return count($matches)===1 ? reset($matches) : '';
+    }
+    // Explicit POST only, caller is the administrator page. Never mutate server mail state.
+    private static function mailbox($folder, $callback) {
+        if (!self::inbox_enabled() || !in_array($folder,array('inbox','sent'),true)) return false;
+        $connection = false;
+        try {
+            $connection = @imap_open(self::IMAP . 'INBOX',SPARKSPRINT_MAIL_USER,SPARKSPRINT_MAIL_PASSWORD,OP_READONLY,1);
+            if (!$connection) return false;
+            if ($folder==='sent') {
+                $name=self::sent_folder(@imap_list($connection,self::IMAP,'*'));
+                if (!$name || !@imap_reopen($connection,self::IMAP.$name,OP_READONLY,1)) return false;
+            }
+            return $callback($connection);
+        } catch (Throwable $e) {
+            return false;
+        } finally {
+            if ($connection) {
+                @imap_close($connection);
+            }
+            // Discard protocol diagnostics rather than rendering or logging them.
+            if (function_exists('imap_errors')) @imap_errors();
+            if (function_exists('imap_alerts')) @imap_alerts();
+        }
+    }
+    private static function header($value) {
+        if (!is_string($value)) return '';
+        $decoded=function_exists('imap_utf8') ? @imap_utf8(substr($value,0,2048)) : substr($value,0,2048);
+        return sanitize_text_field(is_string($decoded) ? $decoded : '');
+    }
+    public static function plain_part($structure,$path='') {
+        if (!is_object($structure)) return null;
+        if (strtolower((string)($structure->disposition ?? ''))==='attachment') return null;
+        foreach (array('parameters','dparameters') as $field) {
+            foreach ((array)($structure->$field ?? array()) as $parameter) {
+                if (strtolower((string)($parameter->attribute ?? ''))==='filename' || strtolower((string)($parameter->attribute ?? ''))==='name') return null;
+            }
+        }
+        if ((int)($structure->type ?? -1)===0 && strtolower((string)($structure->subtype ?? ''))==='plain' && isset($structure->bytes) && (int)$structure->bytes>=0 && (int)$structure->bytes<=self::MAX_FETCH) {
+            return array('path'=>$path,'encoding'=>(int)($structure->encoding ?? 0),'bytes'=>(int)$structure->bytes);
+        }
+        // Only descend into multipart containers, not nested attached messages.
+        if ((int)($structure->type ?? -1)===1) {
+            foreach ((array)($structure->parts ?? array()) as $index=>$part) {
+                $found=self::plain_part($part,($path==='' ? '' : $path.'.').($index+1));
+                if ($found!==null) return $found;
+            }
+        }
+        return null;
+    }
+    public static function decode_plain($raw,$encoding) {
+        if (!is_string($raw) || strlen($raw)>self::MAX_FETCH) return '';
+        if ($encoding===3) {
+            $raw=base64_decode($raw,true);
+            if ($raw===false) return '';
+        } elseif ($encoding===4) {
+            $raw=quoted_printable_decode($raw);
+        } elseif (!in_array($encoding,array(0,1,2),true)) return '';
+        // Conservative UTF-8-only preview; other character encodings are not guessed.
+        return self::clean_body($raw);
+    }
+    private static function message_list($folder) {
+        return self::mailbox($folder,static function($connection) {
+            $count=@imap_num_msg($connection);
+            if (!is_int($count)) return false;
+            if ($count===0) return array();
+            if ($count<0) return false;
+            $range=max(1,$count-19).':'.$count;
+            $rows=@imap_fetch_overview($connection,$range,0);
+            if (!is_array($rows)) return false;
+            $out=array();
+            foreach (array_reverse($rows) as $row) {
+                $uid=(int)($row->uid ?? 0);
+                if ($uid<=0) continue;
+                $out[]=array('uid'=>$uid,'from'=>self::header($row->from ?? ''),'to'=>self::header($row->to ?? ''),'subject'=>self::header($row->subject ?? ''),'date'=>self::header($row->date ?? ''));
+            }
+            return $out;
+        });
+    }
+    private static function message($folder,$uid) {
+        if (!is_int($uid) || $uid<=0) return false;
+        return self::mailbox($folder,static function($connection) use ($uid) {
+            $overview=@imap_fetch_overview($connection,(string)$uid,FT_UID);
+            if (!is_array($overview) || count($overview)!==1 || (int)($overview[0]->uid ?? 0)!==$uid) return false;
+            $row=$overview[0];
+            $structure=@imap_fetchstructure($connection,$uid,FT_UID);
+            $part=self::plain_part($structure);
+            $body='';
+            if ($part!==null) {
+                $raw=$part['path']==='' ? @imap_body($connection,$uid,FT_UID|FT_PEEK) : @imap_fetchbody($connection,$uid,$part['path'],FT_UID|FT_PEEK);
+                $body=self::decode_plain($raw,$part['encoding']);
+            }
+            $sender='';
+            if (isset($row->from) && is_string($row->from) && strlen($row->from)<2048) {
+                $addresses=@imap_rfc822_parse_adrlist($row->from,'');
+                if (is_array($addresses) && count($addresses)===1 && isset($addresses[0]->mailbox,$addresses[0]->host)) {
+                    $sender=self::address($addresses[0]->mailbox.'@'.$addresses[0]->host);
+                }
+            }
+            return array('uid'=>$uid,'from'=>self::header($row->from ?? ''),'to'=>self::header($row->to ?? ''),'subject'=>self::header($row->subject ?? ''),'date'=>self::header($row->date ?? ''),'body'=>$body,'sender'=>$sender);
+        });
+    }
+    private static function read_form($folder,$operation,$label,$uid=0) {
+        echo '<form style="display:inline-block;margin:4px" method="post" action="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'"><input type="hidden" name="ss_mail_op" value="'.esc_attr($operation).'"><input type="hidden" name="folder" value="'.esc_attr($folder).'">';
+        if ($uid) echo '<input type="hidden" name="uid" value="'.(int)$uid.'">';
+        wp_nonce_field('ss_mail_read');
+        echo '<button class="button">'.esc_html($label).'</button></form>';
+    }
+    private static function composer($to='',$subject='',$body='') {
+        echo '<h2>Compose plain-text message</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_preview">';
+        wp_nonce_field('ss_mail_preview');
+        echo '<p><label>Internal business reference <input required name="reference" maxlength="80" pattern="[A-Za-z0-9_-]+"></label> (use the same reference as consent/opt-out records)</p>';
+        echo '<p><label>Recipient (one email address) <input required type="email" name="to" maxlength="254" value="'.esc_attr($to).'"></label></p><p><label>Subject <input required name="subject" maxlength="250" value="'.esc_attr($subject).'"></label></p><p><label>Message<br><textarea class="large-text" rows="12" required name="body" maxlength="'.self::MAX_BODY.'">'.esc_textarea($body).'</textarea></label></p>';
+        submit_button('Preview message (not sent)');
+        echo '</form>';
+    }
+    public static function screen() {
+        if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
+        nocache_headers();
+        echo '<div class="wrap"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail, credentials forms or saved copies of incoming messages.</p>';
+        echo '<p>Hostinger mailbox: '.(self::configured() ? 'Credentials present on server (not displayed)' : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Sending: '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
+        $result=isset($_GET['result']) && is_string($_GET['result']) ? sanitize_key(wp_unslash($_GET['result'])) : '';
+        $messages=array('preview'=>'Preview created. No message sent.','invalid'=>'Invalid or incomplete fields/confirmation. No message sent.','blocked'=>'Local opt-out found. No message sent.','failed'=>'Could not save preview.','expired'=>'Preview expired or changed. No message sent.','not_configured'=>'Sending disabled or credentials absent. No message sent.','discarded'=>'Preview discarded.','accepted'=>'SMTP accepted the single message; delivery is not verified.','uncertain'=>'SMTP result was not confirmed. Check your mailbox before any manual retry.');
+        if (isset($messages[$result])) echo '<p role="status">'.esc_html($messages[$result]).'</p>';
+        self::read_form('inbox','list','Inbox');
+        self::read_form('sent','list','Sent');
+        echo '<a class="button" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Compose</a>';
+        $op=self::input('ss_mail_op');
+        $compose=array('','','');
+        if ($op!=='') {
+            self::guard('ss_mail_read');
+            $folder=self::input('folder');
+            if ($op==='list' && in_array($folder,array('inbox','sent'),true)) {
+                echo '<h2>'.esc_html(ucfirst($folder)).' – latest 20</h2>';
+                $rows=self::message_list($folder);
+                if ($rows===false) echo '<p>Mailbox unavailable, disabled or folder not recognized. No connection details displayed.</p>';
+                elseif (!$rows) echo '<p>No messages in this folder.</p>';
+                else {
+                    echo '<table class="widefat striped"><thead><tr><th>From</th><th>To</th><th>Subject</th><th>Date</th><th>View</th></tr></thead><tbody>';
+                    foreach($rows as $row) {
+                        echo '<tr><td>'.esc_html($row['from']).'</td><td>'.esc_html($row['to']).'</td><td>'.esc_html($row['subject']).'</td><td>'.esc_html($row['date']).'</td><td>';
+                        self::read_form($folder,'view','Read',$row['uid']);
+                        echo '</td></tr>';
+                    }
+                    echo '</tbody></table>';
+                }
+            } elseif(in_array($op,array('view','reply','forward'),true) && in_array($folder,array('inbox','sent'),true) && preg_match('/^[1-9][0-9]{0,9}$/D',self::input('uid'))) {
+                $message=self::message($folder,(int)self::input('uid'));
+                if (!$message) echo '<p>Message unavailable.</p>';
+                else {
+                    echo '<h2>'.esc_html($message['subject']).'</h2><p>From: '.esc_html($message['from']).'<br>To: '.esc_html($message['to']).'<br>Date: '.esc_html($message['date']).'</p>';
+                    echo '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'.esc_html($message['body']!=='' ? $message['body'] : 'No supported bounded UTF-8 plain-text preview (HTML and attachments are not fetched).').'</pre>';
+                    self::read_form($folder,'reply','Prepare reply',$message['uid']);
+                    self::read_form($folder,'forward','Prepare forward',$message['uid']);
+                    if ($op==='reply' || $op==='forward') {
+                        $subject=substr(($op==='reply'?'Re: ':'Fwd: ').$message['subject'],0,250);
+                        $quoted=$message['body']!=='' ? "\n\n--- Original plain-text excerpt ---\n".substr($message['body'],0,48000) : '';
+                        // Reply recipient is editable and shown in preview; forwarding always starts blank.
+                        $compose=array($op==='reply'?$message['sender']:'',self::clean_subject($subject),self::clean_body($quoted));
+                    }
+                }
+            } else echo '<p>Invalid mailbox action.</p>';
+        }
+        $draft=self::pending();
+        if ($draft) {
+            echo '<section style="background:white;border:1px solid #ccd0d4;padding:15px"><h2>Review exact message (expires in 15 minutes)</h2><p>Recipient: <strong>'.esc_html($draft['to']).'</strong><br>Subject: '.esc_html($draft['subject']).'<br>Business reference: '.esc_html($draft['reference']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
+            if (self::send_enabled() && !self::blocked($draft['reference'])) {
+                echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_send"><input type="hidden" name="token" value="'.esc_attr($draft['token']).'">';
+                wp_nonce_field('ss_mail_send_'.$draft['token']);
+                echo '<p><label><input type="checkbox" name="permission" value="1" required> I checked the recipient, applicable consent requirements and every relevant opt-out record.</label></p><p><label><input type="checkbox" name="confirm" value="1" required> I authorize sending this exact message to the displayed recipient now.</label></p>';
+                submit_button('Confirm & send one message');
+                echo '</form>';
+            } else echo '<p>Sending unavailable or blocked by local opt-out.</p>';
+            echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_discard"><input type="hidden" name="token" value="'.esc_attr($draft['token']).'">';
+            wp_nonce_field('ss_mail_discard');
+            submit_button('Discard preview','secondary');
+            echo '</form></section>';
+        }
+        self::composer($compose[0],$compose[1],$compose[2]);
+        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. No live mailbox configuration has been performed. This module does not alter site-wide WordPress mail.</p></div>';
+    }
+}
+SparkSprint_Mail::boot();

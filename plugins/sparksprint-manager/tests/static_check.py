@@ -10,8 +10,8 @@ class ManagerSourceTests(unittest.TestCase):
     def test_full_catalog(self):
         section = src.split("static function catalog()",1)[1].split("static function classify",1)[0]
         keys = re.findall(r"^\s+'([a-z]+)'=>array\(", section, re.M)
-        self.assertEqual(set(keys), set("analytics audit backup booking campaigns commerce content customers leads manager notifications partners portal projects proposals reporting sales seo services subscriptions support team voip workflows".split()))
-        self.assertEqual(len(keys),24)
+        self.assertEqual(set(keys), set("analytics audit backup booking campaigns commerce content customers leads mail manager notifications partners portal projects proposals reporting sales seo services subscriptions support team voip workflows".split()))
+        self.assertEqual(len(keys),25)
     def test_actual_inventory(self):
         for token in ("get_plugins()", "is_plugin_active(", "is_plugin_active_for_network(", "RequiresWP", "RequiresPHP", "version_compare", "PHP_VERSION", "esc_html"):
             self.assertIn(token,src)

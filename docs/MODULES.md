@@ -35,7 +35,7 @@ Each plugin: uniquely prefixed functions, independent activation, versioned migr
 ## Approval currently needed
 Which Google Analytics property account owns SparkSprint: the designated Google account or the designated Google account? Existing Site Kit token expired. With own analytics plugin direction, choose one tag route; do not enable two competing tag emitters. Property setup, consent UI, opt-in/opt-out and real-time verification required before saying visitor tracking works.
 
-## Expanded suite (24 standalone plugins + theme)
+## Expanded suite (25 standalone plugins + theme)
 - Portal: native login, role-based sales/customer route and opt-in wp-admin restrictions; administrator recovery retained.
 - Backup: encrypted bounded database and wp-content export; full host backup and restore still required.
 - Subscriptions: manual subscription lifecycle and renewal records, not automatic payment.
@@ -47,4 +47,7 @@ Which Google Analytics property account owns SparkSprint: the designated Google 
 - Workflows: assigned internal tasks and dashboard due-date reminders, no scheduled external actions.
 - Manager: read-only module inventory and compatibility/dependency indicators, not runtime verification.
 
-Current target is 24 separate plugins plus the theme. Code package is a staging prototype, not a production release. For live operations the remaining work includes actual role-scoped customer/delivery screens, provider sandbox integration, subscriptions/payments, notification transport, calling, customer-facing content approvals, workflow automation, staging and production acceptance.
+Current target is 25 separate plugins plus the theme. Code package is a staging prototype, not a production release. For live operations the remaining work includes actual role-scoped customer/delivery screens, provider sandbox integration, subscriptions/payments, notification transport, calling, customer-facing content approvals, workflow automation, staging and production acceptance.
+
+### SparkSprint Mail (25th module)
+Independent administrator-only Hostinger mailbox integration for manual inbox reading and single-message sending. No automatic outbound campaigns or provider credentials in source; configure mailbox-specific authorization separately and verify receiving/sending in an isolated test account before production use.

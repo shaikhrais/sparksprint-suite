@@ -21,7 +21,7 @@ PLUGINS = HERE.parent
 GUARD = b"<?php exit; ?>\n"
 MODULES = (
     "analytics", "audit", "backup", "booking", "campaigns", "commerce",
-    "content", "customers", "leads", "notifications", "partners", "portal",
+    "content", "customers", "leads", "mail", "notifications", "partners", "portal",
     "projects", "proposals", "reporting", "sales", "seo", "services",
     "subscriptions", "support", "team", "voip", "workflows",
 )

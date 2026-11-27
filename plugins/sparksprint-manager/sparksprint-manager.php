@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Plugin Manager
  * Description: Administrator registry and explicit single-module installation from verified local bundles on configured HTTPS staging only.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -40,6 +40,7 @@ final class SparkSprint_Manager {
             'content'=>array('Content approval',array('projects')),
             'customers'=>array('Customers',array()),
             'leads'=>array('Leads',array()),
+            'mail'=>array('Hostinger Mail',array()),
             'manager'=>array('Plugin Manager',array()),
             'notifications'=>array('Notifications',array('customers','leads')),
             'partners'=>array('Partners',array('leads')),

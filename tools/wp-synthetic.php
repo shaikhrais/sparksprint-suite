@@ -33,7 +33,7 @@ add_filter('pre_wp_mail',static function(){return true;});
 $installation=wp_install('SparkSprint CI','ss_ci_admin','test@example.invalid',false,'','synthetic-ci-admin-only');
 wp_installing(false);
 wp_set_current_user((int)$installation['user_id']);
-$expected=array('analytics','audit','backup','booking','campaigns','commerce','content','customers','leads','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','voip','workflows');
+$expected=array('analytics','audit','backup','booking','campaigns','commerce','content','customers','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','voip','workflows');
 foreach($expected as $module){
   $slug='sparksprint-'.$module;
   $file=$slug.'/'.$slug.'.php';
@@ -51,4 +51,4 @@ $theme=wp_get_theme('sparksprint-agency');
 if(!$theme->exists()){throw new RuntimeException('Custom theme not registered');}
 switch_theme('sparksprint-agency');
 if(get_stylesheet()!=='sparksprint-agency'){throw new RuntimeException('Theme activation failed');}
-echo "Synthetic WordPress: 24 module activations and theme registration verified.\n";
+echo "Synthetic WordPress: 25 module activations and theme registration verified.\n";
