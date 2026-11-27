@@ -12,3 +12,7 @@ wp-config.php
 backups/
 exports/
 node_modules/
+
+# Generated, guarded module bundle (rebuild from source)
+plugins/sparksprint-manager/bundles/
+plugins/sparksprint-manager/bundle-sha.php

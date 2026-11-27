@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Build a deterministic reviewed-source manager ZIP with guarded checked nested ZIPs.
+
+Run from any directory, passing --php when PHP is not already on PATH.
+No network, no account data, no automatic publication or installation.
+"""
+import argparse
+import base64
+import hashlib
+import io
+import json
+import re
+import shutil
+import stat
+import subprocess
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parents[1]
+PLUGINS = HERE.parent
+GUARD = b"<?php exit; ?>\n"
+MODULES = (
+    "analytics", "audit", "backup", "booking", "campaigns", "commerce",
+    "content", "customers", "leads", "notifications", "partners", "portal",
+    "projects", "proposals", "reporting", "sales", "seo", "services",
+    "subscriptions", "support", "team", "voip", "workflows",
+)
+MATERIAL = {".php", ".css", ".js"}
+MAX_ARCHIVE = 2 * 1024 * 1024
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def header(data, name):
+    text = data.decode("utf-8")
+    match = re.search(r"^\s*\*?\s*" + re.escape(name) + r":\s*([^\r\n]+)$", text, re.M)
+    if not match:
+        raise RuntimeError(f"Missing {name}")
+    return match.group(1).strip()
+
+def item(name, content):
+    info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.external_attr = (stat.S_IFREG | 0o644) << 16
+    return info, content
+
+def module_archive(folder, php):
+    slug = folder.name
+    if folder.is_symlink() or not folder.is_dir():
+        raise RuntimeError(f"Invalid module folder {slug}")
+    members = []
+    for p in sorted(folder.rglob("*")):
+        rel = p.relative_to(folder)
+        if any(s.startswith(".") or s in {"tests", "tools", "__pycache__"} for s in rel.parts):
+            continue
+        if p.is_symlink():
+            raise RuntimeError(f"Unexpected symbolic link: {p}")
+        if not p.is_file() or p.suffix in {".md", ".py", ".cjs"}:
+            continue
+        if p.suffix not in MATERIAL:
+            raise RuntimeError(f"Unknown installable file: {p}")
+        if not all(re.fullmatch(r"[A-Za-z0-9_.-]+", s) and s not in {".", ".."} for s in rel.parts):
+            raise RuntimeError(f"Invalid archive member path: {p}")
+        data = p.read_bytes()
+        if p.suffix == ".php":
+            subprocess.run([php, "-n", "-l", str(p)], check=True, stdout=subprocess.DEVNULL)
+        members.append((slug + "/" + rel.as_posix(), data))
+    entry_name = slug + "/" + slug + ".php"
+    entry = dict(members).get(entry_name)
+    if entry is None:
+        raise RuntimeError(f"Missing module entry {entry_name}")
+    header(entry, "Plugin Name")
+    version = header(entry, "Version")
+    req_wp = header(entry, "Requires at least")
+    req_php = header(entry, "Requires PHP")
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version) or not all(re.fullmatch(r"\d+\.\d+(?:\.\d+)?", v) for v in [req_wp, req_php]):
+        raise RuntimeError(f"Invalid plugin header: {slug}")
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, content in members:
+            z.writestr(*item(name, content))
+    raw = out.getvalue()
+    if not raw or len(raw) > MAX_ARCHIVE:
+        raise RuntimeError(f"Oversize package {slug}")
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        if z.testzip() is not None or sorted(z.namelist()) != sorted(dict(members)):
+            raise RuntimeError(f"Package verification failed {slug}")
+    return raw, {"version": version, "requires_wp": req_wp, "requires_php": req_php,
+                 "bytes": len(raw), "sha256": sha(raw)}
+
+def emit(php, destination, companions):
+    # Construct all packages in memory before modifying output.
+    payloads = {}
+    independent = {}
+    index = {}
+    for key in MODULES:
+        raw, index[key] = module_archive(PLUGINS / ("sparksprint-" + key), php)
+        payloads["sparksprint-" + key + ".zip.php"] = GUARD + base64.b64encode(raw) + b"\n"
+        independent["sparksprint-" + key + "-" + index[key]["version"] + ".zip"] = raw
+    manifest = json.dumps({"schema": 1, "modules": index}, sort_keys=True, indent=2).encode() + b"\n"
+    payloads["manifest.json.php"] = GUARD + base64.b64encode(manifest) + b"\n"
+    bundles = HERE / "bundles"
+    bundles.mkdir(exist_ok=True)
+    if bundles.is_symlink():
+        raise RuntimeError("Bundle directory must not be a symbolic link.")
+    expected = set(payloads)
+    unexpected = set(p.name for p in bundles.iterdir()) - expected
+    if unexpected:
+        raise RuntimeError(f"Unexpected bundle files: {sorted(unexpected)}")
+    for name, data in payloads.items():
+        dest = bundles / name
+        if dest.is_symlink():
+            raise RuntimeError("Unexpected output symlink")
+        dest.write_bytes(data)
+    anchor = HERE / "bundle-sha.php"
+    if anchor.is_symlink():
+        raise RuntimeError("Unexpected index symlink")
+    anchor.write_text("<?php\ndefined('ABSPATH') || exit;\nreturn '" + sha(manifest) + "';\n")
+    data, meta = module_archive(HERE, php)
+    # wrapper files are PHP but direct execution exits before rendering encoded content
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(data)
+    if companions is not None:
+        companions.mkdir(parents=True, exist_ok=True)
+        if companions.is_symlink():
+            raise RuntimeError("Companion output directory cannot be a symlink")
+        for name, content in {**independent, "manifest.json": manifest}.items():
+            path = companions / name
+            if path.is_symlink() or (path.exists() and path.read_bytes() != content):
+                raise RuntimeError(f"Existing different companion output: {path}; use a fresh directory")
+            if not path.exists():
+                path.write_bytes(content)
+        print(f"Exported {len(independent)} exact companion archives to {companions}")
+    print(f"Manager version {meta['version']}; {len(index)} bundled independent plugin ZIPs, {len(data)} bytes.")
+    print(f"Manifest SHA256 {sha(manifest)}")
+    print(f"Manager ZIP SHA256 {sha(data)}")
+    print(destination)
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--php", default=shutil.which("php"))
+    ap.add_argument("--output", type=Path, required=True)
+    ap.add_argument("--companions-output", type=Path, help="Optional separate directory for the exact nested plugin ZIPs and manifest")
+    args = ap.parse_args()
+    if not args.php:
+        raise SystemExit("PHP CLI required to lint bundled module sources.")
+    emit(args.php, args.output.resolve(), args.companions_output.resolve() if args.companions_output else None)

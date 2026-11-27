@@ -19,3 +19,7 @@ Custom WordPress plugins and a block theme for Spark Sprint Media Inc.
 - Backup transport cleanup must require verified destination integrity and preserve the only recoverable copy.
 
 Refer to individual plugin README files for scope and limitations.
+
+## Build the master manager package
+
+Run `python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output /tmp/sparksprint-manager.zip` to generate the verified companion-module snapshot before packaging. Generated bundle payloads are deliberately excluded from version control.

@@ -16,12 +16,16 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y php-cli php-zip php-mbstring php-xml
+      - name: Build verified Manager bundle
+        run: |
+          python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
+          python3 plugins/sparksprint-manager/tests/bundle_check.py "$RUNNER_TEMP/sparksprint-manager.zip"
       - name: PHP syntax checks
         run: find plugins themes -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Python and JavaScript standalone checks
         run: |
           set -euo pipefail
-          while IFS= read -r -d '' test; do python3 "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.py' -print0)
+          while IFS= read -r -d '' test; do python3 "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.py' ! -name 'bundle_check.py' -print0)
           while IFS= read -r -d '' test; do node "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.cjs' -print0)
       - name: PHP synthetic fixtures
         run: |
@@ -42,7 +46,7 @@ jobs:
           MARIADB_PASSWORD: synthetic-ci-db-only
         ports: [3307:3306]
         options: >-
-          --health-cmd='healthcheck.sh --connect --innodb_initialized'
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +56,7 @@ jobs:
           sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-curl
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
+          python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
           cp -a plugins/. "$RUNNER_TEMP/wordpress/wp-content/plugins/"
           cp -a themes/. "$RUNNER_TEMP/wordpress/wp-content/themes/"
           cp tools/wp-synthetic.php "$RUNNER_TEMP/wordpress/wp-synthetic.php"
