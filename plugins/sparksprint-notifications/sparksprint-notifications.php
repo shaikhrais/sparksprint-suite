@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Notifications
  * Description: Private administrator-only notification drafts and consent review. No message delivery.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -10,7 +10,7 @@
 defined('ABSPATH') || exit;
 final class SparkSprint_Notifications {
     const TYPE = 'ss_notification';
-    const SUPPRESS = 'ss_notification_suppression';
+    const SUPPRESS = 'ss_notify_suppress';
     public static function boot() {
         add_action('init', array(__CLASS__, 'register'));
         add_action('admin_menu', array(__CLASS__, 'menu'));
@@ -52,6 +52,9 @@ final class SparkSprint_Notifications {
     }
     public static function blocked($ref, $channel) {
         if ($channel === 'internal') return false;
+        // WordPress limits post type keys to 20 characters; if registration failed,
+        // do not treat an unavailable opt-out store as permission to contact.
+        if (!post_type_exists(self::SUPPRESS)) return true;
         $matches = get_posts(array('post_type'=>self::SUPPRESS,'post_status'=>'private','posts_per_page'=>1,'fields'=>'ids','meta_query'=>array(array('key'=>'_ssn_reference','value'=>$ref),array('key'=>'_ssn_channel','value'=>array($channel,'all'),'compare'=>'IN'))));
         return !empty($matches);
     }

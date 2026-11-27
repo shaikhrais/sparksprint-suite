@@ -29,6 +29,10 @@ class ss_smoke_notifications_Redirect extends RuntimeException {}
 class ss_smoke_notifications_Denied extends RuntimeException {}
 
 SparkSprint_Notifications::register();
+ss_smoke_notifications_assert(post_type_exists(SparkSprint_Notifications::TYPE) && post_type_exists(SparkSprint_Notifications::SUPPRESS), 'Both private post types registered');
+unregister_post_type(SparkSprint_Notifications::SUPPRESS);
+ss_smoke_notifications_assert(SparkSprint_Notifications::blocked('synthetic-reference','email'), 'Unavailable suppression store fails closed');
+SparkSprint_Notifications::register();
 $ref='smoke-'.wp_generate_uuid4();
 $original_user=get_current_user_id();
 $subscriber=wp_insert_user(array('user_login'=>$ref,'user_pass'=>wp_generate_password(),'user_email'=>$ref.'@example.test','role'=>'subscriber'));

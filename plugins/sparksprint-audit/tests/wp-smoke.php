@@ -14,7 +14,7 @@ $target='ss-smoke-'.wp_generate_uuid4().'/fixture.php';
 $test_ids=array();
 $old_post=$_POST; $old_request=$_REQUEST; $old_method=$_SERVER['REQUEST_METHOD']??null;
 $go=static function($location){throw new LogicException('SS_AUDIT_REDIRECT:'.$location);};
-$die=static function(){return static function($message){throw new DomainException('SS_AUDIT_DENIED');};};
+$die=static function(){return static function($message){throw new RuntimeException('SS_AUDIT_DENIED');};};
 $submit=static function($event,$result,$nonce) use ($go,$die) {
     $_POST=wp_slash(array('event'=>$event,'result'=>$result,'spark_audit_nonce'=>$nonce));
     $_REQUEST=$_POST;
@@ -28,7 +28,7 @@ $submit=static function($event,$result,$nonce) use ($go,$die) {
         if (strpos($e->getMessage(),'SS_AUDIT_REDIRECT:')!==0) throw $e;
         parse_str((string)parse_url(substr($e->getMessage(),18),PHP_URL_QUERY),$args);
         return isset($args['recorded']) ? (string)$args['recorded'] : 'redirect';
-    } catch (DomainException $e) {
+    } catch (RuntimeException $e) {
         if ($e->getMessage()!=='SS_AUDIT_DENIED') throw $e;
         return 'denied';
     } finally {

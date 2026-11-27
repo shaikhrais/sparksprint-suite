@@ -11,7 +11,7 @@ $admin=get_current_user_id();
 $old=get_option(SparkSprint_Reporting::OPTION,null);
 $old_post=$_POST; $old_request=$_REQUEST; $old_method=$_SERVER['REQUEST_METHOD']??null;
 $go=static function($location){throw new LogicException('SS_REPORT_REDIRECT:'.$location);};
-$die=static function(){return static function($message){throw new DomainException('SS_REPORT_DENIED');};};
+$die=static function(){return static function($message){throw new RuntimeException('SS_REPORT_DENIED');};};
 $submit=static function($payload,$nonce) use($go,$die){
     $_POST=wp_slash(array_merge($payload,array('_wpnonce'=>$nonce)));
     $_REQUEST=$_POST; $_SERVER['REQUEST_METHOD']='POST';
@@ -23,7 +23,7 @@ $submit=static function($payload,$nonce) use($go,$die){
     } catch (LogicException $e) {
         if(strpos($e->getMessage(),'SS_REPORT_REDIRECT:')!==0) throw $e;
         return strpos($e->getMessage(),'saved=1')!==false?'saved':'redirect';
-    } catch(DomainException $e) {
+    } catch(RuntimeException $e) {
         if($e->getMessage()!=='SS_REPORT_DENIED') throw $e;
         return 'denied';
     } finally {

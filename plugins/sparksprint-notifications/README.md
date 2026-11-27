@@ -1,4 +1,4 @@
-# SparkSprint Notifications 0.1.0
+# SparkSprint Notifications 0.1.1
 
 Install independently on WordPress 6.5+ / PHP 7.4+. Administrators use **Notifications** in wp-admin. No other plugin is required. Create immutable notification drafts using a business reference (use the same reference for all drafts for that business), email/SMS/internal channel, subject and plain-text message. Review or hold an existing draft, documenting a human review of contact permissions. Record a channel-specific or all-external-channel opt-out; existing and future drafts show blocked status, and blocked drafts cannot be marked reviewed. Internal notices are not an external communication channel. No email addresses, telephone numbers, patient health data or secrets should be entered. Records are private and survive deactivation.
 
@@ -7,3 +7,5 @@ This is deliberately a planning-only queue. It has no send API, provider integra
 ## Verification
 
 Run `python tests/static_check.py` from this plugin folder. This checks source invariants only, not PHP syntax or live WordPress. Before production, test with synthetic accounts on staging: administrator creates and reviews a draft, evidence is required, channel-specific opt-out blocks only corresponding external channel, all external opt-out blocks email and SMS, preexisting reviewed draft becomes visibly blocked, subscriber and invalid nonce direct requests fail, records are absent from public search/REST, and no network request or message is emitted. Verify site-level backups and retention policies. No staging runtime verification yet.
+
+0.1.1 fixes the suppression post-type key to comply with the WordPress 20-character limit and refuses external review if suppression storage is unavailable. No migration is expected from the invalid, never-deployed prototype key.

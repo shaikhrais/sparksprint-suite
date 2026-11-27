@@ -1,4 +1,4 @@
-# SparkSprint Plugin Manager 0.2.1
+# SparkSprint Plugin Manager 0.2.2
 
 The registry lists all 25 independent WordPress plugin modules with installed/active state, installed and bundled versions, declared minimum WordPress/PHP compatibility and optional related modules. It also lists third-party installed plugins. Active means WordPress reports activation; it does not certify functionality or security.
 
@@ -24,11 +24,11 @@ The Manager contains exactly 24 companion ZIPs (all modules except Manager itsel
 
 ## Build and tests
 
-From the manager folder, use `python tools/build_bundle.py --php /path/to/php --output /path/to/sparksprint-manager-0.2.1.zip`. This regenerates the guarded companion ZIP snapshot in the manager source folder, lints all packaged PHP files, verifies ZIP CRC and safe member paths, anchors the manifest, and emits the installable Manager ZIP. No website access required. Add `--companions-output /path/to/fresh-directory` to export the exact independent ZIP bytes and manifest for the separate review/upload path; generic suite archives may differ in ZIP metadata.
+From the manager folder, use `python tools/build_bundle.py --php /path/to/php --output /path/to/sparksprint-manager-0.2.2.zip`. This regenerates the guarded companion ZIP snapshot in the manager source folder, lints all packaged PHP files, verifies ZIP CRC and safe member paths, anchors the manifest, and emits the installable Manager ZIP. No website access required. Add `--companions-output /path/to/fresh-directory` to export the exact independent ZIP bytes and manifest for the separate review/upload path; generic suite archives may differ in ZIP metadata.
 
 Local tests:
 - `python tests/static_check.py`
 - `php -n tests/local-logic.php` (local synthetic WordPress stubs; no install or website connection)
-- `python tests/bundle_check.py /path/to/sparksprint-manager-0.2.1.zip`
+- `python tests/bundle_check.py /path/to/sparksprint-manager-0.2.2.zip`
 
 Actual WordPress staging testing remains required: test admin and unauthorized requests, nonce rejection, exact staged host/HTTPS/explicit opt-in rejection, production lock, manifest or archive hash mismatch, existing directory block, a missing single module installs inactive, existing module reinstallation blocked, filesystem error fails closed, and activation separately via standard Plugins screen. Check no unexpected third-party hooks execute outbound actions; confirm no live production changes.

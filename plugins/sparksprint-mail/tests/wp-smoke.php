@@ -57,6 +57,7 @@ try {
     wp_set_current_user($original_user);
     if (class_exists('SparkSprint_Notifications')) {
         SparkSprint_Notifications::register();
+        ss_smoke_mail_assert(post_type_exists(SparkSprint_Notifications::SUPPRESS), 'Cross-module suppression post type registered');
         $suppression=wp_insert_post(array('post_type'=>SparkSprint_Notifications::SUPPRESS,'post_status'=>'private','post_title'=>'Synthetic suppression','meta_input'=>array('_ssn_reference'=>$ref,'_ssn_channel'=>'all')),true);
         ss_smoke_mail_assert(!is_wp_error($suppression) && $suppression,'Synthetic cross-module opt-out');
         ss_smoke_mail_assert(ss_smoke_mail_action('ss_mail_preview',$payload)==='blocked','Existing opt-out blocks mail preview');

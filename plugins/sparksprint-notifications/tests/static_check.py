@@ -1,10 +1,16 @@
 import pathlib
+import re
 import unittest
 SOURCE = (pathlib.Path(__file__).resolve().parents[1] / 'sparksprint-notifications.php').read_text()
 class Tests(unittest.TestCase):
     def test_private(self):
         for token in ["'public' => false", "'publicly_queryable' => false", "'show_in_rest' => false", "'can_export' => false", "'post_status'=>'private'"]:
             self.assertIn(token,SOURCE)
+    def test_post_type_key_length(self):
+        keys = re.findall(r"const (?:TYPE|SUPPRESS) = '([^']+)'", SOURCE)
+        self.assertEqual(len(keys), 2)
+        self.assertTrue(all(1 <= len(k) <= 20 for k in keys))
+        self.assertIn("if (!post_type_exists(self::SUPPRESS)) return true;", SOURCE)
     def test_guard(self):
         self.assertIn("current_user_can('manage_options')",SOURCE)
         self.assertIn("check_admin_referer($action)",SOURCE)

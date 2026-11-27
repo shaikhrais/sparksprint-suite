@@ -18,6 +18,7 @@ $had_screen = array_key_exists('current_screen',$GLOBALS);
 $old_screen = $GLOBALS['current_screen'] ?? null;
 $was_script = wp_script_is('sparksprint-analytics','enqueued');
 $was_style = wp_style_is('sparksprint-analytics','enqueued');
+$page_id = 0;
 $fixture = array('measurement_id'=>'G-SYNTH123456','enabled'=>1,'reviewed'=>1,'paths'=>"/\n/services/");
 $settings = array();
 $conflicts = array();
@@ -49,11 +50,24 @@ try {
     // immutable constant or weakening the plugin's production visibility guard.
     $GLOBALS['current_screen']=WP_Screen::get('front');
     $assert(!is_admin(),'WordPress frontend screen fixture established');
+    // A fabricated WP_Post with no raw filter and ID zero is not a
+    // WordPress post: get_post_status() normalizes it via get_instance(0)
+    // and correctly returns false. Use a real disposable fixture instead.
+    $page_id=wp_insert_post(array(
+        'post_type'=>'page',
+        'post_status'=>'publish',
+        'post_title'=>'Synthetic analytics page',
+        'post_name'=>'ss-analytics-'.wp_generate_uuid4(),
+        'post_author'=>$admin,
+        'post_content'=>'Synthetic CI only'
+    ),true);
+    $assert(!is_wp_error($page_id) && $page_id>0 && get_post_status($page_id)==='publish','Published synthetic WordPress page fixture established');
     wp_set_current_user(0);
     $q=new WP_Query();
     $q->is_page=true; $q->is_singular=true;
     $GLOBALS['wp_query']=$q;
-    $GLOBALS['post']=new WP_Post((object)array('ID'=>0,'post_type'=>'page','post_status'=>'publish','post_password'=>'','post_parent'=>0));
+    $GLOBALS['post']=get_post($page_id);
+    $assert(get_post_status()==='publish' && !post_password_required() && !is_user_logged_in(),'Actual page context is published, unprotected and anonymous');
     $controls=$render(array('SparkSprint_Analytics','controls'));
     $assert(strpos($controls,'id="ssga-controls"')!==false && strpos($controls,'hidden')!==false,'Consent UI is initially hidden until JavaScript choice handling');
     $assert(strpos($controls,'data-eligible="1"')!==false,'Synthetic public anonymous page eligible for consent-gated measurement');
@@ -78,4 +92,5 @@ try {
     if ($old_https===null) unset($_SERVER['HTTPS']); else $_SERVER['HTTPS']=$old_https;
     if (!$was_script) wp_dequeue_script('sparksprint-analytics');
     if (!$was_style) wp_dequeue_style('sparksprint-analytics');
+    if ($page_id && !is_wp_error($page_id)) wp_delete_post($page_id,true);
 }
