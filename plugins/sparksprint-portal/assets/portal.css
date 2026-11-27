@@ -48,3 +48,10 @@
     .ss-portal .ss-portal__login-card { max-width: none; }
     .ss-portal .ss-portal__workspace-header { align-items: flex-start; }
 }
+.ss-portal .ss-portal__view-nav { display:flex; gap:.55rem; flex-wrap:wrap; margin-block:0 1rem; }
+.ss-portal .ss-portal__view-nav a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:.55rem 1rem; border:1px solid var(--ss-portal-purple); border-radius:9px; background:#fff; color:#3522bd; font-weight:700; text-decoration:none; }
+.ss-portal .ss-portal__view-nav a[aria-current="page"] { background:var(--ss-portal-purple); color:#fff; }
+.ss-portal .ss-portal__identity { color:var(--ss-portal-muted); margin-block:0 1rem; }
+.ss-portal .ss-portal__preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-top:1.25rem; }
+.ss-portal .ss-portal__preview-card { min-width:0; border:1px solid var(--ss-portal-line); border-radius:12px; padding:1.25rem; background:#f8f7ff; }
+@media (max-width: 720px) { .ss-portal .ss-portal__preview-grid { grid-template-columns:minmax(0,1fr); } .ss-portal .ss-portal__view-nav a { flex:1 1 auto; } }

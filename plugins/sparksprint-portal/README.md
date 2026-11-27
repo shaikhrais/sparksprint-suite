@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.1.1
+# SparkSprint Portal 0.1.2
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -17,3 +17,7 @@ Runtime acceptance checklist: verify guest login/reset, administrator recovery, 
 Responsive portal cards use SparkSprint purple/cyan branding independently of the current site theme. The normal get_header/get_footer integration, native WordPress login form, password reset, recovery, role checks and restrictions are unchanged. The native login page is branded only when its return URL exactly matches the current site portal URL; a configured custom logo attachment is used only if its URL is a safe same-host HTTP(S) URL. If a custom logo is unset on the exact sparksprint.ca host, the verified existing first-party logo in site media is referenced (never copied or fetched by server-side PHP). Other sites use a text fallback. Other native login and reset screens keep their normal appearance. No new account creation, credential store, auth or role permissions.
 
 Verify desktop/mobile appearance with the actual active site theme, login and invalid-credential fallback, reset and administrator recovery. Tests include render and scoping checks through an isolated WordPress harness; visual parity and real browser testing remain pending.
+
+## 0.1.2 administrator view navigation
+
+Administrators have Admin, Staff preview and Customer preview navigation. Query parameter ss_view selects only those presentation options for existing administrators; non-admin users ignore it and retain their real role-scoped workspace. Previews display explicitly labelled neutral cards with no actual account, assignment or service records, write forms or external actions. The Admin view links to the existing Sales and Customer administration modules only when available and permitted. Administrator identity and permissions never change.

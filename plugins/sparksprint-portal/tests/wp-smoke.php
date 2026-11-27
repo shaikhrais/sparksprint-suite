@@ -13,7 +13,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
     };
 
     require_once ABSPATH.'wp-admin/includes/user.php';
-    $admin_id=get_current_user_id(); $ids=array(); $old_get=$_GET; $old_request=$_REQUEST;
+    $admin_id=get_current_user_id(); $ids=array(); $fixture_posts=array(); $old_get=$_GET; $old_request=$_REQUEST;
     try {
         SparkSprint_Portal::install();
         $check(SparkSprint_Portal::role(wp_get_current_user())==='administrator','administrator role resolved');
@@ -35,6 +35,27 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(wp_style_is('sparksprint-portal-native-login','enqueued'),'scoped native login stylesheet enqueued');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'WordPress administration and recovery')!==false && strpos($html,'Sign out')!==false,'administrator recovery card renders');
+        $check(strpos($html,'Staff preview')!==false && strpos($html,'Customer preview')!==false,'administrator can navigate all three views');
+        if (class_exists('SparkSprint_Sales') && current_user_can(SparkSprint_Sales::WORK_CAP)) {
+            $check(strpos($html,'page=sparksprint-sales')!==false,'Sales administration uses existing permitted route');
+        }
+        if (class_exists('SparkSprint_Customers')) {
+            SparkSprint_Customers::register_post_type();
+            ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+            $check(strpos($html,'post_type=ss_customer_business')!==false,'Customers administration uses existing permitted route');
+        }
+        $admin_roles=wp_get_current_user()->roles;
+        $admin_caps=wp_get_current_user()->allcaps;
+        foreach (array('staff'=>'Staff workspace preview','customer'=>'Customer workspace preview') as $view=>$heading) {
+            $_GET=array('ss_portal'=>'1','ss_view'=>$view);
+            $check(SparkSprint_Portal::admin_view()===$view,'authorized admin preview route');
+            ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+            $check(strpos($html,$heading)!==false && strpos($html,'Read-only administrator preview')!==false,'read-only preview heading and disclosure');
+            $check(strpos($html,'<form')===false && strpos($html,'admin-post.php')===false,'preview has no write form or posting endpoint');
+            $check(get_current_user_id()===$admin_id && wp_get_current_user()->roles===$admin_roles && wp_get_current_user()->allcaps===$admin_caps,'identity and roles unchanged');
+        }
+        $_GET=array('ss_portal'=>'1','ss_view'=>array('staff'));
+        $check(SparkSprint_Portal::admin_view()==='admin','malformed view falls back to Admin');
         wp_set_current_user(0);
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'ss-portal-loginform')!==false && strpos($html,'wp-login.php')!==false && strpos($html,'name="redirect_to"')!==false,'native WordPress login form and return route rendered');
@@ -50,13 +71,37 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         wp_set_current_user($customer);
         $expected=(defined('SPARKSPRINT_RESTRICT_WP_ADMIN') && SPARKSPRINT_RESTRICT_WP_ADMIN===true && class_exists('SparkSprint_Customers')) ? SparkSprint_Portal::url() : admin_url();
         $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===$expected,'login redirect respects opt-in and dependency');
+        wp_set_current_user($admin_id);
+        if (class_exists('SparkSprint_Customers')) {
+            $business_names=array('Synthetic own '.$suffix,'Synthetic other '.$suffix);
+            foreach (array($customer,$other) as $index=>$owner) {
+                $pid=wp_insert_post(array('post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>$business_names[$index]),true);
+                $check(!is_wp_error($pid) && $pid,'synthetic account-specific fixture');
+                $fixture_posts[]=$pid;
+                update_post_meta($pid,SparkSprint_Customers::USER_META,$owner);
+                update_post_meta($pid,SparkSprint_Customers::STATUS_META,'active');
+                update_post_meta($pid,SparkSprint_Customers::SERVICE_META,'Synthetic service');
+            }
+            $_GET=array('ss_portal'=>'1','ss_view'=>'customer','customer_id'=>(string)$other);
+            ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+            $check(strpos($html,$business_names[0])===false && strpos($html,$business_names[1])===false,'admin preview never renders assigned customer data');
+            wp_set_current_user($customer);
+            $_GET=array('ss_portal'=>'1','ss_view'=>'staff','customer_id'=>(string)$other);
+            $check(SparkSprint_Portal::admin_view()===null,'customer direct staff preview parameter ignored');
+            ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+            $check(strpos($html,$business_names[0])!==false && strpos($html,$business_names[1])===false,'customer sees own business only despite supplied account ID');
+            $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
+        }
         wp_set_current_user($other);
         $check(!SparkSprint_Portal::restricted(wp_get_current_user()) && SparkSprint_Portal::admin_bar(true),'other role remains unchanged');
+        $_GET=array('ss_portal'=>'1','ss_view'=>'admin');
+        $check(SparkSprint_Portal::admin_view()===null,'ordinary user direct admin URL ignored');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'No workspace is assigned')!==false && strpos($html,'WordPress administration and recovery')===false,'unassigned account does not see administrative workspace');
     } finally {
         wp_set_current_user($admin_id); $_GET=$old_get; $_REQUEST=$old_request;
         wp_dequeue_style('sparksprint-portal'); wp_dequeue_style('sparksprint-portal-native-login');
+        foreach($fixture_posts as $id) wp_delete_post($id,true);
         foreach($ids as $id) wp_delete_user($id);
     }
     echo "portal: ".$assertions." WordPress assertions passed.\n";

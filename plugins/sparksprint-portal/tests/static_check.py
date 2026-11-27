@@ -45,5 +45,14 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png', SOURCE)
         self.assertLess(SOURCE.index('get_header()'), SOURCE.index('self::render_view();'))
         self.assertLess(SOURCE.index('self::render_view();'), SOURCE.index('get_footer()'))
+    def test_admin_preview_is_not_impersonation(self):
+        self.assertIn("self::role(wp_get_current_user()) !== 'administrator') return null", SOURCE)
+        self.assertIn("array('admin', 'staff', 'customer'), true", SOURCE)
+        self.assertIn('Read-only administrator preview', SOURCE)
+        self.assertIn('Open Sales administration', SOURCE)
+        self.assertIn('Open Customers administration', SOURCE)
+        self.assertNotIn('wp_set_current_user(', SOURCE)
+        self.assertNotIn('wp_set_auth_cookie(', SOURCE)
+        self.assertIn('aria-current="page"', SOURCE)
 if __name__ == '__main__':
     unittest.main(verbosity=2)
