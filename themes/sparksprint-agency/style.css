@@ -2,21 +2,135 @@
 Theme Name: SparkSprint Agency
 Theme URI: https://sparksprint.ca/
 Description: Independent responsive block theme for digital agencies and local service businesses.
-Version: 0.1.0
+Version: 0.2.0
 Requires at least: 6.6
 Requires PHP: 8.0
 Author: Spark Sprint Media Inc.
 Text Domain: sparksprint-agency
 License: GPL-2.0-or-later
 */
-:root{--ss-ink:#132536;--ss-muted:#456175;--ss-accent:#007e79;--ss-surface:#f1f8f7}
-body{overflow-wrap:break-word}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #d67d11;outline-offset:3px}
-.wp-site-blocks{min-height:100vh;display:flex;flex-direction:column}
-.wp-block-site-title a{text-decoration:none}
-.ss-hero{padding:clamp(3rem,8vw,7rem) clamp(1rem,4vw,3rem)}
-.ss-card{border:1px solid #cadddf;border-radius:1rem;padding:1.5rem;height:100%;box-sizing:border-box}
-.ss-grid{gap:1.25rem}
-.wp-block-button__link{min-height:44px;display:inline-flex;align-items:center}
-@media(max-width:781px){.ss-hero{padding:3rem 1rem}.ss-grid{gap:1rem}.ss-card{height:auto}}
-@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+:root {
+  --ss-ink: #132536;
+  --ss-muted: #456175;
+  --ss-accent: #007e79;
+  --ss-accent-dark: #00635f;
+  --ss-surface: #f1f8f7;
+  --ss-line: #d6e8e5;
+  --ss-spark: #efb64a;
+  --ss-white: #fff;
+  --ss-radius: 20px;
+  --ss-shadow: 0 12px 36px rgba(19,37,54,.08);
+}
+body { overflow-wrap: break-word; }
+*, *::before, *::after { box-sizing: border-box; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid #af660d; outline-offset: 4px;
+}
+img { max-width: 100%; height: auto; }
+.wp-site-blocks { min-height: 100vh; display:flex; flex-direction:column; }
+.wp-site-blocks > footer, .wp-site-blocks > .ss-footer { margin-top: auto; }
+.wp-site-blocks > main { flex: 1 0 auto; }
+.wp-block-site-title a { text-decoration: none; color: inherit; }
+.wp-block-site-logo img { object-fit: contain; }
+.wp-block-button__link, .ss-button {
+  min-height: 44px; display: inline-flex; align-items:center; justify-content:center;
+  font-weight: 700; line-height:1.35; border-radius: 12px; text-decoration:none;
+}
+.ss-button { padding:.8rem 1.3rem; color:#fff; background:var(--ss-accent-dark); border:2px solid transparent; }
+.ss-button:hover, .wp-block-button__link:hover { filter: brightness(.92); }
+.ss-button--outline { background:transparent; color:var(--ss-accent-dark); border-color:var(--ss-accent-dark); }
+.ss-header {
+  padding-top:1rem; padding-bottom:1rem; background:#fff;
+  border-bottom:1px solid var(--ss-line);
+}
+.ss-header-inner { column-gap:1.5rem; row-gap:1rem; align-items:center; }
+.ss-brand { gap:.65rem; align-items:center; min-width:0; }
+.ss-header .wp-block-site-title { margin:0; }
+.ss-header .wp-block-navigation__responsive-container-open,
+.ss-header .wp-block-navigation__responsive-container-close { min-width:44px; min-height:44px; align-items:center; justify-content:center; }
+.ss-header .wp-block-navigation .wp-block-navigation-item__content { color:var(--ss-ink); }
+.ss-header .wp-block-navigation .wp-block-navigation-item__content:hover { color:var(--ss-accent-dark); text-decoration:underline; text-underline-offset:4px; }
+.ss-header .wp-block-shortcode { margin:0; }
+.ss-header-action .ss-button { font-size:.875rem; white-space:normal; }
+.ss-main, .ss-content-page, .ss-list-page { padding-block:clamp(2rem,4vw,4rem); }
+.ss-main--home { padding-block:0; }
+.ss-page-title { max-width:782px; }
+.ss-hero, .ss-home-hero {
+  position:relative; overflow:hidden; border-radius:var(--ss-radius);
+  background: radial-gradient(ellipse at 94% 2%, #d9efeb 0, transparent 48%), linear-gradient(130deg,#f9fcfb,#eff8f6);
+  border:1px solid var(--ss-line);
+  padding:clamp(2.5rem,6vw,5.75rem) clamp(1.25rem,4vw,4rem);
+}
+.ss-home-hero { margin-block-start:clamp(1rem,3vw,2rem); }
+.ss-hero h1, .ss-home-hero h1 { margin-top:.65rem; max-width:15ch; font-weight:800; }
+.ss-kicker {
+  font-size:.78rem; font-weight:800; text-transform:uppercase; letter-spacing:.11em;
+  color:var(--ss-accent-dark);
+}
+.ss-kicker::before { display:inline-block; vertical-align:.08em; content:""; width:.65em; height:.65em; border-radius:50%; background:var(--ss-spark); margin-right:.65rem; }
+.ss-lead { font-size:clamp(1.05rem,1.65vw,1.35rem); line-height:1.55; color:var(--ss-muted); max-width:46rem; }
+.ss-hero-panel {
+  padding:clamp(1.25rem,3vw,2rem); border:1px solid var(--ss-line);
+  border-radius:var(--ss-radius); background:#fff; box-shadow:var(--ss-shadow);
+}
+.ss-hero-panel ul { padding-left:1.25rem; margin-block:1rem; }
+.ss-hero-panel li { margin-block:.6rem; }
+.ss-hero-panel li::marker { color:var(--ss-accent-dark); }
+.ss-hero-note { color:var(--ss-muted); font-size:.875rem; }
+.ss-section { padding-block:clamp(2.5rem,6vw,5rem); }
+.ss-section h2 { max-width:24ch; }
+.ss-section-intro { max-width:50rem; color:var(--ss-muted); }
+.ss-section--surface { background:var(--ss-surface); border:1px solid var(--ss-line); border-radius:var(--ss-radius); padding-inline:clamp(1.25rem,4vw,3rem); }
+.ss-grid, .ss-card-grid { gap:1.25rem; }
+.ss-grid > .wp-block-column, .ss-card-grid > .wp-block-column { min-width:0; }
+.ss-card, .ss-service-card, .ss-industry-card {
+  border:1px solid var(--ss-line); border-radius:var(--ss-radius); background:#fff;
+  padding:clamp(1.25rem,2.5vw,2rem); height:100%; min-width:0;
+}
+.ss-card h3, .ss-service-card h3, .ss-industry-card h3 { margin-block:.65rem; font-size:1.3rem; }
+.ss-card p, .ss-service-card p, .ss-industry-card p { color:var(--ss-muted); font-size: .98rem; }
+.ss-card-index { display:inline-block; background:var(--ss-surface); border:1px solid var(--ss-line); border-radius:8px; padding:.3rem .65rem; color:var(--ss-accent-dark); font-size:.8rem; font-weight:800; letter-spacing:.04em; }
+.ss-industry-card { border-top:4px solid var(--ss-accent); box-shadow:0 4px 10px rgba(19,37,54,.04); }
+.ss-audit-cta {
+  border-radius:var(--ss-radius); padding:clamp(1.65rem,5vw,3.5rem);
+  background:var(--ss-ink); color:#fff;
+}
+.ss-audit-cta h2, .ss-audit-cta h3 { color:#fff; }
+.ss-audit-cta p { color:#e4eeef; }
+.ss-audit-cta .ss-kicker { color:#fff; }
+.ss-audit-cta .ss-button, .ss-audit-cta .wp-block-button__link { color:var(--ss-ink); background:var(--ss-spark); }
+.ss-audit-cta a:not(.ss-button):not(.wp-block-button__link) { color:#fff; }
+.ss-audit-cta button:focus-visible, .ss-audit-cta a:focus-visible { outline-color:var(--ss-spark); }
+.ss-footer {
+  background:var(--ss-ink); color:#fff; padding-block:clamp(2rem,4vw,3.5rem);
+}
+.ss-footer .wp-block-site-title { color:#fff; }
+.ss-footer p, .ss-footer .wp-block-site-tagline { color:#c7dadd; }
+.ss-footer h2 { color:#fff; }
+.ss-footer a:not(.ss-button) { color:#eaf6f4; }
+.ss-footer a:focus-visible { outline-color:var(--ss-spark); }
+.ss-footer-rule { border-top:1px solid #36515d; margin-top:1.5rem; padding-top:1rem; font-size:.875rem; }
+.ss-refined-entry { padding-bottom:2rem; border-bottom:1px solid var(--ss-line); }
+.ss-refined-entry .wp-block-post-title a { color:var(--ss-ink); }
+.ss-refined-entry .wp-block-post-date { color:var(--ss-muted); font-size:.875rem; }
+/* Native blocks and plugin checkout/account content remain in post-content. Avoid overriding their field layouts. */
+@media (max-width: 900px) {
+  .ss-header-inner { align-items:center; }
+  .ss-header-inner .wp-block-navigation { flex:0 1 auto; }
+}
+@media (max-width:781px) {
+  .ss-header { padding-block:.75rem; }
+  .ss-header-inner { gap:.8rem; }
+  .ss-header-action { flex:1 1 100%; }
+  .ss-header-action .ss-button { width:100%; }
+  .ss-home-hero { margin-top:1rem; }
+  .ss-hero,.ss-home-hero { padding:2.25rem 1.25rem; }
+  .ss-home-hero h1,.ss-hero h1 { max-width:20ch; }
+  .ss-card-grid,.ss-grid { gap:1rem; }
+  .ss-card,.ss-service-card,.ss-industry-card { height:auto; }
+  .ss-section { padding-block:2.5rem; }
+  .ss-audit-cta { padding:1.5rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; }
+}

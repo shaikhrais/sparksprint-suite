@@ -4,8 +4,8 @@
   "settings": {
     "appearanceTools": true,
     "layout": {
-      "contentSize": "760px",
-      "wideSize": "1160px"
+      "contentSize": "782px",
+      "wideSize": "1200px"
     },
     "color": {
       "palette": [
@@ -25,9 +25,24 @@
           "color": "#007e79"
         },
         {
+          "slug": "accent-dark",
+          "name": "Deep teal",
+          "color": "#00635f"
+        },
+        {
           "slug": "surface",
           "name": "Soft mint",
           "color": "#f1f8f7"
+        },
+        {
+          "slug": "line",
+          "name": "Mint border",
+          "color": "#d6e8e5"
+        },
+        {
+          "slug": "spark",
+          "name": "Warm amber",
+          "color": "#efb64a"
         },
         {
           "slug": "white",
@@ -57,15 +72,33 @@
         },
         {
           "slug": "large",
-          "size": "1.5rem",
+          "size": "clamp(1.125rem,1.6vw,1.35rem)",
           "name": "Large"
         },
         {
+          "slug": "heading",
+          "size": "clamp(2rem,4vw,3.2rem)",
+          "name": "Section heading"
+        },
+        {
           "slug": "hero",
-          "size": "clamp(2.5rem,5vw,4.5rem)",
+          "size": "clamp(2.5rem,5.4vw,4.65rem)",
           "name": "Hero"
         }
       ]
+    },
+    "spacing": {
+      "units": [
+        "px",
+        "rem",
+        "em",
+        "%",
+        "vh",
+        "vw"
+      ],
+      "blockGap": true,
+      "padding": true,
+      "margin": true
     }
   },
   "styles": {
@@ -75,7 +108,8 @@
     },
     "typography": {
       "fontFamily": "var:preset|font-family|system",
-      "lineHeight": "1.6"
+      "lineHeight": "1.65",
+      "fontSize": "1rem"
     },
     "spacing": {
       "blockGap": "1.25rem",
@@ -87,29 +121,50 @@
     "elements": {
       "button": {
         "color": {
-          "background": "#007e79",
+          "background": "#00635f",
           "text": "#ffffff"
         },
         "border": {
-          "radius": "8px"
+          "radius": "12px"
         },
         "spacing": {
           "padding": {
-            "left": "1.2rem",
-            "right": "1.2rem",
-            "top": "0.7rem",
-            "bottom": "0.7rem"
+            "left": "1.3rem",
+            "right": "1.3rem",
+            "top": "0.8rem",
+            "bottom": "0.8rem"
           }
+        },
+        "typography": {
+          "fontWeight": "700",
+          "lineHeight": "1.35"
         }
       },
       "link": {
         "color": {
-          "text": "#007e79"
+          "text": "#00635f"
         }
       },
       "heading": {
         "typography": {
-          "lineHeight": "1.2"
+          "lineHeight": "1.12",
+          "fontWeight": "750",
+          "letterSpacing": "-0.035em"
+        }
+      }
+    },
+    "blocks": {
+      "core/site-title": {
+        "typography": {
+          "fontSize": "1.2rem",
+          "fontWeight": "800",
+          "letterSpacing": "-0.03em"
+        }
+      },
+      "core/navigation": {
+        "typography": {
+          "fontWeight": "600",
+          "fontSize": "0.95rem"
         }
       }
     }

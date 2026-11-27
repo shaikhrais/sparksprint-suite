@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "pages": [
+    {
+      "slug": "home",
+      "title": "Digital marketing, websites and creative design",
+      "file": "pages/home.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "about",
+      "title": "About SparkSprint Media",
+      "file": "pages/about.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "services",
+      "title": "Digital services",
+      "file": "pages/services.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "website-development",
+      "title": "Website design and development",
+      "file": "pages/website-development.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "graphic-design",
+      "title": "Graphic design",
+      "file": "pages/graphic-design.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "seo",
+      "title": "Search engine optimization",
+      "file": "pages/seo.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "social-media",
+      "title": "Social media management",
+      "file": "pages/social-media.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "digital-advertising",
+      "title": "Digital advertising",
+      "file": "pages/digital-advertising.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "content-marketing",
+      "title": "Content marketing",
+      "file": "pages/content-marketing.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "marketing-research",
+      "title": "Marketing research and strategy",
+      "file": "pages/marketing-research.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "analytics-reporting",
+      "title": "Analytics and reporting",
+      "file": "pages/analytics-reporting.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "pricing",
+      "title": "Proposed service packages",
+      "file": "pages/pricing.html",
+      "review_gate": "pricing-owner-approval"
+    },
+    {
+      "slug": "portfolio",
+      "title": "Portfolio and project examples",
+      "file": "pages/portfolio.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "free-audit",
+      "title": "Request a free website audit",
+      "file": "pages/free-audit.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "consultation",
+      "title": "Request a business consultation",
+      "file": "pages/consultation.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "partnerships",
+      "title": "Agency and business partnerships",
+      "file": "pages/partnerships.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "register",
+      "title": "Request a customer account",
+      "file": "pages/register.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "login",
+      "title": "Sign in to SparkSprint",
+      "file": "pages/login.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "account",
+      "title": "Customer account",
+      "file": "pages/account.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "order",
+      "title": "Request a service order",
+      "file": "pages/order.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "contact",
+      "title": "Contact SparkSprint Media",
+      "file": "pages/contact.html",
+      "review_gate": "standard"
+    },
+    {
+      "slug": "privacy-policy",
+      "title": "Privacy policy \u2014 draft for review",
+      "file": "pages/privacy-policy.html",
+      "review_gate": "legal-privacy-review"
+    },
+    {
+      "slug": "terms",
+      "title": "Service terms \u2014 draft for review",
+      "file": "pages/terms.html",
+      "review_gate": "legal-terms-review"
+    },
+    {
+      "slug": "healthcare",
+      "title": "Digital marketing for healthcare clinics",
+      "file": "pages/healthcare.html",
+      "review_gate": "clinician-regulatory-review"
+    },
+    {
+      "slug": "restaurants",
+      "title": "Digital marketing for restaurants",
+      "file": "pages/restaurants.html",
+      "review_gate": "industry-owner-review"
+    },
+    {
+      "slug": "retail",
+      "title": "Digital marketing for retail stores",
+      "file": "pages/retail.html",
+      "review_gate": "industry-owner-review"
+    },
+    {
+      "slug": "real-estate",
+      "title": "Digital marketing for real estate businesses",
+      "file": "pages/real-estate.html",
+      "review_gate": "industry-owner-review"
+    },
+    {
+      "slug": "professional-services",
+      "title": "Digital marketing for professional services",
+      "file": "pages/professional-services.html",
+      "review_gate": "industry-owner-review"
+    }
+  ]
+}

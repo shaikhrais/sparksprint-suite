@@ -21,16 +21,16 @@ jobs:
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
           python3 plugins/sparksprint-manager/tests/bundle_check.py "$RUNNER_TEMP/sparksprint-manager.zip"
       - name: PHP syntax checks
-        run: find plugins themes -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find plugins themes tools -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Python and JavaScript standalone checks
         run: |
           set -euo pipefail
-          while IFS= read -r -d '' test; do python3 "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.py' ! -name 'bundle_check.py' -print0)
+          while IFS= read -r -d '' test; do python3 "$test"; done < <(find plugins themes tools -type f -path '*/tests/*' -name '*.py' ! -name 'bundle_check.py' -print0)
           while IFS= read -r -d '' test; do node "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.cjs' -print0)
       - name: PHP synthetic fixtures
         run: |
           set -euo pipefail
-          while IFS= read -r -d '' test; do php "$test"; done < <(find plugins -type f -path '*/tests/*' -name '*.php' ! -name 'wp-smoke.php' -print0)
+          while IFS= read -r -d '' test; do php "$test"; done < <(find plugins themes tools -type f -path '*/tests/*' -name '*.php' ! -name 'wp-smoke.php' -print0)
       - name: Verify independent installable packages
         run: python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
   wordpress-synthetic:
