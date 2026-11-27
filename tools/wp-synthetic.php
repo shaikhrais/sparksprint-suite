@@ -24,6 +24,7 @@ require_once ABSPATH.'wp-settings.php';
 CFG;
 if (false === file_put_contents($root.'/wp-config.php',$cfg,LOCK_EX)) { exit(4); }
 $_SERVER['HTTP_HOST']='localhost.invalid'; $_SERVER['REQUEST_URI']='/'; $_SERVER['REQUEST_METHOD']='GET'; $_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
+define('SPARKSPRINT_SYNTHETIC_CI',true);
 define('WP_INSTALLING',true);
 define('WP_ADMIN',true);
 require $root.'/wp-load.php';
@@ -43,12 +44,14 @@ foreach($expected as $module){
   if(!is_plugin_active($file)){throw new RuntimeException($slug.' was not activated');}
   echo "Activated $slug\n";
 }
-foreach(array('leads','manager','sales','workflows') as $module){
+foreach($expected as $module){
+  wp_set_current_user((int)$installation['user_id']);
   $test=WP_PLUGIN_DIR.'/sparksprint-'.$module.'/tests/wp-smoke.php';
-  if(file_exists($test)){require $test;echo "Smoke check: $module\n";}
+  if(!file_exists($test)){throw new RuntimeException("Missing runtime smoke: $module");}
+  (static function($file){require $file;})($test);echo "Smoke check: $module\n";
 }
 $theme=wp_get_theme('sparksprint-agency');
 if(!$theme->exists()){throw new RuntimeException('Custom theme not registered');}
 switch_theme('sparksprint-agency');
 if(get_stylesheet()!=='sparksprint-agency'){throw new RuntimeException('Theme activation failed');}
-echo "Synthetic WordPress: 25 module activations and theme registration verified.\n";
+echo "Synthetic WordPress: 25 module activations, 25 runtime smoke files and theme registration verified.\n";

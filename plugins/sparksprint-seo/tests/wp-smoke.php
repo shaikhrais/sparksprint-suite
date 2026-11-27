@@ -1,0 +1,41 @@
+<?php
+/** Real WordPress smoke; synthetic data only on isolated local CI. */
+if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || SPARKSPRINT_SYNTHETIC_CI !== true || wp_get_environment_type() !== 'local' ||
+    wp_parse_url(home_url('/'), PHP_URL_HOST) !== 'localhost.invalid' ||
+    !defined('WP_HTTP_BLOCK_EXTERNAL') || WP_HTTP_BLOCK_EXTERNAL !== true || !current_user_can('manage_options')) {
+    throw new RuntimeException('Run only on isolated local WordPress synthetic CI.');
+}
+(static function () {
+    $assertions=0;
+    $check=static function($ok,$message) use (&$assertions) {
+        if (!$ok) throw new RuntimeException('FAIL: '.$message);
+        ++$assertions;
+    };
+
+    $check(SparkSprint_SEO::clean_url('https://example.invalid/page')==='https://example.invalid/page','canonical URL validation');
+    $check(SparkSprint_SEO::clean_url('https://example.invalid/page#section')==='' && SparkSprint_SEO::clean_url('ftp://example.invalid')==='','invalid canonical rejected');
+    $check(SparkSprint_SEO::local_business_schema(array('enabled'=>'1','confirmed'=>'0','name'=>'Synthetic business'))===array(),'schema requires owner confirmation');
+    $schema=SparkSprint_SEO::local_business_schema(array('enabled'=>'1','confirmed'=>'1','name'=>'Synthetic business','url'=>'https://example.invalid','street'=>'Synthetic street'));
+    $check($schema['name']==='Synthetic business' && !isset($schema['address']),'partial address not published');
+    $old_post=$_POST; $id=0;
+    try {
+        $_POST=array();
+        $id=wp_insert_post(array('post_type'=>'page','post_status'=>'draft','post_title'=>'Synthetic SEO draft'),true);
+        $check(!is_wp_error($id) && $id,'private synthetic draft created');
+        $_POST=wp_slash(array('sparkseo_nonce'=>wp_create_nonce('sparkseo_save_'.$id),'sparkseo_description'=>'Synthetic description','sparkseo_canonical'=>'https://example.invalid/canonical'));
+        SparkSprint_SEO::save_meta($id,get_post($id));
+        $check(get_post_meta($id,SparkSprint_SEO::DESCRIPTION,true)==='Synthetic description','description persisted');
+        $check(get_post_meta($id,SparkSprint_SEO::CANONICAL,true)==='https://example.invalid/canonical','canonical metadata persisted');
+        $_POST['sparkseo_canonical']='https://example.invalid/#fragment';
+        SparkSprint_SEO::save_meta($id,get_post($id));
+        $check(get_post_meta($id,SparkSprint_SEO::CANONICAL,true)==='https://example.invalid/canonical','invalid change preserves prior canonical');
+        $_POST['sparkseo_nonce']='invalid';
+        $_POST['sparkseo_description']='Should not save';
+        SparkSprint_SEO::save_meta($id,get_post($id));
+        $check(get_post_meta($id,SparkSprint_SEO::DESCRIPTION,true)==='Synthetic description','invalid nonce leaves metadata unchanged');
+    } finally {
+        $_POST=$old_post;
+        if ($id && !is_wp_error($id)) wp_delete_post($id,true);
+    }
+    echo "seo: ".$assertions." WordPress assertions passed.\n";
+})();

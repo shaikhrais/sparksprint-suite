@@ -1,0 +1,40 @@
+<?php
+/** Real WordPress smoke; synthetic data only on isolated local CI. */
+if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || SPARKSPRINT_SYNTHETIC_CI !== true || wp_get_environment_type() !== 'local' ||
+    wp_parse_url(home_url('/'), PHP_URL_HOST) !== 'localhost.invalid' ||
+    !defined('WP_HTTP_BLOCK_EXTERNAL') || WP_HTTP_BLOCK_EXTERNAL !== true || !current_user_can('manage_options')) {
+    throw new RuntimeException('Run only on isolated local WordPress synthetic CI.');
+}
+(static function () {
+    $assertions=0;
+    $check=static function($ok,$message) use (&$assertions) {
+        if (!$ok) throw new RuntimeException('FAIL: '.$message);
+        ++$assertions;
+    };
+
+    require_once ABSPATH.'wp-admin/includes/user.php';
+    $admin_id=get_current_user_id(); $ids=array();
+    try {
+        SparkSprint_Portal::install();
+        $check(SparkSprint_Portal::role(wp_get_current_user())==='administrator','administrator role resolved');
+        $check(!SparkSprint_Portal::restricted(wp_get_current_user()),'administrator recovery preserved');
+        $check(SparkSprint_Portal::role(new WP_User(0))==='guest','guest resolved');
+        $check(strpos(SparkSprint_Portal::url(),'?ss_portal=1')!==false,'portal route uses home URL with query');
+        $suffix=substr(wp_generate_uuid4(),0,8);
+        $customer=wp_insert_user(array('user_login'=>'ss-portal-c-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>'ss-portal-c-'.$suffix.'@example.invalid','role'=>SparkSprint_Portal::CUSTOMER_ROLE));
+        $check(!is_wp_error($customer) && $customer,'customer fixture created'); $ids[]=$customer;
+        $other=wp_insert_user(array('user_login'=>'ss-portal-o-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>'ss-portal-o-'.$suffix.'@example.invalid','role'=>'subscriber'));
+        $check(!is_wp_error($other) && $other,'unassigned fixture created'); $ids[]=$other;
+        $check(SparkSprint_Portal::role(get_user_by('id',$customer))==='customer','customer role resolved');
+        $check(SparkSprint_Portal::role(get_user_by('id',$other))==='other','unassigned role resolved');
+        wp_set_current_user($customer);
+        $expected=(defined('SPARKSPRINT_RESTRICT_WP_ADMIN') && SPARKSPRINT_RESTRICT_WP_ADMIN===true && class_exists('SparkSprint_Customers')) ? SparkSprint_Portal::url() : admin_url();
+        $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===$expected,'login redirect respects opt-in and dependency');
+        wp_set_current_user($other);
+        $check(!SparkSprint_Portal::restricted(wp_get_current_user()) && SparkSprint_Portal::admin_bar(true),'other role remains unchanged');
+    } finally {
+        wp_set_current_user($admin_id);
+        foreach($ids as $id) wp_delete_user($id);
+    }
+    echo "portal: ".$assertions." WordPress assertions passed.\n";
+})();
