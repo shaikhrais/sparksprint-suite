@@ -1,0 +1,50 @@
+/* SparkSprint Portal: scoped to portal markup, independent of site header/footer. */
+.ss-portal {
+    --ss-portal-purple: #4632da;
+    --ss-portal-cyan: #06d9fa;
+    --ss-portal-ink: #18183b;
+    --ss-portal-muted: #48536e;
+    --ss-portal-line: #dce1ef;
+    box-sizing: border-box;
+    width: 100%;
+    padding: clamp(2rem, 5vw, 5rem) 1rem;
+    color: var(--ss-portal-ink);
+    background: linear-gradient(125deg, #f5f3ff, #f1fcfe);
+    overflow-wrap: anywhere;
+}
+.ss-portal *, .ss-portal *::before, .ss-portal *::after { box-sizing: border-box; }
+.ss-portal .ss-portal__container { max-width: 1140px; margin: 0 auto; }
+.ss-portal h1, .ss-portal h2, .ss-portal h3 { color: var(--ss-portal-ink); line-height: 1.22; margin: .6rem 0 1rem; }
+.ss-portal h1 { font-size: clamp(1.9rem, 4vw, 3.1rem); }
+.ss-portal h2 { font-size: clamp(1.35rem, 2.6vw, 1.8rem); }
+.ss-portal p { line-height: 1.65; }
+.ss-portal a { color: #3522bd; text-decoration: underline; text-underline-offset: .18em; }
+.ss-portal .ss-portal__eyebrow { color: #3522bd; font-size: .82rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; margin: 0 0 .75rem; }
+.ss-portal .ss-portal__login-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.25rem, 4vw, 3rem); align-items: center; }
+.ss-portal .ss-portal__intro { padding: clamp(1.3rem, 3vw, 3rem); border-top: 5px solid var(--ss-portal-purple); border-radius: 20px; background: #fff; box-shadow: 0 12px 35px rgba(45,35,115,.08); }
+.ss-portal .ss-portal__intro p:not(.ss-portal__eyebrow), .ss-portal .ss-portal__workspace-header p:not(.ss-portal__eyebrow) { color: var(--ss-portal-muted); }
+.ss-portal .ss-portal__card { min-width: 0; background: #fff; border: 1px solid var(--ss-portal-line); border-radius: 20px; padding: clamp(1.25rem, 3vw, 2.3rem); box-shadow: 0 14px 40px rgba(45,35,115,.1); }
+.ss-portal .ss-portal__login-card { border-top: 5px solid var(--ss-portal-cyan); max-width: 530px; width: 100%; justify-self: end; }
+.ss-portal label { font-weight: 600; color: var(--ss-portal-ink); }
+.ss-portal #ss-portal-loginform label:not(.login-remember label) { display: block; margin-bottom: .35rem; }
+.ss-portal input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]), .ss-portal select, .ss-portal textarea {
+    max-width: 100%; min-width: 0; min-height: 44px; border: 1px solid #8992ae; border-radius: 8px; background: #fff; color: var(--ss-portal-ink); font: inherit; padding: .65rem .8rem;
+}
+.ss-portal #ss-portal-loginform input[type="text"], .ss-portal #ss-portal-loginform input[type="password"] { display: block; width: 100%; }
+.ss-portal input[type="checkbox"] { accent-color: var(--ss-portal-purple); width: 1.05rem; height: 1.05rem; vertical-align: middle; }
+.ss-portal button, .ss-portal input[type="submit"], .ss-portal .ss-portal__button {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 46px; background: var(--ss-portal-purple); color: #fff; border: 2px solid var(--ss-portal-purple); border-radius: 9px; padding: .75rem 1.2rem; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; white-space: normal; text-align: center;
+}
+.ss-portal .ss-portal__button--outline { background: #fff; color: #3522bd; }
+.ss-portal button:hover, .ss-portal input[type="submit"]:hover, .ss-portal .ss-portal__button:not(.ss-portal__button--outline):hover { background: #3522bd; border-color: #3522bd; color: #fff; }
+.ss-portal #ss-portal-submit { width: 100%; }
+.ss-portal a:focus-visible, .ss-portal button:focus-visible, .ss-portal input:focus-visible, .ss-portal select:focus-visible, .ss-portal textarea:focus-visible { outline: 3px solid #195c96; outline-offset: 3px; }
+.ss-portal .ss-portal__workspace-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; border-top: 5px solid var(--ss-portal-cyan); border-bottom: 1px solid var(--ss-portal-line); margin-bottom: 1.5rem; padding: 1.25rem 0; }
+.ss-portal .ss-portal__workspace-card { overflow-x: auto; }
+.ss-portal .ss-portal__workspace-card table { max-width: 100%; }
+.ss-portal .ss-portal__workspace-card textarea { width: 100%; min-height: 5rem; }
+@media (max-width: 720px) {
+    .ss-portal .ss-portal__login-grid { grid-template-columns: minmax(0, 1fr); }
+    .ss-portal .ss-portal__login-card { max-width: none; }
+    .ss-portal .ss-portal__workspace-header { align-items: flex-start; }
+}

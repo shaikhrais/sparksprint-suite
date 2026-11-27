@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,10 +11,15 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
+    const VERSION = '0.1.1';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
         add_action('admin_init', array(__CLASS__, 'restrict_admin'), 1);
+        add_action('wp_enqueue_scripts', array(__CLASS__, 'enqueue_portal_styles'));
+        add_action('login_enqueue_scripts', array(__CLASS__, 'enqueue_native_login_styles'));
+        add_filter('login_headerurl', array(__CLASS__, 'login_header_url'));
+        add_filter('login_headertext', array(__CLASS__, 'login_header_text'));
         add_filter('login_redirect', array(__CLASS__, 'login_redirect'), 20, 3);
         add_filter('show_admin_bar', array(__CLASS__, 'admin_bar'));
         add_filter('sparksprint_sales_workspace_url', array(__CLASS__, 'sales_url'));
@@ -73,31 +78,90 @@ final class SparkSprint_Portal {
         return in_array($role, array('sales_agent', 'sales_manager'), true) ? self::url() : $url;
     }
 
-    public static function serve() {
-        if (!isset($_GET['ss_portal']) || $_GET['ss_portal'] !== '1') return;
-        nocache_headers();
-        header('X-Robots-Tag: noindex, nofollow', true);
+    public static function is_portal_request() {
+        return isset($_GET['ss_portal']) && $_GET['ss_portal'] === '1';
+    }
+
+    public static function enqueue_portal_styles() {
+        if (!self::is_portal_request()) return;
+        wp_enqueue_style('sparksprint-portal', plugin_dir_url(__FILE__) . 'assets/portal.css', array(), self::VERSION);
+    }
+
+    // Scope wp-login.php styling to the portal's exact, same-site return URL.
+    // Regular administrator login/recovery routes remain untouched.
+    public static function is_native_portal_login() {
+        return isset($_REQUEST['redirect_to']) && is_string($_REQUEST['redirect_to']) &&
+            wp_unslash($_REQUEST['redirect_to']) === self::url();
+    }
+
+    public static function login_header_url($url) {
+        return self::is_native_portal_login() ? self::url() : $url;
+    }
+
+    public static function login_header_text($text) {
+        return self::is_native_portal_login() ? 'SparkSprint sign in' : $text;
+    }
+
+    public static function enqueue_native_login_styles() {
+        if (!self::is_native_portal_login()) return;
+        wp_enqueue_style('sparksprint-portal-native-login', plugin_dir_url(__FILE__) . 'assets/native-login.css', array('login'), self::VERSION);
+        $logo_id = absint(get_theme_mod('custom_logo'));
+        $logo = $logo_id ? wp_get_attachment_image_url($logo_id, 'full') : false;
+        // Verified existing first-party brand media; do not copy or fetch it from PHP.
+        if (!$logo && strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST)) === 'sparksprint.ca') {
+            $logo = 'https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png';
+        }
+        // Existing local site logo only. Conservative URL characters keep inline CSS inert.
+        // Native login retains its accessible text fallback when no logo is configured.
+        if (is_string($logo) && preg_match('#\Ahttps?://[A-Za-z0-9._~:/%?=&+-]+\z#D', $logo) &&
+            wp_parse_url($logo, PHP_URL_HOST) === wp_parse_url(home_url('/'), PHP_URL_HOST)) {
+            wp_add_inline_style('sparksprint-portal-native-login', '.login h1 a{background-image:url("' . $logo . '");background-size:contain;width:220px;max-width:100%;height:84px;overflow:hidden;text-indent:-9999px;}');
+        }
+    }
+
+    public static function render_view() {
+        echo '<main class="ss-portal" id="ss-portal-main"><div class="ss-portal__container">';
         if (!is_user_logged_in()) {
-            get_header();
-            echo '<main class="ss-portal"><h1>SparkSprint sign in</h1>';
-            wp_login_form(array('redirect' => self::url()));
-            echo '<p><a href="' . esc_url(wp_lostpassword_url(self::url())) . '">Reset password</a></p></main>';
-            get_footer();
-            exit;
+            echo '<div class="ss-portal__login-grid"><section class="ss-portal__intro" aria-labelledby="ss-portal-title">';
+            echo '<p class="ss-portal__eyebrow">SparkSprint Media · Client and team access</p><h1 id="ss-portal-title">Welcome to SparkSprint</h1><p>Sign in to your assigned workspace to view your business or manage your work.</p>';
+            echo '<p>Your account is assigned by the SparkSprint team. If you need access, contact your administrator.</p></section>';
+            echo '<section class="ss-portal__card ss-portal__login-card" aria-labelledby="ss-portal-login-title"><h2 id="ss-portal-login-title">Sign in</h2>';
+            wp_login_form(array(
+                'redirect' => self::url(),
+                'form_id' => 'ss-portal-loginform',
+                'label_username' => 'Username or email address',
+                'label_password' => 'Password',
+                'label_log_in' => 'Sign in',
+                'id_username' => 'ss-portal-user-login',
+                'id_password' => 'ss-portal-user-pass',
+                'id_remember' => 'ss-portal-remember',
+                'id_submit' => 'ss-portal-submit'
+            ));
+            echo '<p class="ss-portal__recovery"><a href="' . esc_url(wp_lostpassword_url(self::url())) . '">Forgot your password? Reset password</a></p></section></div></div></main>';
+            return;
         }
         $role = self::role(wp_get_current_user());
-        get_header();
-        echo '<main class="ss-portal"><h1>SparkSprint workspace</h1><p><a href="' . esc_url(wp_logout_url(self::url())) . '">Sign out</a></p>';
+        echo '<div class="ss-portal__workspace-header"><div><p class="ss-portal__eyebrow">SparkSprint Media · Assigned workspace</p><h1>SparkSprint workspace</h1><p>Access the tools available to your account.</p></div><p><a class="ss-portal__button ss-portal__button--outline" href="' . esc_url(wp_logout_url(self::url())) . '">Sign out</a></p></div>';
         if ($role === 'administrator') {
-            echo '<h2>Administration</h2><p><a href="' . esc_url(admin_url()) . '">WordPress administration and recovery</a></p>';
+            echo '<section class="ss-portal__card" aria-labelledby="ss-portal-admin-title"><h2 id="ss-portal-admin-title">Administration</h2><p>Manage your WordPress site and recovery options.</p><p><a class="ss-portal__button" href="' . esc_url(admin_url()) . '">WordPress administration and recovery</a></p></section>';
         } elseif (in_array($role, array('sales_agent', 'sales_manager'), true) && class_exists('SparkSprint_Sales')) {
+            echo '<section class="ss-portal__card ss-portal__workspace-card" aria-label="Sales workspace">';
             SparkSprint_Sales::screen();
+            echo '</section>';
         } elseif ($role === 'customer' && shortcode_exists('sparksprint_customer')) {
-            echo do_shortcode('[sparksprint_customer]');
+            echo '<section class="ss-portal__card ss-portal__workspace-card" aria-label="Customer workspace">' . do_shortcode('[sparksprint_customer]') . '</section>';
         } else {
-            echo '<p>No workspace is assigned to this account. Contact your administrator.</p>';
+            echo '<section class="ss-portal__card"><h2>Workspace access</h2><p>No workspace is assigned to this account. Contact your administrator.</p></section>';
         }
-        echo '</main>';
+        echo '</div></main>';
+    }
+
+    public static function serve() {
+        if (!self::is_portal_request()) return;
+        nocache_headers();
+        header('X-Robots-Tag: noindex, nofollow', true);
+        get_header();
+        self::render_view();
         get_footer();
         exit;
     }

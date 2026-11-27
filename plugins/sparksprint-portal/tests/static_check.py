@@ -1,7 +1,10 @@
 from pathlib import Path
 import unittest
 
-SOURCE = (Path(__file__).resolve().parents[1] / 'sparksprint-portal.php').read_text()
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'sparksprint-portal.php').read_text()
+PORTAL_CSS = (ROOT / 'assets/portal.css').read_text()
+LOGIN_CSS = (ROOT / 'assets/native-login.css').read_text()
 class PortalChecks(unittest.TestCase):
     def test_recovery(self):
         self.assertIn("user_can($user, 'manage_options') || is_super_admin", SOURCE)
@@ -22,5 +25,25 @@ class PortalChecks(unittest.TestCase):
     def test_form_handlers(self):
         self.assertIn("wp_doing_ajax() || $pagenow === 'admin-post.php'", SOURCE)
         self.assertIn("array('response' => 403)", SOURCE)
+    def test_theme_shell_and_scoped_styles(self):
+        self.assertIn('get_header()', SOURCE)
+        self.assertIn('get_footer()', SOURCE)
+        self.assertIn('if (!self::is_portal_request()) return;', SOURCE)
+        self.assertIn("wp_enqueue_style('sparksprint-portal'", SOURCE)
+        self.assertIn('.ss-portal .ss-portal__login-grid', PORTAL_CSS)
+        self.assertIn('@media (max-width: 720px)', PORTAL_CSS)
+        self.assertIn(':focus-visible', PORTAL_CSS)
+        self.assertIn('#4632da', PORTAL_CSS)
+        self.assertIn('#06d9fa', PORTAL_CSS)
+    def test_native_login_branding_scope(self):
+        self.assertIn("wp_unslash($_REQUEST['redirect_to']) === self::url()", SOURCE)
+        self.assertIn("get_theme_mod('custom_logo')", SOURCE)
+        self.assertIn("wp_parse_url($logo, PHP_URL_HOST) === wp_parse_url(home_url('/'), PHP_URL_HOST)", SOURCE)
+        self.assertIn("if (!self::is_native_portal_login()) return;", SOURCE)
+        self.assertIn('.login form', LOGIN_CSS)
+        self.assertIn("if (!$logo && strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST)) === 'sparksprint.ca')", SOURCE)
+        self.assertIn('https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png', SOURCE)
+        self.assertLess(SOURCE.index('get_header()'), SOURCE.index('self::render_view();'))
+        self.assertLess(SOURCE.index('self::render_view();'), SOURCE.index('get_footer()'))
 if __name__ == '__main__':
     unittest.main(verbosity=2)

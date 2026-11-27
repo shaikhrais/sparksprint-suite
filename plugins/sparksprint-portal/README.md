@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.1.0
+# SparkSprint Portal 0.1.1
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -11,3 +11,9 @@ Private staging prototype. WordPress retains its native login, password reset, s
 By default no wp-admin restriction is enabled. On disposable staging ONLY, set SPARKSPRINT_RESTRICT_WP_ADMIN to true in wp-config.php after confirming sales/customer plugins and frontend are functional. Existing administrators are never restricted by this plugin. AJAX and admin-post remain reachable and must enforce permissions at each handler. URL routing is not an authorization substitute. Exclude the portal and authenticated pages from reverse proxy/page caching. Do not disable wp-login.php or admin recovery. Remove the constant or deactivate the plugin to undo restrictions.
 
 Runtime acceptance checklist: verify guest login/reset, administrator recovery, sales manager assignment, agent own-record visibility, customer own-profile visibility, unrelated account denial, nonces, cross-account denial, form and pagination return, wp-admin restrictions, logout, cache isolation and WooCommerce account/checkout compatibility. Test each role with synthetic accounts before live activation. No runtime test has been run yet.
+
+## 0.1.1 frontend update
+
+Responsive portal cards use SparkSprint purple/cyan branding independently of the current site theme. The normal get_header/get_footer integration, native WordPress login form, password reset, recovery, role checks and restrictions are unchanged. The native login page is branded only when its return URL exactly matches the current site portal URL; a configured custom logo attachment is used only if its URL is a safe same-host HTTP(S) URL. If a custom logo is unset on the exact sparksprint.ca host, the verified existing first-party logo in site media is referenced (never copied or fetched by server-side PHP). Other sites use a text fallback. Other native login and reset screens keep their normal appearance. No new account creation, credential store, auth or role permissions.
+
+Verify desktop/mobile appearance with the actual active site theme, login and invalid-credential fallback, reset and administrator recovery. Tests include render and scoping checks through an isolated WordPress harness; visual parity and real browser testing remain pending.

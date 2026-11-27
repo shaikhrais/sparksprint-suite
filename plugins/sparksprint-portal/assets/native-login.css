@@ -1,0 +1,8 @@
+/* Applied only to native login/reset screens returning to SparkSprint Portal. */
+body.login { background: linear-gradient(125deg, #f3f0ff, #ecfcfe); color: #18183b; }
+.login #login { width: min(90%, 400px); padding-top: 5vh; }
+.login h1 a { background: none; width: auto; height: auto; min-height: 48px; text-indent: 0; overflow: visible; color: #3522bd; font-size: 25px; line-height: 1.25; text-decoration: none; font-weight: 700; }
+.login form { border: 1px solid #dce1ef; border-top: 5px solid #06d9fa; border-radius: 16px; box-shadow: 0 12px 35px rgba(45,35,115,.12); }
+.login .button-primary { background: #4632da; border-color: #4632da; min-height: 44px; color: #fff; font-weight: 700; }
+.login .button-primary:hover { background: #3522bd; border-color: #3522bd; }
+.login a:focus-visible, .login button:focus-visible, .login input:focus-visible { outline: 3px solid #195c96; outline-offset: 3px; }

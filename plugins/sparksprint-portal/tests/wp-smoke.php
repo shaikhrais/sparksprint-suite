@@ -13,13 +13,33 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
     };
 
     require_once ABSPATH.'wp-admin/includes/user.php';
-    $admin_id=get_current_user_id(); $ids=array();
+    $admin_id=get_current_user_id(); $ids=array(); $old_get=$_GET; $old_request=$_REQUEST;
     try {
         SparkSprint_Portal::install();
         $check(SparkSprint_Portal::role(wp_get_current_user())==='administrator','administrator role resolved');
         $check(!SparkSprint_Portal::restricted(wp_get_current_user()),'administrator recovery preserved');
         $check(SparkSprint_Portal::role(new WP_User(0))==='guest','guest resolved');
         $check(strpos(SparkSprint_Portal::url(),'?ss_portal=1')!==false,'portal route uses home URL with query');
+        $_GET=array('ss_portal'=>'1');
+        $check(SparkSprint_Portal::is_portal_request(),'portal request identified');
+        SparkSprint_Portal::enqueue_portal_styles();
+        $check(wp_style_is('sparksprint-portal','enqueued'),'scoped portal stylesheet enqueued');
+        $_GET=array('ss_portal'=>array('1'));
+        $check(!SparkSprint_Portal::is_portal_request(),'non-string portal request ignored');
+        $_REQUEST=array('redirect_to'=>'https://example.invalid/');
+        $check(!SparkSprint_Portal::is_native_portal_login() && SparkSprint_Portal::login_header_text('WordPress')==='WordPress','regular native login untouched');
+        $_REQUEST=array('redirect_to'=>wp_slash(SparkSprint_Portal::url()));
+        $check(SparkSprint_Portal::is_native_portal_login(),'native login exact portal return detected');
+        $check(SparkSprint_Portal::login_header_url('https://example.invalid/')===SparkSprint_Portal::url(),'native portal logo link remains same-site');
+        SparkSprint_Portal::enqueue_native_login_styles();
+        $check(wp_style_is('sparksprint-portal-native-login','enqueued'),'scoped native login stylesheet enqueued');
+        ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+        $check(strpos($html,'WordPress administration and recovery')!==false && strpos($html,'Sign out')!==false,'administrator recovery card renders');
+        wp_set_current_user(0);
+        ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+        $check(strpos($html,'ss-portal-loginform')!==false && strpos($html,'wp-login.php')!==false && strpos($html,'name="redirect_to"')!==false,'native WordPress login form and return route rendered');
+        $check(strpos($html,'Reset password')!==false && strpos($html,'lostpassword')!==false,'native recovery link rendered');
+        wp_set_current_user($admin_id);
         $suffix=substr(wp_generate_uuid4(),0,8);
         $customer=wp_insert_user(array('user_login'=>'ss-portal-c-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>'ss-portal-c-'.$suffix.'@example.invalid','role'=>SparkSprint_Portal::CUSTOMER_ROLE));
         $check(!is_wp_error($customer) && $customer,'customer fixture created'); $ids[]=$customer;
@@ -32,8 +52,11 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===$expected,'login redirect respects opt-in and dependency');
         wp_set_current_user($other);
         $check(!SparkSprint_Portal::restricted(wp_get_current_user()) && SparkSprint_Portal::admin_bar(true),'other role remains unchanged');
+        ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
+        $check(strpos($html,'No workspace is assigned')!==false && strpos($html,'WordPress administration and recovery')===false,'unassigned account does not see administrative workspace');
     } finally {
-        wp_set_current_user($admin_id);
+        wp_set_current_user($admin_id); $_GET=$old_get; $_REQUEST=$old_request;
+        wp_dequeue_style('sparksprint-portal'); wp_dequeue_style('sparksprint-portal-native-login');
         foreach($ids as $id) wp_delete_user($id);
     }
     echo "portal: ".$assertions." WordPress assertions passed.\n";
