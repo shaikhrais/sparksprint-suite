@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.sql
+*.gz
+*.zip
+*.pem
+*.key
+wp-config.php
+backups/
+exports/
+node_modules/

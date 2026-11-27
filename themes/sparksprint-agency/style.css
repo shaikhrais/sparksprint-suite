@@ -1,0 +1,22 @@
+/*
+Theme Name: SparkSprint Agency
+Theme URI: https://sparksprint.ca/
+Description: Independent responsive block theme for digital agencies and local service businesses.
+Version: 0.1.0
+Requires at least: 6.6
+Requires PHP: 8.0
+Author: Spark Sprint Media Inc.
+Text Domain: sparksprint-agency
+License: GPL-2.0-or-later
+*/
+:root{--ss-ink:#132536;--ss-muted:#456175;--ss-accent:#007e79;--ss-surface:#f1f8f7}
+body{overflow-wrap:break-word}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #d67d11;outline-offset:3px}
+.wp-site-blocks{min-height:100vh;display:flex;flex-direction:column}
+.wp-block-site-title a{text-decoration:none}
+.ss-hero{padding:clamp(3rem,8vw,7rem) clamp(1rem,4vw,3rem)}
+.ss-card{border:1px solid #cadddf;border-radius:1rem;padding:1.5rem;height:100%;box-sizing:border-box}
+.ss-grid{gap:1.25rem}
+.wp-block-button__link{min-height:44px;display:inline-flex;align-items:center}
+@media(max-width:781px){.ss-hero{padding:3rem 1rem}.ss-grid{gap:1rem}.ss-card{height:auto}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;animation:none!important;transition:none!important}}

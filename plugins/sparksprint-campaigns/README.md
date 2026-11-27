@@ -1,0 +1,7 @@
+# SparkSprint Campaign Planning 0.1.0
+
+Independent WordPress admin-only module. Activate on disposable staging, open **Campaign Planning** in WP admin. Record private campaign plans with channel, proposed CAD budget, schedule, audience and objectives/KPI goals. Submit for review, return to draft, then record owner authorization with actual evidence. Start internal tracking and eventually complete with measured outcomes and sources, or explicitly note no data. Archive is terminal. No API integration, ad spend, messages, automatic publication, actual launch, fabricated performance or audience scraping. Approval is an administrator's record, not independent validation.
+
+Storage: private custom post type, custom admin interface, disabled REST/UI/public routes and WordPress export, admin capability for every action; no automatic deletion on deactivate. Workflow history includes user ID and UTC time but is not immutable compliance evidence. Stale versions are detected before saving, not atomic concurrent locking. Keep all regulated healthcare and customer information out of the plan; applicable profession-specific content approval must occur before any external campaign. 
+
+Staging tests: create plan, invalid dates and budgets, approve without evidence (must fail), valid approval, tracking (no external action), record completion with evidence or explicit no-data status, archive, stale version, unauthorized POST/nonce rejection, public and REST denial, HTML escaping. Python structure checks available; PHP/WP runtime not verified in development.

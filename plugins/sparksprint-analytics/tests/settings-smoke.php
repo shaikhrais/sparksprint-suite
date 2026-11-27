@@ -1,0 +1,44 @@
+<?php
+/**
+ * Standalone synthetic settings checks; no WordPress, database or network.
+ * Run with: php tests/settings-smoke.php
+ */
+if ( 'cli' !== PHP_SAPI ) { exit; }
+define( 'ABSPATH', __DIR__ );
+$GLOBALS['opts'] = array();
+$GLOBALS['network'] = array();
+$GLOBALS['errors'] = array();
+function add_action( ...$args ) {}
+function get_option( $key, $default = false ) { return $GLOBALS['opts'][$key] ?? $default; }
+function get_site_option( $key, $default = false ) { return $GLOBALS['network'][$key] ?? $default; }
+function is_multisite() { return ! empty( $GLOBALS['network'] ); }
+function wp_parse_args( $saved, $defaults ) { return array_merge( $defaults, $saved ); }
+function __( $text, $domain = '' ) { return $text; }
+function add_settings_error( ...$args ) { $GLOBALS['errors'][] = $args; }
+require dirname( __DIR__ ) . '/sparksprint-analytics.php';
+
+function expect( $result, $message ) {
+    if ( ! $result ) {
+        fwrite( STDERR, "FAIL: $message\n" );
+        exit( 1 );
+    }
+    echo "PASS: $message\n";
+}
+
+expect( SparkSprint_Analytics::valid_id( 'G-ABC1234567' ), 'valid GA4 id accepted' );
+foreach ( array( 'AW-123456789', 'GTM-ABC123', 'UA-123-4', 'G-<script>', 'G-ABC' ) as $invalid ) {
+    expect( ! SparkSprint_Analytics::valid_id( $invalid ), 'invalid id rejected' );
+}
+expect( array( '/', '/services/' ) === SparkSprint_Analytics::paths( "/\n/services/\n/services/\n//bad\n/a?x=1\n/a#x\n/a/../b" ), 'static paths deduped and invalid paths rejected' );
+$good = array( 'measurement_id' => 'G-ABC1234567', 'paths' => "/\n/services/", 'reviewed' => '1', 'enabled' => '1' );
+expect( 0 === SparkSprint_Analytics::settings()['enabled'], 'disabled by default' );
+expect( 1 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'reviewed configuration accepted' );
+$unreviewed = $good;
+unset( $unreviewed['reviewed'] );
+expect( 0 === SparkSprint_Analytics::sanitize( $unreviewed )['enabled'], 'missing privacy review blocks activation' );
+$GLOBALS['opts']['active_plugins'] = array( 'google-site-kit/google-site-kit.php' );
+expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'active Site Kit blocks activation' );
+$GLOBALS['opts']['active_plugins'] = array();
+$GLOBALS['network']['active_sitewide_plugins'] = array( 'google-site-kit/google-site-kit.php' => time() );
+expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'network-active Site Kit blocks activation' );
+echo "Synthetic settings checks complete. Full WordPress integration not tested.\n";

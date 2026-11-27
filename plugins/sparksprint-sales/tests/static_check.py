@@ -1,0 +1,60 @@
+"""Source-level guard assertions, not PHP lint or WordPress integration."""
+from pathlib import Path
+import re
+import unittest
+
+SRC = (Path(__file__).resolve().parents[1] / "sparksprint-sales.php").read_text()
+def function(name, next_name):
+    start = SRC.index("function " + name + "(")
+    return SRC[start:SRC.index("function " + next_name + "(", start)]
+
+class SalesSourceTests(unittest.TestCase):
+    def test_no_public_write_routes_or_communications(self):
+        self.assertNotIn("admin_post_nopriv_", SRC)
+        self.assertNotIn("register_rest_route(", SRC)
+        self.assertFalse(re.search(r"\b(wp_mail|mail|wp_remote_get|wp_remote_post|curl_exec|curl_init|fsockopen)\s*\(", SRC))
+        self.assertIn("register_activation_hook(", SRC)
+
+    def test_roles_and_guards(self):
+        guard = function("guard", "redirect")
+        self.assertIn("current_user_can(self::MANAGE_CAP)", guard)
+        self.assertIn("current_user_can(self::WORK_CAP)", guard)
+        self.assertIn("check_admin_referer($action)", guard)
+        self.assertIn("!== 'POST'", guard)
+        self.assertIn("self::guard('ss_sales_assign', true)", function("assign", "update"))
+        self.assertIn("self::guard('ss_sales_update')", function("update", "log"))
+        self.assertIn("self::guard('ss_sales_log')", function("log", "menu"))
+
+    def test_row_scope(self):
+        for part in (function("update", "log"), function("log", "menu")):
+            self.assertIn("self::can_view($row, $actor, $manager)", part)
+            self.assertIn("assigned_user", part)
+        self.assertIn("WHERE assigned_user = %d", SRC)
+        self.assertIn("AND assigned_user = %d", function("log", "menu"))
+
+    def test_default_block_and_sticky_optout(self):
+        self.assertIn("DEFAULT 'blocked'", SRC)
+        self.assertIn("'permission_state' => 'blocked'", function("create_assignment", "assign"))
+        gate = function("call_permission", "guard")
+        self.assertIn("permission_state !== 'approved'", gate)
+        self.assertIn("empty($assignment->permission_evidence)", gate)
+        self.assertIn("$assignment->status === 'Closed'", gate)
+        self.assertIn("!(int) $lead->opted_out", gate)
+        update = function("update", "log")
+        self.assertIn("$row->permission_state !== 'opted_out'", update)
+        self.assertIn("'permission_state' => $row->permission_state", update)
+        self.assertIn("!self::call_permission($row)", function("log", "menu"))
+        self.assertIn("'permission_state' => 'opted_out'", function("log", "menu"))
+
+    def test_optional_readonly_reference(self):
+        adapter = function("linked_lead", "call_permission")
+        self.assertIn("class_exists('SparkSprint_Leads')", adapter)
+        self.assertIn("SparkSprint_Leads::table()", adapter)
+        self.assertIn("$wpdb->prepare(", adapter)
+        self.assertNotIn("phone", adapter)
+        self.assertNotIn("email", adapter)
+        self.assertNotIn("$wpdb->update", adapter)
+        self.assertIn("UNIQUE KEY source_ref (source,lead_reference)", SRC)
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

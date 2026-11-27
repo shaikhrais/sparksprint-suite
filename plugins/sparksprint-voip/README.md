@@ -1,0 +1,9 @@
+# SparkSprint VoIP 0.1.0
+
+Independent WordPress 6.5+ / PHP 7.4+ administrator-only workspace. Use **VoIP** in wp-admin to choose a provider category and record non-secret readiness attestations. Changing providers resets the checklist. Log completed calls manually with an internal business reference, direction, outcome, duration, permission evidence summary and business notes. An outbound historical record lacking permission evidence is flagged unverified, and a prior local do-not-call entry marks it blocked. Opt-out outcomes create persistent do-not-call entries; an administrator can also record these separately. Current suppression is shown on existing logs. Logs describe past activity, not a permission to call. Record references consistently and do not enter patient data, actual phone numbers, recordings or provider secrets.
+
+No calls, dial links, audio recording, actual VoIP provider integration, API keys, webhooks, telephony provisioning or automatic contact attempts. Provider selection is a readiness checklist, not a connected account. Human review is required before calling; check every relevant suppression record and applicable Canadian telemarketing/privacy requirements. Suppressions are local to this module; no promise of synchronization with the separately installable Sales or Notifications modules. Records survive plugin deactivation.
+
+## Verification
+
+Run `python tests/static_check.py` from this plugin folder. Checks are source invariants only. Staging runtime checks: administrator chooses a provider and sets readiness; changing providers resets; log inbound/outbound calls; unknown permission flagged; opt-out creates do-not-call entry; historical logs remain intact; subsequent outbound logs flagged blocked; invalid duration rejected; subscriber and invalid nonce rejected; no private data in public search/REST; no network traffic, secret storage or real call occurs. No runtime verification yet.

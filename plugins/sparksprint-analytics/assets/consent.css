@@ -1,0 +1,12 @@
+.ssga-controls[hidden],.ssga-panel[hidden]{display:none!important}
+.ssga-controls{position:fixed;left:1rem;bottom:1rem;max-width:min(29rem,calc(100% - 2rem));z-index:10000;font:inherit;color:#172b42;line-height:1.5;text-align:left}
+.ssga-panel{padding:1.15rem;background:#fff;border:1px solid #b3c1d0;border-radius:.7rem;box-shadow:0 4px 25px rgba(20,39,64,.2)}
+.ssga-panel h2{font:700 1.1rem/1.35 system-ui,sans-serif;margin:0 0 .65rem;color:#172b42}
+.ssga-panel p{font:400 .95rem/1.5 system-ui,sans-serif;margin:.5rem 0}
+.ssga-panel a{color:#174e85;text-decoration:underline}
+.ssga-actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:.9rem}
+.ssga-controls button{font:600 .9rem/1.35 system-ui,sans-serif;background:#fff;color:#172b42;border:1px solid #172b42;border-radius:.35rem;padding:.65rem .9rem;cursor:pointer;box-shadow:none;text-transform:none}
+.ssga-controls button:hover{background:#edf3fa;color:#172b42}
+.ssga-controls button:focus-visible,.ssga-controls a:focus-visible{outline:3px solid #1774c7;outline-offset:3px}
+.ssga-controls button:disabled{cursor:not-allowed;opacity:.6}
+.ssga-settings{margin-top:.5rem}

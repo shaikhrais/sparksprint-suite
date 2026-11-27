@@ -1,0 +1,28 @@
+.ss-services-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 1.25rem;
+    margin: 1.5rem 0;
+}
+.ss-services-card {
+    display: flex;
+    flex-direction: column;
+    gap: .65rem;
+    border: 1px solid #d8e0e7;
+    border-radius: .8rem;
+    padding: 1.5rem;
+    background: #fff;
+    color: #122331;
+}
+.ss-services-card p, .ss-services-title { margin: 0; }
+.ss-services-price { color: #143c73; font-weight: 700; font-size: 1.35rem; }
+.ss-services-description { line-height: 1.55; flex: 1; }
+.ss-services-cta {
+    display: inline-block;
+    padding: .65rem 1rem;
+    color: #fff;
+    background: #143c73;
+    text-decoration: none;
+    border-radius: .45rem;
+}
+.ss-services-cta:hover, .ss-services-cta:focus-visible { color: #fff; background: #09274e; outline: 2px solid #09274e; outline-offset: 3px; }

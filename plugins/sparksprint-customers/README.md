@@ -1,0 +1,38 @@
+# SparkSprint Customers 0.1.0
+
+Private prototype: independent, minimal business profile and service-status view for a customer with an existing WordPress account. Not a public registration system, full CRM, payment platform, messaging service or storage for sensitive customer information.
+
+## Staging setup
+
+1. Copy the `sparksprint-customers/` directory into `wp-content/plugins/` (or upload a ZIP containing that directory). Activate **SparkSprint Customers**.
+2. Create or confirm the customer's existing account using approved WordPress administration. Use the least-privileged appropriate role, typically Subscriber. This plugin creates no accounts and sends no messages.
+3. Go to **Customer businesses → Add customer business**. Use the title as business name. Select service status (onboarding, active, paused or completed), optionally add a short business service label, and assign the exact existing WordPress user ID. Leave the ID blank to keep the profile unassigned. Verify the user's identity before assigning or reassigning.
+4. Store the record as **Private** (recommended) or published. The record type is never publicly queryable independent of status. A draft, trash and a password-protected record are hidden even to its assigned account.
+5. Create a page for the customer portal on the staging site, containing `[sparksprint_customer]`. The page may be linked from the existing customer login flow. The shortcode does not create a login or registration page; it uses the authenticated WordPress account.
+6. **Mandatory privacy configuration:** exclude this portal page from every WordPress full-page cache, reverse proxy and CDN cache; make sure signed-in pages cannot be cached or served to another account. The plugin emits no-cache headers and the `DONOTCACHEPAGE` flag on logged-in front-end template responses. These are only signals to compatible caches, not a guarantee against an upstream cache serving a response before WordPress executes. Verify two separate accounts and logout through the actual production-like stack before publication.
+
+## Data and access boundaries
+
+- Separate non-public native post type `ss_customer_business`. No public single route, archive, search index or REST exposure. Administrator-only edit/publish access using `manage_options`.
+- Fields: native title (business name), optional existing WordPress user ID, whitelisted service state, optional bounded plain-text service label. **Do not store personal contacts, payment details, credentials, clinical information or other sensitive data** in these fields. Multisite assignment requires membership on the current site.
+- Save handler requires authorized user, native post capability and verified nonce. Inputs are validated before writing. Invalid changes preserve prior fields and generate a warning in native editor flow. The ordinary title save is separate from plugin-managed fields.
+- A WordPress user ID can normally be assigned to only one record across statuses. Clear the earlier assignment before reassigning an account to a different business. Ambiguous or malformed duplicate assignments fail closed in the customer view. The duplicate check is application-level, not a database uniqueness constraint; reassignment and concurrent admin operations should be reviewed.
+- The shortcode ignores passed attributes, query parameters and arbitrary record IDs. It resolves solely from the current signed-in account, queries the exact assignment, then rechecks post type, status, password state and unique owner metadata before exposing escaped business name, current service and status. No owner ID or other customer's record is displayed.
+- Unassigned accounts only see an availability message; anonymous visitors see a sign-in reminder. Clearing or changing an assignment revokes access on the next uncached request.
+- Data remains on deactivation/removal for recovery. Review orphaned user assignments after user deletion/import/restore, and review portal cache policy when switching themes or hosts.
+- No checkout, external network requests, customer registration, notifications, public record endpoints or data sharing with other plugins.
+
+## Tests
+
+Run with PHP 7.4+ in a private development environment:
+```sh
+php -l sparksprint-customers.php
+php -l tests/smoke.php
+php tests/smoke.php
+```
+
+The smoke harness uses minimal synthetic WordPress stubs to exercise the actual functions. It is not a substitute for WordPress integration testing.
+
+Before production use, verify synthetic staging records using two separate browser sessions and signed-out browsing: admin-only record writes, native capability and nonce checks, duplicate/nonexistent assignment rejection, requested attributes cannot override logged-in identity, draft visibility, profile/status updates, reassignment and cache isolation, deactivation without accidental data loss. Verify actual logged-in responses include private no-cache behavior and CDN does not return another user's content. Review cache settings and data retention. Test multisite only if the target environment uses it.
+
+The current development environment has no PHP executable or WordPress runtime. Static source contract and lexer/bracket checks are the only verification claimed; PHP lint, synthetic runtime tests, actual activation, cache behavior, and WordPress end-to-end checks must still run.

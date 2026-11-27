@@ -1,0 +1,246 @@
+<?php
+/**
+ * Plugin Name: SparkSprint Campaign Planning
+ * Description: Internal campaign plans, owner approval, and manual performance records; no external launch.
+ * Version: 0.1.0
+ * Requires at least: 6.6
+ * Requires PHP: 7.4
+ * Author: Spark Sprint Media Inc.
+ * Text Domain: sparksprint-campaigns
+ */
+defined('ABSPATH') || exit;
+final class SparkSprint_Campaigns {
+    const TYPE = 'ss_campaign_record';
+    const SLUG = 'sparksprint-campaigns';
+    const ACTION = 'ss_campaign_save';
+    const CAP = 'manage_options';
+
+    public static function boot() {
+        add_action('init', array(__CLASS__, 'register'));
+        add_action('admin_menu', array(__CLASS__, 'menu'));
+        add_action('admin_post_' . self::ACTION, array(__CLASS__, 'handle'));
+    }
+
+    public static function register() {
+        // No public route, built-in editing, public REST, or feed.
+        register_post_type(self::TYPE, array(
+            'label' => 'SparkSprint Campaign Planning',
+            'public' => false,
+            'publicly_queryable' => false,
+            'show_ui' => false,
+            'show_in_rest' => false,
+            'show_in_nav_menus' => false,
+            'show_in_admin_bar' => false,
+            'can_export' => false,
+            'map_meta_cap' => false,
+            'capabilities' => array_fill_keys(array(
+                'edit_post','read_post','delete_post','edit_posts','edit_others_posts',
+                'publish_posts','read_private_posts','delete_posts','delete_private_posts',
+                'delete_published_posts','delete_others_posts','edit_private_posts',
+                'edit_published_posts','create_posts'
+            ), self::CAP),
+            'exclude_from_search' => true,
+            'rewrite' => false,
+            'query_var' => false,
+            'supports' => array('title', 'editor'),
+        ));
+    }
+
+    public static function menu() {
+        add_menu_page('SparkSprint Campaign Planning', 'Campaign Planning', self::CAP, self::SLUG, array(__CLASS__, 'screen'), 'dashicons-clipboard', 65);
+    }
+
+    private static function field($key) {
+        return isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
+    }
+    private static function check_access() {
+        if (!current_user_can(self::CAP)) wp_die('Access denied.', '', array('response' => 403));
+    }
+    private static function limit($s, $length) {
+        return function_exists('mb_substr') ? mb_substr($s, 0, $length) : substr($s, 0, $length);
+    }
+    private static function record($id) {
+        $post = get_post($id);
+        if (!$post || $post->post_type !== self::TYPE || $post->post_status !== 'private') return null;
+        $data = json_decode($post->post_content, true);
+        return is_array($data) && isset($data['version'], $data['status']) && is_int($data['version']) ? array($post, $data) : null;
+    }
+    private static function url($args = array()) {
+        return add_query_arg(array_merge(array('page' => self::SLUG), $args), admin_url('admin.php'));
+    }
+    private static function fail($message) {
+        wp_die(esc_html($message), '', array('response' => 400, 'back_link' => true));
+    }
+    public static function statuses() {
+        return array('draft'=>'Return to draft','review'=>'Submit for review','approved'=>'Record approval','tracking'=>'Start internal tracking','completed'=>'Record completion','archived'=>'Archive');
+    }
+    public static function transitions() {
+        return array('draft'=>array('review'),'review'=>array('draft','approved'),'approved'=>array('draft','tracking'),'tracking'=>array('completed'),'completed'=>array('archived'),'archived'=>array());
+    }
+    public static function handle() {
+        self::check_access();
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') wp_die('POST required.', '', array('response' => 405));
+        check_admin_referer(self::ACTION);
+        $id = absint(self::field('id'));
+        $verb = self::field('verb');
+        $record = $id ? self::record($id) : null;
+        if ($id && !$record) self::fail('Record not found.');
+        $actor = get_current_user_id();
+        $time = current_time('mysql', true);
+        if ($verb === 'save') {
+            if ($record && $record[1]['status'] !== 'draft') self::fail('Return the record to draft before editing.');
+            $title = self::limit(sanitize_text_field(self::field('title')), 160);
+            if ($title === '') self::fail('Title is required.');
+            $data = self::read_fields();
+            $data['status'] = 'draft';
+            $data['version'] = $record ? $record[1]['version'] + 1 : 1;
+            $data['history'] = $record ? ($record[1]['history'] ?? array()) : array();
+        } else {
+            if (!$record) self::fail('Record required.');
+            $title = $record[0]->post_title;
+            $data = $record[1];
+            $allowed = self::transitions()[$data['status']] ?? array();
+            if (!in_array($verb, $allowed, true)) self::fail('Invalid workflow transition.');
+            self::validate_transition($verb, $data);
+            $data['status'] = $verb;
+            $data['version']++;
+        }
+        if ($record && (string)$record[1]['version'] !== self::field('version')) self::fail('This record changed; reload before saving.');
+        $data['history'][] = array('actor' => $actor, 'time_utc' => $time, 'event' => $verb);
+        $encoded = wp_json_encode($data);
+        if (!$encoded || strlen($encoded) > 1000000) self::fail('Record exceeds storage limit.');
+        $postarr = array('post_type' => self::TYPE, 'post_title' => $title, 'post_status' => 'private', 'post_content' => $encoded);
+        if ($id) $postarr['ID'] = $id;
+        $result = wp_insert_post(wp_slash($postarr), true);
+        if (is_wp_error($result) || !$result) self::fail('Storage failed. No success is claimed.');
+        $saved = self::record($result);
+        if (!$saved || $saved[1] !== $data) self::fail('Stored record could not be verified. Inspect it before retrying.');
+        wp_safe_redirect(self::url(array('ss_id' => $result, 'ss_saved' => '1')), 303);
+        exit;
+    }
+
+    private static function hidden($id, $version, $verb = 'save') {
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
+        wp_nonce_field(self::ACTION);
+        printf('<input type="hidden" name="action" value="%s"><input type="hidden" name="id" value="%d"><input type="hidden" name="version" value="%d"><input type="hidden" name="verb" value="%s">', esc_attr(self::ACTION), $id, $version, esc_attr($verb));
+    }
+
+    private static function input($label, $name, $value, $type = 'text') {
+        printf('<p><label>%s <input class="regular-text" type="%s" name="%s" value="%s"></label></p>', esc_html($label), esc_attr($type), esc_attr($name), esc_attr($value));
+    }
+
+    private static function textarea($label, $name, $value) {
+        printf('<p><label>%s<br><textarea class="large-text" rows="5" name="%s">%s</textarea></label></p>', esc_html($label), esc_attr($name), esc_textarea($value));
+    }
+
+    private static function select_field($label, $name, $value, $choices) {
+        printf('<p><label>%s <select name="%s">', esc_html($label), esc_attr($name));
+        foreach ($choices as $key => $text) printf('<option value="%s" %s>%s</option>', esc_attr($key), selected($value, $key, false), esc_html($text));
+        echo '</select></label></p>';
+    }
+
+    public static function screen() {
+        self::check_access();
+        $id = isset($_GET['ss_id']) && is_string($_GET['ss_id']) ? absint($_GET['ss_id']) : 0;
+        $record = $id ? self::record($id) : null;
+        if ($id && !$record) self::fail('Record unavailable.');
+        $data = $record ? $record[1] : array('status'=>'draft','version'=>0);
+        echo '<div class="wrap"><h1>SparkSprint Campaign Planning</h1>';
+        echo '<p>Internal campaign planning and tracking only. No advertising spend, outbound communication or auto-publication.</p>';
+        if (isset($_GET['ss_saved']) && $_GET['ss_saved'] === '1') echo '<p role="status">Record saved.</p>';
+        printf('<p><a href="%s">New record</a></p>', esc_url(self::url()));
+        if ($data['status'] === 'draft') {
+            self::hidden($id, $data['version']);
+            self::input('Title', 'title', $record ? $record[0]->post_title : '');
+            self::form_fields($data);
+            submit_button('Save draft'); echo '</form>';
+        }
+        if ($record) {
+            printf('<h2>%s</h2><p>Status: %s; version %d.</p>', esc_html($record[0]->post_title), esc_html(self::statuses()[$data['status']] ?? $data['status']), $data['version']);
+            self::summary_fields($data);
+            foreach (self::transitions()[$data['status']] ?? array() as $verb) {
+                self::hidden($id, $data['version'], $verb);
+                self::transition_form($verb, $data);
+                submit_button(self::statuses()[$verb], 'secondary'); echo '</form>';
+            }
+            echo '<h3>Workflow history (UTC)</h3><ul>';
+            foreach (array_reverse($data['history'] ?? array()) as $event) printf('<li>%s — user #%d — %s</li>', esc_html($event['time_utc']), (int)$event['actor'], esc_html($event['event']));
+            echo '</ul>';
+        }
+        $page = isset($_GET['ss_page']) && is_string($_GET['ss_page']) ? max(1, absint($_GET['ss_page'])) : 1;
+        $query = new WP_Query(array('post_type'=>self::TYPE,'post_status'=>'private','posts_per_page'=>25,'paged'=>$page,'orderby'=>'modified','order'=>'DESC'));
+        echo '<h2>Records</h2><table class="widefat"><thead><tr><th>Title</th><th>Status</th><th>Last modified</th></tr></thead><tbody>';
+        foreach ($query->posts as $item) {
+            $rec = self::record($item->ID);
+            if (!$rec) continue;
+            printf('<tr><td><a href="%s">%s</a></td><td>%s</td><td>%s</td></tr>', esc_url(self::url(array('ss_id'=>$item->ID,'ss_page'=>$page))), esc_html($item->post_title), esc_html(self::statuses()[$rec[1]['status']] ?? 'Unknown'), esc_html($item->post_modified));
+        }
+        echo '</tbody></table><p>';
+        if ($page > 1) printf('<a href="%s">Previous</a> ', esc_url(self::url(array('ss_page'=>$page-1))));
+        if ($page < $query->max_num_pages) printf('<a href="%s">Next</a>', esc_url(self::url(array('ss_page'=>$page+1))));
+        echo '</p></div>';
+    }
+
+    private static function channels() {
+        return array('seo'=>'SEO', 'social'=>'Organic social', 'search'=>'Paid search planning', 'paid_social'=>'Paid social planning', 'email'=>'Email planning', 'events'=>'Events', 'other'=>'Other');
+    }
+    private static function amount($raw) {
+        if ($raw === '') return 0;
+        if (!preg_match('/\A([0-9]{1,7})(?:\.([0-9]{1,2}))?\z/D', $raw, $m)) self::fail('Budget must be a valid nonnegative CAD amount.');
+        return (int)$m[1]*100+(int)str_pad($m[2] ?? '', 2, '0');
+    }
+    private static function date_value($raw) {
+        if (!preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/D', $raw)) self::fail('Enter a valid calendar date.');
+        $date = date_create_immutable_from_format('!Y-m-d', $raw);
+        if (!$date || $date->format('Y-m-d') !== $raw) self::fail('Enter a valid calendar date.');
+        return $raw;
+    }
+    private static function read_fields() {
+        $channel=self::field('channel');
+        $start=self::date_value(self::field('start'));
+        $end=self::date_value(self::field('end'));
+        $objective=self::limit(sanitize_textarea_field(self::field('objective')), 4000);
+        if (!isset(self::channels()[$channel]) || $end < $start || $objective === '') self::fail('Check channel, objective and date order.');
+        return array('channel'=>$channel,'start'=>$start,'end'=>$end,'budget_cents'=>self::amount(self::field('budget')),
+            'objective'=>$objective,'audience'=>self::limit(sanitize_textarea_field(self::field('audience')), 2000),
+            'kpis'=>self::limit(sanitize_textarea_field(self::field('kpis')), 2000),'approval'=>null,'results'=>null);
+    }
+    private static function validate_transition($verb, &$data) {
+        if ($verb === 'draft' || $verb === 'review') { $data['approval']=null; $data['results']=null; }
+        if ($verb === 'approved') {
+            if (self::field('reviewed') !== '1') self::fail('Document review and authorization first.');
+            $reference=self::limit(sanitize_textarea_field(self::field('reference')),1000);
+            if ($reference === '') self::fail('Approval reference is required.');
+            $data['approval']=array('actor'=>get_current_user_id(),'time_utc'=>current_time('mysql',true),'reference'=>$reference);
+        }
+        if ($verb === 'completed') {
+            $results=self::limit(sanitize_textarea_field(self::field('results')),4000);
+            if ($results === '') self::fail('Report verified outcomes with evidence, or explicitly state no measured data.');
+            $data['results']=$results;
+        }
+    }
+    private static function form_fields($data) {
+        self::select_field('Channel', 'channel', $data['channel'] ?? 'seo', self::channels());
+        self::input('Start date', 'start', $data['start'] ?? '', 'date');
+        self::input('End date', 'end', $data['end'] ?? '', 'date');
+        self::input('Proposed budget CAD (planning only)', 'budget', isset($data['budget_cents']) ? number_format($data['budget_cents']/100, 2, '.', '') : '');
+        self::textarea('Objective', 'objective', $data['objective'] ?? '');
+        self::textarea('Audience / scope (business data only)', 'audience', $data['audience'] ?? '');
+        self::textarea('Measurement goals (not achieved results)', 'kpis', $data['kpis'] ?? '');
+    }
+    private static function summary_fields($data) {
+        printf('<p>Channel: %s; %s to %s. Proposed budget CAD $%s.</p><p>Objective: %s</p><p>Audience: %s</p><p>Goals: %s</p>', esc_html(self::channels()[$data['channel']] ?? ''), esc_html($data['start'] ?? ''), esc_html($data['end'] ?? ''), esc_html(number_format(($data['budget_cents'] ?? 0)/100,2)), esc_html($data['objective'] ?? ''), esc_html($data['audience'] ?? ''), esc_html($data['kpis'] ?? ''));
+        if (!empty($data['approval'])) printf('<p>Approval evidence: %s.</p>', esc_html($data['approval']['reference']));
+        if (!empty($data['results'])) printf('<p>Manually recorded outcomes: %s</p>', esc_html($data['results']));
+    }
+    private static function transition_form($verb, $data) {
+        if ($verb === 'approved') {
+            echo '<p><label><input name="reviewed" type="checkbox" value="1" required> I have reviewed the plan and recorded actual owner authorization. No spend, messaging, or publication occurs here.</label></p>';
+            self::textarea('Actual approval evidence/reference', 'reference', '');
+        }
+        if ($verb === 'completed') self::textarea('Measured outcomes with source references or no measured data', 'results', '');
+        if ($verb === 'tracking') echo '<p>Internal tracking status only; no campaign is launched.</p>';
+    }
+
+}
+SparkSprint_Campaigns::boot();
