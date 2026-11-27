@@ -39,6 +39,15 @@ ss_smoke_mail_assert(!is_wp_error($subscriber),'Synthetic mail subscriber');
 require_once ABSPATH.'wp-admin/includes/user.php';
 try {
     $payload=array('reference'=>$ref,'to'=>'recipient@example.test','subject'=>'Smoke subject','body'=>'Plain <img> text');
+    // CI activates plugins after initial WordPress init. Register the dependency
+    // just as its init hook does on the next real request, before composing.
+    if (class_exists('SparkSprint_Notifications')) {
+        if (!post_type_exists(SparkSprint_Notifications::SUPPRESS)) {
+            ss_smoke_mail_assert(ss_smoke_mail_action('ss_mail_preview',$payload)==='blocked','Unregistered suppression storage fails closed');
+            SparkSprint_Notifications::register();
+        }
+        ss_smoke_mail_assert(post_type_exists(SparkSprint_Notifications::SUPPRESS), 'Cross-module suppression store ready before compose');
+    }
     ss_smoke_mail_assert(ss_smoke_mail_action('ss_mail_preview',$payload)==='preview','Compose preview admin action');
     $draft=get_option($key);
     ss_smoke_mail_assert($draft['to']===$payload['to'] && $draft['body']===$payload['body'],'Exact preview stored');
@@ -56,7 +65,6 @@ try {
     ss_smoke_mail_assert(ss_smoke_mail_action('ss_mail_preview',$payload)==='denied','Subscriber cannot compose');
     wp_set_current_user($original_user);
     if (class_exists('SparkSprint_Notifications')) {
-        SparkSprint_Notifications::register();
         ss_smoke_mail_assert(post_type_exists(SparkSprint_Notifications::SUPPRESS), 'Cross-module suppression post type registered');
         $suppression=wp_insert_post(array('post_type'=>SparkSprint_Notifications::SUPPRESS,'post_status'=>'private','post_title'=>'Synthetic suppression','meta_input'=>array('_ssn_reference'=>$ref,'_ssn_channel'=>'all')),true);
         ss_smoke_mail_assert(!is_wp_error($suppression) && $suppression,'Synthetic cross-module opt-out');
