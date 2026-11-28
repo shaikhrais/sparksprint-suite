@@ -67,7 +67,7 @@ $html = sparksprint_dashboard_customer();
 $check(strpos($html, 'Alpha &lt;script&gt;test&lt;/script&gt;') !== false && strpos($html,'<script>') === false, 'Business title escaped');
 $check(strpos($html, 'Active &amp; verified') !== false && strpos($html, 'Website &lt;support&gt;') !== false, 'Status and service escaped');
 $check(strpos($html, 'OTHER') === false && strpos($html, 'ssrd-table') !== false, 'No injected ownership or preview selection used');
-$check(strpos($html, 'Subscriptions and renewal records') !== false && strpos($html, 'Not available') !== false
+$check(strpos($html, 'Unshared subscriptions and renewal records') !== false && strpos($html, 'Not available') !== false
     && strpos($html, 'No account-specific totals or progress are fabricated') !== false, 'Unscoped modules explicitly unavailable');
 $check(strpos($html, '<a ') === false && strpos($html, '<form') === false, 'No fabricated customer write actions or admin links');
 $GLOBALS['profile']['service'] = '';
