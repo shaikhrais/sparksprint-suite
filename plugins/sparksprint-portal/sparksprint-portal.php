@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.6
+ * Version: 0.1.7
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.6';
+    const VERSION = '0.1.7';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -218,6 +218,10 @@ final class SparkSprint_Portal {
                     self::admin_module('Analytics settings','SparkSprint_Analytics','options-general.php',array('page'=>'sparksprint-analytics')),
                     self::admin_module('Reporting','SparkSprint_Reporting','admin.php',array('page'=>'sparksprint-reporting')),
                 ),
+                'User management'=>array(
+                    array('label'=>'Manage user accounts and roles','url'=>current_user_can('list_users')?admin_url('users.php'):'','unavailable'=>'Permission required'),
+                    array('label'=>'Create new user','url'=>current_user_can('create_users')?admin_url('user-new.php'):'','unavailable'=>'Permission required'),
+                ),
                 'System'=>array(
                     array('label'=>'WordPress administration','url'=>admin_url(),'unavailable'=>'Unavailable'),
                     self::admin_module('Audit','SparkSprint_Audit','tools.php',array('page'=>'sparksprint-audit')),
@@ -279,6 +283,10 @@ final class SparkSprint_Portal {
             echo '<section id="ss-portal-customer-preview" class="ss-portal__card" aria-labelledby="ss-portal-preview-title"><p class="ss-portal__eyebrow">Read-only administrator preview</p><h2 id="ss-portal-preview-title">Customer workspace preview</h2><p>Customers see their own assigned business profile. This preview contains no actual customer information and cannot change records.</p><div class="ss-portal__preview-grid"><article class="ss-portal__preview-card"><h3>Your business</h3><p>No customer selected or displayed in preview.</p></article><article class="ss-portal__preview-card"><h3>Current service and status</h3><p>No service records displayed in preview.</p></article></div></section>';
         } else {
             echo '<section class="ss-portal__card" aria-labelledby="ss-portal-admin-title"><h2 id="ss-portal-admin-title">Administration</h2><p>Manage your WordPress site and recovery options, and open the actual management modules with your existing administrator permissions.</p><p><a class="ss-portal__button" href="' . esc_url(admin_url()) . '">WordPress administration and recovery</a></p><div class="ss-portal__preview-grid">';
+            echo '<article class="ss-portal__preview-card"><h3>User accounts and roles</h3><p>Create individual accounts using WordPress authentication and choose the appropriate registered business role. Never reuse an administrator password.</p>';
+            if (current_user_can('create_users')) echo '<p><a class="ss-portal__button" href="'.esc_url(admin_url('user-new.php')).'">Create new user</a></p>';
+            if (current_user_can('list_users')) echo '<p><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(admin_url('users.php')).'">Manage user accounts and roles</a></p>';
+            echo '<ul><li>Administrator</li><li>Sales Manager</li><li>Sales Agent / Telecaller</li><li>Service Delivery Staff</li><li>Customer</li></ul><p>Business roles appear after their corresponding plugins are activated. Assign work and customer profiles separately.</p></article>';
             echo '<article class="ss-portal__preview-card"><h3>Sales and staff management</h3>';
             if (class_exists('SparkSprint_Sales') && current_user_can(SparkSprint_Sales::WORK_CAP)) {
                 echo '<p><a class="ss-portal__button ss-portal__button--outline" href="' . esc_url(add_query_arg('page', SparkSprint_Sales::PAGE, admin_url('admin.php'))) . '">Open Sales administration</a></p>';
