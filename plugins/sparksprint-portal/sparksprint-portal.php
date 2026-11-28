@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.5
+ * Version: 0.1.6
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.5';
+    const VERSION = '0.1.6';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -42,6 +42,7 @@ final class SparkSprint_Portal {
         if (user_can($user, 'sparksprint_sales_manage')) return 'sales_manager';
         if (user_can($user, 'sparksprint_sales_work')) return 'sales_agent';
         if (in_array(self::CUSTOMER_ROLE, $user->roles, true)) return 'customer';
+        if (in_array('sparksprint_delivery_staff', $user->roles, true) && user_can($user, 'sparksprint_delivery_work')) return 'delivery_staff';
         return 'other';
     }
 
@@ -51,6 +52,7 @@ final class SparkSprint_Portal {
             'sales_manager' => 'Sales Manager',
             'sales_agent' => 'Sales Staff',
             'customer' => 'Customer',
+            'delivery_staff' => 'Service Delivery Staff',
             'other' => 'Unassigned',
             'guest' => 'Guest',
         );
@@ -231,6 +233,9 @@ final class SparkSprint_Portal {
                 self::anchor_item('Delivery / workflow tasks','',false,'Staff access not yet implemented')
             ));
         }
+        if ($role === 'delivery_staff') {
+            return array('My delivery work'=>array(self::anchor_item('Assigned delivery tasks','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))));
+        }
         if ($role === 'customer') {
             return array('My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
@@ -331,6 +336,8 @@ final class SparkSprint_Portal {
             }
         } elseif ($role === 'customer' && shortcode_exists('sparksprint_customer')) {
             echo '<section id="ss-portal-customer" class="ss-portal__card ss-portal__workspace-card" aria-label="Customer workspace">' . do_shortcode('[sparksprint_customer]') . '</section>';
+        } elseif ($role === 'delivery_staff' && class_exists('SparkSprint_Role_Dashboards')) {
+            // Assigned delivery workspace rendered by the overview plugin.
         } else {
             echo '<section id="ss-portal-access" class="ss-portal__card"><h2>Workspace access</h2><p>No workspace is assigned to this account. Contact your administrator.</p></section>';
         }
