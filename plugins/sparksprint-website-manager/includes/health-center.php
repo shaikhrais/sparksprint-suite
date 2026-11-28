@@ -97,7 +97,7 @@ final class SparkSprint_Website_Health_Center {
     private static function integration_rows() {
         $data = class_exists('SparkSprint_Integrations',false) ? get_option('sparksprint_integrations_agency_v1',array()) : array();
         if (!is_array($data)) $data=array();
-        $rows=array(); $defaults=array('google_analytics'=>array('Google Analytics','https://analytics.google.com/'),'google_tags'=>array('Google Tag Manager','https://tagmanager.google.com/'),'google_search'=>array('Google Search Console','https://search.google.com/search-console/'),'google_business'=>array('Google Business Profile','https://business.google.com/'),'google_ads'=>array('Google Ads','https://ads.google.com/'),'meta_pixel'=>array('Meta Pixel & events','https://business.facebook.com/events_manager/'),'meta_leads'=>array('Meta lead forms','https://business.facebook.com/'));
+        $rows=array(); $defaults=array('google_analytics'=>array('Google Analytics','https://analytics.google.com/'),'google_tags'=>array('Google Tag Manager','https://tagmanager.google.com/'),'google_search'=>array('Google Search Console','https://search.google.com/search-console/'),'bing_webmaster'=>array('Bing Webmaster Tools','https://www.bing.com/webmasters/'),'google_business'=>array('Google Business Profile','https://business.google.com/'),'google_ads'=>array('Google Ads','https://ads.google.com/'),'meta_pixel'=>array('Meta Pixel & events','https://business.facebook.com/events_manager/'),'meta_leads'=>array('Meta lead forms','https://business.facebook.com/'));
         if(class_exists('SparkSprint_Integrations',false)&&is_callable(array('SparkSprint_Integrations','providers'))){
             foreach(SparkSprint_Integrations::providers() as $key=>$provider)if(is_array($provider)&&isset($provider[0],$provider[1])&&!isset($defaults[$key]))$defaults[$key]=array($provider[0],$provider[1]);
         }
@@ -108,7 +108,7 @@ final class SparkSprint_Website_Health_Center {
             $status=self::UNKNOWN; $evidence='No authorized agency registry verification recorded.';
             if($state==='manual_verified') { $status=self::WARN; $evidence='Manual access attestation: '.self::age_label($stamp).'. '.(!$stamp||time()-$stamp>30*self::DAY?'Reverification due. ':'').'Not an API connection or delivery result.'; }
             elseif(in_array($state,array('authorized','requested','needs_review','revoked','not_applicable'),true)) { $evidence='Registry: '.str_replace('_',' ',$state).'. No API verification.'; $status=in_array($state,array('needs_review','revoked'),true)?self::WARN:self::UNKNOWN; }
-            $rows[] = self::row(strpos($key,'google_')===0?'Primary setup':'Social media connections',$item[0],$status,$evidence,'Confirm the authorized site, property or business account; validate current access in provider console.',$item[1]);
+            $rows[] = self::row(($key==='bing_webmaster'||strpos($key,'google_')===0)?'Primary setup':'Social media connections',$item[0],$status,$evidence,'Confirm the authorized site, property or business account; validate current access in provider console.',$item[1]);
         }
         return $rows;
     }
@@ -170,7 +170,7 @@ final class SparkSprint_Website_Health_Center {
             $rows[]=self::row('Traffic & analytics',$title,$known?self::WARN:self::UNKNOWN,$known?'Manually entered aggregate: '.$value.' on '.$last[0].'. Not a live GA report.':'No aggregate on the latest saved reporting day.','Reconcile in authorized Google Analytics reporting.','https://analytics.google.com/');
         }
         foreach(array('Keyword ranks and organic impressions','Backlinks and referring domains','Search indexing and actual AI citations') as $check) $rows[]=self::row('Organic traffic & search',$check,self::UNKNOWN,'No live search-property report connected; cannot infer this metric from metadata or sitemap presence.','Review in Google Search Console and the relevant search platform.','https://search.google.com/search-console/');
-        $rows[]=self::row('Organic traffic & search','Core Web Vitals / field performance',self::UNKNOWN,'HTML fetch time is not a browser or real-user performance result.','Use PageSpeed Insights, Search Console or authorized real-user monitoring.','https://pagespeed.web.dev/');
+        $rows[]=self::row('Organic traffic & search','Core Web Vitals / field performance',self::UNKNOWN,'No verified Lighthouse mobile/desktop scores or field metrics. HTML fetch time is not a browser or real-user performance result.','Use PageSpeed Insights, Search Console or authorized real-user monitoring.','https://pagespeed.web.dev/');
         return $rows;
     }
     static function core_update_row($cache, $now) {
@@ -219,7 +219,7 @@ final class SparkSprint_Website_Health_Center {
         $active=(array)get_option('active_plugins',array());
         $network=is_multisite()?(array)get_site_option('active_sitewide_plugins',array()):array();
         $combined=array_merge($active,array_keys($network));
-        return array_merge(array($header),self::environment_rows(),self::tracker_rows($state,$combined),self::integration_rows(),self::backup_rows(),self::lead_source_rows(),self::traffic_rows(),self::vendor_rows($plugins,$combined),self::plugin_rows($plugins,$active,$network,get_site_transient('update_plugins'),time()));
+        return array_merge(array($header),self::environment_rows(),SparkSprint_Operational_Audit::configuration_rows($plugins,$active,$network),SparkSprint_Operational_Audit::homepage_rows($state,home_url('/')),self::tracker_rows($state,$combined),self::integration_rows(),self::backup_rows(),self::lead_source_rows(),self::traffic_rows(),self::vendor_rows($plugins,$combined),self::plugin_rows($plugins,$active,$network,get_site_transient('update_plugins'),time()));
     }
     static function render($state) {
         if(!current_user_can(self::CAP))return;
@@ -230,7 +230,7 @@ final class SparkSprint_Website_Health_Center {
         $classes=array(self::PASS=>'pass',self::WARN=>'warn',self::FAIL=>'fail',self::UNKNOWN=>'unknown');
         foreach($counts as $label=>$number) printf('<article class="sswh-card %s" role="listitem"><strong>%d</strong><span>%s</span></article>',esc_attr($classes[$label]),(int)$number,esc_html($label));
         echo '</div><p class="sswh-guide"><a href="'.esc_url(admin_url('plugins.php')).'">Installed plugins</a> · <a href="'.esc_url(admin_url('site-health.php')).'">WordPress Site Health</a> · <a href="'.esc_url(admin_url('update-core.php')).'">WordPress updates</a></p>';
-        $ordered=array('Primary setup','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory');
+        $ordered=array('Primary setup','WordPress operational checks','Homepage and lead readiness','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory');
         foreach($ordered as $section)if(!isset($groups[$section]))$groups[$section]=array();
         $organized=array();foreach($ordered as $section)if(isset($groups[$section]))$organized[$section]=$groups[$section];foreach($groups as $section=>$group)if(!isset($organized[$section]))$organized[$section]=$group;$groups=$organized;
         foreach($groups as $title=>$group) {

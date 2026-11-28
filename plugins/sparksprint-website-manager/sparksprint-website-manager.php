@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.4
+ * Version: 0.3.5
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -10,12 +10,13 @@
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/ai-readiness.php';
+require_once __DIR__.'/includes/operational-audit.php';
 require_once __DIR__.'/includes/health-center.php';
 require_once __DIR__.'/includes/audit-fixes.php';
 require_once __DIR__.'/includes/report-history.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.4';
+    const VERSION='0.3.5';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -221,6 +222,7 @@ final class SparkSprint_Website_Manager {
         finally{libxml_clear_errors();libxml_use_internal_errors($prev);}
         if(!$ok){$out['issues'][]='HTML parse failed';return $out;}
         $x=new DOMXPath($d);
+        $out['homepage_regression']=SparkSprint_Operational_Audit::homepage($x,home_url('/'),$url,strlen($html)<self::LIMIT);
         $first=static function($q)use($x){$n=$x->query($q);return $n&&$n->length?$n->item(0):null;};
         $count=static function($q)use($x){$n=$x->query($q);return $n?$n->length:0;};
         $title=$first('//head/title');$out['title']=$title?wp_html_excerpt(trim($title->textContent),180,''):'';

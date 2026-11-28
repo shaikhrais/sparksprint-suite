@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 final class SparkSprint_Report_History {
     const OPTION='sswa_report_history_v1';
     const MAX=5;
-    const LOCAL=array('Primary setup','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory');
+    const LOCAL=array('Primary setup','WordPress operational checks','Homepage and lead readiness','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory');
     static function all(){
         $h=get_option(self::OPTION,array());return is_array($h)?$h:array();
     }
