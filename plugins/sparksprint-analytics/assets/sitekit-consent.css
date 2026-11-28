@@ -1,0 +1,8 @@
+#ss-sitekit-consent[hidden],#ss-sitekit-panel[hidden]{display:none!important}
+#ss-sitekit-consent{font:400 1rem/1.5 system-ui,sans-serif;color:#172b42;position:fixed;z-index:10001;bottom:1rem;left:1rem}
+#ss-sitekit-panel{box-sizing:border-box;position:fixed;bottom:4rem;left:50%;transform:translateX(-50%);width:min(34rem,calc(100vw - 2rem));max-height:70vh;overflow:auto;padding:1.3rem;background:#fff;border:1px solid #b8c3d0;border-radius:.75rem;box-shadow:0 4px 28px #172b4240;text-align:left}
+#ss-sitekit-panel h2{font:700 1.25rem/1.4 system-ui,sans-serif;color:#172b42;margin:0 0 .75rem}
+#ss-sitekit-panel p{margin:.55rem 0;font:inherit}#ss-sitekit-panel a{text-decoration:underline;color:#174e85}
+.ss-sitekit-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.75rem}
+#ss-sitekit-consent button{font:600 .9rem/1.4 system-ui,sans-serif;border:1px solid #172b42;border-radius:.35rem;padding:.6rem .85rem;background:white;color:#172b42;cursor:pointer;text-transform:none;box-shadow:none}
+#ss-sitekit-consent button:hover{background:#edf3fa}#ss-sitekit-consent :focus-visible{outline:3px solid #1774c7;outline-offset:3px}

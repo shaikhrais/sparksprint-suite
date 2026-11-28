@@ -52,3 +52,9 @@ Official references: [WordPress Settings API](https://developer.wordpress.org/pl
 ## Rollback
 
 Disable the plugin settings, purge staging/page caches, verify the Google tag is gone and review remaining site's analytics integrations. Don't delete unrelated analytics cookies/settings. Deactivation alone cannot remove cookies already stored in visitors' browsers, affect their preferences, or erase data already sent to the provider. Uninstall removes only this plugin's options for the current site; multisite removal is explicitly per-site.
+
+## Site Kit consent bridge (0.2.0)
+
+Separate, disabled-by-default configuration in **Settings → SparkSprint Consent Preferences**. When Site Kit owns the Google tag and WP Consent API is active, the bridge supplies an opt-in consent type and a single consent choice interface. It does not load a second tracker. Analytics and marketing choices are independent; rejecting optional cookies leaves functional website features available. No timer or automatic consent. Reopen preferences to withdraw. The bridge is not a universal third-party script blocker: verify the actual Site Kit, WooCommerce, Meta and Clarity integrations independently before claiming site-wide enforcement. An enabled banner is not evidence of privacy compliance.
+
+Follow [Google Site Kit consent mode documentation](https://sitekit.withgoogle.com/documentation/features/consent-mode/) and the [WordPress Consent API](https://wordpress.org/plugins/wp-consent-api/). Staging test: no opt-in by default; grant statistics only; reject; reload and reopen preferences; test marketing separately; verify real tag behavior in a fresh anonymous browser. Do not enable any independent Google tag while Site Kit owns the existing tag. Do not create or send any lead event until the exact contact form and successful submission event are verified, and no PII is passed.
