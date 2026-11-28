@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -13,7 +13,7 @@ require_once __DIR__.'/includes/ai-readiness.php';
 require_once __DIR__.'/includes/health-center.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.0';
+    const VERSION='0.3.1';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';

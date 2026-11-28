@@ -38,4 +38,8 @@ $updates->updates[]=(object)array('response'=>'upgrade');
 sswh_eq($cls::core_update_row($updates,$now)[2],'Warning','Any offered core upgrade requires review');
 $updates->last_checked=$now-86401;
 sswh_eq($cls::core_update_row($updates,$now)[2],'Not Connected','No current core cache evidence');
+sswh_eq($cls::lead_source_counts(null),null,'Unavailable CRM data remains unknown');
+sswh_eq($cls::lead_source_counts(array())['total'],0,'Empty CRM results only are zero');
+$grouped=$cls::lead_source_counts(array(array('source'=>'Website request','total'=>'2'),array('source'=>'Manual research','total'=>'1'),array('source'=>'Meta lead form','total'=>'3'),array('source'=>'Unknown label','total'=>'4')));
+sswh_eq($grouped,array('sources'=>array('Website request'=>2,'Manual research'=>1,'Meta lead form'=>3,'Other recorded source'=>4),'total'=>10),'Lead source group counts and unknown source');
 echo "Website Health Center fixtures passed (offline, no network).\n";

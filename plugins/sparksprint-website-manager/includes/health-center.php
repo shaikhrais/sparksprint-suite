@@ -98,6 +98,9 @@ final class SparkSprint_Website_Health_Center {
         $data = class_exists('SparkSprint_Integrations',false) ? get_option('sparksprint_integrations_agency_v1',array()) : array();
         if (!is_array($data)) $data=array();
         $rows=array(); $defaults=array('google_analytics'=>array('Google Analytics','https://analytics.google.com/'),'google_tags'=>array('Google Tag Manager','https://tagmanager.google.com/'),'google_search'=>array('Google Search Console','https://search.google.com/search-console/'),'google_business'=>array('Google Business Profile','https://business.google.com/'),'google_ads'=>array('Google Ads','https://ads.google.com/'),'meta_pixel'=>array('Meta Pixel & events','https://business.facebook.com/events_manager/'),'meta_leads'=>array('Meta lead forms','https://business.facebook.com/'));
+        if(class_exists('SparkSprint_Integrations',false)&&is_callable(array('SparkSprint_Integrations','providers'))){
+            foreach(SparkSprint_Integrations::providers() as $key=>$provider)if(is_array($provider)&&isset($provider[0],$provider[1])&&!isset($defaults[$key]))$defaults[$key]=array($provider[0],$provider[1]);
+        }
         foreach($defaults as $key=>$item) {
             $record = is_array($data[$key]??null)?$data[$key]:array();
             $state=$record['status']??'not_started';
@@ -105,7 +108,7 @@ final class SparkSprint_Website_Health_Center {
             $status=self::UNKNOWN; $evidence='No authorized agency registry verification recorded.';
             if($state==='manual_verified') { $status=self::WARN; $evidence='Manual access attestation: '.self::age_label($stamp).'. '.(!$stamp||time()-$stamp>30*self::DAY?'Reverification due. ':'').'Not an API connection or delivery result.'; }
             elseif(in_array($state,array('authorized','requested','needs_review','revoked','not_applicable'),true)) { $evidence='Registry: '.str_replace('_',' ',$state).'. No API verification.'; $status=in_array($state,array('needs_review','revoked'),true)?self::WARN:self::UNKNOWN; }
-            $rows[] = self::row('Integrations',$item[0],$status,$evidence,'Confirm the authorized site, property or business account; validate current access in provider console.',$item[1]);
+            $rows[] = self::row(strpos($key,'google_')===0?'Primary setup':'Social media connections',$item[0],$status,$evidence,'Confirm the authorized site, property or business account; validate current access in provider console.',$item[1]);
         }
         return $rows;
     }
@@ -127,9 +130,30 @@ final class SparkSprint_Website_Health_Center {
                 $status=$record->result==='failed'?self::FAIL:($record->result==='passed'&&$stamp&&time()-$stamp<=$cutoff*self::DAY?self::PASS:self::WARN);
                 $sentence='Manual attestation: '.str_replace('_',' ',$record->result).' at '.self::age_label($stamp).'. Not a backup job or automated restore test. Review age threshold: '.$cutoff.' days.';
             }
-            $rows[]=self::row('Continuity',$check,$status,$sentence,$event==='backup_verified'?'Verify a recent encrypted backup in approved storage.':'Test recovery on isolated staging; document integrity and time to restore.','https://developer.wordpress.org/advanced-administration/security/backup/');
+            $rows[]=self::row('Security & recovery',$check,$status,$sentence,$event==='backup_verified'?'Verify a recent encrypted backup in approved storage.':'Test recovery on isolated staging; document integrity and time to restore.','https://developer.wordpress.org/advanced-administration/security/backup/');
         }
-        $rows[]=self::row('Continuity','Backup schedule, remote storage and retention',self::UNKNOWN,'No standardized verified backup-provider feed connected.','Check Hostinger or authorized storage directly; verify timing and retention.','https://developer.wordpress.org/advanced-administration/security/backup/');
+        $rows[]=self::row('Security & recovery','Backup schedule, remote storage and retention',self::UNKNOWN,'No standardized verified backup-provider feed connected.','Check Hostinger or authorized storage directly; verify timing and retention.','https://developer.wordpress.org/advanced-administration/security/backup/');
+        return $rows;
+    }
+    static function lead_source_counts($counts){
+        $known=array('Website request'=>0,'Manual research'=>0,'Meta lead form'=>0);$other=0;$total=0;
+        if(!is_array($counts))return null;
+        foreach($counts as $value){if(!is_array($value))continue;$n=max(0,(int)($value['total']??0));$key=$value['source']??'';if(is_string($key)&&isset($known[$key]))$known[$key]+=$n;else $other+=$n;$total+=$n;}
+        return array('sources'=>array_merge($known,array('Other recorded source'=>$other)),'total'=>$total);
+    }
+    private static function lead_source_rows(){
+        $category='Leads received & sources';$help=admin_url('admin.php?page=sparksprint-leads');$rows=array();$counts=null;
+        global $wpdb;
+        if(class_exists('SparkSprint_Leads',false)&&is_callable(array('SparkSprint_Leads','table'))&&get_option('sparksprint_leads_schema_version')&&is_object($wpdb)){
+            $old=$wpdb->suppress_errors(true);
+            try{$counts=$wpdb->get_results($wpdb->prepare('SELECT source, COUNT(*) AS total FROM %i GROUP BY source',SparkSprint_Leads::table()),ARRAY_A);if($wpdb->last_error)$counts=null;}
+            finally{$wpdb->suppress_errors($old);}
+        }
+        $summary=self::lead_source_counts($counts);$total=$summary['total']??0;
+        foreach(($summary['sources']??array('Website request'=>0,'Manual research'=>0,'Meta lead form'=>0,'Other recorded source'=>0)) as $source=>$n)$rows[]=self::row($category,$source,is_array($counts)?self::WARN:self::UNKNOWN,is_array($counts)?$n.' raw CRM row(s), including any test records.':'Lead register not connected or read failed.','Review the private register; exclude demonstrations before business KPI reporting.',$help);
+        $rows[]=self::row($category,'Raw CRM total',is_array($counts)?self::WARN:self::UNKNOWN,is_array($counts)?$total.' raw records; not qualified or converted customer count.':'Unavailable.','Reconcile source attribution and test labels before performance ranking.',$help);
+        $rows[]=self::row($category,'Google / organic and paid attribution',self::UNKNOWN,'No reliable website-to-lead channel attribution feed connected.','Connect consent-aware campaign attribution and reconcile with Google Search Console or Analytics.','https://search.google.com/search-console/');
+        $rows[]=self::row($category,'TikTok, LinkedIn and other social leads',self::UNKNOWN,'No verified channel-specific lead delivery record.','Configure approved platform integration and test with synthetic data before live lead import.','https://business.tiktok.com/');
         return $rows;
     }
     private static function traffic_rows() {
@@ -143,10 +167,10 @@ final class SparkSprint_Website_Health_Center {
         $metrics=array('users'=>'Daily active users','sessions'=>'Daily sessions','views'=>'Daily page views','leads'=>'Daily enquiry conversions','bookings'=>'Daily consultation conversions');
         foreach($metrics as $key=>$title) {
             $value=$last[1][$key]??null; $known=is_int($value)&&$value>=0;
-            $rows[]=self::row('Traffic & search',$title,$known?self::WARN:self::UNKNOWN,$known?'Manually entered aggregate: '.$value.' on '.$last[0].'. Not a live GA report.':'No aggregate on the latest saved reporting day.','Reconcile in authorized Google Analytics reporting.','https://analytics.google.com/');
+            $rows[]=self::row('Traffic & analytics',$title,$known?self::WARN:self::UNKNOWN,$known?'Manually entered aggregate: '.$value.' on '.$last[0].'. Not a live GA report.':'No aggregate on the latest saved reporting day.','Reconcile in authorized Google Analytics reporting.','https://analytics.google.com/');
         }
-        foreach(array('Keyword ranks and organic impressions','Backlinks and referring domains','Search indexing and actual AI citations') as $check) $rows[]=self::row('Traffic & search',$check,self::UNKNOWN,'No live search-property report connected; cannot infer this metric from metadata or sitemap presence.','Review in Google Search Console and the relevant search platform.','https://search.google.com/search-console/');
-        $rows[]=self::row('Traffic & search','Core Web Vitals / field performance',self::UNKNOWN,'HTML fetch time is not a browser or real-user performance result.','Use PageSpeed Insights, Search Console or authorized real-user monitoring.','https://pagespeed.web.dev/');
+        foreach(array('Keyword ranks and organic impressions','Backlinks and referring domains','Search indexing and actual AI citations') as $check) $rows[]=self::row('Organic traffic & search',$check,self::UNKNOWN,'No live search-property report connected; cannot infer this metric from metadata or sitemap presence.','Review in Google Search Console and the relevant search platform.','https://search.google.com/search-console/');
+        $rows[]=self::row('Organic traffic & search','Core Web Vitals / field performance',self::UNKNOWN,'HTML fetch time is not a browser or real-user performance result.','Use PageSpeed Insights, Search Console or authorized real-user monitoring.','https://pagespeed.web.dev/');
         return $rows;
     }
     static function core_update_row($cache, $now) {
@@ -161,20 +185,20 @@ final class SparkSprint_Website_Health_Center {
             if($upgrade || $latest) { $status=$upgrade?self::WARN:self::PASS; $evidence=($upgrade?'WordPress reports an update available.':'No WordPress core update offered.').' Cached at '.self::age_label($stamp).'. Not a vulnerability or support assessment.'; }
             else $evidence='No current-version or upgrade evidence in the saved WordPress core update cache.';
         }
-        return self::row('Site health','Core updates',$status,$evidence,'Review WordPress Updates; stage and back up before upgrades.','https://wordpress.org/documentation/article/dashboard-updates-screen/');
+        return self::row('Primary setup','Core updates',$status,$evidence,'Review WordPress Updates; stage and back up before upgrades.','https://wordpress.org/documentation/article/dashboard-updates-screen/');
     }
     private static function environment_rows() {
         $rows=array();$https=strtolower((string)wp_parse_url(home_url('/'),PHP_URL_SCHEME))==='https';
-        $rows[]=self::row('Site health','HTTPS site URL',$https?self::PASS:self::WARN,$https?'Configured public site uses HTTPS. Certificate, mixed content and redirect policy not tested here.':'Configured site URL is not HTTPS.','Verify HTTPS certificate and redirects through standard hosting settings.','https://developer.wordpress.org/advanced-administration/security/https/');
+        $rows[]=self::row('Security & recovery','HTTPS site URL',$https?self::PASS:self::WARN,$https?'Configured public site uses HTTPS. Certificate, mixed content and redirect policy not tested here.':'Configured site URL is not HTTPS.','Verify HTTPS certificate and redirects through standard hosting settings.','https://developer.wordpress.org/advanced-administration/security/https/');
         $public=(bool)get_option('blog_public');
         $rows[]=self::core_update_row(get_site_transient('update_core'),time());
-        $rows[]=self::row('Site health','WordPress search visibility',$public?self::PASS:self::WARN,$public?'WordPress public indexing preference is enabled, not evidence of search inclusion.':'WordPress discourages search engine indexing.','Confirm the intended public visibility and robots rules.','https://wordpress.org/documentation/article/settings-reading-screen/');
-        $rows[]=self::row('Site health','Runtime',version_compare(PHP_VERSION,'7.4','>=')?self::WARN:self::FAIL,'WordPress '.get_bloginfo('version').', PHP '.PHP_VERSION.'. Version evidence, not a patch or vulnerability assessment.','Check the host’s supported releases and WordPress recommendations.','https://wordpress.org/about/requirements/');
+        $rows[]=self::row('Primary setup','WordPress search visibility',$public?self::PASS:self::WARN,$public?'WordPress public indexing preference is enabled, not evidence of search inclusion.':'WordPress discourages search engine indexing.','Confirm the intended public visibility and robots rules.','https://wordpress.org/documentation/article/settings-reading-screen/');
+        $rows[]=self::row('Primary setup','Runtime',version_compare(PHP_VERSION,'7.4','>=')?self::WARN:self::FAIL,'WordPress '.get_bloginfo('version').', PHP '.PHP_VERSION.'. Version evidence, not a patch or vulnerability assessment.','Check the host’s supported releases and WordPress recommendations.','https://wordpress.org/about/requirements/');
         $debug=defined('WP_DEBUG')&&WP_DEBUG;
         $display=$debug&&(!defined('WP_DEBUG_DISPLAY')||WP_DEBUG_DISPLAY);
-        $rows[]=self::row('Site health','WordPress public debug mode',$display?self::WARN:self::PASS,$display?'WordPress debug display settings may expose runtime messages.':'WordPress public debug display is disabled.','Keep debug display off on public production websites.','https://developer.wordpress.org/advanced-administration/debug/debug-wordpress/');
-        $rows[]=self::row('Site health','Native WordPress health report',self::UNKNOWN,'This dashboard does not execute Site Health tests or access service credentials.','Open Site Health and review its actual critical/recommended findings.');
-        $rows[]=self::row('Site health','Security hardening and monitoring',self::UNKNOWN,'No security or malware scan performed; secure configuration needs separate review.','Review access controls, updates and trusted monitoring with the site administrator.','https://developer.wordpress.org/advanced-administration/security/hardening/');
+        $rows[]=self::row('Security & recovery','WordPress public debug mode',$display?self::WARN:self::PASS,$display?'WordPress debug display settings may expose runtime messages.':'WordPress public debug display is disabled.','Keep debug display off on public production websites.','https://developer.wordpress.org/advanced-administration/debug/debug-wordpress/');
+        $rows[]=self::row('Primary setup','Native WordPress health report',self::UNKNOWN,'This dashboard does not execute Site Health tests or access service credentials.','Open Site Health and review its actual critical/recommended findings.');
+        $rows[]=self::row('Security & recovery','Security hardening and monitoring',self::UNKNOWN,'No security or malware scan performed; secure configuration needs separate review.','Review access controls, updates and trusted monitoring with the site administrator.','https://developer.wordpress.org/advanced-administration/security/hardening/');
         return $rows;
     }
     private static function vendor_rows($plugins, $active) {
@@ -195,7 +219,7 @@ final class SparkSprint_Website_Health_Center {
         $active=(array)get_option('active_plugins',array());
         $network=is_multisite()?(array)get_site_option('active_sitewide_plugins',array()):array();
         $combined=array_merge($active,array_keys($network));
-        return array_merge(array($header),self::environment_rows(),self::tracker_rows($state,$combined),self::integration_rows(),self::backup_rows(),self::traffic_rows(),self::vendor_rows($plugins,$combined),self::plugin_rows($plugins,$active,$network,get_site_transient('update_plugins'),time()));
+        return array_merge(array($header),self::environment_rows(),self::tracker_rows($state,$combined),self::integration_rows(),self::backup_rows(),self::lead_source_rows(),self::traffic_rows(),self::vendor_rows($plugins,$combined),self::plugin_rows($plugins,$active,$network,get_site_transient('update_plugins'),time()));
     }
     static function render($state) {
         if(!current_user_can(self::CAP))return;
@@ -206,8 +230,12 @@ final class SparkSprint_Website_Health_Center {
         $classes=array(self::PASS=>'pass',self::WARN=>'warn',self::FAIL=>'fail',self::UNKNOWN=>'unknown');
         foreach($counts as $label=>$number) printf('<article class="sswh-card %s" role="listitem"><strong>%d</strong><span>%s</span></article>',esc_attr($classes[$label]),(int)$number,esc_html($label));
         echo '</div><p class="sswh-guide"><a href="'.esc_url(admin_url('plugins.php')).'">Installed plugins</a> · <a href="'.esc_url(admin_url('site-health.php')).'">WordPress Site Health</a> · <a href="'.esc_url(admin_url('update-core.php')).'">WordPress updates</a></p>';
+        $ordered=array('Primary setup','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory');
+        foreach($ordered as $section)if(!isset($groups[$section]))$groups[$section]=array();
+        $organized=array();foreach($ordered as $section)if(isset($groups[$section]))$organized[$section]=$groups[$section];foreach($groups as $section=>$group)if(!isset($organized[$section]))$organized[$section]=$group;$groups=$organized;
         foreach($groups as $title=>$group) {
-            echo '<details class="sswh-section"'.($title==='Site health'?' open':'').'><summary><strong>'.esc_html($title).'</strong> <span>'.count($group).' checks</span></summary><div class="sswh-table-wrap" tabindex="0" role="region" aria-label="'.esc_attr($title.' checks').'"><table class="sswh-table"><caption class="sswh-sr">'.esc_html($title).' checks</caption><thead><tr><th scope="col">Check</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col">Action / help</th></tr></thead><tbody>';
+            if(!$group)continue;
+            echo '<details class="sswh-section"'.($title==='Primary setup'?' open':'').'><summary><strong>'.esc_html($title).'</strong> <span>'.count($group).' checks</span></summary><div class="sswh-table-wrap" tabindex="0" role="region" aria-label="'.esc_attr($title.' checks').'"><table class="sswh-table"><caption class="sswh-sr">'.esc_html($title).' checks</caption><thead><tr><th scope="col">Check</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col">Action / help</th></tr></thead><tbody>';
             foreach($group as $r){printf('<tr><th scope="row">%s</th><td><span class="sswh-pill %s">%s</span></td><td>%s</td><td>%s',esc_html($r[1]),esc_attr($classes[$r[2]]??'unknown'),esc_html($r[2]),esc_html($r[3]),esc_html($r[4]));if($r[5])printf(' <a href="%s" target="_blank" rel="noopener noreferrer">Help ↗</a>',esc_url($r[5]));echo '</td></tr>';}
             echo '</tbody></table></div></details>';
         }
