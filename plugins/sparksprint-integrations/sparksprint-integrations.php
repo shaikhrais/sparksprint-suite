@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Social Media Integration Manager
  * Description: Private agency/customer marketing account connection registry and authorized provider onboarding workflow.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -32,6 +32,7 @@ final class SparkSprint_Integrations {
             'youtube'=>array('YouTube Studio','https://studio.youtube.com/','Invite an appropriate channel manager; do not share passwords.'),
             'google_analytics'=>array('Google Analytics 4','https://analytics.google.com/','Select the existing property and stream; validate consent and real-time collection.'),
             'google_search'=>array('Google Search Console','https://search.google.com/search-console/','Verify ownership/authorized access to the correct website property.'),
+            'bing_webmaster'=>array('Bing Webmaster Tools','https://www.bing.com/webmasters/','Verify the correct site and authorized reporting access; confirm imported sitemap status separately.'),
             'google_tags'=>array('Google Tag Manager','https://tagmanager.google.com/','Verify authorized container access and correct site; avoid duplicate tag sources.'),
             'google_business'=>array('Google Business Profile','https://business.google.com/','The business owner grants manager access to the correct location.'),
             'google_ads'=>array('Google Ads','https://ads.google.com/','Link the client-owned Ads account via agency manager access; no paid campaign without approval.'),

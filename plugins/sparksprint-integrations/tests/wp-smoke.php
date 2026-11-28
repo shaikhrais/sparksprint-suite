@@ -3,7 +3,8 @@ defined('ABSPATH') || exit;
 $in=array('provider'=>'facebook','status'=>'manual_verified','asset_id'=>'Page Test 123','scope'=>'content','confirmed'=>'1');
 $base=SparkSprint_Integrations::normalize($in);
 $checks=array(
- class_exists('SparkSprint_Integrations'),count(SparkSprint_Integrations::providers())===18,
+ class_exists('SparkSprint_Integrations'),count(SparkSprint_Integrations::providers())===19,
+ SparkSprint_Integrations::normalize(array_replace($in,array('provider'=>'bing_webmaster','asset_id'=>'example.com','scope'=>'read_only')))['status']==='manual_verified',
  SparkSprint_Integrations::target('0')===0,
  SparkSprint_Integrations::target('-1')===false,
  SparkSprint_Integrations::target('99999999999')===false,
@@ -23,5 +24,5 @@ update_post_meta($customer,SparkSprint_Integrations::META,array('facebook'=>$bas
 if(SparkSprint_Integrations::records(0)!==array()||SparkSprint_Integrations::records($customer)['facebook']['asset_id']!=='Page Test 123')throw new RuntimeException('Agency/customer separation failed');
 wp_delete_post($customer,true);
 ob_start();SparkSprint_Integrations::screen();$html=ob_get_clean();
-if(strpos($html,'Agency accounts')===false||strpos($html,'Meta Lead Forms')===false||strpos($html,'YouTube Studio')===false||strpos($html,'No credentials, OAuth tokens')===false)throw new RuntimeException('Integration manager rendering failed');
+if(strpos($html,'Agency accounts')===false||strpos($html,'Meta Lead Forms')===false||strpos($html,'YouTube Studio')===false||strpos($html,'Bing Webmaster Tools')===false||strpos($html,'No credentials, OAuth tokens')===false)throw new RuntimeException('Integration manager rendering failed');
 echo count($checks)." integration assertions passed.\n";
