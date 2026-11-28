@@ -35,6 +35,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(wp_style_is('sparksprint-portal-native-login','enqueued'),'scoped native login stylesheet enqueued');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'WordPress administration and recovery')!==false && strpos($html,'Sign out')!==false,'administrator recovery card renders');
+        $check(strpos($html,'user-new.php')!==false && strpos($html,'users.php')!==false,'Administrator can open native user creation and management');
+
         $check(strpos($html,'Signed in as: Administrator')!==false,'administrator actual role badge visible');
         $check(strpos($html,'Viewing: Admin')!==false,'separate Admin view label');
         $check(strpos($html,'<details class="ss-portal__menu" open>')!==false && strpos($html,'Skip to workspace content')!==false,'native accessible responsive menu renders');
@@ -114,6 +116,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(SparkSprint_Portal::admin_view()===null,'ordinary user direct admin URL ignored');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'Signed in as: Unassigned')!==false,'unassigned actual badge rendered');
+        $check(strpos($html,'user-new.php')===false,'Unassigned account cannot view user creation');
         $check(strpos($html,'No workspace is assigned')!==false && strpos($html,'WordPress administration and recovery')===false,'unassigned account does not see administrative workspace');
         wp_set_current_user($admin_id);
         if (class_exists('SparkSprint_Sales')) {
