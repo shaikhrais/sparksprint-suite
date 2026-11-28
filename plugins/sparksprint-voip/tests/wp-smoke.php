@@ -61,3 +61,73 @@ try {
     if ($original_settings===false) delete_option(SparkSprint_VoIP::OPTION); else update_option(SparkSprint_VoIP::OPTION,$original_settings,false);
     if (!is_wp_error($subscriber)) wp_delete_user($subscriber);
 }
+
+// No external phone service is enabled in this disposable runtime.
+if (defined('SPARKSPRINT_VOIP_ENABLE_NATIVE_HANDOFF')) throw new RuntimeException('Do not authorize phone handoff during automated tests.');
+global $wpdb;
+$old_user=get_current_user_id();
+$old_settings=get_option(SparkSprint_VoIP::OPTION,false);
+$lead_id=0; $assignment_id=0; $agent_ids=array();
+$lead_table=SparkSprint_Leads::table();
+$sales_table=SparkSprint_Sales::table();
+$test_email='voip-smoke-'.wp_generate_uuid4().'@example.test';
+$lead_key=hash('sha256',$test_email);
+try {
+    SparkSprint_Notifications::register();
+    foreach (array('first','other') as $label) {
+        $username='voip-'.$label.'-'.wp_generate_uuid4();
+        $user=wp_insert_user(array('user_login'=>$username,'user_email'=>$username.'@example.test','user_pass'=>wp_generate_password(),'role'=>'sparksprint_sales_agent'));
+        ss_smoke_voip_assert(!is_wp_error($user) && $user, 'Synthetic scoped sales agent created');
+        $agent_ids[]=(int)$user;
+    }
+    ss_smoke_voip_assert(SparkSprint_Leads::create(array('business'=>'VoIP synthetic business','email'=>$test_email,'service'=>'Website audit','reply_consent'=>'1','phone'=>'+1 (202) 555-0123'),true)==='created','Synthetic linked lead');
+    $lead_id=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$lead_table} WHERE email_key=%s",$lead_key));
+    $lead_ref=(string)$lead_id;
+    ss_smoke_voip_assert(SparkSprint_Sales::create_assignment('leads',$lead_ref,$agent_ids[0],$old_user)==='created','CRM assignment created');
+    $assignment_id=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$sales_table} WHERE source='leads' AND lead_reference=%s",$lead_ref));
+    ss_smoke_voip_assert($assignment_id>0 && SparkSprint_VoIP::call_context($assignment_id)===null,'Unreviewed phone permission blocked');
+    $review_at=current_time('mysql',true);
+    $wpdb->update($sales_table,array('permission_state'=>'approved','permission_evidence'=>'Synthetic telephone review','permission_reviewed_at'=>$review_at),array('id'=>$assignment_id));
+    $context=SparkSprint_VoIP::call_context($assignment_id);
+    ss_smoke_voip_assert(is_array($context) && $context['number']==='+12025550123','Reviewed CRM number resolved from stored assignment only');
+    wp_set_current_user($agent_ids[0]);
+    ss_smoke_voip_assert(SparkSprint_VoIP::call_context($assignment_id)!==null,'Assigned sales agent can review');
+    ob_start(); SparkSprint_VoIP::render_call_preparation(); $html=ob_get_clean();
+    ss_smoke_voip_assert(strpos($html,'<dialog')!==false && strpos($html,'aria-labelledby')!==false && strpos($html,'+12025550123')===false,'Popup rendered without exposing number before confirmation');
+    wp_set_current_user($agent_ids[1]);
+    ss_smoke_voip_assert(SparkSprint_VoIP::call_context($assignment_id)===null,'Other sales agent is denied');
+    wp_set_current_user($old_user);
+    $wpdb->update($lead_table,array('updated_at'=>'2099-01-01 00:00:00'),array('id'=>$lead_id));
+    ss_smoke_voip_assert(SparkSprint_VoIP::call_context($assignment_id)===null,'CRM edit after review blocks calling');
+    $wpdb->update($lead_table,array('updated_at'=>$review_at,'opted_out'=>1),array('id'=>$lead_id));
+    ss_smoke_voip_assert(SparkSprint_VoIP::call_context($assignment_id)===null,'CRM opt-out blocks');
+    $wpdb->update($lead_table,array('opted_out'=>0),array('id'=>$lead_id));
+    $wpdb->update($sales_table,array('permission_state'=>'opted_out'),array('id'=>$assignment_id));
+    ss_smoke_voip_assert(SparkSprint_VoIP::call_context($assignment_id)===null,'Sales opt-out blocks');
+    $wpdb->update($sales_table,array('permission_state'=>'approved'),array('id'=>$assignment_id));
+    // Direct synthetic fixture to test local DNC storage's effect, no contact.
+    $suppression=wp_insert_post(array('post_type'=>SparkSprint_VoIP::SUPPRESS,'post_status'=>'private','post_title'=>'Synthetic DNC','meta_input'=>array('_ssv_reference'=>$lead_ref)),true);
+    ss_smoke_voip_assert(!is_wp_error($suppression) && $suppression && SparkSprint_VoIP::call_context($assignment_id)===null,'Local do-not-call suppression blocks');
+    wp_delete_post($suppression,true);
+    $notify=wp_insert_post(array('post_type'=>SparkSprint_Notifications::SUPPRESS,'post_status'=>'private','post_title'=>'Synthetic external DNC','meta_input'=>array('_ssn_reference'=>$lead_ref,'_ssn_channel'=>'all')),true);
+    ss_smoke_voip_assert(!is_wp_error($notify) && $notify && SparkSprint_VoIP::call_context($assignment_id)===null,'Shared general external opt-out blocks');
+    wp_delete_post($notify,true);
+    $flags=array_fill_keys(array('account','number','policy','consent_process','test_plan'),true);
+    update_option(SparkSprint_VoIP::OPTION,array('provider'=>'native','flags'=>$flags),false);
+    ss_smoke_voip_assert(SparkSprint_VoIP::provider_adapter()->status()['ready']===false,'Explicit server authorization required despite completed checklist');
+    $adapter=new SparkSprint_Native_Call_Provider(true);
+    ss_smoke_voip_assert($adapter->handoff('+12025550123')==='tel:+12025550123' && $adapter->handoff('invalid')==='', 'Pure native adapter returns only valid manual URI, no actual call');
+    update_option(SparkSprint_VoIP::OPTION,array('provider'=>'twilio','flags'=>$flags),false);
+    ss_smoke_voip_assert(SparkSprint_VoIP::provider_adapter()->status()['ready']===false && SparkSprint_VoIP::provider_adapter()->handoff('+12025550123')==='', 'Twilio connection remains unavailable');
+} finally {
+    wp_set_current_user($old_user);
+    if ($assignment_id) $wpdb->delete($sales_table,array('id'=>$assignment_id));
+    if ($lead_id) {
+        foreach(array(SparkSprint_VoIP::SUPPRESS=>'_ssv_reference',SparkSprint_Notifications::SUPPRESS=>'_ssn_reference') as $type=>$key) {
+            foreach(get_posts(array('post_type'=>$type,'post_status'=>'private','fields'=>'ids','numberposts'=>-1,'meta_key'=>$key,'meta_value'=>(string)$lead_id)) as $id) wp_delete_post($id,true);
+        }
+        $wpdb->delete($lead_table,array('id'=>$lead_id));
+    }
+    foreach($agent_ids as $id) wp_delete_user($id);
+    if ($old_settings===false) delete_option(SparkSprint_VoIP::OPTION); else update_option(SparkSprint_VoIP::OPTION,$old_settings,false);
+}

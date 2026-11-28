@@ -1,23 +1,29 @@
 <?php
 /**
  * Plugin Name: SparkSprint VoIP
- * Description: Private call log and provider readiness checklist. Never places calls, records audio or stores provider credentials.
- * Version: 0.1.0
+ * Description: Private manual calling preparation, provider readiness and call log. No server-side calls, recordings or provider credentials.
+ * Version: 0.1.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__ . '/class-call-provider.php';
 final class SparkSprint_VoIP {
     const TYPE = 'ss_voip_log';
     const SUPPRESS = 'ss_voip_suppression';
     const OPTION = 'ss_voip_readiness';
+    const VERSION = '0.1.1';
     public static function boot() {
         add_action('init',array(__CLASS__,'register'));
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_voip_log',array(__CLASS__,'log'));
         add_action('admin_post_ss_voip_suppress',array(__CLASS__,'suppress'));
         add_action('admin_post_ss_voip_settings',array(__CLASS__,'settings'));
+        add_action('wp_ajax_ss_voip_prepare',array(__CLASS__,'prepare_call'));
+        add_action('wp_ajax_ss_voip_confirm',array(__CLASS__,'confirm_call'));
+        add_action('admin_enqueue_scripts',array(__CLASS__,'admin_assets'));
+        add_action('wp_enqueue_scripts',array(__CLASS__,'portal_assets'));
     }
     public static function register() {
         foreach(array(self::TYPE,self::SUPPRESS) as $type) {
@@ -42,8 +48,9 @@ final class SparkSprint_VoIP {
     private static function back($result) { wp_safe_redirect(add_query_arg(array('page'=>'ss-voip','result'=>$result),admin_url('admin.php')),303); exit; }
     public static function reference($raw) { return is_string($raw) && preg_match('/^[A-Za-z0-9_-]{1,80}$/D',$raw) ? strtolower($raw) : ''; }
     public static function outcomes() { return array('answered'=>'Answered','no_answer'=>'No answer','voicemail'=>'Voicemail','wrong_number'=>'Wrong number','opt_out'=>'Opt-out','other'=>'Other'); }
-    public static function providers() { return array('none'=>'Not selected','twilio'=>'Twilio','other'=>'Other provider'); }
+    public static function providers() { return array('none'=>'Not selected','native'=>'Configured device / softphone','twilio'=>'Twilio browser voice (not connected)','other'=>'Other provider'); }
     public static function blocked($ref) {
+        if (!post_type_exists(self::SUPPRESS)) return true;
         $matches = get_posts(array('post_type'=>self::SUPPRESS,'post_status'=>'private','fields'=>'ids','posts_per_page'=>1,'meta_key'=>'_ssv_reference','meta_value'=>$ref));
         return !empty($matches);
     }
@@ -87,6 +94,132 @@ final class SparkSprint_VoIP {
         update_option(self::OPTION,array('provider'=>$provider,'flags'=>$flags,'reviewed_at'=>gmdate('c'),'reviewed_by'=>get_current_user_id()),false);
         self::back('settings');
     }
+    public static function calling_capability() {
+        return is_user_logged_in() && (current_user_can('manage_options') ||
+            (class_exists('SparkSprint_Sales') && (current_user_can(SparkSprint_Sales::WORK_CAP) || current_user_can(SparkSprint_Sales::MANAGE_CAP))));
+    }
+    private static function manager_scope() {
+        return current_user_can('manage_options') || (class_exists('SparkSprint_Sales') && current_user_can(SparkSprint_Sales::MANAGE_CAP));
+    }
+    public static function normalized_number($raw) {
+        if (!is_string($raw) || strlen($raw)>60 || !preg_match('/^\+[0-9 ()-]+$/D',trim($raw))) return '';
+        $number=str_replace(array(' ','(',')','-'),' ',trim($raw));
+        $number=str_replace(' ','',$number);
+        return preg_match('/^\+[1-9][0-9]{7,14}$/D',$number) ? $number : '';
+    }
+    public static function native_readiness($settings,$authorization) {
+        if ($authorization!==true || !is_array($settings) || ($settings['provider'] ?? '')!=='native') return false;
+        foreach (array('account','number','policy','consent_process','test_plan') as $key) {
+            if (($settings['flags'][$key] ?? false)!==true) return false;
+        }
+        return true;
+    }
+    public static function provider_adapter() {
+        $settings=get_option(self::OPTION,array());
+        $provider=$settings['provider'] ?? 'none';
+        if ($provider==='native') {
+            $enabled=defined('SPARKSPRINT_VOIP_ENABLE_NATIVE_HANDOFF') && SPARKSPRINT_VOIP_ENABLE_NATIVE_HANDOFF===true;
+            return new SparkSprint_Native_Call_Provider(self::native_readiness($settings,$enabled));
+        }
+        if ($provider==='twilio') return new SparkSprint_Twilio_Call_Provider();
+        return new SparkSprint_Unavailable_Call_Provider();
+    }
+    public static function call_context($id) {
+        if (!self::calling_capability() || !is_int($id) || $id<=0 || !class_exists('SparkSprint_Sales') || !class_exists('SparkSprint_Leads')) return null;
+        $assignment=SparkSprint_Sales::get_assignment($id);
+        if (!$assignment || !SparkSprint_Sales::can_view($assignment,get_current_user_id(),self::manager_scope()) ||
+            $assignment->source!=='leads' || !SparkSprint_Sales::call_permission($assignment)) return null;
+        $ref=(string)$assignment->lead_reference;
+        if (!preg_match('/^[1-9][0-9]{0,17}$/D',$ref) || self::blocked($ref)) return null;
+        // A general external opt-out in Notifications is also respected where that module is installed.
+        if (class_exists('SparkSprint_Notifications') && SparkSprint_Notifications::blocked($ref,'phone')) return null;
+        global $wpdb;
+        $table=SparkSprint_Leads::table();
+        $lead=$wpdb->get_row($wpdb->prepare("SELECT business,phone,opted_out,reply_consent,marketing_consent,updated_at FROM {$table} WHERE id=%d",(int)$ref));
+        if (!$lead || (int)$lead->opted_out || (!(int)$lead->reply_consent && !(int)$lead->marketing_consent)) return null;
+        // Consent is reviewed against the linked record. Require re-review after any CRM edit.
+        if (empty($lead->updated_at) || strcmp((string)$lead->updated_at,(string)$assignment->permission_reviewed_at)>0) return null;
+        $number=self::normalized_number($lead->phone);
+        if (!$number) return null;
+        return array('assignment'=>$id,'reference'=>$ref,'business'=>sanitize_text_field($lead->business),'number'=>$number,'reviewed_at'=>(string)$assignment->permission_reviewed_at);
+    }
+    private static function token($context,$expiry) {
+        return hash_hmac('sha256',wp_json_encode(array(get_current_user_id(),$context,$expiry)),wp_salt('nonce'));
+    }
+    private static function ajax_guard() {
+        nocache_headers();
+        if (!self::calling_capability() || ($_SERVER['REQUEST_METHOD'] ?? '')!=='POST' || !check_ajax_referer('ss_voip_call','nonce',false)) {
+            wp_send_json_error(array('message'=>'Calling access denied.'),403);
+        }
+        $raw=self::input('assignment');
+        if (!preg_match('/^[1-9][0-9]{0,17}$/D',$raw) || (string)(int)$raw!==$raw) wp_send_json_error(array('message'=>'Invalid assignment.'),400);
+        return (int)$raw;
+    }
+    public static function prepare_call() {
+        $id=self::ajax_guard();
+        $status=self::provider_adapter()->status();
+        if (!$status['ready']) wp_send_json_error(array('message'=>$status['message']),409);
+        $context=self::call_context($id);
+        if (!$context) wp_send_json_error(array('message'=>'Call blocked: assignment, phone, permission or opt-out requirements are not satisfied.'),403);
+        $expiry=time()+120;
+        wp_send_json_success(array('business'=>$context['business'],'number'=>$context['number'],'reference'=>$context['reference'],'expires'=>$expiry,'token'=>self::token($context,$expiry)));
+    }
+    public static function confirm_call() {
+        $id=self::ajax_guard();
+        $adapter=self::provider_adapter();
+        if (!$adapter->status()['ready']) wp_send_json_error(array('message'=>'Calling provider unavailable.'),409);
+        $context=self::call_context($id);
+        $expiry=(int)self::input('expires');
+        $token=self::input('token');
+        if (!$context || $expiry<time() || $expiry>time()+120 || !preg_match('/^[a-f0-9]{64}$/D',$token) ||
+            !hash_equals(self::token($context,$expiry),$token) || self::input('permission')!=='1' || self::input('confirm')!=='1') {
+            wp_send_json_error(array('message'=>'Call not authorized or preview changed. Review again.'),403);
+        }
+        $uri=$adapter->handoff($context['number']);
+        if (!$uri) wp_send_json_error(array('message'=>'Calling provider unavailable.'),409);
+        // Return a short-lived manual handoff link; never auto-open it or initiate a call.
+        wp_send_json_success(array('uri'=>$uri,'expires'=>min($expiry,time()+30)));
+    }
+    private static function assets() {
+        wp_enqueue_style('sparksprint-voip-call',plugin_dir_url(__FILE__).'assets/call.css',array(),self::VERSION);
+        wp_enqueue_script('sparksprint-voip-call',plugin_dir_url(__FILE__).'assets/call.js',array(),self::VERSION,true);
+    }
+    public static function admin_assets($hook) {
+        if ($hook==='toplevel_page_ss-voip' && self::calling_capability()) self::assets();
+    }
+    public static function portal_assets() {
+        if (self::calling_capability() && class_exists('SparkSprint_Portal') && SparkSprint_Portal::is_portal_request()) self::assets();
+    }
+    private static function assignment_choices() {
+        if (!self::calling_capability() || !class_exists('SparkSprint_Sales') || !class_exists('SparkSprint_Leads')) return array();
+        global $wpdb;
+        $table=SparkSprint_Sales::table();
+        $where=self::manager_scope() ? "WHERE source='leads'" : $wpdb->prepare("WHERE source='leads' AND assigned_user=%d",get_current_user_id());
+        $rows=$wpdb->get_results("SELECT id,source,lead_reference,assigned_user FROM {$table} {$where} ORDER BY id DESC LIMIT 50");
+        $choices=array();
+        foreach ((array)$rows as $row) {
+            if (!SparkSprint_Sales::can_view($row,get_current_user_id(),self::manager_scope())) continue;
+            $lead=SparkSprint_Sales::linked_lead($row->source,$row->lead_reference);
+            if ($lead) $choices[(int)$row->id]='Assignment #'.(int)$row->id.' – '.sanitize_text_field($lead->business);
+        }
+        return $choices;
+    }
+    public static function render_call_preparation() {
+        if (!self::calling_capability()) return;
+        $status=self::provider_adapter()->status();
+        $choices=self::assignment_choices();
+        $id=wp_unique_id('ss-voip-call-');
+        echo '<section class="ss-voip-call" data-ss-voip-call data-endpoint="'.esc_url(admin_url('admin-ajax.php')).'" data-nonce="'.esc_attr(wp_create_nonce('ss_voip_call')).'">';
+        echo '<h2>Call preparation</h2><p role="status">'.esc_html($status['message']).'</p><p>One approved, assigned CRM record at a time. No automatic calls or recording.</p>';
+        if (!$choices) { echo '<p>No CRM-linked assignments are available to this account.</p></section>'; return; }
+        echo '<button type="button" class="button ss-voip-open" aria-controls="'.esc_attr($id).'">Open call preparation popup</button>';
+        echo '<dialog class="ss-voip-dialog" id="'.esc_attr($id).'" aria-labelledby="'.esc_attr($id.'-title').'"><div class="ss-voip-panel"><div class="ss-voip-heading"><h3 id="'.esc_attr($id.'-title').'">Prepare one call</h3><button type="button" class="button ss-voip-close" aria-label="Close call preparation">Close</button></div>';
+        echo '<p class="ss-voip-message" role="status" aria-live="polite">'.esc_html($status['message']).'</p><form class="ss-voip-prepare"><label for="'.esc_attr($id.'-assignment').'">CRM-linked assignment</label><select name="assignment" id="'.esc_attr($id.'-assignment').'" required><option value="">Choose assignment</option>';
+        foreach ($choices as $key=>$label) printf('<option value="%d">%s</option>',(int)$key,esc_html($label));
+        echo '</select><button type="submit" class="button button-primary" '.(!$status['ready']?'disabled':'').'>Check permission and prepare</button></form>';
+        echo '<form class="ss-voip-confirm" hidden><p><strong>Business:</strong> <span data-business></span><br><strong>Number:</strong> <span data-number></span></p><label><input name="permission" type="checkbox" required> I checked applicable telephone consent and internal and national do-not-call requirements for this exact number.</label><label><input name="confirm" type="checkbox" required> I authorize this one manual device handoff only.</label><button type="submit" class="button button-primary">Authorize device handoff</button></form>';
+        echo '<p class="ss-voip-handoff" hidden><a class="button button-primary" data-handoff>Open phone/softphone</a> <span>Review and initiate the call in your configured device. No call has been placed by SparkSprint.</span></p></div></dialog><noscript><p>Calling preparation requires JavaScript; no call or network request is made without it.</p></noscript></section>';
+    }
     public static function screen() {
         if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
         $action = esc_url(admin_url('admin-post.php'));
@@ -94,7 +227,8 @@ final class SparkSprint_VoIP {
         $provider = $settings['provider'] ?? 'none';
         $flags = $settings['flags'] ?? array();
         $labels = array('account'=>'Provider account exists','number'=>'Business number provisioned','policy'=>'Applicable telemarketing and privacy requirements reviewed','consent_process'=>'Consent and opt-out process documented','test_plan'=>'Isolated integration test plan prepared');
-        echo '<div class="wrap"><h1>VoIP readiness and manual call log</h1><p>No calls, dial links, recordings, provider API connections or credential fields. Manually record calls completed elsewhere using business references only. Do not enter phone numbers, patient information or provider secrets. Readiness assertions are not independently verified.</p>';
+        echo '<div class="wrap"><h1>VoIP readiness and manual call log</h1><p>Call preparation is scoped to approved CRM-linked Sales assignments. No server-side calls, automatic dialing, recording or provider credentials. A configured device handoff needs a separate human confirmation. Manually record completed calls using business references only; never enter patient information or provider secrets.</p>';
+        self::render_call_preparation();
         $result = isset($_GET['result']) && is_string($_GET['result']) ? sanitize_key(wp_unslash($_GET['result'])) : '';
         $messages = array('saved'=>'Call log saved; no call placed.','invalid'=>'Invalid fields.','error'=>'Unable to save record.','suppressed'=>'Do-not-call entry saved.','settings'=>'Readiness saved. Provider changes reset checklist.');
         if (isset($messages[$result])) echo '<p role="status">'.esc_html($messages[$result]).'</p>';

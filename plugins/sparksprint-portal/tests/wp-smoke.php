@@ -37,6 +37,11 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(strpos($html,'WordPress administration and recovery')!==false && strpos($html,'Sign out')!==false,'administrator recovery card renders');
         $check(strpos($html,'Signed in as: Administrator')!==false,'administrator actual role badge visible');
         $check(strpos($html,'Viewing: Admin')!==false,'separate Admin view label');
+        $check(strpos($html,'<details class="ss-portal__menu" open>')!==false && strpos($html,'Skip to workspace content')!==false,'native accessible responsive menu renders');
+        $admin_sections=SparkSprint_Portal::sidebar_sections();
+        $check(isset($admin_sections['Growth and sales'],$admin_sections['Clients and operations'],$admin_sections['Marketing and communications'],$admin_sections['System']),'administrator role navigation groups');
+        if (class_exists('SparkSprint_Leads')) $check(strpos($html,'page=sparksprint-leads')!==false,'existing lead admin route linked');
+        if (class_exists('SparkSprint_VoIP')) $check(strpos($html,'page=ss-voip')!==false,'VoIP configuration/admin route linked');
         $check(strpos($html,'Staff preview')!==false && strpos($html,'Customer preview')!==false,'administrator can navigate all three views');
         if (class_exists('SparkSprint_Sales') && current_user_can(SparkSprint_Sales::WORK_CAP)) {
             $check(strpos($html,'page=sparksprint-sales')!==false,'Sales administration uses existing permitted route');
@@ -55,6 +60,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,$heading)!==false && strpos($html,'Read-only administrator preview')!==false,'read-only preview heading and disclosure');
             $view_label=$view==='staff' ? 'Staff preview' : 'Customer preview';
             $check(strpos($html,'Signed in as: Administrator')!==false && strpos($html,'Viewing: '.$view_label)!==false,'admin badge unchanged in separate preview');
+            $preview_sections=SparkSprint_Portal::sidebar_sections();
+            $check(count($preview_sections)===1 && !isset($preview_sections['System']) && strpos($html,'page=ss-voip')===false,'admin preview sidebar excludes actual operations links');
             $check(strpos($html,'<form')===false && strpos($html,'admin-post.php')===false,'preview has no write form or posting endpoint');
             $check(get_current_user_id()===$admin_id && wp_get_current_user()->roles===$admin_roles && wp_get_current_user()->allcaps===$admin_caps,'identity and roles unchanged');
         }
@@ -96,6 +103,9 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
             $check(strpos($html,$business_names[0])!==false && strpos($html,$business_names[1])===false,'customer sees own business only despite supplied account ID');
             $check(strpos($html,'Signed in as: Customer')!==false,'customer actual badge rendered');
+            $customer_sections=SparkSprint_Portal::sidebar_sections();
+            $check(isset($customer_sections['My business']) && count($customer_sections)===1,'customer sees own role navigation only');
+            $check(strpos($html,'#ss-portal-customer')!==false && strpos($html,'Customer access not yet implemented')!==false && strpos($html,'page=ss-voip')===false,'customer links only actual profile, future features clearly unavailable');
             $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
         }
         wp_set_current_user($other);
@@ -116,6 +126,11 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
                 $check(SparkSprint_Portal::role_label(wp_get_current_user())===$label && SparkSprint_Portal::admin_view()===null,'actual sales role and admin preview ignored');
                 ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
                 $check(strpos($html,'Signed in as: '.$label)!==false && strpos($html,'Administrator workspace views')===false,'sales role badge rendered without admin preview');
+                $staff_sections=SparkSprint_Portal::sidebar_sections();
+                $check(isset($staff_sections['My assigned work']) && count($staff_sections)===1 && strpos($html,'#ss-portal-sales')!==false,'staff uses actual assigned-work flow');
+                $check(strpos($html,'page=ss-voip')===false && strpos($html,'page=sparksprint-leads')===false && strpos($html,'Staff access not yet implemented')!==false,'staff no admin or unavailable task access');
+                $voip_available=class_exists('SparkSprint_VoIP') && is_callable(array('SparkSprint_VoIP','render_call_preparation'));
+                $check($voip_available ? strpos($html,'#ss-portal-calling')!==false : strpos($html,'Calling workspace not installed or available')!==false,'calling feature availability reflected');
                 wp_set_current_user($admin_id);
             }
         }

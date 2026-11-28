@@ -1,0 +1,14 @@
+.ss-voip-call { margin-block: 1.25rem; }
+.ss-voip-call .ss-voip-dialog:not([open]) { display: none; }
+.ss-voip-call .ss-voip-dialog { box-sizing: border-box; width: min(36rem, calc(100vw - 2rem)); max-height: 90vh; border: 1px solid #64748b; border-radius: 12px; color: #0f172a; background: #fff; padding: 1rem; overflow: auto; }
+.ss-voip-call .ss-voip-dialog::backdrop { background: rgb(15 23 42 / 70%); }
+.ss-voip-call .ss-voip-heading { display: flex; gap: .75rem; justify-content: space-between; align-items: start; }
+.ss-voip-call .ss-voip-heading h3 { margin: 0; font-size: 1.2rem; }
+.ss-voip-call form { display: grid; gap: .8rem; margin-block: 1rem; }
+.ss-voip-call [hidden] { display: none !important; }
+.ss-voip-call select, .ss-voip-call button, .ss-voip-call a.button { box-sizing: border-box; max-width: 100%; min-height: 44px; white-space: normal; font-size: 1rem; }
+.ss-voip-call button:focus-visible, .ss-voip-call a:focus-visible, .ss-voip-call select:focus-visible, .ss-voip-call input:focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
+.ss-voip-call .ss-voip-confirm label { display: flex; align-items: start; gap: .6rem; }
+.ss-voip-call .ss-voip-confirm input { margin-top: .2rem; }
+.ss-voip-call .ss-voip-handoff span { display: block; margin-top: .7rem; }
+@media(max-width: 480px) { .ss-voip-call .ss-voip-dialog { width: calc(100vw - 1rem); max-height: 95vh; padding: .75rem; } }

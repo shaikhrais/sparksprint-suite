@@ -62,5 +62,17 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('Viewing:', SOURCE)
         self.assertIn('.ss-portal__role-badge', PORTAL_CSS)
         self.assertIn('.ss-portal__view-label', PORTAL_CSS)
+    def test_role_aware_sidebar(self):
+        for expected in ('sidebar_sections()', 'class_exists($class) && current_user_can($cap)',
+                         'get_post_type_object($type)', 'current_user_can($object->cap->edit_posts)',
+                         'Workspace navigation', '<summary>Workspace menu</summary>', 'Skip to workspace content',
+                         'Staff access not yet implemented', 'Customer access not yet implemented'):
+            self.assertIn(expected, SOURCE)
+        self.assertIn('SparkSprint_VoIP::render_call_preparation()', SOURCE)
+        self.assertIn("is_callable(array('SparkSprint_VoIP','render_call_preparation'))", SOURCE)
+        self.assertIn("current_user_can('sparksprint_sales_work') || current_user_can('sparksprint_sales_manage')", SOURCE)
+        self.assertIn('.ss-portal__workspace-layout', PORTAL_CSS)
+        self.assertIn('@media(max-width:800px)', PORTAL_CSS)
+        self.assertIn('summary:focus-visible', PORTAL_CSS)
 if __name__ == '__main__':
     unittest.main(verbosity=2)
