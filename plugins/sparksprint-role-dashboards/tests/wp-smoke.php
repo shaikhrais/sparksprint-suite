@@ -78,3 +78,5 @@ try {
 } finally {
     wp_set_current_user($admin);foreach($billing_keys as $key)delete_option($key);foreach($billing_posts as $id)wp_delete_post($id,true);foreach($shared_projects as $id)wp_delete_post($id,true);foreach($delivery_tasks as $id)wp_delete_post($id,true);foreach($tickets as $id)wp_delete_post($id,true);foreach($profiles as $id)wp_delete_post($id,true);require_once ABSPATH.'wp-admin/includes/user.php';if($created_account)wp_delete_user($created_account);foreach($users as $id)wp_delete_user($id);$_GET=$old_get;$_POST=$old_post;$_REQUEST=$old_request;$_SERVER['REQUEST_METHOD']=$old_method;
 }
+
+require __DIR__.'/operations-wp.php';

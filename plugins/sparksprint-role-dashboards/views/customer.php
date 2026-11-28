@@ -1,6 +1,6 @@
 <?php
 /**
- * Customer workspace. Read only, using the installed Customers module's
+ * Customer account overview, using the installed Customers module's
  * authenticated account mapping. Never infer ownership from free-text labels.
  */
 defined('ABSPATH') || exit;
@@ -37,9 +37,8 @@ function sparksprint_dashboard_customer(): string {
         return '<section class="ssrd-card"><h2>Customer dashboard</h2><p>Your business profile is not available for this account. Contact SparkSprint support to confirm your assignment.</p></section>';
     }
 
-    // No customer-facing record ownership contract currently exists for
-    // projects (staff assignee), Commerce/Subscriptions (manual references),
-    // support (business label) or content approvals. Do not query those records.
+    // Only the explicit business profile is read here. Module-specific panels
+    // independently enforce their own ownership checks before showing records.
     $business = esc_html($profile['business']);
     $status = esc_html($profile['status']);
     $service = $profile['service'] !== '' ? esc_html($profile['service']) : 'Not specified';
@@ -55,10 +54,10 @@ function sparksprint_dashboard_customer(): string {
         . '<h2 id="ssrd-customer-account-title">My service details</h2>'
         . '<dl><dt>Business</dt><dd>' . $business . '</dd><dt>Service status</dt><dd>' . $status . '</dd>'
         . '<dt>Current service</dt><dd>' . $service . '</dd></dl>'
-        . '<p>Contact your SparkSprint team if any information needs updating.</p></section>'
+        . '<p>Use the request form below to request a business profile correction. Your assigned profile cannot be edited directly.</p></section>'
         . '<section class="ssrd-card" aria-labelledby="ssrd-customer-availability-title">'
         . '<h2 id="ssrd-customer-availability-title">Billing, delivery and support</h2>'
-        . '<p>These tools are not yet available to customer accounts. No account-specific totals or progress are fabricated.</p>'
+        . '<p>Only explicitly shared records and requests created through your portal are available in the corresponding panels. The following unshared resources remain private. No account-specific totals or progress are fabricated.</p>'
         . '<table class="ssrd-table"><caption>Customer feature availability</caption><thead><tr><th scope="col">Area</th><th scope="col">Availability</th></tr></thead><tbody>';
     foreach (['Internal delivery tasks and unshared projects', 'Unshared subscriptions and renewal records', 'Unshared invoices and payments', 'Content approvals', 'Previously entered support tickets'] as $label) {
         $html .= '<tr><th scope="row">' . esc_html($label) . '</th><td><span class="ssrd-badge">Not available</span></td></tr>';

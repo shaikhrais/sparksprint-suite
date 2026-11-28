@@ -1,0 +1,15 @@
+.ss-sales-workspace { min-width:0; max-width:100%; }
+.ss-sales-workspace .ss-sales-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:16px 0; }
+.ss-sales-kpis div,.ss-sales-assignment { background:#fff;color:#172337;border:1px solid #dbe2ef;border-radius:12px;padding:16px; }
+.ss-sales-kpis dt { font-weight:600;font-size:13px; }
+.ss-sales-kpis dd { margin:8px 0 0;font-size:24px;font-weight:700; }
+.ss-sales-assignment { margin:16px 0;overflow-wrap:anywhere; }
+.ss-sales-workspace form { display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap; }
+.ss-sales-workspace form label { display:flex;flex-direction:column;gap:5px;min-width:0;max-width:100%; }
+.ss-sales-workspace form label:has(input[type="checkbox"]) { display:flex;flex-direction:row;align-items:center; }
+.ss-sales-workspace form input,.ss-sales-workspace form select,.ss-sales-workspace form textarea { max-width:100%;box-sizing:border-box;min-height:36px; }
+.ss-sales-workspace fieldset { display:flex;gap:12px;flex-wrap:wrap;min-width:0;width:100%;border:1px solid #dbe2ef;border-radius:8px;margin:12px 0;padding:12px; }
+.ss-sales-workspace fieldset legend { font-weight:600; }
+.ss-sales-workspace textarea { width:min(100%,320px); }
+.ss-sales-workspace .ss-sales-filters { border:1px solid #dbe2ef;padding:12px;border-radius:8px; }
+@media (max-width:600px) { .ss-sales-workspace form label,.ss-sales-workspace textarea,.ss-sales-workspace select,.ss-sales-workspace input:not([type="checkbox"]):not([type="hidden"]) { width:100%; } }
