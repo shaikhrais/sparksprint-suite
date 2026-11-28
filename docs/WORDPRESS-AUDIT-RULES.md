@@ -35,3 +35,14 @@ Keep the existing eight-field metadata checklist as an explicitly local SparkSpr
 - [WordPress Accessibility Coding Standards](https://developer.wordpress.org/coding-standards/wordpress-coding-standards/accessibility/)
 - [WordPress canonical API](https://developer.wordpress.org/reference/functions/wp_get_canonical_url/)
 - [WordPress sitemap API](https://developer.wordpress.org/reference/functions/get_sitemap_url/)
+
+## Research-before-edit decision gate (mandatory)
+Before any repair, record:
+1. The actual symptom and evidence (page, widget, native API or provider).
+2. The current implementation and expected behavior from the official WordPress/extension documentation.
+3. Root cause, exact affected files/settings/content, and why the proposed change solves it.
+4. What must not change (existing layout, verified content, consent, roles, metadata, data).
+5. Whether there is a safer native configuration or administrative edit instead of new code.
+6. The tests and before/after evidence required to verify success.
+
+Do not make a change if the cause is not understood. Diagnose first, then apply the smallest justified correction; use reversible changes where possible. Do not add placeholder values or unnecessary plugins, duplicate functionality, change score weights, or relabel an unverified result to make an audit appear better. If the audit itself is incorrect, document the evidence and correct the rule separately from the site. Verify that the visible website and relevant workflow actually function after the change.
