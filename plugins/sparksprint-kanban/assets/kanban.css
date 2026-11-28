@@ -24,3 +24,6 @@
 .ss-kanban .ss-kanban-empty { color:#48536e; }
 .ss-kanban .ss-kanban-message { background:#fff; border-left:4px solid #4632da; padding:.75rem; }
 @media(max-width:782px) { .ss-kanban .ss-kanban-board { grid-auto-flow:row; grid-auto-columns:minmax(0,1fr); overflow-x:visible; } .ss-kanban .ss-kanban-card { cursor:auto; } }
+.ss-kanban .ss-demo-card { cursor:auto; border-left:4px solid #a15a00; }
+.ss-kanban #ss-demo-board .ss-kanban-column { border-top-color:#a15a00; }
+.ss-kanban #ss-demo-status { min-height:1.5em; color:#314362; font-weight:600; }

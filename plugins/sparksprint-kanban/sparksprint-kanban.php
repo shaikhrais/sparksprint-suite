@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint CRM Kanban
  * Description: Private, administrator-only visual stage board over SparkSprint Leads. No duplicate lead records or external contact.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@
 defined('ABSPATH') || exit;
 
 final class SparkSprint_Kanban {
-    const VERSION = '0.1.0';
+    const VERSION = '0.2.0';
     const PAGE = 'sparksprint-kanban';
     const ACTION = 'ss_kanban_move';
     const CAP = 'manage_options';
@@ -53,7 +53,13 @@ final class SparkSprint_Kanban {
     }
 
     public static function assets($hook) {
-        if ($hook !== 'toplevel_page_' . self::PAGE || !self::permitted()) return;
+        if ($hook !== 'toplevel_page_' . self::PAGE || !is_user_logged_in() || !current_user_can(self::CAP)) return;
+        if (self::demo_requested()) {
+            wp_enqueue_style('sparksprint-kanban', plugin_dir_url(__FILE__) . 'assets/kanban.css', array(), self::VERSION);
+            wp_enqueue_script('sparksprint-kanban-demo', plugin_dir_url(__FILE__) . 'assets/demo.js', array(), self::VERSION, true);
+            return;
+        }
+        if (!self::permitted()) return;
         wp_enqueue_style('sparksprint-kanban', plugin_dir_url(__FILE__) . 'assets/kanban.css', array(), self::VERSION);
         wp_enqueue_script('sparksprint-kanban', plugin_dir_url(__FILE__) . 'assets/kanban.js', array(), self::VERSION, true);
     }
@@ -143,9 +149,46 @@ final class SparkSprint_Kanban {
         echo '</select><button type="submit" class="button button-primary">Move stage</button></form></article>';
     }
 
+    private static function demo_requested() {
+        return self::field($_GET, 'ss_demo') === '1';
+    }
+
+    private static function demo_screen() {
+        // Completely independent from Leads, database, contacts and external integrations.
+        $stages=array('New','Qualified','Contacted','Interested','Appointment Booked','Proposal Sent','Negotiation','Won','Lost');
+        $samples=array(
+            array('demo-1','DEMO · Fictional bakery','Social media content','New'),
+            array('demo-2','DEMO · Fictional clinic','Website audit','Qualified'),
+            array('demo-3','DEMO · Fictional retailer','Local SEO','Contacted'),
+            array('demo-4','DEMO · Fictional real estate office','Website development','Interested'),
+            array('demo-5','DEMO · Fictional restaurant','Graphic design','Appointment Booked'),
+            array('demo-6','DEMO · Fictional accounting office','Marketing package','Proposal Sent'),
+            array('demo-7','DEMO · Fictional home services company','SEO package','Negotiation'),
+            array('demo-8','DEMO · Fictional furniture shop','Website package','Won'),
+            array('demo-9','DEMO · Fictional fitness studio','Social media package','Lost'),
+        );
+        echo '<div class="wrap ss-kanban"><h1>CRM Kanban — practice board</h1><p class="ss-kanban-message"><strong>DEMO ONLY:</strong> All sample businesses are fictional. Moves stay on this screen, are discarded on reload, and never create leads, alter reports or contact anyone.</p>';
+        printf('<p><a class="button" href="%s">Return to real CRM board</a> <button class="button" id="ss-demo-reset" type="button">Reset practice board</button></p>',esc_url(add_query_arg('page',self::PAGE,admin_url('admin.php'))));
+        echo '<details open><summary>How to work a lead</summary><ol><li>New: review the inquiry and check for duplicates.</li><li>Qualified: confirm fit, budget and contact permission.</li><li>Contacted: log an authorized outreach attempt.</li><li>Interested: note needs and agree on next steps.</li><li>Appointment Booked: record an agreed consultation.</li><li>Proposal Sent: record a delivered quotation.</li><li>Negotiation: document requested changes.</li><li>Won: record an actual accepted agreement; Lost: record why it closed.</li></ol><p>In this practice board, pick a target stage and press Move stage. In the real CRM, record actual outcomes in Leads; a stage change is never consent to contact.</p></details>';
+        echo '<noscript><p>Enable JavaScript to practice moving cards. No live records are affected.</p></noscript><p id="ss-demo-status" aria-live="polite" role="status"></p><div id="ss-demo-board" class="ss-kanban-board" aria-label="Fictional practice stages">';
+        foreach ($stages as $i=>$stage) {
+            printf('<section class="ss-kanban-column" data-demo-stage="%s"><h2>%s <span data-demo-count>1</span></h2><div data-demo-cards>',esc_attr($stage),esc_html($stage));
+            foreach ($samples as $sample) {
+                if ($sample[3] !== $stage) continue;
+                printf('<article class="ss-kanban-card ss-demo-card" data-demo-id="%s" data-demo-initial="%s"><h3>%s</h3><p>%s</p><p class="ss-kanban-reference">Practice only · No contact details</p><div class="ss-kanban-move-form"><label for="%s-target">Move practice card to</label><select id="%s-target" data-demo-target disabled>',esc_attr($sample[0]),esc_attr($stage),esc_html($sample[1]),esc_html($sample[2]),esc_attr($sample[0]),esc_attr($sample[0]));
+                foreach ($stages as $target) printf('<option value="%s"%s>%s</option>',esc_attr($target),selected($stage,$target,false),esc_html($target));
+                echo '</select><button class="button button-primary" type="button" data-demo-move disabled>Move stage</button></div></article>';
+            }
+            echo '</div></section>';
+        }
+        echo '</div></div>';
+    }
+
     public static function screen() {
         if (!is_user_logged_in() || !current_user_can(self::CAP)) wp_die('Access denied.', '', array('response'=>403));
+        if (self::demo_requested()) { self::demo_screen(); return; }
         echo '<div class="wrap ss-kanban"><h1>SparkSprint CRM Kanban</h1>';
+        printf('<p><a class="button" href="%s">Open fictional practice board (demo)</a></p>',esc_url(add_query_arg(array('page'=>self::PAGE,'ss_demo'=>'1'),admin_url('admin.php'))));
         if (!self::ready()) {
             echo '<p>Activate and verify SparkSprint Leads storage first. This module does not create its own lead register.</p></div>';
             return;

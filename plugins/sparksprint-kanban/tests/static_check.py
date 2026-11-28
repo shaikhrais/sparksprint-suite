@@ -43,4 +43,14 @@ class KanbanTests(unittest.TestCase):
     def test_bounded_query(self):
         self.assertIn('const PER_STAGE = 20',SOURCE)
         self.assertIn('LIMIT %d OFFSET %d',SOURCE)
+    def test_demo_isolation(self):
+        demo=SOURCE.split('private static function demo_screen()',1)[1].split('public static function screen()',1)[0]
+        for term in ('wpdb','SparkSprint_Leads::','admin-post.php','wp_nonce_field','<form'):
+            self.assertNotIn(term,demo)
+        self.assertIn('DEMO ONLY',demo)
+        self.assertEqual(demo.count('DEMO · Fictional'),9)
+        self.assertIn('if (self::demo_requested()) { self::demo_screen(); return; }',SOURCE)
+        js=(ROOT/'assets/demo.js').read_text()
+        for term in ('fetch(', 'XMLHttpRequest', 'localStorage', 'sessionStorage', '.submit('):
+            self.assertNotIn(term,js)
 if __name__=='__main__': unittest.main(verbosity=2)

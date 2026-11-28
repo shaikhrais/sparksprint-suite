@@ -50,6 +50,15 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         ob_start(); SparkSprint_Kanban::screen(); $html=ob_get_clean();
         $check(strpos($html,'ss-kanban-board')!==false && strpos($html,'Move stage')!==false && strpos($html,'ss_kanban_nonce')!==false,'board renders form fallback');
         $check(strpos($html,$business)!==false && strpos($html,'Do not contact')!==false && strpos($html,$email)===false,'minimum necessary card data and opt-out warning');
+        $before_demo=$read();
+        $count_demo=$wpdb->get_var("SELECT COUNT(*) FROM {$table}");
+        $_GET=array('ss_demo'=>'1');
+        ob_start(); SparkSprint_Kanban::screen(); $demo=ob_get_clean();
+        $check(substr_count($demo,'DEMO · Fictional')===9 && strpos($demo,'DEMO ONLY')!==false,'isolated demo displays nine labeled sample cards');
+        $check(strpos($demo,$business)===false && strpos($demo,'ss_kanban_nonce')===false && strpos($demo,'<form')===false,'demo has no live data or write form');
+        $check($read()===$before_demo && $wpdb->get_var("SELECT COUNT(*) FROM {$table}")===$count_demo,'rendering demo creates no leads and preserves live records');
+        $_GET=array();
+
         $check(SparkSprint_Kanban::move_stage($id,'New','Invalid')==='invalid' && $read()['status']==='New','invalid stage rejected');
         $check(SparkSprint_Kanban::move_stage($id,'Qualified','Won')==='conflict','stale stage rejected');
         $nonce_fields=array('lead_id'=>(string)$id,'from_status'=>'New','to_status'=>'Qualified','ss_kanban_nonce'=>wp_create_nonce(SparkSprint_Kanban::ACTION.'_'.$id));
@@ -72,6 +81,10 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(strpos($result,'SS_KANBAN_DIE:')===0 && $read()['status']==='Qualified','ordinary user cannot move with valid own nonce');
         try { SparkSprint_Kanban::screen(); $check(false,'ordinary user must not view board'); }
         catch(RuntimeException $e) { $check(strpos($e->getMessage(),'SS_KANBAN_DIE:')===0,'ordinary user denied board'); }
+        $_GET=array('ss_demo'=>'1');
+        try { SparkSprint_Kanban::screen(); $check(false,'ordinary user must not view demo'); }
+        catch(RuntimeException $e) { $check(strpos($e->getMessage(),'SS_KANBAN_DIE:')===0,'ordinary user denied demo'); }
+
     } finally {
         wp_set_current_user($admin);
         remove_filter('wp_redirect',$redirect,PHP_INT_MAX); remove_filter('wp_die_handler',$die,PHP_INT_MAX);
