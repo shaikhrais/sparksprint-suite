@@ -28,9 +28,12 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(get_post_meta($id,SparkSprint_SEO::TITLE,true)==='Synthetic title','search title persisted independently');
         $check(get_post_meta($id,SparkSprint_SEO::SOCIAL_IMAGE,true)==='https://example.invalid/preview.png','social image persisted');
         $check(get_post($id)->post_title==='Synthetic SEO draft','post title unchanged');
-        $asset=wp_insert_attachment(array('post_title'=>'Synthetic image','post_mime_type'=>'image/png','post_status'=>'inherit'),'',0,true);
-        $check(!is_wp_error($asset) && $asset,'synthetic image attachment created');
+        $asset=0;
+        $upload=wp_upload_bits('ss-seo-synthetic.png',null,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJo8AAAAASUVORK5CYII='));
+        $check(empty($upload['error']) && is_file($upload['file']),'synthetic image uploaded in disposable WordPress');
         try {
+            $asset=wp_insert_attachment(array('post_title'=>'Synthetic image','post_mime_type'=>'image/png','post_status'=>'inherit'),$upload['file'],0,true);
+            $check(!is_wp_error($asset) && $asset,'synthetic image attachment created');
             $check(SparkSprint_SEO::alt_review_eligible(get_post($asset)) && !SparkSprint_SEO::alt_review_eligible(get_post($id)),'image review only accepts image attachments');
             $alt=array('apply'=>'1','hash'=>SparkSprint_SEO::alt_review_hash($asset),'alt'=>'Synthetic illustration','review'=>'informative');
             $unchecked=$alt; unset($unchecked['apply']);
@@ -51,6 +54,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,'Image accessibility review')!==false && strpos($html,'sparkseo_alt_nonce')!==false && strpos($html,'Synthetic image')!==false,'image admin HTML contains editable fixture');
         } finally {
             if($asset && !is_wp_error($asset)) wp_delete_attachment($asset,true);
+            if(is_file($upload['file'])) unlink($upload['file']);
         }
 
         $check(get_post_meta($id,SparkSprint_SEO::CANONICAL,true)==='https://example.invalid/canonical','canonical metadata persisted');
