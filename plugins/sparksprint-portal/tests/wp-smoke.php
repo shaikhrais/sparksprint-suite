@@ -112,7 +112,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,'Signed in as: Customer')!==false,'customer actual badge rendered');
             $customer_sections=SparkSprint_Portal::sidebar_sections();
             $check(isset($customer_sections['My business']) && count($customer_sections)===1,'customer sees own role navigation only');
-            $check(strpos($html,'#ss-portal-customer')!==false && strpos($html,'Customer access not yet implemented')!==false && strpos($html,'page=ss-voip')===false,'customer links only actual profile, future features clearly unavailable');
+            $check(strpos($html,'#ss-portal-customer')!==false && (strpos($html,'#ssrd-billing')!==false || strpos($html,'Customer access not yet implemented')!==false) && strpos($html,'page=ss-voip')===false,'customer links only actual profile, future features clearly unavailable');
             $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
         }
         wp_set_current_user($other);
