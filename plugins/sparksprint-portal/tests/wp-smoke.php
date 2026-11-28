@@ -28,10 +28,12 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(SparkSprint_Portal::login_redirect(admin_url(),SparkSprint_Portal::admin_entrance(),wp_get_current_user())===SparkSprint_Portal::admin_entrance(),'administrator redirects to dedicated route');
         $_GET=array('ss_portal'=>'1');
         $check(SparkSprint_Portal::is_portal_request(),'portal request identified');
+        $check(basename(SparkSprint_Portal::portal_template('original.php'))==='portal.php','dedicated portal template selected');
         SparkSprint_Portal::enqueue_portal_styles();
         $check(wp_style_is('sparksprint-portal','enqueued'),'scoped portal stylesheet enqueued');
         $_GET=array('ss_portal'=>array('1'));
         $check(!SparkSprint_Portal::is_portal_request(),'non-string portal request ignored');
+        $check(SparkSprint_Portal::portal_template('original.php')==='original.php','public theme template remains unchanged');
         $_REQUEST=array('redirect_to'=>'https://example.invalid/');
         $check(!SparkSprint_Portal::is_native_portal_login() && SparkSprint_Portal::login_header_text('WordPress')==='WordPress','regular native login untouched');
         $_REQUEST=array('redirect_to'=>wp_slash(SparkSprint_Portal::url()));
