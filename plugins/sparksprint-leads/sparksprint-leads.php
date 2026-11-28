@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.0';
+    const VERSION = '0.1.1';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
@@ -91,6 +91,19 @@ final class SparkSprint_Leads {
         return function_exists('mb_substr') ? mb_substr($value, 0, $length) : substr($value, 0, $length);
     }
 
+    public static function social_plan($raw) {
+        if(!is_string($raw)||$raw===''||strlen($raw)>2048)return '';
+        $p=json_decode($raw,true);
+        if(!is_array($p)||!isset($p['posts'],$p['platforms'],$p['extras'])||!in_array($p['posts'],array('4 posts','8 posts','12 posts','Custom volume'),true)||!is_array($p['platforms'])||!is_array($p['extras']))return '';
+        $platforms=array('Instagram','Facebook','LinkedIn','TikTok','YouTube','Pinterest','Google Business Profile');
+        $extras=array('Short videos','Landing page','SEO review','Advertising management','Graphic design','Email marketing');
+        foreach(array('platforms'=>$platforms,'extras'=>$extras) as $key=>$allowed){
+            if(count($p[$key])>count($allowed))return '';
+            foreach($p[$key] as $v)if(!is_string($v)||!in_array($v,$allowed,true))return '';
+        }
+        return 'Requested social media plan (quote only): '.$p['posts'].' per month; Platforms: '.(implode(', ',array_unique($p['platforms']))?:'None selected').'; Extras: '.(implode(', ',array_unique($p['extras']))?:'None selected');
+    }
+
     public static function validate($input, $public) {
         $email_raw = trim(self::field($input, 'email'));
         $email = strtolower(sanitize_email($email_raw));
@@ -127,6 +140,7 @@ final class SparkSprint_Leads {
             'consent_at' => $public ? current_time('mysql', true) : null,
             'created_at' => current_time('mysql', true),
             'updated_at' => current_time('mysql', true),
+            'notes' => $public && $service==='Social media' ? self::social_plan(self::field($input,'ss_social_plan')) : '',
         );
     }
 
@@ -184,7 +198,7 @@ final class SparkSprint_Leads {
         self::public_redirect(is_wp_error($result) ? 'retry' : 'received');
     }
 
-    private static function fields() {
+    private static function fields($default_service='') {
         $fields = array('business' => array('Business name', 'text', 191, true),
             'contact_name' => array('Contact name', 'text', 191, false),
             'email' => array('Business email', 'email', 254, true),
@@ -198,12 +212,12 @@ final class SparkSprint_Leads {
         }
         echo '<p><label>Service<br><select name="service" required><option value="">Choose a service</option>';
         foreach (self::services() as $service) {
-            printf('<option value="%s">%s</option>', esc_attr($service), esc_html($service));
+            printf('<option value="%s"%s>%s</option>', esc_attr($service), $service===$default_service?' selected':'', esc_html($service));
         }
         echo '</select></label></p>';
     }
 
-    public static function form() {
+    public static function form($atts=array()) {
         ob_start();
         $notice = sanitize_key(self::field($_GET, 'ss_lead'));
         if ($notice === 'received') {
@@ -214,7 +228,9 @@ final class SparkSprint_Leads {
         printf('<form method="post" action="%s" class="sparksprint-lead-form">', esc_url(admin_url('admin-post.php')));
         echo '<input type="hidden" name="action" value="sparksprint_lead_submit">';
         wp_nonce_field('sparksprint_lead_submit', 'ss_lead_nonce');
-        self::fields();
+        $social_mode=is_array($atts)&&($atts['social_plan']??'')==='1';
+        self::fields($social_mode?'Social media':'');
+        if($social_mode)echo '<input type="hidden" name="ss_social_plan" value=""><p>For this quotation request, choose Social media as the service.</p>';
         echo '<p>Business contact details only. Do not submit medical, patient, financial or other sensitive information.</p>';
         $policy = get_privacy_policy_url();
         if ($policy) {

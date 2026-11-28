@@ -10,6 +10,9 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         echo "PASS: $description\n";
     };
     $admin = get_current_user_id();
+    $landing=do_shortcode('[sparksprint_social_landing]');
+    $assert(strpos($landing,'ss-social-landing')!==false && strpos($landing,'ss-social-inquiry')!==false && strpos($landing,'ORIGINAL CONCEPT WORK')!==false && strpos($landing,'{{asset}}')===false,'Social landing uses actual scoped assets and inquiry section');
+    $assert(strpos($landing,'name="ss_social_plan"')!==false && strpos($landing,'reply_consent')!==false,'Social inquiry delegates to genuine consent-aware CRM form');
     $assert(current_user_can('manage_options'), 'Synthetic administrator available');
     $suffix = substr(str_replace('-', '', wp_generate_uuid4()), 0, 12);
     $posts = [];

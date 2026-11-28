@@ -33,6 +33,13 @@ try {
     $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE email_key = %s", $key));
     ss_lead_assert((int) $row->opted_out === 1 && (int) $row->marketing_consent === 0, 'Duplicate cannot clear opt-out or overwrite consent');
     ss_lead_assert(strpos(SparkSprint_Leads::form(), 'ss_lead_nonce') !== false, 'Shortcode generates nonce field');
+    $plan=json_encode(array('posts'=>'8 posts','platforms'=>array('Instagram','LinkedIn'),'extras'=>array('SEO review')));
+    $social=$fields;$social['service']='Social media';$social['ss_social_plan']=wp_slash($plan);
+    $validated=SparkSprint_Leads::validate($social,true);
+    ss_lead_assert(strpos($validated['notes'],'8 posts')!==false && strpos($validated['notes'],'SEO review')!==false,'Quote-only plan stored as restricted notes');
+    $social['ss_social_plan']=wp_slash(json_encode(array('posts'=>'8 posts','platforms'=>array('invalid arbitrary text'),'extras'=>array())));
+    ss_lead_assert(SparkSprint_Leads::validate($social,true)['notes']==='','Unrecognized plan option omitted');
+    ss_lead_assert(strpos(SparkSprint_Leads::form(array('social_plan'=>'1')),'ss_social_plan')!==false,'Landing form includes plan field only when requested');
 } finally {
     $wpdb->delete($table, array('email_key' => $key));
 }
