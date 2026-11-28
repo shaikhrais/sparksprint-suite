@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.7
+ * Version: 0.1.8
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.7';
+    const VERSION = '0.1.8';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -35,6 +35,10 @@ final class SparkSprint_Portal {
     public static function url() {
         return add_query_arg('ss_portal', '1', home_url('/'));
     }
+
+    public static function admin_entrance() { return add_query_arg('ss_portal','admin',home_url('/')); }
+
+    public static function admin_request() { return isset($_GET['ss_portal']) && $_GET['ss_portal']==='admin'; }
 
     public static function role($user) {
         if (!$user instanceof WP_User || !$user->exists()) return 'guest';
@@ -68,6 +72,8 @@ final class SparkSprint_Portal {
     }
 
     public static function login_redirect($redirect, $requested, $user) {
+        if ($requested===self::admin_entrance() && $user instanceof WP_User) return self::role($user)==='administrator'?self::admin_entrance():self::url();
+        if ($requested===self::url() && $user instanceof WP_User && self::role($user)==='administrator') return self::admin_entrance();
         return self::restricted($user) ? self::url() : $redirect;
     }
 
@@ -93,7 +99,7 @@ final class SparkSprint_Portal {
     }
 
     public static function is_portal_request() {
-        return isset($_GET['ss_portal']) && $_GET['ss_portal'] === '1';
+        return isset($_GET['ss_portal']) && in_array($_GET['ss_portal'],array('1','admin'),true);
     }
 
     public static function enqueue_portal_styles() {
@@ -105,7 +111,7 @@ final class SparkSprint_Portal {
     // Regular administrator login/recovery routes remain untouched.
     public static function is_native_portal_login() {
         return isset($_REQUEST['redirect_to']) && is_string($_REQUEST['redirect_to']) &&
-            wp_unslash($_REQUEST['redirect_to']) === self::url();
+            in_array(wp_unslash($_REQUEST['redirect_to']),array(self::url(),self::admin_entrance()),true);
     }
 
     public static function login_header_url($url) {
@@ -143,7 +149,7 @@ final class SparkSprint_Portal {
     private static function admin_navigation($view) {
         echo '<nav aria-label="Administrator workspace views" class="ss-portal__view-nav">';
         foreach (array('admin'=>'Admin', 'staff'=>'Staff preview', 'customer'=>'Customer preview') as $key=>$label) {
-            printf('<a href="%s"%s>%s</a>', esc_url(add_query_arg('ss_view', $key, self::url())),
+            printf('<a href="%s"%s>%s</a>', esc_url(add_query_arg('ss_view', $key, self::admin_entrance())),
                 $view === $key ? ' aria-current="page"' : '', esc_html($label));
         }
         echo '</nav>';
@@ -305,13 +311,17 @@ final class SparkSprint_Portal {
 
     public static function render_view() {
         echo '<main class="ss-portal" id="ss-portal-main"><div class="ss-portal__container">';
+        if (self::admin_request() && is_user_logged_in() && self::role(wp_get_current_user())!=='administrator') {
+            echo '<section class="ss-portal__card"><h2>Administrator access required</h2><p>This entrance is for administrators only.</p><p><a href="'.esc_url(self::url()).'">Open your assigned workspace</a></p></section></div></main>';return;
+        }
         if (!is_user_logged_in()) {
+            $admin_login=self::admin_request();
             echo '<div class="ss-portal__login-grid"><section class="ss-portal__intro" aria-labelledby="ss-portal-title">';
-            echo '<p class="ss-portal__eyebrow">SparkSprint Media · Client and team access</p><h1 id="ss-portal-title">Welcome to SparkSprint</h1><p>Sign in to your assigned workspace to view your business or manage your work.</p>';
+            echo '<p class="ss-portal__eyebrow">SparkSprint Media · '.($admin_login?'Administrator access':'Client and team access').'</p><h1 id="ss-portal-title">'.($admin_login?'Administrator sign in':'Welcome to SparkSprint').'</h1><p>Sign in to your assigned workspace.</p>';
             echo '<p>Your account is assigned by the SparkSprint team. If you need access, contact your administrator.</p></section>';
             echo '<section class="ss-portal__card ss-portal__login-card" aria-labelledby="ss-portal-login-title"><h2 id="ss-portal-login-title">Sign in</h2>';
             wp_login_form(array(
-                'redirect' => self::url(),
+                'redirect' => $admin_login ? self::admin_entrance() : self::url(),
                 'form_id' => 'ss-portal-loginform',
                 'label_username' => 'Username or email address',
                 'label_password' => 'Password',
@@ -321,7 +331,8 @@ final class SparkSprint_Portal {
                 'id_remember' => 'ss-portal-remember',
                 'id_submit' => 'ss-portal-submit'
             ));
-            echo '<p class="ss-portal__recovery"><a href="' . esc_url(wp_lostpassword_url(self::url())) . '">Forgot your password? Reset password</a></p></section></div></div></main>';
+            echo '<p><a href="'.esc_url($admin_login?self::url():self::admin_entrance()).'">'.($admin_login?'Staff and customer sign in':'Administrator sign in').'</a></p>';
+            echo '<p class="ss-portal__recovery"><a href="' . esc_url(wp_lostpassword_url($admin_login?self::admin_entrance():self::url())) . '">Forgot your password? Reset password</a></p></section></div></div></main>';
             return;
         }
         $role = self::role(wp_get_current_user());
