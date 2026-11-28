@@ -1,0 +1,35 @@
+<?php
+if (!defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_SYNTHETIC_CI) throw new RuntimeException('Disposable CI only');
+function ssrd_wp_assert($ok,$label) {if (!$ok) throw new RuntimeException($label);echo "PASS: $label\n";}
+function ssrd_capture($role) {ob_start(); try {SparkSprint_Role_Dashboards::render($role);return ob_get_contents();} finally {ob_end_clean();}}
+$admin=get_current_user_id();$old_get=$_GET;$old_post=$_POST;$old_request=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??'GET';$users=[];$profiles=[];$tickets=[];
+try {
+    $_GET=['ss_portal'=>'1'];
+    ssrd_wp_assert(strpos(ssrd_capture('administrator'),'id="ssrd-overview"')!==false,'Actual admin dashboard rendered');
+    $_GET['ss_view']='customer';ssrd_wp_assert(ssrd_capture('administrator')==='','Admin customer preview never invokes actual role dashboard');unset($_GET['ss_view']);
+    ssrd_wp_assert(ssrd_capture('customer')==='','Cannot request another role');
+    foreach (['sparksprint_sales_agent'=>'sales_agent','sparksprint_sales_manager'=>'sales_manager','sparksprint_customer'=>'customer','subscriber'=>'other'] as $wp_role=>$role) {
+        $id=wp_insert_user(['user_login'=>'ssrd-'.wp_generate_uuid4(),'user_pass'=>wp_generate_password(24),'role'=>$wp_role]);ssrd_wp_assert(!is_wp_error($id),'Created synthetic '.$role);$users[$role]=$id;
+        wp_set_current_user($id);ssrd_wp_assert(SparkSprint_Portal::role(wp_get_current_user())===$role,'Actual role '.$role);
+        $render=ssrd_capture($role);ssrd_wp_assert(($role==='other'?$render==='':strpos($render,'id="ssrd-overview"')!==false),'Correct dashboard '.$role);
+        ssrd_wp_assert(ssrd_capture('administrator')==='','Non-admin cannot request admin dashboard');
+    }
+    wp_set_current_user($admin);
+    foreach (['customer','other'] as $role) {
+        $p=wp_insert_post(['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>'Synthetic '.$role,'meta_input'=>[SparkSprint_Customers::USER_META=>$users[$role],SparkSprint_Customers::STATUS_META=>'active',SparkSprint_Customers::SERVICE_META=>'Synthetic service']],true);ssrd_wp_assert(!is_wp_error($p),'Created profile '.$role);$profiles[$role]=$p;
+    }
+    wp_set_current_user($users['customer']);$c=SparkSprint_Dashboard_Requests::context();ssrd_wp_assert($c && $c['business_id']===$profiles['customer'],'Explicit customer business scope');
+    $html=ssrd_capture('customer');ssrd_wp_assert(strpos($html,'Synthetic customer')!==false && strpos($html,'Submit internal request')!==false && strpos($html,'Synthetic other')===false,'Scoped profile and customer form');
+    $_SERVER['REQUEST_METHOD']='POST';$_POST=['ssrd_subject'=>'Synthetic request','ssrd_details'=>'Synthetic detail','ssrd_submission'=>wp_generate_uuid4(),'ssrd_nonce'=>wp_create_nonce('ssrd_submit_request')];$_REQUEST=$_POST;
+    $redirect='';$redirect_filter=static function($location)use(&$redirect){$redirect=$location;throw new RuntimeException('ssrd-test-redirect');};add_filter('wp_redirect',$redirect_filter);
+    try { SparkSprint_Dashboard_Requests::submit(); } catch(RuntimeException $e){if($e->getMessage()!=='ssrd-test-redirect')throw $e;} finally {remove_filter('wp_redirect',$redirect_filter);}
+    ssrd_wp_assert(strpos($redirect,'ssrd_request=saved')!==false,'Real customer request persisted');
+    $records=SparkSprint_Dashboard_Requests::records($c);foreach($records as $row)$tickets[]=$row->ID;
+    ssrd_wp_assert(count($records)===1 && $records[0]->post_title==='Synthetic request','Private owner-bound support record');
+    $redirect='';add_filter('wp_redirect',$redirect_filter);try {SparkSprint_Dashboard_Requests::submit();}catch(RuntimeException $e){if($e->getMessage()!=='ssrd-test-redirect')throw $e;}finally{remove_filter('wp_redirect',$redirect_filter);}
+    ssrd_wp_assert(strpos($redirect,'ssrd_request=duplicate')!==false && count(SparkSprint_Dashboard_Requests::records($c))===1,'Repeat submission does not duplicate');
+    wp_set_current_user($users['other']);ssrd_wp_assert(SparkSprint_Dashboard_Requests::context()===null,'Other role cannot access customer request store');
+    wp_set_current_user($users['customer']);delete_post_meta($profiles['customer'],SparkSprint_Customers::USER_META);ssrd_wp_assert(SparkSprint_Dashboard_Requests::context()===null,'Revoked ownership blocks request history');
+} finally {
+    wp_set_current_user($admin);foreach($tickets as $id)wp_delete_post($id,true);foreach($profiles as $id)wp_delete_post($id,true);require_once ABSPATH.'wp-admin/includes/user.php';foreach($users as $id)wp_delete_user($id);$_GET=$old_get;$_POST=$old_post;$_REQUEST=$old_request;$_SERVER['REQUEST_METHOD']=$old_method;
+}
