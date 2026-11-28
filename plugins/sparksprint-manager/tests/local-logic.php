@@ -38,8 +38,8 @@ $GLOBALS['ss_multi']=true; verify(!SparkSprint_Manager::can_install(),'multisite
 $GLOBALS['ss_caps']=false; verify(!SparkSprint_Manager::can_install(),'capability denied'); $GLOBALS['ss_caps']=true;
 $GLOBALS['ss_mods']=false; verify(!SparkSprint_Manager::can_install(),'file mod denied'); $GLOBALS['ss_mods']=true;
 $manifest=SparkSprint_Manager::manifest();
-verify(count($manifest)===24,'manifest count');
-verify(count(SparkSprint_Manager::catalog())===25,'catalog count');
+verify(count($manifest)===28,'manifest count');
+verify(count(SparkSprint_Manager::catalog())===29,'catalog count');
 foreach ($manifest as $key=>$entry) verify(is_string(SparkSprint_Manager::verified_archive($key,$manifest)), 'archive '.$key);
 verify(SparkSprint_Manager::verified_archive('manager',$manifest)===false,'self install denied');
 verify(SparkSprint_Manager::verified_archive('../evil',$manifest)===false,'unknown key denied');
