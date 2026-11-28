@@ -2,15 +2,19 @@
 /**
  * Plugin Name: SparkSprint Role Dashboards
  * Description: Native HTML5 role-specific overview widgets for the SparkSprint Portal. Uses actual scoped module data.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  */
 defined('ABSPATH') || exit;
 final class SparkSprint_Role_Dashboards {
-    const VERSION='0.1.0';
+    const VERSION='0.1.1';
+    static function install() {
+        add_role('sparksprint_delivery_staff','SparkSprint Service Delivery Staff',['read'=>true,'sparksprint_delivery_work'=>true]);
+    }
     static function boot() {
+        add_action('init',[__CLASS__,'install']);
         add_action('wp_enqueue_scripts',[__CLASS__,'styles']);
         add_action('sparksprint_portal_dashboard',[__CLASS__,'render'],10,1);
     }
@@ -20,7 +24,7 @@ final class SparkSprint_Role_Dashboards {
         }
     }
     static function renderer($role) {
-        return ['administrator'=>'admin','sales_agent'=>'caller','sales_manager'=>'manager','customer'=>'customer'][$role]??null;
+        return ['administrator'=>'admin','sales_agent'=>'caller','sales_manager'=>'manager','customer'=>'customer','delivery_staff'=>'delivery'][$role]??null;
     }
     static function render($role) {
         // No role selection from query, POST or a supplied user ID. The actual authenticated identity controls access.
@@ -41,4 +45,6 @@ final class SparkSprint_Role_Dashboards {
     }
 }
 require_once __DIR__.'/customer-requests.php';
+require_once __DIR__.'/views/delivery.php';
+register_activation_hook(__FILE__,[SparkSprint_Role_Dashboards::class,'install']);
 SparkSprint_Role_Dashboards::boot();
