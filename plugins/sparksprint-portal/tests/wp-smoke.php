@@ -18,6 +18,10 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         SparkSprint_Portal::install();
         $check(SparkSprint_Portal::role(wp_get_current_user())==='administrator','administrator role resolved');
         $check(!SparkSprint_Portal::restricted(wp_get_current_user()),'administrator recovery preserved');
+        $_GET=array();
+        $check(SparkSprint_Portal::admin_bar(true),'administrator toolbar remains available outside portal');
+        $_GET=array('ss_portal'=>'admin');
+        $check(!SparkSprint_Portal::admin_bar(true),'administrator standalone portal hides native toolbar');
         $check(SparkSprint_Portal::role(new WP_User(0))==='guest','guest resolved');
         $check(strpos(SparkSprint_Portal::url(),'?ss_portal=1')!==false,'portal route uses home URL with query');
         $check(strpos(SparkSprint_Portal::admin_entrance(),'?ss_portal=admin')!==false,'separate administrator entrance');
@@ -116,7 +120,11 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
         }
         wp_set_current_user($other);
-        $check(!SparkSprint_Portal::restricted(wp_get_current_user()) && SparkSprint_Portal::admin_bar(true),'other role remains unchanged');
+        $check(!SparkSprint_Portal::restricted(wp_get_current_user()),'other role restrictions remain unchanged');
+        $_GET=array('ss_portal'=>'1');
+        $check(!SparkSprint_Portal::admin_bar(true),'standalone portal suppresses native toolbar for unassigned users');
+        $_GET=array();
+        $check(SparkSprint_Portal::admin_bar(true),'public non-portal toolbar preference preserved');
         $_GET=array('ss_portal'=>'1','ss_view'=>'admin');
         $check(SparkSprint_Portal::admin_view()===null,'ordinary user direct admin URL ignored');
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
