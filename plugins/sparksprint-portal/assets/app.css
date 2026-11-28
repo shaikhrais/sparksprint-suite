@@ -1,0 +1,35 @@
+/* Standalone dashboard design system. No public theme layout. */
+body.ss-portal-app{margin:0;background:#f3f5fa;color:#1c2440;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.ss-portal{--brand:#4632da;--ink:#1c2440;--muted:#58677f;--line:#dbe2ef;width:100%;min-height:100vh;background:#f3f5fa;color:var(--ink);font-size:15px;line-height:1.5}
+.ss-portal,.ss-portal *,.ss-portal *::before,.ss-portal *::after{box-sizing:border-box}
+.ss-portal .ss-portal__container{max-width:none;margin:0;padding:0}
+.ss-portal .ss-portal__workspace-layout{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh;gap:0;align-items:start}
+.ss-portal .ss-portal__sidebar{position:sticky;top:0;max-height:100vh;min-height:100vh;overflow:auto;background:linear-gradient(160deg,#3825bc,#235abf 70%,#007d92);color:white;padding:16px;min-width:0}
+.ss-portal .ss-portal__workspace-content{min-width:0;padding:clamp(12px,2vw,32px)}
+.ss-portal .ss-app-title{margin:0 0 18px;font-size:clamp(20px,2vw,29px);font-weight:750;color:var(--ink)}
+.ss-portal .ss-portal__menu summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:700}
+.ss-portal .ss-portal__app-brand{padding:4px 0 14px;font-size:20px}
+.ss-portal .ss-portal__app-brand img{width:112px;height:54px;object-fit:contain;background:white;border-radius:8px;padding:5px}
+.ss-portal .ss-portal__app-account{display:grid;gap:8px;padding:12px;background:#ffffff1a;border-radius:10px;margin-bottom:16px;overflow-wrap:anywhere}
+.ss-portal .ss-portal__role-badge{font-size:12px;line-height:1.4;color:white}
+.ss-portal .ss-portal__skip{color:white;font-size:12px;display:block;margin-bottom:12px}
+.ss-portal .ss-portal__side-nav h2{font-size:11px;color:#e5eaff;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 5px}
+.ss-portal .ss-portal__side-nav ul{list-style:none;padding:0;margin:0;display:grid;gap:3px}
+.ss-portal .ss-portal__side-nav li a,.ss-portal .ss-portal__disabled,.ss-portal .ss-portal__view-nav a{display:flex;align-items:center;gap:8px;padding:11px 9px;min-height:44px;color:white;text-decoration:none;border-radius:8px;line-height:1.3;font-size:14px}
+.ss-portal .ss-portal__side-nav li a:hover,.ss-portal .ss-portal__side-nav li a[aria-current="page"],.ss-portal .ss-portal__view-nav a[aria-current="page"]{background:#ffffff26}
+.ss-portal .ss-portal__disabled{opacity:.83;display:block}.ss-portal .ss-portal__disabled small{display:block;font-size:11px}
+.ss-portal .ss-portal__view-nav{display:grid;gap:3px;margin-bottom:12px}
+.ss-portal .ss-portal__card{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px;min-width:0;overflow-x:auto}
+.ss-portal .ss-portal__preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ss-portal .ss-portal__preview-card{padding:14px;background:#f7f8fc;border:1px solid var(--line);border-radius:10px}
+.ss-portal .ss-portal__button,.ss-portal input[type=submit],.ss-portal button{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:var(--brand);color:white;padding:10px 14px;min-height:44px;text-decoration:none;font:inherit;font-weight:650;cursor:pointer}
+.ss-portal .ss-portal__app-account .ss-portal__button{background:white;color:#3825bc}
+.ss-portal :focus-visible,.ss-portal summary:focus-visible{outline:3px solid #21c8e9;outline-offset:3px}
+.ss-portal a{color:#4632da}.ss-portal .ss-portal__sidebar a{color:white}.ss-portal .ss-portal__sidebar .ss-portal__button{color:#3825bc}
+.ss-portal input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=hidden]),.ss-portal select,.ss-portal textarea{max-width:100%;min-width:0;border:1px solid #aeb9cd;border-radius:8px;padding:9px;font:inherit}
+.ss-portal .ssrd .ssrd-hero{display:none}.ss-portal .ssrd .ssrd-card,.ss-portal .ssrd .ssrd-kpi{box-shadow:none;border-radius:10px}
+.ss-portal .ssrd .ssrd-kpi h3{font-size:clamp(11px,1.6vw,15px)}.ss-portal .ssrd .ssrd-kpi strong,.ss-portal .ssrd .ssrd-kpi .ssrd-value{font-size:clamp(17px,2vw,24px)}
+.ss-portal .ssrd .ssrd-grid:has(>.ssrd-kpi){grid-template-columns:repeat(3,minmax(0,1fr))}
+body.ss-portal-app .elementor-location-header,body.ss-portal-app .elementor-location-footer,body.ss-portal-app .elementor-popup-modal{display:none}
+@media(min-width:801px){.ss-portal .ss-portal__workspace-layout:has(.ss-portal__menu:not([open])){grid-template-columns:100px minmax(0,1fr)}}
+@media(max-width:800px){.ss-portal .ss-portal__workspace-layout{grid-template-columns:minmax(0,1fr)}.ss-portal .ss-portal__sidebar{position:relative;min-height:0;max-height:none;padding:0 14px}.ss-portal .ss-portal__side-nav{max-height:45vh;overflow:auto}.ss-portal .ss-portal__workspace-content{padding:12px}.ss-portal .ss-portal__preview-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.ss-portal .ssrd .ssrd-kpi{padding:6px}.ss-portal .ssrd .ssrd-grid:has(>.ssrd-kpi){gap:6px}.ss-portal .ss-portal__card{padding:10px}}
