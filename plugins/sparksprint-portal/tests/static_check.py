@@ -35,6 +35,14 @@ class PortalChecks(unittest.TestCase):
         self.assertIn(':focus-visible', PORTAL_CSS)
         self.assertIn('#4632da', PORTAL_CSS)
         self.assertIn('#06d9fa', PORTAL_CSS)
+    def test_authenticated_app_shell(self):
+        self.assertIn("body_class('ss-portal-app')", SOURCE)
+        self.assertIn('if (!is_user_logged_in()) {\n            get_header();', SOURCE)
+        self.assertIn('wp_head()', SOURCE)
+        self.assertIn('wp_footer()', SOURCE)
+        self.assertIn('.ssrd .ssrd-hero{display:none}', PORTAL_CSS)
+        self.assertIn('ss-portal__app-brand', SOURCE)
+        self.assertIn('ss-portal__app-account', SOURCE)
     def test_native_login_branding_scope(self):
         self.assertIn("in_array(wp_unslash($_REQUEST['redirect_to']),array(self::url(),self::admin_entrance()),true)", SOURCE)
         self.assertIn("get_theme_mod('custom_logo')", SOURCE)
