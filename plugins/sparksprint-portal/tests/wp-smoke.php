@@ -44,6 +44,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(strpos($html,'user-new.php')!==false && strpos($html,'users.php')!==false,'Administrator can open native user creation and management');
 
         $check(strpos($html,'Signed in as: Administrator')!==false,'administrator actual role badge visible');
+        $check(strpos($html,'<header class="ss-portal__workspace-header"')===false && strpos($html,'ss-portal__sidebar')<strpos($html,'ss-portal__app-account'),'no top bar; identity and logout reside in sidebar');
         $check(strpos($html,'Viewing: Admin')!==false,'separate Admin view label');
         $check(strpos($html,'<details class="ss-portal__menu" open>')!==false && strpos($html,'Skip to workspace content')!==false,'native accessible responsive menu renders');
         $admin_sections=SparkSprint_Portal::sidebar_sections();
