@@ -59,6 +59,19 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
     assert.match(downloads[kind],/Scope status/);
   }
   assert.match(downloads.html,/<!doctype html>/i);assert.match(downloads.csv,/Metadata checklist/);
+  const [pdfDownload]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Download current full PDF',exact:true}).click()]);
+  assert.match(pdfDownload.suggestedFilename(),/^sparksprint-audit-.*\.pdf$/);
+  const pdf=fs.readFileSync(await pdfDownload.path());
+  assert.equal(pdf.subarray(0,8).toString(),'%PDF-1.4');
+  assert(pdf.includes(Buffer.from('SYNTHETIC performance notfound')),'PDF contains measured row');
+  const saved=panel.getByRole('button',{name:'Download saved PDF',exact:true});
+  assert(await saved.count()>=2,'Page and sitemap reports retained');
+  const [historyPdf]=await Promise.all([page.waitForEvent('download'),saved.first().click()]);
+  assert.equal(fs.readFileSync(await historyPdf.path()).subarray(0,8).toString(),'%PDF-1.4');
+  const refresh=panel.getByRole('button',{name:'Refresh and save local evidence',exact:true});
+  await refresh.click();
+  await page.getByText('Local evidence refresh: All local evidence',{exact:true}).waitFor({timeout:30000});
+
   if(process.env.SS_SCREENSHOT_DIR){
     await page.goto(origin+'/?ss_portal=admin',{waitUntil:'domcontentloaded'});
     await native.locator('[data-sswa=notfound]').waitFor({state:'visible'});

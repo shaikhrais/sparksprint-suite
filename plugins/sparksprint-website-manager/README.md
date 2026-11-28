@@ -19,3 +19,6 @@ Groups operational readiness into Primary setup, Security & recovery, Social med
 
 ## 0.3.3 audit remediation
 Each finding includes a relevant review/fix destination. Fix image and Fix All safe recommendations are explicit administrator POST actions, restricted to public indexable audited content with a missing image and existing featured artwork or an administrator-selected local Media Library attachment. Existing metadata and excluded/template pages are untouched. The dashboard reports saved changes separately from a fresh audit; restart the saved scope using Run remaining pages. Other recommendations require editorial or provider review and are not automatically changed.
+
+## 0.3.4 report center
+Latest five snapshots preserve all section evidence and independent timestamps. Page and sitemap checks execute against the website; local section refreshes re-evaluate local evidence and never imply an external connection or provider query. Full report rerun uses the existing batched page/sitemap workflow. Download a text PDF of any section or all sections, or a saved snapshot. Reports do not include lead contact information or credentials; the metadata score remains unchanged.

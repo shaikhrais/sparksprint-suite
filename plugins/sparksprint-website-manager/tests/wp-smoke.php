@@ -45,3 +45,19 @@ if (SparkSprint_Audit_Fixes::apply(array(),0,0)!==array('changed'=>0,'skipped'=>
 ob_start(); SparkSprint_Audit_Fixes::render(array()); $fix_html=ob_get_clean();
 if (strpos($fix_html,'Fix All safe recommendations')===false || strpos($fix_html,'ss_website_fix')===false) throw new RuntimeException('Fix All action missing');
 echo "Audit fix guard and controls verified.\n";
+
+$oldHistory=get_option(SparkSprint_Report_History::OPTION,false);
+try{
+    delete_option(SparkSprint_Report_History::OPTION);
+    for($hidx=0;$hidx<6;$hidx++)SparkSprint_Report_History::capture($fixture,'Synthetic report '.$hidx);
+    $history=SparkSprint_Report_History::all();
+    if(count($history)!==5||$history[0]['reason']!=='Synthetic report 5')throw new RuntimeException('Report retention failed');
+    $saved=SparkSprint_Report_History::find($history[0]['id']);
+    if(!$saved||$saved['summary']['score']!==75||!isset($saved['tables']['Tracking'],$saved['tables']['Page SEO and performance']))throw new RuntimeException('Report snapshot evidence missing');
+    if(SparkSprint_Report_History::find('invalid')!==null)throw new RuntimeException('Invalid report ID accepted');
+    $pdf=SparkSprint_Report_History::pdf(SparkSprint_Report_History::lines($saved,'All sections'));
+    if(substr($pdf,0,8)!=='%PDF-1.4')throw new RuntimeException('Report PDF invalid');
+    ob_start();SparkSprint_Report_History::render($fixture);$ui=ob_get_clean();
+    foreach(array('Saved audit reports','Download current full PDF','Download saved PDF','Refresh and save local evidence') as $label)if(strpos($ui,$label)===false)throw new RuntimeException('Missing report UI: '.$label);
+}finally{if($oldHistory===false)delete_option(SparkSprint_Report_History::OPTION);else update_option(SparkSprint_Report_History::OPTION,$oldHistory,false);}
+echo "Audit history retention, evidence and PDF controls verified.\n";

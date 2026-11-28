@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.3
+ * Version: 0.3.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,9 +12,10 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/ai-readiness.php';
 require_once __DIR__.'/includes/health-center.php';
 require_once __DIR__.'/includes/audit-fixes.php';
+require_once __DIR__.'/includes/report-history.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.3';
+    const VERSION='0.3.4';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -29,6 +30,8 @@ final class SparkSprint_Website_Manager {
         add_action('wp_ajax_ss_website_run_batch',array(__CLASS__,'ajax_batch'));
         add_action('admin_post_ss_website_export',array(__CLASS__,'export'));
         add_action('admin_post_ss_website_fix',array(__CLASS__,'fix'));
+        add_action('admin_post_ss_website_snapshot',array(__CLASS__,'snapshot_report'));
+        add_action('admin_post_ss_website_pdf',array(__CLASS__,'pdf_report'));
         add_action('wp_enqueue_scripts',array(__CLASS__,'portal_assets'));
         add_action('admin_enqueue_scripts',array(__CLASS__,'assets'));
     }
@@ -101,7 +104,7 @@ final class SparkSprint_Website_Manager {
         echo '<h3>HTTP response status</h3><p>Counts come only from selected published pages. Redirects are not followed; fetch failures may include timeouts.</p><div class="sswa-counts sswa-http">';
         foreach(array('HTTP 200'=>'http_ok','Other 2xx'=>'other2xx','3xx redirect'=>'redirects','404 not found'=>'notfound','Other 4xx'=>'other4xx','5xx server error'=>'server5xx','Fetch unavailable'=>'unavailable','Other response'=>'other_status') as $label=>$key)printf('<div><span>%s</span><b data-sswa="%s">%d</b></div>',esc_html($label),esc_attr($key),(int)$m[$key]);
         echo '</div>';
-        self::controls($state,$m);
+        self::controls($state,$m); SparkSprint_Report_History::render($state);
         echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
         self::render_performance_table($rows);
         SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); self::render_link_findings($state);
@@ -307,6 +310,7 @@ final class SparkSprint_Website_Manager {
         if($id!==''&&!preg_match('/^(?:G-[A-Z0-9]{6,20}|GTM-[A-Z0-9]{4,20}|GT-[A-Z0-9]{4,20})$/D',$id))wp_die('Invalid tracking ID.','',array('response'=>400));
         self::lock();
         try{
+            SparkSprint_Report_History::capture(self::state(),'Before rerun');
             $scope=($_POST['scope']??'')==='all'?'all':'pages';$types=$scope==='all'?array_values(array_intersect(array('page','post','product'),get_post_types(array('public'=>true),'names'))):array('page');
             $q=new WP_Query(array('post_type'=>$types,'post_status'=>'publish','posts_per_page'=>self::MAX_PAGES,'fields'=>'ids','orderby'=>'ID','order'=>'ASC','no_found_rows'=>false,'ignore_sticky_posts'=>true));
             $ids=array_map('intval',$q->posts);
@@ -326,7 +330,7 @@ final class SparkSprint_Website_Manager {
     private static function process_batch(){
         self::lock();
         try{
-            $s=self::state();$q=(array)($s['queue']??array());$checked=(array)($s['checked']??array());
+            $s=self::state();$q=(array)($s['queue']??array());$checked=(array)($s['checked']??array());$was_complete=count($checked)===count($q);
             foreach(array_slice($q,count($checked),2) as $id){
                 $p=get_post($id);$url=$p?get_permalink($id):'';
                 $skip=!$p||!in_array($p->post_type,($s['scope']??'pages')==='all'?array('page','post','product'):array('page'),true)||$p->post_status!=='publish'||$p->post_password!==''||!self::safe_url($url,home_url('/'));
@@ -343,7 +347,7 @@ final class SparkSprint_Website_Manager {
                 }
                 $checked[(string)$id]=$row;
             }
-            $s['checked']=$checked;$s['updated']=gmdate('c');update_option(self::OPTION,$s,false);
+            $s['checked']=$checked;$s['updated']=gmdate('c');update_option(self::OPTION,$s,false);if(!$was_complete&&count($checked)===count($q)&&!empty($q))SparkSprint_Report_History::capture($s,'Page SEO and performance complete');
         }finally{delete_option(self::LOCK);}
     }
     static function sitemap(){
@@ -356,9 +360,25 @@ final class SparkSprint_Website_Manager {
                 elseif($f['status']===200)$r+=self::xml_info($f['body']);
                 $out[$path]=$r;
             }
-            $s['sitemaps']=$out;$s['sitemap_checked']=gmdate('c');update_option(self::OPTION,$s,false);
+            $s['sitemaps']=$out;$s['sitemap_checked']=gmdate('c');update_option(self::OPTION,$s,false);SparkSprint_Report_History::capture($s,'Sitemap and robots complete');
         }finally{delete_option(self::LOCK);}
         self::done();
+    }
+    static function snapshot_report(){
+        self::auth('ss_website_snapshot');
+        $section=isset($_POST['section'])&&is_string($_POST['section'])?sanitize_text_field(wp_unslash($_POST['section'])):'';
+        if(!in_array($section,array_merge(array('All local evidence'),SparkSprint_Report_History::LOCAL),true))wp_die('Unknown report section.','',array('response'=>400));
+        self::lock();try{SparkSprint_Report_History::capture(self::state(),'Local evidence refresh: '.$section);}finally{delete_option(self::LOCK);}
+        self::done();
+    }
+    static function pdf_report(){
+        self::auth('ss_website_pdf');
+        $id=isset($_POST['report_id'])&&is_string($_POST['report_id'])?sanitize_text_field(wp_unslash($_POST['report_id'])):'';
+        $section=isset($_POST['section'])&&is_string($_POST['section'])?sanitize_text_field(wp_unslash($_POST['section'])):'';
+        $r=$id===''?SparkSprint_Report_History::snapshot(self::state(),'Current evidence'):SparkSprint_Report_History::find($id);
+        if(!$r||($section!=='All sections'&&!array_key_exists($section,$r['tables']??array())))wp_die('Report or section not found.','',array('response'=>404));
+        $pdf=SparkSprint_Report_History::pdf(SparkSprint_Report_History::lines($r,$section));
+        nocache_headers();header('Content-Type: application/pdf');header('X-Content-Type-Options: nosniff');header('Content-Disposition: attachment; filename="sparksprint-audit-'.gmdate('Y-m-d').'.pdf"');echo $pdf;exit;
     }
     static function fix(){
         self::auth('ss_website_fix');
@@ -367,7 +387,7 @@ final class SparkSprint_Website_Manager {
         $fallback=isset($_POST['fallback'])&&is_string($_POST['fallback'])&&ctype_digit($_POST['fallback'])?(int)$_POST['fallback']:0;
         $s=self::state();if(count((array)($s['checked']??array()))!==count((array)($s['queue']??array())))wp_die('Complete the audit before fixing recommendations.','',array('response'=>409));
         self::lock();
-        try{$s=self::state();if(count((array)($s['checked']??array()))!==count((array)($s['queue']??array()))){$result=array('changed'=>0,'skipped'=>0);}else $result=SparkSprint_Audit_Fixes::apply($s['checked']??array(),$target,$fallback);if($result['changed']){$s['checked']=array();$s['started']=gmdate('c');unset($s['updated']);update_option(self::OPTION,$s,false);}}
+        try{$s=self::state();if(count((array)($s['checked']??array()))!==count((array)($s['queue']??array()))){$result=array('changed'=>0,'skipped'=>0);}else $result=SparkSprint_Audit_Fixes::apply($s['checked']??array(),$target,$fallback);if($result['changed']){SparkSprint_Report_History::capture($s,'Before rerun');$s['checked']=array();$s['started']=gmdate('c');unset($s['updated']);update_option(self::OPTION,$s,false);}}
         finally{delete_option(self::LOCK);}
         set_transient('sswa_fix_receipt_'.get_current_user_id(),$result,120);
         self::done();
@@ -400,6 +420,7 @@ final class SparkSprint_Website_Manager {
         printf('<p>Median successful HTML fetch: %s; last audit update: %s.</p>',esc_html($median===null?'Not measured':$median.' ms'),esc_html($s['updated']??'Not measured'));
         foreach(array('Duplicate title'=>$titles,'Duplicate description'=>$descriptions) as $label=>$groups)foreach($groups as $group)if(count($group)>1)echo '<p>'.esc_html($label.': '.implode(', ',$group)).'</p>';
         $receipt=get_transient('sswa_fix_receipt_'.get_current_user_id());if(is_array($receipt)){delete_transient('sswa_fix_receipt_'.get_current_user_id());printf('<p role="status">Saved %d changes; %d rows not applicable or unchanged. Start a fresh audit to verify.</p>',(int)$receipt['changed'],(int)$receipt['skipped']);}
+        SparkSprint_Report_History::render($s);
         SparkSprint_Audit_Fixes::render($rows);
         echo '<table class="widefat striped"><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>HTML bytes</th><th>Checklist</th><th>Tag IDs</th><th>Findings</th></tr></thead><tbody>';
         foreach($rows as $id=>$r){

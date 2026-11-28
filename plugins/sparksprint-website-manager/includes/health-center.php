@@ -237,7 +237,7 @@ final class SparkSprint_Website_Health_Center {
             if(!$group)continue;
             echo '<details class="sswh-section"'.($title==='Primary setup'?' open':'').'><summary><strong>'.esc_html($title).'</strong> <span>'.count($group).' checks</span></summary><div class="sswh-table-wrap" tabindex="0" role="region" aria-label="'.esc_attr($title.' checks').'"><table class="sswh-table"><caption class="sswh-sr">'.esc_html($title).' checks</caption><thead><tr><th scope="col">Check</th><th scope="col">Status</th><th scope="col">Evidence</th><th scope="col">Action / help</th></tr></thead><tbody>';
             foreach($group as $r){printf('<tr><th scope="row">%s</th><td><span class="sswh-pill %s">%s</span></td><td>%s</td><td>%s',esc_html($r[1]),esc_attr($classes[$r[2]]??'unknown'),esc_html($r[2]),esc_html($r[3]),esc_html($r[4]));if($r[5])printf(' <a href="%s" target="_blank" rel="noopener noreferrer">Help ↗</a>',esc_url($r[5]));echo '</td></tr>';}
-            echo '</tbody></table></div></details>';
+            echo '</tbody></table></div>';if(class_exists('SparkSprint_Report_History'))SparkSprint_Report_History::section_controls($title);echo '</details>';
         }
         echo '</section>';
     }
