@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.2.3
+ * Version: 0.2.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.2.3';
+    const VERSION = '0.2.4';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -268,7 +268,14 @@ final class SparkSprint_Portal {
 
     private static function render_sidebar() {
         $sections = self::sidebar_sections();
-        echo '<aside class="ss-portal__sidebar"><details class="ss-portal__menu" open><summary>Workspace menu</summary><div class="ss-portal__sidebar-profile"><span class="ss-portal__avatar" aria-hidden="true">SS</span><div><strong>'.esc_html(self::role_label(wp_get_current_user())).'</strong><small>Assigned workspace</small></div></div>';
+        echo '<aside class="ss-portal__sidebar"><details class="ss-portal__menu" open><summary>Workspace menu</summary>';
+        $user = wp_get_current_user();
+        $logo_id=absint(get_theme_mod('custom_logo'));$logo=$logo_id?wp_get_attachment_image_url($logo_id,'full'):false;
+        if (!$logo && strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))==='sparksprint.ca') $logo='https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png';
+        echo '<div class="ss-portal__app-brand">';
+        if ($logo) echo '<img src="'.esc_url($logo).'" alt="SparkSprint">';
+        else echo '<strong>SparkSprint</strong>';
+        echo '</div><div class="ss-portal__app-account"><strong>'.esc_html($user->display_name).'</strong><span class="ss-portal__role-badge">Signed in as: '.esc_html(self::role_label($user)).'</span><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(wp_logout_url(self::url())).'">Sign out</a></div>';
         echo '<a class="ss-portal__skip" href="#ss-portal-content">Skip to workspace content</a>';
         $view = self::admin_view();
         if ($view !== null) self::admin_navigation($view);
@@ -350,12 +357,6 @@ final class SparkSprint_Portal {
             return;
         }
         $role = self::role(wp_get_current_user());
-        $user = wp_get_current_user();
-        $logo_id=absint(get_theme_mod('custom_logo'));$logo=$logo_id?wp_get_attachment_image_url($logo_id,'full'):false;
-        if (!$logo && strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))==='sparksprint.ca') $logo='https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png';
-        echo '<header class="ss-portal__workspace-header"><div class="ss-portal__app-brand">';
-        if ($logo) echo '<img src="'.esc_url($logo).'" alt="SparkSprint">';
-        echo '<h1>Dashboard</h1></div><div class="ss-portal__app-account"><strong>'.esc_html($user->display_name).'</strong><span class="ss-portal__role-badge">Signed in as: '.esc_html(self::role_label($user)).'</span><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(wp_logout_url(self::url())).'">Sign out</a></div></header>';
         echo '<div class="ss-portal__workspace-layout">';
         self::render_sidebar();
         echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1">';
