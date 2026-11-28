@@ -59,7 +59,7 @@ final class SparkSprint_Manager {
             'kanban'=>array('CRM Kanban',array('leads','sales')),
             'email-automation'=>array('Email workflow automation',array('leads','mail')),
             'messaging'=>array('SMS and WhatsApp',array('leads','notifications')),
-            'meta-leads'=>array('Meta lead connector',array('leads','integrations')),
+            'meta-leads'=>array('Meta lead connector',array('leads')),
         );
     }
 
