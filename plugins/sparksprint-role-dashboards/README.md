@@ -8,3 +8,6 @@ Optional companion to Portal v0.1.5. Native responsive HTML5, scoped CSS, local 
 - Customer: explicitly linked business profile and service status; submit a private internal service/support request linked to the exact current profile and account, list only new owner-linked records. Existing records lacking explicit ownership (projects, invoices, subscriptions, content approvals, older support tickets) do not appear. Never infer ownership from company names or free-text references. No file uploads, automatic message or billing actions.
 
 Installation into disposable isolated staging only until WordPress runtime checks and role/screen acceptance pass. No production change without approval. `tests/*-logic.php` are isolated synthetic fixtures; `tests/wp-smoke.php` runs only in the suite's disposable CI. No secret values or real customer information required.
+
+## 0.1.1
+Service delivery staff: assigned private delivery tasks, progress, and status submissions for administrator review. No access to other staff or customers.
