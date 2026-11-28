@@ -11,3 +11,6 @@ Installation into disposable isolated staging only until WordPress runtime check
 
 ## 0.1.1
 Service delivery staff: assigned private delivery tasks, progress, and status submissions for administrator review. No access to other staff or customers.
+
+## 0.1.2
+Administrator-approved project summaries linked to both customer user and business. Internal project details remain private.
