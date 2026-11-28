@@ -96,6 +96,40 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
     await page.setViewportSize({width:1440,height:1000});
     await native.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'performance-synthetic-desktop.png'),animations:'disabled'});
   }
+  const guest=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  try{
+    await guest.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const access=await guest.newPage();
+    await access.goto(origin+'/?ss_website_dashboard=1',{waitUntil:'domcontentloaded'});
+    assert.equal(new URL(access.url()).pathname,'/wp-login.php','Guest uses native WordPress authentication');
+    assert(await access.getByRole('heading',{name:'Website Audit Dashboard'}).isVisible(),'Branded audit login visible');
+    assert.equal(await access.locator('#ss-website-performance').count(),0,'Guest sees no report');
+    const bounds=await access.evaluate(()=>({w:document.documentElement.scrollWidth,v:innerWidth}));
+    assert(bounds.w<=bounds.v+1,'Mobile login does not overflow viewport');
+    if(process.env.SS_SCREENSHOT_DIR)await access.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'website-audit-login-mobile.png')});
+    await access.locator('#user_login').fill('ss-demo-administrator');
+    await access.locator('#user_pass').fill(process.env.SS_SCREENSHOT_PASSWORD);
+    await access.locator('#wp-submit').click();
+    await access.waitForURL(u=>u.pathname==='/wp-admin/tools.php'&&u.searchParams.get('page')==='sparksprint-website-performance');
+    assert(await access.locator('#ss-website-performance').isVisible(),'Authorized administrator reaches protected dashboard');
+  }finally{await guest.close();}
+  const customer=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  try{
+    await customer.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const denied=await customer.newPage();await denied.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    await denied.locator('#ss-portal-user-login').fill('ss-demo-customer');
+    await denied.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);
+    await denied.locator('#ss-portal-submit').click();
+    await denied.locator('.ss-app-title').waitFor();
+    const denial=await denied.goto(origin+'/?ss_website_dashboard=1',{waitUntil:'domcontentloaded'});
+    assert.equal(denial.status(),403,'Customer remains denied');
+    assert(await denied.getByRole('heading',{name:'Administrator access required'}).isVisible());
+    assert(await denied.getByRole('link',{name:'Sign out and switch account'}).isVisible());
+    assert.equal(await denied.locator('#ss-website-performance').count(),0,'No report data in denied page');
+    const oldLink=await denied.goto(origin+'/wp-admin/tools.php?page=sparksprint-website-performance',{waitUntil:'domcontentloaded'});
+    assert.equal(oldLink.status(),403,'Old audit link reaches friendly denial without disclosure');
+    if(process.env.SS_SCREENSHOT_DIR)await denied.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'website-audit-denied-mobile.png')});
+  }finally{await customer.close();}
   console.log('Performance browser verified: native gauge, authorized full run, live batch counters, synthetic 404/4xx/5xx/redirect/2xx/unavailable results, sitemap, persistent reload, styled HTML/CSV and native HTML5 PDF exports. No network transport.');
  }finally{await ctx.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

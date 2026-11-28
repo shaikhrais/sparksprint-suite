@@ -3,6 +3,7 @@
 if(PHP_SAPI!=='cli'||defined('ABSPATH'))exit(2);
 define('ABSPATH',__DIR__.'/');
 function add_action(...$args){}
+function add_filter(...$args){}
 function home_url($p='/'){return 'https://example.invalid'.$p;}
 function wp_parse_url($u){return parse_url($u);}
 require dirname(__DIR__).'/sparksprint-website-manager.php';

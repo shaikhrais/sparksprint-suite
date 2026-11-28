@@ -20,7 +20,7 @@ Groups operational readiness into Primary setup, Security & recovery, Social med
 ## 0.3.3 audit remediation
 Each finding includes a relevant review/fix destination. Fix image and Fix All safe recommendations are explicit administrator POST actions, restricted to public indexable audited content with a missing image and existing featured artwork or an administrator-selected local Media Library attachment. Existing metadata and excluded/template pages are untouched. The dashboard reports saved changes separately from a fresh audit; restart the saved scope using Run remaining pages. Other recommendations require editorial or provider review and are not automatically changed.
 
-## 0.3.6 report center
+## 0.3.7 report center
 Latest five snapshots preserve all section evidence and independent timestamps. Page and sitemap checks execute against the website; local section refreshes re-evaluate local evidence and never imply an external connection or provider query. Full report rerun uses the existing batched page/sitemap workflow. Export any section or all sections, including saved snapshots, from the print-ready HTML5 view. Reports do not include lead contact information or credentials; the metadata score remains unchanged.
 
 ## Operational and homepage regression evidence (0.3.5)
@@ -28,3 +28,6 @@ Reports add WordPress operational checks (installed default/unused themes, inact
 
 ## Professional HTML5 report export (0.3.6)
 Both current HTML download and PDF export use one self-contained semantic HTML5 report template with a branded cover, measured executive metrics, colour status distribution, readable section tables, print pagination and repeated table headings. PDF export opens a new report tab; use Print / Save as PDF in the browser. No external service, server executable, generated text-only PDF, or network dependencies are required. CSV remains available for data analysis. The browser print output preserves the HTML design.
+
+## Secure branded dashboard entrance (0.3.7)
+Use the same-site /?ss_website_dashboard=1 link. Guests are redirected to native WordPress login with a scoped branded stylesheet; authorized administrators reach the existing report. Signed-in users without manage_options see a branded 403 and can explicitly sign out to switch accounts. Only direct GETs for the two audit admin pages are redirected when access is denied. No credentials, sessions, roles, admin capability, other login routes, exports or forms are changed.
