@@ -28,6 +28,31 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(get_post_meta($id,SparkSprint_SEO::TITLE,true)==='Synthetic title','search title persisted independently');
         $check(get_post_meta($id,SparkSprint_SEO::SOCIAL_IMAGE,true)==='https://example.invalid/preview.png','social image persisted');
         $check(get_post($id)->post_title==='Synthetic SEO draft','post title unchanged');
+        $asset=wp_insert_attachment(array('post_title'=>'Synthetic image','post_mime_type'=>'image/png','post_status'=>'inherit'),'',0,true);
+        $check(!is_wp_error($asset) && $asset,'synthetic image attachment created');
+        try {
+            $check(SparkSprint_SEO::alt_review_eligible(get_post($asset)) && !SparkSprint_SEO::alt_review_eligible(get_post($id)),'image review only accepts image attachments');
+            $alt=array('apply'=>'1','hash'=>SparkSprint_SEO::alt_review_hash($asset),'alt'=>'Synthetic illustration','review'=>'informative');
+            $unchecked=$alt; unset($unchecked['apply']);
+            $check(SparkSprint_SEO::save_alt_rows(array($asset=>$unchecked))===array('saved'=>0,'skipped'=>0),'unchecked image unchanged');
+            $bad=$alt; $bad['alt']='';
+            $check(SparkSprint_SEO::save_alt_rows(array($asset=>$bad))===array('saved'=>0,'skipped'=>1),'informative image requires text');
+            $check(SparkSprint_SEO::save_alt_rows(array($asset=>$alt))===array('saved'=>1,'skipped'=>0),'informative image review persisted');
+            $check(SparkSprint_SEO::alt_review_snapshot($asset)===array('alt'=>'Synthetic illustration','review'=>'informative'),'native WP alt and review read back');
+            $check(SparkSprint_SEO::save_alt_rows(array($asset=>$alt))===array('saved'=>0,'skipped'=>1),'stale image review rejected');
+            $alt['hash']=SparkSprint_SEO::alt_review_hash($asset); $alt['review']='decorative';
+            $check(SparkSprint_SEO::save_alt_rows(array($asset=>$alt))===array('saved'=>0,'skipped'=>1),'decorative with nonempty text rejected');
+            $alt['alt']='';
+            $check(SparkSprint_SEO::save_alt_rows(array($asset=>$alt))===array('saved'=>1,'skipped'=>0),'explicit decorative empty alt saved');
+            $check(SparkSprint_SEO::alt_review_snapshot($asset)===array('alt'=>'','review'=>'decorative'),'decorative decision persists without forced text');
+            update_post_meta($asset,'_wp_attachment_image_alt','Edited outside plugin');
+            $check(SparkSprint_SEO::alt_review_snapshot($asset)===array('alt'=>'Edited outside plugin','review'=>''),'external alt change requires fresh review');
+            ob_start(); SparkSprint_SEO::render_alt_page(); $html=ob_get_clean();
+            $check(strpos($html,'Image accessibility review')!==false && strpos($html,'sparkseo_alt_nonce')!==false && strpos($html,'Synthetic image')!==false,'image admin HTML contains editable fixture');
+        } finally {
+            if($asset && !is_wp_error($asset)) wp_delete_attachment($asset,true);
+        }
+
         $check(get_post_meta($id,SparkSprint_SEO::CANONICAL,true)==='https://example.invalid/canonical','canonical metadata persisted');
         $_POST['sparkseo_canonical']='https://example.invalid/#fragment';
         $_POST['sparkseo_social_image']='javascript:alert(1)';
