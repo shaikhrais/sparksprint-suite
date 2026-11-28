@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.1
+ * Version: 0.3.2
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -13,7 +13,7 @@ require_once __DIR__.'/includes/ai-readiness.php';
 require_once __DIR__.'/includes/health-center.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.1';
+    const VERSION='0.3.2';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -102,6 +102,7 @@ final class SparkSprint_Website_Manager {
         self::controls($state,$m);
         echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
         self::render_performance_table($rows);
+        SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); self::render_link_findings($state);
         echo '<h3>HTTP failures and exclusions</h3><div class="sswa-table"><table><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>Finding</th></tr></thead><tbody>';
         $errors=0;foreach((array)($state['checked']??array()) as $row){if(($row['status']??null)===200)continue;$errors++;
             printf('<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td></tr>',esc_html($row['title']??'Page'),esc_html((string)($row['status']??'Not measured')),esc_html((string)($row['ms']??'—')),esc_html(implode('; ',(array)($row['issues']??array()))));
@@ -126,7 +127,6 @@ final class SparkSprint_Website_Manager {
         }
         if(!$rows)echo '<tr><td colspan="7">No measured performance rows yet. Run the page audit.</td></tr>';
         echo '</tbody></table></div>';
-        SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); self::render_link_findings($state);
     }
     static function link_findings($state){
         $rows=array(array('Source page','Destination path','Observed HTTP status','Evidence'));$by_path=array();
