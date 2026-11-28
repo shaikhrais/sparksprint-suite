@@ -63,7 +63,9 @@ class PortalChecks(unittest.TestCase):
         self.assertNotIn('wp_set_auth_cookie(', SOURCE)
         self.assertIn('aria-current="page"', SOURCE)
     def test_actual_role_badge(self):
-        self.assertIn("self::role_label(wp_get_current_user())", SOURCE)
+        self.assertIn("$user = wp_get_current_user();", SOURCE)
+        self.assertIn("self::role_label($user)", SOURCE)
+        self.assertNotIn('<header class="ss-portal__workspace-header"', SOURCE)
         for label in ('Administrator', 'Sales Manager', 'Sales Staff', 'Customer', 'Unassigned'):
             self.assertIn("'"+label+"'", SOURCE)
         self.assertIn('Signed in as:', SOURCE)
