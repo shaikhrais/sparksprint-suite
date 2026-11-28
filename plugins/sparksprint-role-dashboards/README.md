@@ -14,3 +14,6 @@ Service delivery staff: assigned private delivery tasks, progress, and status su
 
 ## 0.1.2
 Administrator-approved project summaries linked to both customer user and business. Internal project details remain private.
+
+## 0.1.3
+HTML5 administrator user directory and role-based account creation via native WordPress authentication; no default credentials or automatic invitations.
