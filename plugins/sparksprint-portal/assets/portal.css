@@ -134,3 +134,13 @@ body.ss-portal-app .ssrd .ssrd-hero{display:none}
 body.ss-portal-app .ss-portal__skip{color:#fff;background:#3320a0;padding:.3rem;border-radius:5px}
 body.ss-portal-app .elementor-location-header,body.ss-portal-app .elementor-location-footer,body.ss-portal-app .elementor-popup-modal{display:none}
 @media(max-width:800px){body.ss-portal-app .ss-portal__workspace-header{position:relative}.ss-portal__app-account{font-size:.8rem}.ss-portal__app-brand img{width:75px}body.ss-portal-app .ss-portal__sidebar{top:auto;max-height:none}}
+
+/* No top bar: account and branding belong to the sidebar. */
+body.ss-portal-app .ss-portal__workspace-layout{min-height:100vh;align-items:start}
+body.ss-portal-app .ss-portal__sidebar{top:.8rem;max-height:calc(100vh - 1.6rem)}
+body.ss-portal-app .ss-portal__sidebar .ss-portal__app-brand{padding:.5rem 0;color:white}
+body.ss-portal-app .ss-portal__sidebar .ss-portal__app-account{display:grid;gap:.45rem;margin:0 0 .8rem}
+body.ss-portal-app .ss-portal__sidebar .ss-portal__app-account strong{overflow-wrap:anywhere}
+body.ss-portal-app .ss-portal__sidebar .ss-portal__app-account .ss-portal__role-badge{white-space:normal}
+body.ss-portal-app .ss-portal__sidebar .ss-portal__app-account .ss-portal__button{background:white;color:#3723bd}
+@media(max-width:800px){body.ss-portal-app .ss-portal__sidebar{top:auto;max-height:none}}
