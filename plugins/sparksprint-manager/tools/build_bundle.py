@@ -63,8 +63,8 @@ def module_archive(folder, php):
             approved_social_images = {"01-healthcare-concept.webp", "02-restaurant-concept.webp", "03-real-estate-concept.webp", "04-retail-concept.webp", "05-professional-concept.webp", "hero-social.webp"}
             if not (slug == "sparksprint-services" and rel.parent.as_posix() == "assets/social" and rel.name in approved_social_images and 16 <= p.stat().st_size <= 250000):
                 raise RuntimeError(f"Unknown installable file: {p}")
-            header = p.read_bytes()[:16]
-            if header[:4] != b"RIFF" or header[8:12] != b"WEBP":
+            image_header = p.read_bytes()[:16]
+            if image_header[:4] != b"RIFF" or image_header[8:12] != b"WEBP":
                 raise RuntimeError(f"Invalid WebP material: {p}")
         if not all(re.fullmatch(r"[A-Za-z0-9_.-]+", s) and s not in {".", ".."} for s in rel.parts):
             raise RuntimeError(f"Invalid archive member path: {p}")
