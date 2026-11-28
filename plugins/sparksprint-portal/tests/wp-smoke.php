@@ -88,8 +88,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $_GET=array('ss_portal'=>'admin');ob_start();SparkSprint_Portal::render_view();$denied=ob_get_clean();
         $check(strpos($denied,'Administrator access required')!==false && strpos($denied,'ssrd-overview')===false,'customer denied dedicated administrator route');
         $_GET=array('ss_portal'=>'1');
-        $expected=(defined('SPARKSPRINT_RESTRICT_WP_ADMIN') && SPARKSPRINT_RESTRICT_WP_ADMIN===true && class_exists('SparkSprint_Customers')) ? SparkSprint_Portal::url() : admin_url();
-        $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===$expected,'login redirect respects opt-in and dependency');
+        $check(SparkSprint_Portal::restricted(wp_get_current_user()) && !SparkSprint_Portal::admin_bar(true),'Customer backend and admin toolbar always restricted');
+        $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===SparkSprint_Portal::url(),'Customer login redirects to dedicated portal');
         wp_set_current_user($admin_id);
         if (class_exists('SparkSprint_Customers')) {
             $business_names=array('Synthetic own '.$suffix,'Synthetic other '.$suffix);
