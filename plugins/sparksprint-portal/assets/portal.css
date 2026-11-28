@@ -109,3 +109,18 @@
 @media(max-width:480px){.ss-portal .ss-portal__preview-grid{grid-template-columns:1fr}}
 
 body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-header{position:relative;z-index:10;box-shadow:0 6px 18px rgba(30,36,80,.16)}
+
+/* Match SparkSprint's public brand gradient on portal routes only.
+ * Keep dropdown panels white and preserve dark navigation contrast. */
+body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-header{background:linear-gradient(130deg,#4632da 0%,#06d9fa 100%)}
+body.ss-portal-page .elementor-location-header .elementor-nav-menu--main .elementor-item{color:#fff;text-shadow:0 1px 3px rgba(24,17,75,.55)}
+body.ss-portal-page .elementor-location-header .elementor-nav-menu--main .elementor-item:hover,body.ss-portal-page .elementor-location-header .elementor-nav-menu--main .elementor-item:focus-visible{background:rgba(20,22,70,.22);color:#fff}
+body.ss-portal-page .elementor-location-header .elementor-menu-toggle{background:#fff;color:#4632da}
+body.ss-portal-page .elementor-location-header .elementor-icon-list-text{color:#17203b}
+/* Branded sidebar with opaque readable navigation surfaces. */
+.ss-portal .ss-portal__sidebar{background:linear-gradient(130deg,#4632da 0%,#06d9fa 100%);border-color:#4632da}
+.ss-portal .ss-portal__menu{color:#fff}
+.ss-portal .ss-portal__menu>summary{color:#fff;text-shadow:0 1px 3px #24174e}
+.ss-portal .ss-portal__side-nav{background:rgba(255,255,255,.97);padding:.65rem;border-radius:12px}
+.ss-portal .ss-portal__sidebar-profile{background:#fff}
+.ss-portal .ss-portal__side-nav li a:hover,.ss-portal .ss-portal__side-nav li a[aria-current="page"]{background:#e8e5ff;color:#3723bd;border-left-color:#06d9fa}
