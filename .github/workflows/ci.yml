@@ -66,4 +66,4 @@ jobs:
         run: |
           set -o pipefail
           php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
-          grep -Fx 'Synthetic WordPress: 27 module activations, 27 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
+          grep -Fx 'Synthetic WordPress: 28 module activations, 28 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
