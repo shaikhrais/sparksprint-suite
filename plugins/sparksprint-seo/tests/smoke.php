@@ -94,6 +94,8 @@ $GLOBALS['sparkseo_fixture_plugins'] = array();
 $GLOBALS['sparkseo_fixture_archive'] = true;
 $GLOBALS['sparkseo_fixture_shop'] = 42;
 same( 42, SparkSprint_SEO::archive_metadata_id(), 'WooCommerce Shop metadata source' );
+same('https://example.org/archive',SparkSprint_SEO::archive_canonical(42),'base shop canonical');
+$_GET['filter_color']='blue'; same('',SparkSprint_SEO::archive_canonical(42),'filtered archive unchanged'); unset($_GET['filter_color']);
 ob_start(); SparkSprint_SEO::render_metadata(); $output=ob_get_clean();
 same( true, strpos($output, 'property="og:url" content="https://example.org/archive"')!==false, 'shop archive URL in social output' );
 same( array( 'title' => 'Synthetic page & more' ), SparkSprint_SEO::document_title_parts( array( 'title' => 'Original title' ) ), 'named archive title override' );
@@ -109,3 +111,8 @@ same( 0, SparkSprint_SEO::archive_metadata_id(), 'unpublished archive source rej
 $GLOBALS['sparkseo_fixture_archive_status'] = 'publish';
 $GLOBALS['sparkseo_fixture_blog'] = 0;
 same( 0, SparkSprint_SEO::archive_metadata_id(), 'unmapped archives left to WordPress' );
+
+$service = '<h1 class="elementor-heading-title elementor-size-small">🚀 Supercharge Your Brand with Our Social Media Services! 🌐✨</h1>';
+same('<h4 class="elementor-heading-title elementor-size-small">🚀 Supercharge Your Brand with Our Social Media Services! 🌐✨</h4>', SparkSprint_SEO::normalize_service_heading($service), 'reviewed small service heading only');
+same('<h1 class="elementor-heading-title elementor-size-default">Main heading</h1>', SparkSprint_SEO::normalize_service_heading('<h1 class="elementor-heading-title elementor-size-default">Main heading</h1>'), 'main heading stays H1');
+same('<h1 class="elementor-heading-title elementor-size-small">Unreviewed heading</h1>', SparkSprint_SEO::normalize_service_heading('<h1 class="elementor-heading-title elementor-size-small">Unreviewed heading</h1>'), 'unreviewed heading unchanged');

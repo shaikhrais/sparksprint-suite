@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint SEO & Local SEO
  * Description: Independent page-level metadata, canonical URLs, Open Graph and owner-confirmed LocalBusiness schema.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -13,7 +13,7 @@
 defined( 'ABSPATH' ) || exit;
 
 final class SparkSprint_SEO {
-    const VERSION = '0.3.0';
+    const VERSION = '0.3.1';
     const ALT_REVIEW = '_sparkseo_alt_review';
     const TITLE = '_sparkseo_title';
     const SOCIAL_IMAGE = '_sparkseo_social_image';
@@ -32,6 +32,7 @@ final class SparkSprint_SEO {
         add_action( 'admin_enqueue_scripts', array( __CLASS__, 'admin_assets' ) );
         add_filter( 'document_title_parts', array( __CLASS__, 'document_title_parts' ), 99 );
         add_filter( 'get_canonical_url', array( __CLASS__, 'canonical' ), 10, 2 );
+        add_filter( 'elementor/widget/render_content', array( __CLASS__, 'service_heading_markup' ), 20, 2 );
         add_action( 'wp_head', array( __CLASS__, 'render_metadata' ), 8 );
         add_filter( 'wp_sitemaps_posts_query_args', array( __CLASS__, 'sitemap_query_args' ), 10, 2 );
         add_filter( 'wp_sitemaps_add_provider', array( __CLASS__, 'sitemap_provider' ), 10, 2 );
@@ -203,6 +204,32 @@ final class SparkSprint_SEO {
         return '' !== $override ? $override : $url;
     }
 
+    /** The service-card tagline is a subheading of its existing H3 service title. */
+    public static function normalize_service_heading( $html ) {
+        if ( ! is_string( $html ) ) return $html;
+        return preg_replace_callback( '~<h1( class="elementor-heading-title elementor-size-small")>(.*?)</h1>~s', static function ( $m ) {
+            $text = html_entity_decode( strip_tags( $m[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+            $known = array( 'Supercharge Your Brand', 'Ignite Your Online Visibility', 'Accelerate Your Business with Precision', 'Crafting Success Through Strategic Excellence', 'Elevate Your Online Presence with Our Exceptional Web Design', 'Fueling Success through Compelling Narratives', "Revolutionize Your Brand's Look", 'Navigating the Digital Landscape', 'Crafting Digital Triumph' );
+            foreach ( $known as $start ) {
+                if ( stripos( $text, $start ) !== false ) return '<h4' . $m[1] . '>' . $m[2] . '</h4>';
+            }
+            return $m[0];
+        }, $html );
+    }
+    public static function service_heading_markup( $html, $widget ) {
+        if ( is_admin() || is_preview() || ! self::eligible_singular() || ! is_object( $widget ) || ! is_callable( array( $widget, 'get_name' ) ) || 'heading' !== $widget->get_name() ) return $html;
+        $settings = get_option( self::SETTINGS, array() );
+        if ( empty( $settings['service_heading_fix'] ) ) return $html;
+        return self::normalize_service_heading( $html );
+    }
+
+    /** Only the unsorted, unfiltered, first page of a named archive gets a canonical. */
+    public static function archive_canonical( $id ) {
+        if ( self::eligible_singular() || is_paged() || ! empty( $_GET ) || (int) self::archive_metadata_id() !== (int) $id || ! $id ) return '';
+        $override = self::clean_url( get_post_meta( $id, self::CANONICAL, true ) );
+        return '' !== $override ? $override : self::clean_url( get_permalink( $id ) ?: '' );
+    }
+
     public static function register_settings() {
         register_setting( 'sparkseo_settings', self::SETTINGS, array( 'type' => 'array', 'default' => array(), 'sanitize_callback' => array( __CLASS__, 'sanitize_settings' ) ) );
     }
@@ -223,6 +250,7 @@ final class SparkSprint_SEO {
         }
         $out['url'] = self::clean_url( $input['url'] ?? '' );
         $out['clean_sitemap'] = isset( $input['clean_sitemap'] ) && $input['clean_sitemap'] === '1' ? 1 : ( ( $input['clean_sitemap'] ?? null ) === 1 ? 1 : 0 );
+        $out['service_heading_fix'] = in_array( $input['service_heading_fix'] ?? null, array( 1, '1' ), true ) ? 1 : 0;
         $out['hide_author_sitemap'] = in_array( $input['hide_author_sitemap'] ?? null, array( 1, '1' ), true ) ? 1 : 0;
         return $out;
     }
@@ -526,6 +554,7 @@ final class SparkSprint_SEO {
         }
         echo '<tr><th scope="row">' . esc_html__( 'Publish structured data', 'sparksprint-seo' ) . '</th><td><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[enabled]" value="1" ' . checked( 1, $options['enabled'] ?? 0, false ) . '> ' . esc_html__( 'Enable on the homepage', 'sparksprint-seo' ) . '</label><br><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[confirmed]" value="1" ' . checked( 1, $options['confirmed'] ?? 0, false ) . '> ' . esc_html__( 'I confirm these details are accurate and may be published', 'sparksprint-seo' ) . '</label></td></tr>';
         echo '<tr><th scope="row">Sitemap directory</th><td><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[clean_sitemap]" value="1" ' . checked( 1, $options['clean_sitemap'] ?? 0, false ) . '> Exclude login, transactional and password-protected pages from native page sitemap</label><br><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[hide_author_sitemap]" value="1" ' . checked( 1, $options['hide_author_sitemap'] ?? 0, false ) . '> Exclude native author sitemap after review</label><p>Place [sparksprint_sitemap] in an approved public Sitemap page. These settings do not remove pages or replace access control or noindex.</p></td></tr>';
+        echo '<tr><th scope="row">Service-card heading repair</th><td><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[service_heading_fix]" value="1" ' . checked( 1, $options['service_heading_fix'] ?? 0, false ) . '> Correct reviewed small Elementor service-card H1 tags to H4 on public pages</label><p>Retains text and Elementor classes, not the main page H1. Recheck appearance and audit after enabling.</p></td></tr>';
         echo '</table>';
         submit_button();
         echo '</form><section class="sparkseo-card"><h2>Official SEO guidance</h2><p>Metadata, crawl access and clear original content help discovery. No score or setting guarantees ranking or AI citations. Use the Website Manager to verify rendered pages and inspect active crawler permissions.</p><ul><li><a href="https://developers.google.com/search/docs/fundamentals/seo-starter-guide" target="_blank" rel="noopener noreferrer">Google SEO starter guide</a></li><li><a href="https://www.bing.com/webmasters/help/webmaster-guidelines-30fba23a" target="_blank" rel="noopener noreferrer">Bing webmaster guidelines</a></li><li><a href="https://developers.openai.com/api/docs/bots" target="_blank" rel="noopener noreferrer">OpenAI crawler controls</a></li><li><a href="https://www.w3.org/WAI/tutorials/images/decision-tree/" target="_blank" rel="noopener noreferrer">W3C image accessibility guidance</a></li></ul></section></div>';
@@ -572,6 +601,8 @@ final class SparkSprint_SEO {
             return;
         }
         if ( $post_id = self::metadata_content_id() ) {
+            $archive_canonical = self::archive_canonical( $post_id );
+            if ( '' !== $archive_canonical ) echo '<link rel="canonical" href="' . esc_attr( $archive_canonical ) . '" />' . "\n";
             $description = self::text_value( get_post_meta( $post_id, self::DESCRIPTION, true ) );
             if ( '' === $description ) {
                 $description = self::text_value( get_post_field( 'post_excerpt', $post_id ) );

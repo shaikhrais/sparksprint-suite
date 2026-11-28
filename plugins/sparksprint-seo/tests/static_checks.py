@@ -4,9 +4,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 code = (root / "sparksprint-seo.php").read_text()
 checks = {
-    "Plugin header": all(x in code for x in ("Plugin Name: SparkSprint SEO", "Version: 0.3.0", "Requires PHP: 8.0")),
+    "Plugin header": all(x in code for x in ("Plugin Name: SparkSprint SEO", "Version: 0.3.1", "Requires PHP: 8.0")),
     "WordPress entry guard": "defined( 'ABSPATH' ) || exit;" in code,
-    "Native canonical filter": "add_filter( 'get_canonical_url'" in code and "rel=\"canonical\"" not in code,
+    "Native canonical filter": "add_filter( 'get_canonical_url'" in code and code.count("rel=\"canonical\"") == 1 and "self::archive_canonical( $post_id )" in code and "self::eligible_singular() || is_paged() || ! empty( $_GET )" in code,
     "Authorization and nonce": all(x in code for x in ("current_user_can( 'edit_post', $post_id )", "wp_verify_nonce(", "current_user_can( 'manage_options' )", "settings_fields( 'sparkseo_settings' )")),
     "URL sanitization": all(x in code for x in ("wp_parse_url(", "esc_url_raw(", "array( 'http', 'https' )")),
     "Output escaping": all(x in code for x in ("esc_attr( $description )", "esc_attr( $value )", "esc_textarea(", "JSON_HEX_TAG")),
