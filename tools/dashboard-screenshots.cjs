@@ -6,6 +6,102 @@ const origin='http://127.0.0.1:8088';
 const output=process.env.SS_SCREENSHOT_DIR;
 if(process.env.GITHUB_ACTIONS!=='true'||!output||!process.env.SS_SCREENSHOT_PASSWORD)throw Error('Disposable CI only');
 fs.mkdirSync(output,{recursive:true});
+// Functional acceptance is separate from the screenshot assertions: only normal UI entry
+// points are used, on generated dummy records, with persisted readback after reload.
+async function submit(page,control) {
+  const [response]=await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded',timeout:30000}),control.click()]);
+  assert(response&&response.status()<400,'form submit failed: '+page.url());
+}
+async function verifyNavigation(page,key) {
+  const links=await page.locator('.ss-portal__side-nav a[href]').evaluateAll(nodes=>nodes.map(a=>({url:a.getAttribute('href'),label:a.innerText})));
+  assert(links.length>=2,key+' sidebar missing');
+  let anchors=0,modules=0;
+  for(const item of links) {
+    if(item.url.startsWith('#')) {
+      const found=await page.evaluate(href=>!!document.getElementById(href.slice(1)),item.url);
+      assert(found,key+' linked section absent: '+item.label+' '+item.url); anchors++;
+    } else {
+      const url=new URL(item.url,origin);
+      assert(url.origin===origin&&url.pathname.startsWith('/wp-admin/'),'unexpected sidebar destination '+item.url);
+      const tab=await page.context().newPage();
+      try {
+        const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
+        assert(response&&response.ok()&&new URL(tab.url()).pathname.startsWith('/wp-admin/'),key+' module failed: '+item.label+' '+tab.url());
+        assert(await tab.locator('#wpbody-content').count()===1,key+' module has no admin body: '+item.label);
+        const body=await tab.locator('#wpbody-content').innerText();
+        assert(body.trim().length>15&&!/critical error on this website|Sorry, you are not allowed to access this page|Fatal error:/i.test(body),key+' invalid page '+item.label);
+        modules++;
+        console.log('Verified admin destination '+item.label.replace(/\s+/g,' ').trim()+' -> '+url.pathname+url.search);
+      } finally {await tab.close();}
+    }
+  }
+  console.log('Verified navigation '+key+': '+anchors+' real linked sections, '+modules+' admin destinations; disabled items not counted as functional');
+}
+async function verifyWrites(page,key) {
+  const marker='DEMO-BROWSER-ACCEPTANCE';
+  if(key==='administrator') {
+    const panel=page.locator('#ssrd-users');
+    await panel.locator('[name=account_login]').fill('ss-demo-browser-customer');
+    await panel.locator('[name=account_email]').fill('ss-demo-browser-customer@example.invalid');
+    await panel.locator('[name=account_role]').selectOption('sparksprint_customer');
+    await panel.locator('[name=account_password]').fill('synthetic-browser-customer-only-2026');
+    await submit(page,panel.getByRole('button',{name:'Create user account',exact:true}));
+    assert(page.url().includes('ssrd_user_result=created'),'account outcome not created');
+    await page.goto(origin+'/?ss_portal=admin',{waitUntil:'domcontentloaded'});
+    const row=page.locator('#ssrd-users tr').filter({hasText:'ss-demo-browser-customer'});
+    assert(await row.count()===1&&/Customer/.test(await row.innerText()),'account not persisted with expected role');
+    console.log('Verified administrator browser account creation and fresh readback');
+  } else if(key==='manager') {
+    const assign=page.locator('#ss-portal-sales form').filter({has:page.locator('input[name=action][value=ss_sales_assign]')});
+    await assign.locator('[name=lead_reference]').fill(marker);
+    await assign.locator('[name=assigned_user]').selectOption({label:'Demo Caller'});
+    await submit(page,assign.getByRole('button',{name:'Create blocked assignment',exact:true}));
+    assert(page.url().includes('ss_sales_result=created'),'assignment not created');
+    await page.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    const assignment=page.locator('.ss-sales-assignment').filter({has:page.getByRole('heading',{name:'manual: '+marker,exact:true})});
+    assert(await assignment.count()===1,'manager assignment did not persist');
+    assert((await assignment.innerText()).includes('BLOCKED'),'new assignment must remain blocked');
+    console.log('Verified manager creates persisted blocked assignment for fixture caller');
+  } else if(key==='caller') {
+    // Manager fixture created in preceding independent browser context; no outbound call.
+    const assignment=page.locator('.ss-sales-assignment').filter({has:page.getByRole('heading',{name:'manual: '+marker,exact:true})});
+    await assignment.waitFor({state:'visible'});
+    await assignment.locator('[name=status]').selectOption('In progress');
+    await assignment.locator('[name=qualification]').selectOption('Qualified');
+    await assignment.locator('[name=requirements]').fill('Synthetic browser requirements only');
+    await submit(page,assignment.getByRole('button',{name:'Save assignment',exact:true}));
+    assert(page.url().includes('ss_sales_result=saved'),'caller update failed');
+    await page.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    assert(await assignment.locator('[name=status]').inputValue()==='In progress','caller status did not persist');
+    assert(await assignment.locator('[name=qualification]').inputValue()==='Qualified','caller qualification did not persist');
+    assert(await assignment.locator('[name=requirements]').inputValue()==='Synthetic browser requirements only','caller requirements did not persist');
+    await assignment.locator('[name=duration_seconds]').fill('35');
+    await assignment.locator('[name=direction]').selectOption('inbound');
+    await assignment.locator('[name=outcome]').selectOption('Conversation');
+    await assignment.locator('[name=notes]').fill('Synthetic inbound activity note only');
+    await submit(page,assignment.getByRole('button',{name:'Save activity log',exact:true}));
+    assert(page.url().includes('ss_sales_result=logged'),'manual activity did not save');
+    await page.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    assert((await assignment.innerText()).includes('Synthetic inbound activity note only'),'manual activity not persisted');
+    console.log('Verified caller persisted status, qualification, requirements and synthetic inbound log');
+  } else if(key==='delivery') {
+    const task=page.locator('#ssrd-delivery tr').filter({hasText:'DEMO – Draft social posts'});
+    await task.locator('[name=task_status]').selectOption('in_progress');
+    await submit(page,task.getByRole('button',{name:'Save',exact:true}));
+    assert(page.url().includes('ssrd_delivery_result=status-saved'),'delivery status outcome missing');
+    assert((await page.locator('#ssrd-delivery').innerText()).includes('Task status saved.'),'delivery status inline feedback missing');
+    await page.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    assert((await task.innerText()).includes('in_progress'),'delivery status did not persist');
+    await task.locator('[name=minutes]').fill('18');
+    await task.locator('[name=notes]').fill('Synthetic delivery work acceptance');
+    await submit(page,task.getByRole('button',{name:'Save work log',exact:true}));
+    assert(page.url().includes('ssrd_delivery_result=saved'),'work log submit failed');
+    await page.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    await task.locator('details summary').click();
+    assert((await task.innerText()).includes('My recorded time: 18 min')&&(await task.innerText()).includes('Synthetic delivery work acceptance'),'delivery log did not persist');
+    console.log('Verified delivery status and work log persisted through browser');
+  }
+}
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -31,5 +127,30 @@ fs.mkdirSync(output,{recursive:true});
    }finally{await context.close()}
   }
  }
- }finally{await browser.close()}
+ for(const [key,label,route] of roles){
+   const context=await browser.newContext({viewport:{width:1440,height:1000}});
+   await context.route('**/*',request=>new URL(request.request().url()).origin===origin?request.continue():request.abort());
+   try {
+     const page=await context.newPage();await page.goto(origin+'/?ss_portal='+route,{waitUntil:'domcontentloaded'});
+     await page.locator('#ss-portal-user-login').fill('ss-demo-'+key);
+     await page.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);
+     await page.locator('#ss-portal-submit').click();
+     await page.locator('.ss-app-title').waitFor({state:'visible',timeout:20000});
+     assert((await page.locator('.ss-app-title').innerText()).includes(label));
+     await verifyNavigation(page,key);
+     await verifyWrites(page,key);
+   }finally{await context.close()}
+ }
+ const unlinked=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+   await unlinked.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+   const page=await unlinked.newPage();await page.goto(origin+'/?ss_portal=1');
+   await page.locator('#ss-portal-user-login').fill('ss-demo-browser-customer');
+   await page.locator('#ss-portal-user-pass').fill('synthetic-browser-customer-only-2026');
+   await page.locator('#ss-portal-submit').click();await page.locator('.ss-app-title').waitFor();
+   assert((await page.locator('.ss-app-title').innerText()).includes('Customer'));
+   assert(await page.locator('.ss-portal__side-nav a[href="#ssrd-support"],.ss-portal__side-nav a[href="#ssrd-billing"],.ss-portal__side-nav a[href="#ssrd-projects"]').count()===0,'Unlinked customer must not get dead navigation');
+   assert((await page.locator('.ss-portal__side-nav').innerText()).includes('No linked business'));
+ }finally{await unlinked.close();}
+  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

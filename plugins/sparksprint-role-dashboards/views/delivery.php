@@ -26,8 +26,8 @@ function ssrd_delivery_update() {
     // Conditional update verifies assignment and status in the same database statement.
     $changed=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->postmeta} AS status JOIN {$wpdb->posts} AS task ON task.ID=status.post_id JOIN {$wpdb->postmeta} AS owner ON owner.post_id=task.ID AND owner.meta_key='_ss_delivery_assignee' SET status.meta_value=%s WHERE task.ID=%d AND task.post_type='ss_delivery_task' AND task.post_status='private' AND task.post_password='' AND owner.meta_value=%s AND status.meta_key='_ss_delivery_status' AND status.meta_value=%s AND (SELECT COUNT(*) FROM (SELECT post_id,meta_key FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key='_ss_delivery_assignee') AS owners)=1 AND (SELECT COUNT(*) FROM (SELECT post_id,meta_key FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key='_ss_delivery_status') AS states)=1",$next,$id,(string)$uid,$old,$id,$id));
     if ($changed===1) wp_cache_delete($id,'post_meta');
-    if ($changed!==1) wp_die('Task changed; refresh and retry','',['response'=>409]);
-    wp_safe_redirect(SparkSprint_Portal::url().'#ssrd-delivery',303); exit;
+    if ($changed!==1 || !ssrd_delivery_owned($id,$uid) || get_post_meta($id,'_ss_delivery_status',false)!==[$next]) wp_die('Task changed; refresh and retry','',['response'=>409]);
+    wp_safe_redirect(add_query_arg('ssrd_delivery_result','status-saved',SparkSprint_Portal::url()).'#ssrd-delivery',303); exit;
 }
 add_action('admin_post_ssrd_delivery_update','ssrd_delivery_update');
 /** Append private, attributed time and progress notes without altering assignments. */
@@ -110,7 +110,7 @@ function sparksprint_dashboard_delivery(): string {
     $counts=['todo'=>0,'in_progress'=>0,'blocked'=>0,'review'=>0,'completed'=>0,'cancelled'=>0];
     $html='<section class="ssrd-card" id="ssrd-delivery"><h2>My delivery tasks</h2><p>Only tasks assigned to your account are displayed. Submit progress and work logs for review; administrators approve completion. Do not include customer credentials, payment card or health information in notes.</p>';
     $result=isset($_GET['ssrd_delivery_result'])&&is_string($_GET['ssrd_delivery_result'])?sanitize_key(wp_unslash($_GET['ssrd_delivery_result'])):'';
-    $messages=['saved'=>'Work log saved.','duplicate'=>'This work log was already processed.','invalid'=>'Enter 1–720 minutes and work notes.','unavailable'=>'The task is no longer available for logging.','failed'=>'The work log could not be saved. Refresh and retry.','limit'=>'Work log limit reached; ask an administrator for assistance.'];
+    $messages=['status-saved'=>'Task status saved.','saved'=>'Work log saved.','duplicate'=>'This work log was already processed.','invalid'=>'Enter 1–720 minutes and work notes.','unavailable'=>'The task is no longer available for logging.','failed'=>'The work log could not be saved. Refresh and retry.','limit'=>'Work log limit reached; ask an administrator for assistance.'];
     if(isset($messages[$result]))$html.='<p role="status">'.esc_html($messages[$result]).'</p>';
     if(count($rows)>100) $html.='<p>Showing the latest 100 tasks; totals below cover those tasks only.</p>';
     $rows=array_slice($rows,0,100);

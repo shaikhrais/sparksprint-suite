@@ -62,3 +62,6 @@ Removed the signed-in top bar entirely; branding, account identity and logout ar
 
 ## 0.3.0
 Dedicated WordPress template_include route, independently authored signed-in stylesheet and full-height sidebar. Preserves native login and role restrictions.
+
+## 0.3.3
+Known portal data-entry forms preserve their native WordPress POST requests and show a Saving indicator while preventing duplicate submits of that same form. A one-time short-lived server receipt is emitted only on the matching action handler's actual HTTP 303 result, and is tied to the authenticated account. Results produce a dismissible success, error or informational toast without inferring success from clicks or editable result URLs. Existing inline messages remain as the no-JavaScript fallback. Other form handlers (including native wp-admin screens, search/filter forms and the calling-preparation dialog) are not intercepted. Subtle KPI hover/indicator transitions and saved-section highlighting respect reduced-motion settings. No live data polling, simulated KPI changes, provider calls or external activity.

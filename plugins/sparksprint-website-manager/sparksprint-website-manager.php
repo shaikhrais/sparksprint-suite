@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,6 +11,7 @@
 defined('ABSPATH') || exit;
 
 final class SparkSprint_Website_Manager {
+    const VERSION='0.2.2';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -23,19 +24,95 @@ final class SparkSprint_Website_Manager {
         add_action('admin_post_ss_website_next',array(__CLASS__,'next_batch'));
         add_action('admin_post_ss_website_sitemap',array(__CLASS__,'sitemap'));
         add_action('wp_ajax_ss_website_run_batch',array(__CLASS__,'ajax_batch'));
+        add_action('admin_post_ss_website_export',array(__CLASS__,'export'));
+        add_action('wp_enqueue_scripts',array(__CLASS__,'portal_assets'));
         add_action('admin_enqueue_scripts',array(__CLASS__,'assets'));
     }
-    static function assets($hook){if($hook==='tools_page_'.self::PAGE)wp_enqueue_script('ss-website-audit',plugins_url('assets/audit.js',__FILE__),array(),'0.2.1',true);}
+    private static function enqueue(){
+        wp_enqueue_style('ss-website-audit',plugins_url('assets/audit.css',__FILE__),array(),self::VERSION);
+        wp_enqueue_script('ss-website-audit',plugins_url('assets/audit.js',__FILE__),array(),self::VERSION,true);
+    }
+    static function assets($hook){if(in_array($hook,array('tools_page_'.self::PAGE,'tools_page_sparksprint-website-performance'),true))self::enqueue();}
+    static function portal_assets(){if(current_user_can(self::CAP)&&is_callable(array('SparkSprint_Portal','is_portal_request'))&&SparkSprint_Portal::is_portal_request())self::enqueue();}
     static function menu(){add_management_page('SparkSprint Website Manager','SS Website Manager',self::CAP,self::PAGE,array(__CLASS__,'screen'));add_management_page('SparkSprint Website Performance','SS Website Performance',self::CAP,'sparksprint-website-performance',array(__CLASS__,'performance_screen'));}
     static function performance_screen(){if(!current_user_can(self::CAP))wp_die('Access denied.','',array('response'=>403));echo '<div class="wrap">';self::render_performance_report();echo '</div>';}
+    /** Aggregate only persisted results, with exclusions/missing measurements explicit. */
+    static function performance_summary($state){
+        $rows=(array)($state['checked']??array());$times=array();$pass=0;$possible=0;$healthy=0;$failed=0;$excluded=0;$findings=0;$eligible=0;$other2=0;$redirect=0;$notfound=0;$other4=0;$server=0;$unavailable=0;$other=0;
+        foreach($rows as $row){
+            if(!empty($row['issues']))$findings++;
+            if(($row['status']??null)===200){
+                $healthy++;
+                if(is_numeric($row['ms']??null))$times[]=(int)$row['ms'];
+                $score=$row['seo']['score']??null;
+                if(is_array($score)&&($score['total']??null)===8){$pass+=max(0,min(8,(int)($score['passed']??0)));$possible+=8;$eligible++;}
+            }elseif(($row['status']??null)===null&&($row['ms']??null)===null)$excluded++;
+            else {
+                $failed++;$status=(int)($row['status']??0);
+                if(!$status)$unavailable++;
+                elseif($status>=200&&$status<300)$other2++;
+                elseif($status>=300&&$status<400)$redirect++;
+                elseif($status===404)$notfound++;
+                elseif($status>=400&&$status<500)$other4++;
+                elseif($status>=500&&$status<600)$server++;
+                else $other++;
+            }
+        }
+        sort($times);$n=count($times);$median=$n?($n%2?$times[intdiv($n,2)]:round(($times[intdiv($n,2)-1]+$times[intdiv($n,2)])/2)):null;
+        $selected=count((array)($state['queue']??array()));$checked=count($rows);
+        return array('checked'=>$checked,'selected'=>$selected,'total'=>(int)($state['total']??0),'http_ok'=>$healthy,'http_failed'=>$failed,'other2xx'=>$other2,'redirects'=>$redirect,'notfound'=>$notfound,'other4xx'=>$other4,'server5xx'=>$server,'unavailable'=>$unavailable,'other_status'=>$other,'excluded'=>$excluded,'findings'=>$findings,'eligible'=>$eligible,'checks_passed'=>$pass,'checks_total'=>$possible,'score'=>$possible?(int)round(100*$pass/$possible):null,'median_ms'=>$median===null?null:(int)$median,'slowest_ms'=>$n?max($times):null,'timed_pages'=>$n,'progress'=>$selected?(int)round(100*min($selected,$checked)/$selected):null,'started'=>$state['started']??null,'updated'=>$state['updated']??null,'sitemap_checked'=>$state['sitemap_checked']??null);
+    }
+    private static function controls($state,$summary){
+        echo '<div class="sswa-controls"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_start"><input type="hidden" name="return_view" value="performance">';wp_nonce_field('ss_website_start');
+        printf('<label>Expected Google tag (optional) <input name="expected" value="%s" maxlength="24" placeholder="GTM-XXXXXXXX"></label> ',esc_attr($state['expected']??''));
+        echo '<button class="button button-primary sswa-button">Start new page audit</button> <button name="run_full" value="1" class="button">Start &amp; run full audit (pages + sitemap)</button></form>';
+        if($summary['checked']<$summary['selected']){
+            printf('<button type="button" class="button button-primary sswa-button" id="ss-website-run" data-endpoint="%s" data-nonce="%s" data-checked="%d" data-total="%d">Run remaining pages</button> <button type="button" class="button" id="ss-website-stop" disabled>Pause after current batch</button>',esc_url(admin_url('admin-ajax.php')),esc_attr(wp_create_nonce('ss_website_run_batch')),$summary['checked'],$summary['selected']);
+            echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_next"><input type="hidden" name="return_view" value="performance">';wp_nonce_field('ss_website_next');echo '<button class="button">Check next 2 pages</button></form>';
+        }
+        echo '<form method="post" data-sswa-sitemap-form action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_sitemap"><input type="hidden" name="return_view" value="performance">';wp_nonce_field('ss_website_sitemap');echo '<button class="button">Check sitemap and robots</button></form>';
+        if($summary['checked']||!empty($state['sitemaps'])){
+            echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_export">';wp_nonce_field('ss_website_export');
+            echo '<button name="format" value="html" class="button">Download full HTML report</button> <button name="format" value="csv" class="button">Download CSV</button></form>';
+        }
+        echo '</div><p id="ss-website-status" class="sswa-status" role="status" aria-live="polite"></p>';
+    }
+    private static function full_run_receipt(){
+        $token=isset($_GET['ss_run'])&&is_string($_GET['ss_run'])?wp_unslash($_GET['ss_run']):'';
+        if(!preg_match('/^[a-f0-9-]{36}$/D',$token))return false;
+        $key='sswa_run_'.get_current_user_id();$stored=get_transient($key);
+        return is_string($stored)&&hash_equals($stored,$token)&&delete_transient($key);
+    }
     static function render_performance_report(){
         if(!current_user_can(self::CAP))return;
-        $state=self::state();$rows=array_values(array_filter((array)($state['checked']??array()),static function($r){return ($r['status']??null)===200 && is_array($r['seo']['performance']??null);}));
+        $state=self::state();$m=self::performance_summary($state);
+        $rows=array_values(array_filter((array)($state['checked']??array()),static function($r){return ($r['status']??null)===200 && is_array($r['seo']['performance']??null);}));
         usort($rows,static function($a,$b){return ((int)($b['ms']??0))<=>((int)($a['ms']??0));});
-        echo '<section class="ssrd-card" id="ss-website-performance"><h2>Website performance report</h2><p>Measured server-side HTML fetch duration and HTML resource-reference counts. These are not full browser loading, network request totals, LCP, INP, CLS or a Lighthouse score. Run a fresh audit after updating the plugin.</p>';
-        printf('<p>Pages with performance evidence: %d. Audit updated: %s.</p>',count($rows),esc_html($state['updated']??'Not measured'));
-        echo '<p><a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Start or resume live page audit</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
-        echo '<div class="ssrd-table-wrap"><table class="widefat striped ssrd-table"><thead><tr><th>Page</th><th>HTML fetch ms</th><th>HTML bytes</th><th>Scripts / CSS</th><th>Images / lazy</th><th>Missing dimensions</th><th>Suggested review</th></tr></thead><tbody>';
+        echo '<section class="ssrd-card sswa-dashboard" id="ss-website-performance"'.(self::full_run_receipt()?' data-sswa-auto-run="1"':'').'><header class="sswa-hero"><div><span class="sswa-eyebrow">Website health center</span><h2>Website performance report</h2><p>Measured server-side HTML fetch duration and HTML resource references. Not a browser PageSpeed, Lighthouse, Core Web Vitals, TTFB, or Google ranking score.</p></div><div class="sswa-timestamp"><strong>Last page audit update</strong><span data-sswa="updated">'.esc_html($m['updated']??'Not measured').'</span><small>UTC · saved measurements</small></div></header>';
+        echo '<div class="sswa-grid"><article class="sswa-widget"><h3>SEO metadata checklist</h3><svg class="sswa-gauge" viewBox="0 0 220 127" role="img" aria-label="Eight-field SEO metadata score gauge"><path d="M20 110 A90 90 0 0 1 200 110" pathLength="100" class="sswa-gauge-track"/><path d="M20 110 A90 90 0 0 1 200 110" pathLength="100" class="sswa-gauge-score" data-sswa-gauge="score" stroke-dasharray="'.esc_attr(($m['score']??0).' 100').'"/><text x="13" y="126">0</text><text x="190" y="126">100</text></svg><strong class="sswa-value" data-sswa="score">'.esc_html($m['score']===null?'Not measured':$m['score'].'/100').'</strong><small><span data-sswa="checks_passed">'.(int)$m['checks_passed'].'</span>/<span data-sswa="checks_total">'.(int)$m['checks_total'].'</span> checks · <span data-sswa="eligible">'.(int)$m['eligible'].'</span> eligible pages</small></article>';
+        echo '<article class="sswa-widget"><h3>Median successful HTML fetch</h3><strong class="sswa-value" data-sswa="median_ms">'.esc_html($m['median_ms']===null?'Not measured':number_format_i18n($m['median_ms']).' ms').'</strong><small>Server HTTP transaction; not TTFB</small><div class="sswa-metricline">Slowest successful <b data-sswa="slowest_ms">'.esc_html($m['slowest_ms']===null?'Not measured':number_format_i18n($m['slowest_ms']).' ms').'</b></div><div class="sswa-metricline">Measured pages <b data-sswa="timed_pages">'.(int)$m['timed_pages'].'</b></div></article>';
+        echo '<article class="sswa-widget"><h3>Audit coverage</h3><strong class="sswa-value"><span data-sswa="checked">'.(int)$m['checked'].'</span>/<span data-sswa="selected">'.(int)$m['selected'].'</span></strong><small>Selected pages checked (including exclusions)</small><progress aria-label="Audit progress" data-sswa-progress max="'.max(1,$m['selected']).'" value="'.min($m['checked'],max(1,$m['selected'])).'"></progress><small>Published pages at start: '.(int)$m['total'].($m['total']>self::MAX_PAGES?' (capped at 1,000 selected)':'').'</small></article></div>';
+        echo '<div class="sswa-counts"><div><span>HTTP 200 responses</span><b data-sswa="http_ok">'.(int)$m['http_ok'].'</b></div><div><span>Failed / non-200</span><b data-sswa="http_failed">'.(int)$m['http_failed'].'</b></div><div><span>Excluded routes</span><b data-sswa="excluded">'.(int)$m['excluded'].'</b></div><div><span>Pages with findings</span><b data-sswa="findings">'.(int)$m['findings'].'</b></div></div>';
+        echo '<h3>HTTP response status</h3><p>Counts come only from selected published pages. Redirects are not followed; fetch failures may include timeouts.</p><div class="sswa-counts sswa-http">';
+        foreach(array('HTTP 200'=>'http_ok','Other 2xx'=>'other2xx','3xx redirect'=>'redirects','404 not found'=>'notfound','Other 4xx'=>'other4xx','5xx server error'=>'server5xx','Fetch unavailable'=>'unavailable','Other response'=>'other_status') as $label=>$key)printf('<div><span>%s</span><b data-sswa="%s">%d</b></div>',esc_html($label),esc_attr($key),(int)$m[$key]);
+        echo '</div>';
+        self::controls($state,$m);
+        echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
+        self::render_performance_table($rows);
+        echo '<h3>HTTP failures and exclusions</h3><div class="sswa-table"><table><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>Finding</th></tr></thead><tbody>';
+        $errors=0;foreach((array)($state['checked']??array()) as $row){if(($row['status']??null)===200)continue;$errors++;
+            printf('<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td></tr>',esc_html($row['title']??'Page'),esc_html((string)($row['status']??'Not measured')),esc_html((string)($row['ms']??'—')),esc_html(implode('; ',(array)($row['issues']??array()))));
+        }
+        if(!$errors)echo '<tr><td colspan="4">No recorded non-200 or excluded rows in saved results.</td></tr>';
+        echo '</tbody></table></div>';
+        echo '<h3>Sitemap and robots.txt</h3><p>Last checked: '.esc_html($m['sitemap_checked']??'Not measured').'. A sitemap index counts child maps, not Google-indexed pages.</p><ul>';
+        foreach((array)($state['sitemaps']??array()) as $name=>$r)printf('<li>%s — HTTP %s; %s</li>',esc_html($name),esc_html((string)($r['status']??'Unavailable')),esc_html(isset($r['type'])?$r['type'].' / '.$r['entries'].' loc entries':(isset($r['sitemap_directives'])?'Sitemap directives: '.$r['sitemap_directives'].'; root Disallow: '.($r['global_disallow']?'yes (review scope)':'no'):$r['error'])));
+        if(empty($state['sitemaps']))echo '<li>No saved sitemap checks yet.</li>';
+        echo '</ul>';
+        echo '<h3>Optimization backlog</h3><ol><li>Measure repeat requests and server cache safely; exclude logged-in, account and payment pages.</li><li>Optimize large images, specify width/height and lazy-load below-fold media; do not delay the hero.</li><li>Review unused CSS and scripts, font loading and unnecessary tracking. Regression-test forms and navigation.</li><li>Verify mobile and desktop Lighthouse plus available field data before and after.</li></ol></section>';
+    }
+    private static function render_performance_table($rows){
+        echo '<div class="sswa-table"><table class="widefat striped ssrd-table"><thead><tr><th>Page</th><th>HTML fetch ms</th><th>HTML bytes</th><th>Scripts / CSS</th><th>Images / lazy</th><th>Missing dimensions</th><th>Suggested review</th></tr></thead><tbody>';
         foreach($rows as $row){
             $p=$row['seo']['performance'];$review=array();
             if((int)$row['ms']>1500)$review[]='Server response and cache';
@@ -45,7 +122,48 @@ final class SparkSprint_Website_Manager {
             printf('<tr><th scope="row">%s</th><td>%d</td><td>%d</td><td>%d / %d</td><td>%d / %d</td><td>%d</td><td>%s</td></tr>',esc_html($row['title']??'Page'),(int)$row['ms'],(int)$row['bytes'],(int)$p['scripts'],(int)$p['stylesheets'],(int)$p['images'],(int)$p['lazy_images'],(int)$p['images_missing_dimensions'],esc_html(implode('; ',$review)?:'No threshold findings; measure browser metrics'));
         }
         if(!$rows)echo '<tr><td colspan="7">No measured performance rows yet. Run the page audit.</td></tr>';
-        echo '</tbody></table></div><h3>Optimization backlog</h3><ol><li>Measure repeat requests and server cache safely; exclude logged-in, account and payment pages.</li><li>Optimize large images, specify width/height and lazy-load below-fold media; do not delay the hero.</li><li>Review unused CSS and scripts, font loading and unnecessary tracking. Regression-test forms and navigation.</li><li>Verify mobile and desktop Lighthouse plus available field data before and after.</li></ol></section>';
+        echo '</tbody></table></div>';
+    }
+    static function export_rows($state){
+        $out=array(array('Page','URL','HTTP','HTML fetch ms','HTML bytes','Metadata checklist passed','Metadata checklist total','External scripts','Inline scripts','Stylesheets','Images','Lazy images','Images missing dimensions','Missing alt','Blank alt','Noindex','Tag IDs','Findings'));
+        foreach((array)($state['checked']??array()) as $r){
+            $seo=$r['seo']??array();$p=$seo['performance']??array();
+            $out[]=array($r['title']??'Page',self::safe_url($r['url']??'',home_url('/'))?$r['url']:'', $r['status']??'', $r['ms']??'', $r['bytes']??'', $seo['score']['passed']??'', $seo['score']['total']??'', $p['scripts']??'', $p['inline_scripts']??'', $p['stylesheets']??'', $p['images']??'', $p['lazy_images']??'', $p['images_missing_dimensions']??'', $seo['missing_alt']??'', $seo['blank_alt']??'', isset($seo['noindex'])?($seo['noindex']?'Yes':'No'):'', implode(', ',(array)($r['ids']??array())),implode('; ',(array)($r['issues']??array())));
+        }
+        return $out;
+    }
+    /** Treat data as text in spreadsheets, including values starting with tabs or formula operators. */
+    static function csv_cell($value){
+        return is_string($value)&&preg_match('/^(?:[\s\x00-\x1f]*[=+@-]|[\t\r\n])/',$value)?"'".$value:$value;
+    }
+    static function export(){
+        self::auth('ss_website_export');$s=self::state();$m=self::performance_summary($s);
+        if(!$m['checked']&&empty($s['sitemaps']))wp_die('No audit results to download.','',array('response'=>400));
+        $format=isset($_POST['format'])&&is_string($_POST['format'])?sanitize_key(wp_unslash($_POST['format'])):'';
+        if(!in_array($format,array('csv','html'),true))wp_die('Invalid report format.','',array('response'=>400));
+        nocache_headers();header('X-Content-Type-Options: nosniff');header('Content-Disposition: attachment; filename="sparksprint-audit-'.gmdate('Y-m-d').'.'.$format.'"');
+        $summary=array('Page audit started UTC'=>$m['started']??'Not measured','Page audit last updated UTC'=>$m['updated']??'Not measured','Scope status'=>$m['checked']<$m['selected']?'Partial':'Selected pages complete','Selected pages'=>$m['selected'],'Checked pages'=>$m['checked'],'Published pages at start'=>$m['total'],'HTTP 200'=>$m['http_ok'],'Failed / non-200'=>$m['http_failed'],'Other 2xx'=>$m['other2xx'],'3xx redirect'=>$m['redirects'],'404 not found'=>$m['notfound'],'Other 4xx'=>$m['other4xx'],'5xx server error'=>$m['server5xx'],'Fetch unavailable (may include timeout)'=>$m['unavailable'],'Other response'=>$m['other_status'],'Excluded'=>$m['excluded'],'Metadata checklist'=>$m['score']===null?'Not measured':$m['score'].'/100','Checklist checks passed / total'=>$m['checks_passed'].'/'.$m['checks_total'],'Median successful HTML fetch ms'=>$m['median_ms']??'Not measured','Slowest successful HTML fetch ms'=>$m['slowest_ms']??'Not measured','Sitemap last checked UTC'=>$m['sitemap_checked']??'Not measured','Methodology'=>'Same-origin server-side HTTP HTML fetch and static checks; not full browser loading, TTFB, Core Web Vitals or Lighthouse.');
+        $maps=array(array('Endpoint','HTTP','Fetch ms','Type','Entries','Sitemap directives','Global Disallow rule','Error'));
+        foreach((array)($s['sitemaps']??array()) as $name=>$r)$maps[]=array($name,$r['status']??'',$r['ms']??'',$r['type']??'',$r['entries']??'',$r['sitemap_directives']??'',isset($r['global_disallow'])?($r['global_disallow']?'Yes':'No'):'',$r['error']??'');
+        $rows=self::export_rows($s);
+        if($format==='csv'){
+            header('Content-Type: text/csv; charset=UTF-8');$fp=fopen('php://output','w');
+            foreach($summary as $key=>$value)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),array($key,$value)),',','"','');
+            fputcsv($fp,array(),',','"','');foreach($rows as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');
+            fputcsv($fp,array(),',','"','');foreach($maps as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');
+            fclose($fp);exit;
+        }
+        header('Content-Type: text/html; charset=UTF-8');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+        echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>SparkSprint website audit</title><style>body{font:15px system-ui,sans-serif;color:#1e293b;margin:24px}table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid #cbd5e1;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#e2e8f0}h1,h2{color:#173b5b}@media print{body{margin:8px}table{font-size:9px}}</style><h1>SparkSprint website audit</h1><p>Save as PDF using your browser print dialog.</p><dl>';
+        foreach($summary as $key=>$value)echo '<dt><strong>'.esc_html($key).'</strong></dt><dd>'.esc_html((string)$value).'</dd>';
+        echo '</dl><h2>Page checks</h2>';
+        foreach(array($rows,$maps) as $index=>$table){
+            if($index===1)echo '<h2>Sitemap and robots checks</h2>';
+            echo '<table><thead><tr>';foreach($table[0] as $cell)echo '<th scope="col">'.esc_html((string)$cell).'</th>';echo '</tr></thead><tbody>';
+            foreach(array_slice($table,1) as $row){echo '<tr>';foreach($row as $cell)echo '<td>'.esc_html((string)$cell).'</td>';echo '</tr>';}
+            echo '</tbody></table>';
+        }
+        echo '</html>';exit;
     }
     static function safe_url($url,$home){
         if(!is_string($url)||strlen($url)>2048||preg_match('/[\x00-\x20\x7f]/',$url))return false;
@@ -134,7 +252,15 @@ final class SparkSprint_Website_Manager {
     }
     private static function auth($a){if(!current_user_can(self::CAP))wp_die('Access denied.','',array('response'=>403));if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('POST required.','',array('response'=>405));check_admin_referer($a);}
     private static function state(){ $r=get_option(self::OPTION,array());return is_array($r)?$r:array();}
-    private static function done(){wp_safe_redirect(admin_url('tools.php?page='.self::PAGE));exit;}
+    private static function done(){
+        $page=isset($_POST['return_view'])&&$_POST['return_view']==='performance'?'sparksprint-website-performance':self::PAGE;
+        $url=admin_url('tools.php?page='.$page);
+        if($page==='sparksprint-website-performance'&&($_POST['action']??null)==='ss_website_start'&&($_POST['run_full']??null)==='1'){
+            $token=wp_generate_uuid4();
+            if(set_transient('sswa_run_'.get_current_user_id(),$token,120))$url=add_query_arg('ss_run',$token,$url);
+        }
+        wp_safe_redirect($url,303);exit;
+    }
     private static function lock(){
         $old=(int)get_option(self::LOCK,0);
         if($old && time()-$old>120) delete_option(self::LOCK);
@@ -148,7 +274,7 @@ final class SparkSprint_Website_Manager {
         try{
             $q=new WP_Query(array('post_type'=>'page','post_status'=>'publish','posts_per_page'=>self::MAX_PAGES,'fields'=>'ids','orderby'=>'ID','order'=>'ASC','no_found_rows'=>false,'ignore_sticky_posts'=>true));
             $ids=array_map('intval',$q->posts);
-            update_option(self::OPTION,array('queue'=>$ids,'total'=>(int)$q->found_posts,'checked'=>array(),'expected'=>$id,'started'=>gmdate('c'),'sitemaps'=>self::state()['sitemaps']??array()),false);
+            update_option(self::OPTION,array('queue'=>$ids,'total'=>(int)$q->found_posts,'checked'=>array(),'expected'=>$id,'started'=>gmdate('c'),'sitemaps'=>self::state()['sitemaps']??array(),'sitemap_checked'=>self::state()['sitemap_checked']??null),false);
         }finally{delete_option(self::LOCK);}
         self::done();
     }
@@ -159,7 +285,7 @@ final class SparkSprint_Website_Manager {
         if(!current_user_can(self::CAP))wp_send_json_error(array('message'=>'Access denied'),403);
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_send_json_error(array('message'=>'POST required'),405);
         check_ajax_referer('ss_website_run_batch','nonce');
-        self::process_batch();$s=self::state();wp_send_json_success(array('checked'=>count((array)($s['checked']??array())),'total'=>count((array)($s['queue']??array()))));
+        self::process_batch();$s=self::state();wp_send_json_success(array('checked'=>count((array)($s['checked']??array())),'total'=>count((array)($s['queue']??array())),'summary'=>self::performance_summary($s)));
     }
     private static function process_batch(){
         self::lock();
@@ -174,7 +300,10 @@ final class SparkSprint_Website_Manager {
                 else{
                     $f=self::fetch($url);$row['status']=$f['status'];$row['ms']=$f['ms'];$row['bytes']=strlen($f['body']);
                     if($f['status']===200){$a=self::analyze($f['body'],$s['expected']??'',$url,$f['robots']);$row['issues']=$a['issues'];$row['ids']=$a['ids'];$row['seo']=$a;if($f['ms']>1500)$row['issues'][]='Server fetch took over 1.5 seconds (review; not a Core Web Vital)';}
-                    else $row['issues'][]=$f['error']?:'Non-200 HTTP status; review redirect or unavailable page';
+                    else {
+                        $status=(int)($f['status']??0);
+                        $row['issues'][]=$f['error']?:($status===404?'HTTP 404 not found':($status>=500&&$status<600?'HTTP '.$status.' server error':($status>=300&&$status<400?'HTTP '.$status.' redirect; target not followed':'HTTP '.$status.' non-200 response')));
+                    }
                 }
                 $checked[(string)$id]=$row;
             }

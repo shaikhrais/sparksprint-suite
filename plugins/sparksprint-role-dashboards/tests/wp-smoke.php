@@ -35,7 +35,7 @@ try {
     ssrd_wp_assert(strpos($delivery,'Delivery fixture delivery_staff')!==false && strpos($delivery,'Delivery fixture other')===false,'Delivery scope restricted to assigned work');
     ssrd_wp_assert(!ssrd_delivery_owned($delivery_tasks['other'],$users['delivery_staff']),'Other assignment denied');
     $_SERVER['REQUEST_METHOD']='POST';$_POST=['task_id'=>(string)$delivery_tasks['delivery_staff'],'task_status'=>'in_progress','_wpnonce'=>wp_create_nonce('ssrd_delivery_'.$delivery_tasks['delivery_staff'])];$_REQUEST=$_POST;
-    $delivery_redirect=static function($location){throw new RuntimeException('ssrd-delivery-redirect');};add_filter('wp_redirect',$delivery_redirect);
+    $delivery_redirect=static function($location){ssrd_wp_assert(strpos($location,'ssrd_delivery_result=status-saved')!==false,'Verified status change returns explicit success feedback');throw new RuntimeException('ssrd-delivery-redirect');};add_filter('wp_redirect',$delivery_redirect);
     try {ssrd_delivery_update();} catch(RuntimeException $e){if($e->getMessage()!=='ssrd-delivery-redirect')throw $e;} finally {remove_filter('wp_redirect',$delivery_redirect);}
     ssrd_wp_assert(get_post_meta($delivery_tasks['delivery_staff'],'_ss_delivery_status',true)==='in_progress','Assigned staff task transition persisted');
     ssrd_wp_assert(get_post_meta($delivery_tasks['other'],'_ss_delivery_status',true)==='todo','Other task unchanged');

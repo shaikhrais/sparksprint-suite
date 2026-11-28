@@ -2,18 +2,20 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.3.2
+ * Version: 0.3.3
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.3.2';
+    const VERSION = '0.3.3';
 
     public static function boot() {
+        SparkSprint_Portal_Feedback::boot();
         add_action('template_redirect', array(__CLASS__, 'prepare_portal'), 0);
         add_filter('template_include', array(__CLASS__, 'portal_template'), 99);
         add_filter('body_class',array(__CLASS__,'portal_body_class'));
@@ -267,11 +269,12 @@ final class SparkSprint_Portal {
             return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects'))));
         }
         if ($role === 'customer') {
+            $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();
             return array('Overview'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))),'My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
-                self::anchor_item('Invoices and subscriptions','ssrd-billing',class_exists('SparkSprint_Customer_Billing'),'Customer access not yet implemented'),
-                self::anchor_item('Project updates','ssrd-projects',class_exists('SparkSprint_Customer_Projects') && class_exists('SparkSprint_Delivery_Projects'),'Customer access not yet implemented'),
-                self::anchor_item('Service requests and support','ssrd-support',class_exists('SparkSprint_Dashboard_Requests'),'Customer access not yet implemented')
+                self::anchor_item('Invoices and subscriptions','ssrd-billing',$linked && class_exists('SparkSprint_Customer_Billing'),'No linked business or billing module'),
+                self::anchor_item('Project updates','ssrd-projects',$linked && class_exists('SparkSprint_Customer_Projects') && class_exists('SparkSprint_Delivery_Projects'),'No linked business or project module'),
+                self::anchor_item('Service requests and support','ssrd-support',$linked && class_exists('SparkSprint_Dashboard_Requests'),'No linked business or request module')
             ));
         }
         return array('My workspace'=>array(self::anchor_item('Workspace access','ss-portal-access')));
@@ -372,6 +375,7 @@ final class SparkSprint_Portal {
         self::render_sidebar();
         echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1">';
         echo '<h1 class="ss-app-title">'.esc_html(self::role_label(wp_get_current_user())).' dashboard</h1>';
+        SparkSprint_Portal_Feedback::render();
         // Optional overview plugin uses the actual authenticated role. Existing scoped workflows remain below.
         do_action('sparksprint_portal_dashboard', $role);
         if ($role === 'administrator') {

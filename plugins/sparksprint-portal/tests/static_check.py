@@ -82,8 +82,10 @@ class PortalChecks(unittest.TestCase):
         for expected in ('sidebar_sections()', 'class_exists($class) && current_user_can($cap)',
                          'get_post_type_object($type)', 'current_user_can($object->cap->edit_posts)',
                          'Workspace navigation', '<summary>Workspace menu</summary>', 'Skip to workspace content',
-                         'Staff access not yet implemented', 'Customer access not yet implemented'):
+                         'Staff access not yet implemented', 'No linked business or billing module',
+                         'No linked business or project module', 'No linked business or request module'):
             self.assertIn(expected, SOURCE)
+        self.assertIn("$linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();", SOURCE)
         self.assertIn('SparkSprint_VoIP::render_call_preparation()', SOURCE)
         self.assertIn("is_callable(array('SparkSprint_VoIP','render_call_preparation'))", SOURCE)
         self.assertIn("current_user_can('sparksprint_sales_work') || current_user_can('sparksprint_sales_manage')", SOURCE)

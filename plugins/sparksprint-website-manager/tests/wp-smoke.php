@@ -9,3 +9,30 @@ ob_start();SparkSprint_Website_Manager::screen();$html=ob_get_clean();if(strpos(
 echo count($checks)." website manager assertions passed.\n";
 
 ob_start();SparkSprint_Website_Manager::render_performance_report();$perf=ob_get_clean();if(strpos($perf,'Website performance report')===false||strpos($perf,'Optimization backlog')===false)throw new RuntimeException('Performance dashboard not rendered');
+
+// Aggregate actual saved measurements, never approximate Lighthouse or TTFB.
+$m=SparkSprint_Website_Manager::performance_summary(array());
+if($m['score']!==null||$m['median_ms']!==null||$m['checked']!==0||$m['progress']!==null)throw new RuntimeException('Empty performance data must not invent values');
+$fixture=array('queue'=>range(1,9),'total'=>9,'updated'=>'2026-11-28T09:00:00Z','checked'=>array(
+    1=>array('title'=>'Example','url'=>home_url('/example/'),'status'=>200,'ms'=>100,'bytes'=>500,'seo'=>array('score'=>array('passed'=>8,'total'=>8),'performance'=>array('scripts'=>2,'stylesheets'=>1,'inline_scripts'=>0,'images'=>1,'lazy_images'=>0,'images_missing_dimensions'=>0)),'issues'=>array()),
+    2=>array('title'=>'Partial','url'=>home_url('/partial/'),'status'=>200,'ms'=>300,'seo'=>array('score'=>array('passed'=>4,'total'=>8)),'issues'=>array('Missing meta description')),
+    3=>array('title'=>'Gone','url'=>home_url('/gone/'),'status'=>404,'ms'=>80,'issues'=>array('HTTP 404 not found')),
+    4=>array('status'=>301,'ms'=>20),5=>array('status'=>503,'ms'=>70),6=>array('status'=>403,'ms'=>50),
+    7=>array('status'=>null,'ms'=>6000,'issues'=>array('Fetch unavailable')),
+    8=>array('status'=>null,'ms'=>null,'url'=>'https://unrelated.invalid/','issues'=>array('Excluded route'))
+));
+$m=SparkSprint_Website_Manager::performance_summary($fixture);
+$verified=array('checked'=>8,'score'=>75,'checks_passed'=>12,'checks_total'=>16,'eligible'=>2,'median_ms'=>200,'slowest_ms'=>300,'http_ok'=>2,'http_failed'=>5,'notfound'=>1,'redirects'=>1,'other4xx'=>1,'server5xx'=>1,'unavailable'=>1,'excluded'=>1,'progress'=>89);
+foreach($verified as $k=>$v)if($m[$k]!==$v)throw new RuntimeException('Performance aggregate wrong: '.$k);
+$export=SparkSprint_Website_Manager::export_rows($fixture);
+if(count($export)!==9||$export[3][2]!==404||strpos($export[3][17],'404')===false||$export[8][1]!=='')throw new RuntimeException('Report must include errors and exclude untrusted URLs');
+foreach(array('=1+2',' +SUM(1,2)','@test','-1',"\t=1") as $v)if(SparkSprint_Website_Manager::csv_cell($v)!=="'".$v)throw new RuntimeException('CSV formula treated as data');
+if(SparkSprint_Website_Manager::csv_cell(5)!==5||SparkSprint_Website_Manager::csv_cell('A valid string')!=='A valid string')throw new RuntimeException('CSV altered safe values');
+$old=get_option(SparkSprint_Website_Manager::OPTION,false);
+try{
+    update_option(SparkSprint_Website_Manager::OPTION,$fixture,false);
+    ob_start();SparkSprint_Website_Manager::render_performance_report();$dashboard=ob_get_clean();
+    foreach(array('75/100','200 ms','404 not found','HTTP failures and exclusions','Start &amp; run full audit','Download full HTML report','Download CSV','data-sswa-progress') as $label)
+        if(strpos($dashboard,$label)===false)throw new RuntimeException('Performance dashboard missing: '.$label);
+}finally{if($old===false)delete_option(SparkSprint_Website_Manager::OPTION);else update_option(SparkSprint_Website_Manager::OPTION,$old,false);}
+echo "Actual performance aggregates, error distribution, export rows and dashboard controls verified.\n";
