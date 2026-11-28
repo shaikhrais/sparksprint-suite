@@ -60,7 +60,7 @@ function sparksprint_dashboard_customer(): string {
         . '<h2 id="ssrd-customer-availability-title">Billing, delivery and support</h2>'
         . '<p>These tools are not yet available to customer accounts. No account-specific totals or progress are fabricated.</p>'
         . '<table class="ssrd-table"><caption>Customer feature availability</caption><thead><tr><th scope="col">Area</th><th scope="col">Availability</th></tr></thead><tbody>';
-    foreach (['Internal delivery tasks and unshared projects', 'Subscriptions and renewal records', 'Invoices and payments', 'Content approvals', 'Previously entered support tickets'] as $label) {
+    foreach (['Internal delivery tasks and unshared projects', 'Unshared subscriptions and renewal records', 'Unshared invoices and payments', 'Content approvals', 'Previously entered support tickets'] as $label) {
         $html .= '<tr><th scope="row">' . esc_html($label) . '</th><td><span class="ssrd-badge">Not available</span></td></tr>';
     }
     return $html . '</tbody></table></section>';
