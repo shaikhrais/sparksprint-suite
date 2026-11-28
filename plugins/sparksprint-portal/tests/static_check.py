@@ -36,7 +36,7 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('#4632da', PORTAL_CSS)
         self.assertIn('#06d9fa', PORTAL_CSS)
     def test_native_login_branding_scope(self):
-        self.assertIn("wp_unslash($_REQUEST['redirect_to']) === self::url()", SOURCE)
+        self.assertIn("in_array(wp_unslash($_REQUEST['redirect_to']),array(self::url(),self::admin_entrance()),true)", SOURCE)
         self.assertIn("get_theme_mod('custom_logo')", SOURCE)
         self.assertIn("wp_parse_url($logo, PHP_URL_HOST) === wp_parse_url(home_url('/'), PHP_URL_HOST)", SOURCE)
         self.assertIn("if (!self::is_native_portal_login()) return;", SOURCE)
