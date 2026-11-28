@@ -9,3 +9,11 @@
 .ssrd button,.ssrd-button{border-radius:30px;background:#4632da;box-shadow:-4px 0 0 #06d9fa}
 @media(max-width:1024px){.ssrd .ssrd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.ssrd .ssrd-grid{grid-template-columns:1fr}}
+/* Three compact KPI cards per row even on mobile; unrelated input grids remain responsive. */
+.ssrd .ssrd-grid:has(>.ssrd-kpi){grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.35rem,1.2vw,.85rem)}
+.ssrd .ssrd-kpi{min-width:0;padding:clamp(.4rem,1.3vw,.85rem);overflow-wrap:anywhere}
+.ssrd .ssrd-kpi h3{font-size:clamp(.7rem,1.35vw,.95rem);line-height:1.25;margin:0 0 .35rem}
+.ssrd .ssrd-kpi strong,.ssrd .ssrd-kpi .ssrd-value{font-size:clamp(.9rem,2vw,1.45rem);line-height:1.2}
+.ssrd .ssrd-kpi p,.ssrd .ssrd-kpi a,.ssrd .ssrd-kpi .ssrd-badge{font-size:clamp(.65rem,1.15vw,.85rem);line-height:1.3}
+.ssrd .ssrd-kpi .ssrd-badge{max-width:100%;padding:.15rem .3rem;white-space:normal}
+@media(max-width:480px){.ssrd .ssrd-card:has(>.ssrd-grid:has(>.ssrd-kpi)){padding:.4rem}.ssrd .ssrd-grid:has(>.ssrd-kpi){grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}}
