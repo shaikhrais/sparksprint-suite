@@ -17,3 +17,6 @@ Administrator-approved project summaries linked to both customer user and busine
 
 ## 0.1.3
 HTML5 administrator user directory and role-based account creation via native WordPress authentication; no default credentials or automatic invitations.
+
+## 0.1.4
+Explicit administrator billing grants tied to the existing invoice and subscription references, user and business. Read-only, no automatic payment or tax calculations.
