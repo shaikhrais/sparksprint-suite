@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.8
+ * Version: 0.1.9
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.8';
+    const VERSION = '0.1.9';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -64,11 +64,13 @@ final class SparkSprint_Portal {
     }
 
     public static function restricted($user) {
-        // Explicit deployment opt-in. Keep other WordPress roles and administrators unchanged.
-        if (!defined('SPARKSPRINT_RESTRICT_WP_ADMIN') || SPARKSPRINT_RESTRICT_WP_ADMIN !== true) return false;
+        // Customer portal is always the only interactive workspace for the dedicated business customer role.
         $role = self::role($user);
+        if ($role === 'customer') return true;
+        // Staff restriction remains opt-in; existing admin and unrelated WordPress roles are unaffected.
+        if (!defined('SPARKSPRINT_RESTRICT_WP_ADMIN') || SPARKSPRINT_RESTRICT_WP_ADMIN !== true) return false;
         if (in_array($role, array('sales_agent', 'sales_manager'), true)) return class_exists('SparkSprint_Sales');
-        return $role === 'customer' && class_exists('SparkSprint_Customers');
+        return false;
     }
 
     public static function login_redirect($redirect, $requested, $user) {
@@ -78,7 +80,9 @@ final class SparkSprint_Portal {
     }
 
     public static function restrict_admin() {
-        if (!is_user_logged_in() || !self::restricted(wp_get_current_user())) return;
+        if (!is_user_logged_in()) return;
+        $user=wp_get_current_user();
+        if (!self::restricted($user)) return;
         // Core form and AJAX handlers retain their own capability and nonce checks.
         global $pagenow;
         if (wp_doing_ajax() || $pagenow === 'admin-post.php') return;
