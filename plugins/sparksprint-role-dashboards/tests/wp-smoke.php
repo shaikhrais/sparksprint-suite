@@ -2,7 +2,7 @@
 if (!defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_SYNTHETIC_CI) throw new RuntimeException('Disposable CI only');
 function ssrd_wp_assert($ok,$label) {if (!$ok) throw new RuntimeException($label);echo "PASS: $label\n";}
 function ssrd_capture($role) {ob_start(); try {SparkSprint_Role_Dashboards::render($role);return ob_get_contents();} finally {ob_end_clean();}}
-$admin=get_current_user_id();$old_get=$_GET;$old_post=$_POST;$old_request=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??'GET';$users=[];$profiles=[];$tickets=[];$delivery_tasks=[];
+$admin=get_current_user_id();$old_get=$_GET;$old_post=$_POST;$old_request=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??'GET';$users=[];$profiles=[];$tickets=[];$delivery_tasks=[];$shared_projects=[];
 try {
     $_GET=['ss_portal'=>'1'];
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'id="ssrd-overview"')!==false,'Actual admin dashboard rendered');
@@ -34,6 +34,13 @@ try {
     foreach (['customer','other'] as $role) {
         $p=wp_insert_post(['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>'Synthetic '.$role,'meta_input'=>[SparkSprint_Customers::USER_META=>$users[$role],SparkSprint_Customers::STATUS_META=>'active',SparkSprint_Customers::SERVICE_META=>'Synthetic service']],true);ssrd_wp_assert(!is_wp_error($p),'Created profile '.$role);$profiles[$role]=$p;
     }
+    foreach (['customer','other'] as $role) {
+        $project=wp_insert_post(['post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'Internal confidential '.$role,'meta_input'=>[SparkSprint_Customer_Projects::KEY=>['user'=>$users[$role],'business'=>$profiles[$role],'title'=>'Shared project '.$role,'summary'=>'Customer safe update']]],true);
+        ssrd_wp_assert(!is_wp_error($project),'Shared project fixture');$shared_projects[]=$project;
+    }
+    wp_set_current_user($users['customer']);
+    $shared=ssrd_capture('customer');
+    ssrd_wp_assert(strpos($shared,'Shared project customer')!==false && strpos($shared,'Shared project other')===false && strpos($shared,'Internal confidential')===false,'Only explicitly shared customer-safe project visible');
     wp_set_current_user($users['customer']);$c=SparkSprint_Dashboard_Requests::context();ssrd_wp_assert($c && $c['business_id']===$profiles['customer'],'Explicit customer business scope');
     $html=ssrd_capture('customer');ssrd_wp_assert(strpos($html,'Synthetic customer')!==false && strpos($html,'Submit internal request')!==false && strpos($html,'Synthetic other')===false,'Scoped profile and customer form');
     $_SERVER['REQUEST_METHOD']='POST';$_POST=['ssrd_subject'=>'Synthetic request','ssrd_details'=>'Synthetic detail','ssrd_submission'=>wp_generate_uuid4(),'ssrd_nonce'=>wp_create_nonce('ssrd_submit_request')];$_REQUEST=$_POST;
@@ -47,5 +54,5 @@ try {
     wp_set_current_user($users['other']);ssrd_wp_assert(SparkSprint_Dashboard_Requests::context()===null,'Other role cannot access customer request store');
     wp_set_current_user($users['customer']);delete_post_meta($profiles['customer'],SparkSprint_Customers::USER_META);ssrd_wp_assert(SparkSprint_Dashboard_Requests::context()===null,'Revoked ownership blocks request history');
 } finally {
-    wp_set_current_user($admin);foreach($delivery_tasks as $id)wp_delete_post($id,true);foreach($tickets as $id)wp_delete_post($id,true);foreach($profiles as $id)wp_delete_post($id,true);require_once ABSPATH.'wp-admin/includes/user.php';foreach($users as $id)wp_delete_user($id);$_GET=$old_get;$_POST=$old_post;$_REQUEST=$old_request;$_SERVER['REQUEST_METHOD']=$old_method;
+    wp_set_current_user($admin);foreach($shared_projects as $id)wp_delete_post($id,true);foreach($delivery_tasks as $id)wp_delete_post($id,true);foreach($tickets as $id)wp_delete_post($id,true);foreach($profiles as $id)wp_delete_post($id,true);require_once ABSPATH.'wp-admin/includes/user.php';foreach($users as $id)wp_delete_user($id);$_GET=$old_get;$_POST=$old_post;$_REQUEST=$old_request;$_SERVER['REQUEST_METHOD']=$old_method;
 }
