@@ -35,11 +35,14 @@
         const action = form.querySelector('input[type="hidden"][name="action"]');
         if (!action || !managedActions.has(action.value)) return false;
         // Preserve the native request and named submitter. No AJAX interception.
-        const method = (submitter?.getAttribute('formmethod') || form.method).toLowerCase();
-        const target = submitter?.getAttribute('formtarget') || form.target;
+        // HTMLFormElement named controls shadow IDL properties (notably our
+        // required hidden name="action"). Read literal attributes instead of
+        // form.action/method/target so real WordPress POSTs remain eligible.
+        const method = (submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? 'get').toLowerCase();
+        const target = submitter?.getAttribute('formtarget') ?? form.getAttribute('target') ?? '';
         if (method !== 'post' || (target && target !== '_self')) return false;
         try {
-            const url = new URL(submitter?.getAttribute('formaction') || form.action, location.href);
+            const url = new URL(submitter?.getAttribute('formaction') ?? form.getAttribute('action') ?? location.href, location.href);
             return url.origin === location.origin && url.pathname.endsWith('/wp-admin/admin-post.php');
         } catch (_) { return false; }
     }
@@ -87,6 +90,9 @@
         workspace.querySelectorAll('.ss-portal__toast').forEach(toast => toast.remove());
         workspace.querySelectorAll('.ss-portal__saved-section').forEach(section => section.classList.remove('ss-portal__saved-section'));
     });
+
+    // Signal that the form handler is active. This is not an operation result.
+    workspace.dataset.ssFeedbackReady = '1';
 
     // No toast from query strings, submitted forms, previews, KPIs, or invented
     // events. The marker is emitted only after consuming a server-side receipt.

@@ -84,6 +84,11 @@ jobs:
           php "$SS_CI_WP_ROOT/public-funnel-fixtures.php" >"$SS_PUBLIC_FIXTURES"
           rm "$SS_CI_WP_ROOT/public-funnel-fixtures.php"
           rm "$SS_CI_WP_ROOT/dashboard-screenshot-fixtures.php"
+          mkdir -p "$SS_CI_WP_ROOT/wp-content/mu-plugins"
+          cp tools/website-performance-transport-fixture.php "$SS_CI_WP_ROOT/wp-content/mu-plugins/ss-performance-synthetic.php"
+          cp tools/website-performance-fixtures.php "$SS_CI_WP_ROOT/"
+          php "$SS_CI_WP_ROOT/website-performance-fixtures.php"
+          rm "$SS_CI_WP_ROOT/website-performance-fixtures.php"
           npm install --prefix "$RUNNER_TEMP/ss-browser" --no-audit --no-fund playwright@1.51.1
           "$RUNNER_TEMP/ss-browser/node_modules/.bin/playwright" install --with-deps chromium
           php -S 127.0.0.1:8088 -t "$SS_CI_WP_ROOT" >"$RUNNER_TEMP/ss-php-server.log" 2>&1 &
@@ -93,6 +98,7 @@ jobs:
           node tools/dashboard-screenshots.cjs
           node tools/portal-feedback-browser.cjs
           node tools/public-funnel-browser.cjs
+          node tools/website-performance-browser.cjs
       - name: Upload authenticated dashboard screenshots
         uses: actions/upload-artifact@v4
         with:

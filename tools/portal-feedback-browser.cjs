@@ -22,6 +22,7 @@ if (process.env.GITHUB_ACTIONS !== 'true' || process.env.SS_SCREENSHOT_CONTEXT !
         await page.locator('#ss-portal-submit').click();
         await page.locator('.ss-app-title').waitFor({state:'visible',timeout:20000});
         assert.match(await page.locator('.ss-app-title').innerText(),/Customer/);
+        await page.locator('.ss-portal__workspace-layout[data-ss-feedback-ready="1"]').waitFor({state:'attached',timeout:10000});
         const support = page.locator('#ssrd-support');
         const form = support.locator('form').filter({has:page.locator('input[name="action"][value="ssrd_submit_request"]')});
         const button = form.getByRole('button',{name:'Submit internal request'});
@@ -29,6 +30,11 @@ if (process.env.GITHUB_ACTIONS !== 'true' || process.env.SS_SCREENSHOT_CONTEXT !
         // No toast just by loading the workspace or manually loading its old inline result URL.
         assert.equal(await page.locator('.ss-portal__toast').count(),0);
         await page.goto(origin+'/?ss_portal=1&ssrd_request=saved#ssrd-support',{waitUntil:'domcontentloaded'});
+        await page.locator('.ss-portal__workspace-layout[data-ss-feedback-ready="1"]').waitFor({state:'attached',timeout:10000});
+        // This WordPress form has a named hidden action field. Its native
+        // .action property is shadowed, so literal action attr must be read.
+        assert.equal(await form.evaluate(node=>node.action instanceof HTMLInputElement),true);
+        assert.match(await form.getAttribute('action'),/\/wp-admin\/admin-post\.php$/);
         assert.equal(await page.locator('.ss-portal__toast').count(),0);
         // Native invalid (blank required fields) is not treated as saving.
         await button.click({noWaitAfter:true});

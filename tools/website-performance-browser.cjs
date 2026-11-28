@@ -1,0 +1,72 @@
+'use strict';
+// Real browser and WordPress audit/export endpoints; synthetic HTTP responses only.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require(process.env.SS_PLAYWRIGHT_MODULE);
+const origin='http://127.0.0.1:8088';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='disposable'||!process.env.SS_SCREENSHOT_PASSWORD)throw Error('Disposable CI only');
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ const ctx=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,reducedMotion:'reduce'});
+ try{
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const page=await ctx.newPage();
+  await page.goto(origin+'/?ss_portal=admin',{waitUntil:'domcontentloaded'});
+  await page.locator('#ss-portal-user-login').fill('ss-demo-administrator');
+  await page.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);
+  await page.locator('#ss-portal-submit').click();
+  await page.locator('.ss-app-title').waitFor({state:'visible'});
+  const native=page.locator('#ss-website-performance');
+  assert(await native.count()===1,'Native performance dashboard rendered');
+  assert.match(await native.locator('[data-sswa=score]').innerText(),/Not measured/);
+  assert(await native.locator('.sswa-gauge').isVisible(),'Actual gauge rendered');
+  const geometry=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
+  assert(geometry.width<=geometry.viewport+1,'Native mobile width overflow');
+  const received=[];
+  page.on('response',async r=>{
+    if(r.request().method()!=='POST'||!r.url().endsWith('/wp-admin/admin-ajax.php'))return;
+    const params=new URLSearchParams(r.request().postData()||'');
+    if(params.get('action')!=='ss_website_run_batch')return;
+    try{received.push(await r.json());}catch(_){}
+  });
+  const sitemapPost=page.waitForResponse(r=>r.request().method()==='POST'&&new URLSearchParams(r.request().postData()||'').get('action')==='ss_website_sitemap',{timeout:120000});
+  await native.getByRole('button',{name:'Start & run full audit (pages + sitemap)',exact:true}).click();
+  const sitemapResponse=await sitemapPost;
+  assert(sitemapResponse.status()===303,'Full run reached real authorized sitemap action');
+  await page.waitForURL(u=>u.pathname==='/wp-admin/tools.php'&&u.searchParams.get('page')==='sparksprint-website-performance',{timeout:30000});
+  const panel=page.locator('#ss-website-performance');
+  await panel.getByText(/Last checked: \d{4}-\d{2}-\d{2}/).waitFor({timeout:30000});
+  assert(received.length>0,'Browser observed live batch responses');
+  const last=received[received.length-1];
+  assert(last.success&&last.data.checked===last.data.total,'Full page queue processed');
+  const m=last.data.summary;
+  assert.equal(m.notfound,1,'404 count in actual persisted batch response');
+  assert.equal(m.other4xx,1);assert.equal(m.server5xx,1);assert.equal(m.redirects,1);assert.equal(m.other2xx,1);assert.equal(m.unavailable,1);
+  assert.equal(m.score,100,'Synthetic healthy metadata page score only (not a live score)');
+  await page.reload({waitUntil:'domcontentloaded'});
+  assert.equal(await panel.locator('[data-sswa=notfound]').innerText(),'1');
+  assert.match(await panel.locator('.sswa-table').last().innerText(),/SYNTHETIC performance notfound[\s\S]*HTTP 404 not found/);
+  assert.match(await panel.innerText(),/wp-sitemap\.xml — HTTP 200; urlset \/ 1 loc entries/);
+  assert.equal(await panel.locator('[data-sswa=score]').innerText(),'100/100');
+  assert.equal(await panel.locator('[data-sswa-gauge=score]').getAttribute('stroke-dasharray'),'100 100');
+  const downloads={};
+  for(const [kind,button] of [['html','Download full HTML report'],['csv','Download CSV']]){
+    const [download]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:button,exact:true}).click()]);
+    assert.match(download.suggestedFilename(),new RegExp('^sparksprint-audit-.*\\.'+kind+'$'));
+    downloads[kind]=fs.readFileSync(await download.path(),'utf8');
+    assert.match(downloads[kind],/SYNTHETIC performance notfound/);
+    assert.match(downloads[kind],/HTTP 404 not found/);
+    assert.match(downloads[kind],/wp-sitemap\.xml/);
+    assert.match(downloads[kind],/Scope status/);
+  }
+  assert.match(downloads.html,/<!doctype html>/i);assert.match(downloads.csv,/Metadata checklist/);
+  if(process.env.SS_SCREENSHOT_DIR){
+    await page.goto(origin+'/?ss_portal=admin',{waitUntil:'domcontentloaded'});
+    await native.locator('[data-sswa=notfound]').waitFor({state:'visible'});
+    assert.equal(await native.locator('[data-sswa=notfound]').innerText(),'1','Native dashboard refreshed persisted result');
+    await native.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'performance-synthetic-mobile.png'),animations:'disabled'});
+    await page.setViewportSize({width:1440,height:1000});
+    await native.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'performance-synthetic-desktop.png'),animations:'disabled'});
+  }
+  console.log('Performance browser verified: native gauge, authorized full run, live batch counters, synthetic 404/4xx/5xx/redirect/2xx/unavailable results, sitemap, persistent reload and HTML/CSV exports. No network transport.');
+ }finally{await ctx.close();await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
