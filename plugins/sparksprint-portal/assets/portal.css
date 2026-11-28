@@ -107,3 +107,5 @@
 @media(max-width:1024px){.ss-portal .ss-portal__preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:800px){.ss-portal .ss-portal__login-grid{grid-template-columns:1fr}.ss-portal .ss-portal__login-art{display:none}.ss-portal .ss-portal__intro{padding:1.5rem}.ss-portal .ss-portal__sidebar{max-width:100%}}
 @media(max-width:480px){.ss-portal .ss-portal__preview-grid{grid-template-columns:1fr}}
+
+body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-header{position:relative;z-index:10;box-shadow:0 6px 18px rgba(30,36,80,.16)}
