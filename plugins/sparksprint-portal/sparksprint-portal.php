@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.2.4
+ * Version: 0.3.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,10 +11,11 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.2.4';
+    const VERSION = '0.3.0';
 
     public static function boot() {
-        add_action('template_redirect', array(__CLASS__, 'serve'), 0);
+        add_action('template_redirect', array(__CLASS__, 'prepare_portal'), 0);
+        add_filter('template_include', array(__CLASS__, 'portal_template'), 99);
         add_filter('body_class',array(__CLASS__,'portal_body_class'));
         add_action('admin_init', array(__CLASS__, 'restrict_admin'), 1);
         add_action('wp_enqueue_scripts', array(__CLASS__, 'enqueue_portal_styles'));
@@ -111,7 +112,7 @@ final class SparkSprint_Portal {
 
     public static function enqueue_portal_styles() {
         if (!self::is_portal_request()) return;
-        wp_enqueue_style('sparksprint-portal', plugin_dir_url(__FILE__) . 'assets/portal.css', array(), self::VERSION);
+        wp_enqueue_style('sparksprint-portal', plugin_dir_url(__FILE__) . (is_user_logged_in() ? 'assets/app.css' : 'assets/portal.css'), array(), self::VERSION);
         wp_enqueue_script('sparksprint-portal-ui',plugin_dir_url(__FILE__).'assets/portal-ui.js',array(),self::VERSION,true);
     }
 
@@ -360,6 +361,7 @@ final class SparkSprint_Portal {
         echo '<div class="ss-portal__workspace-layout">';
         self::render_sidebar();
         echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1">';
+        echo '<h1 class="ss-app-title">'.esc_html(self::role_label(wp_get_current_user())).' dashboard</h1>';
         // Optional overview plugin uses the actual authenticated role. Existing scoped workflows remain below.
         do_action('sparksprint_portal_dashboard', $role);
         if ($role === 'administrator') {
@@ -383,31 +385,17 @@ final class SparkSprint_Portal {
         echo '</div></div></div></main>';
     }
 
-    public static function serve() {
+    public static function prepare_portal() {
         if (!self::is_portal_request()) return;
         if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
         nocache_headers();
         header('X-Robots-Tag: noindex, nofollow', true);
-        if (!is_user_logged_in()) {
-            get_header();
-            self::render_view();
-            get_footer();
-        } else {
-            // Authenticated app shell: no public theme navigation or marketing footer.
-            echo '<!doctype html><html ';
-            language_attributes();
-            echo '><head><meta charset="'.esc_attr(get_bloginfo('charset')).'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SparkSprint Dashboard</title>';
-            wp_head();
-            echo '</head><body ';
-            body_class('ss-portal-app');
-            echo '>';
-            wp_body_open();
-            self::render_view();
-            wp_footer();
-            echo '</body></html>';
-        }
-        exit;
     }
+
+    public static function portal_template($template) {
+        return self::is_portal_request() ? __DIR__.'/templates/portal.php' : $template;
+    }
+
 }
 register_activation_hook(__FILE__, array('SparkSprint_Portal', 'install'));
 SparkSprint_Portal::boot();
