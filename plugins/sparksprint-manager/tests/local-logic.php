@@ -40,6 +40,8 @@ $GLOBALS['ss_mods']=false; verify(!SparkSprint_Manager::can_install(),'file mod 
 $manifest=SparkSprint_Manager::manifest();
 verify(count($manifest)===28,'manifest count');
 verify(count(SparkSprint_Manager::catalog())===29,'catalog count');
+$catalog=SparkSprint_Manager::catalog();
+foreach ($catalog as $module=>$entry) foreach ($entry[1] as $peer) verify(isset($catalog[$peer]), 'catalog peer '.$module.' -> '.$peer);
 foreach ($manifest as $key=>$entry) verify(is_string(SparkSprint_Manager::verified_archive($key,$manifest)), 'archive '.$key);
 verify(SparkSprint_Manager::verified_archive('manager',$manifest)===false,'self install denied');
 verify(SparkSprint_Manager::verified_archive('../evil',$manifest)===false,'unknown key denied');
