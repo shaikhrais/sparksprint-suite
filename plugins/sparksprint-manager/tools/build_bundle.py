@@ -24,6 +24,7 @@ MODULES = (
     "content", "customers", "leads", "mail", "notifications", "partners", "portal",
     "projects", "proposals", "reporting", "sales", "seo", "services",
     "subscriptions", "support", "team", "voip", "workflows",
+    "kanban", "email-automation", "messaging", "meta-leads",
 )
 MATERIAL = {".php", ".css", ".js"}
 MAX_ARCHIVE = 2 * 1024 * 1024
