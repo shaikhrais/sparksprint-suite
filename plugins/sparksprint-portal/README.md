@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.2.3
+# SparkSprint Portal 0.2.4
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -56,3 +56,6 @@ Brand-gradient top navigation on portal routes only; retains shadow and existing
 
 ## 0.2.3
 Standalone authenticated app shell with compact header, gradient sidebar, no public navigation or oversized hero. Login pages retain original theme shell.
+
+## 0.2.4
+Removed the signed-in top bar entirely; branding, account identity and logout are in the responsive gradient sidebar. Public sign-in is unchanged.
