@@ -4,6 +4,8 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'sparksprint-portal.php').read_text()
 PORTAL_CSS = (ROOT / 'assets/portal.css').read_text()
+APP_CSS = (ROOT / 'assets/app.css').read_text()
+TEMPLATE = (ROOT / 'templates/portal.php').read_text()
 LOGIN_CSS = (ROOT / 'assets/native-login.css').read_text()
 class PortalChecks(unittest.TestCase):
     def test_recovery(self):
@@ -26,8 +28,8 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("wp_doing_ajax() || $pagenow === 'admin-post.php'", SOURCE)
         self.assertIn("array('response' => 403)", SOURCE)
     def test_theme_shell_and_scoped_styles(self):
-        self.assertIn('get_header()', SOURCE)
-        self.assertIn('get_footer()', SOURCE)
+        self.assertIn('get_header()', TEMPLATE)
+        self.assertIn('get_footer()', TEMPLATE)
         self.assertIn('if (!self::is_portal_request()) return;', SOURCE)
         self.assertIn("wp_enqueue_style('sparksprint-portal'", SOURCE)
         self.assertIn('.ss-portal .ss-portal__login-grid', PORTAL_CSS)
@@ -36,11 +38,15 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('#4632da', PORTAL_CSS)
         self.assertIn('#06d9fa', PORTAL_CSS)
     def test_authenticated_app_shell(self):
-        self.assertIn("body_class('ss-portal-app')", SOURCE)
-        self.assertIn('if (!is_user_logged_in()) {\n            get_header();', SOURCE)
-        self.assertIn('wp_head()', SOURCE)
-        self.assertIn('wp_footer()', SOURCE)
-        self.assertIn('.ssrd .ssrd-hero{display:none}', PORTAL_CSS)
+        self.assertIn("body_class('ss-portal-app')", TEMPLATE)
+        self.assertIn('if (!is_user_logged_in()) {\n    get_header();', TEMPLATE)
+        self.assertIn('wp_head()', TEMPLATE)
+        self.assertIn('wp_footer()', TEMPLATE)
+        self.assertIn('.ssrd .ssrd-hero{display:none}', APP_CSS)
+        self.assertIn("add_filter('template_include'", SOURCE)
+        self.assertIn('assets/app.css', SOURCE)
+        self.assertIn('grid-template-columns:248px minmax(0,1fr)', APP_CSS)
+        self.assertIn('@media(max-width:800px)', APP_CSS)
         self.assertIn('ss-portal__app-brand', SOURCE)
         self.assertIn('ss-portal__app-account', SOURCE)
     def test_native_login_branding_scope(self):
@@ -51,8 +57,8 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('.login form', LOGIN_CSS)
         self.assertIn("if (!$logo && strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST)) === 'sparksprint.ca')", SOURCE)
         self.assertIn('https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png', SOURCE)
-        self.assertLess(SOURCE.index('get_header()'), SOURCE.index('self::render_view();'))
-        self.assertLess(SOURCE.index('self::render_view();'), SOURCE.index('get_footer()'))
+        self.assertLess(TEMPLATE.index('get_header()'), TEMPLATE.index('SparkSprint_Portal::render_view();'))
+        self.assertLess(TEMPLATE.index('SparkSprint_Portal::render_view();'), TEMPLATE.index('get_footer()'))
     def test_admin_preview_is_not_impersonation(self):
         self.assertIn("self::role(wp_get_current_user()) !== 'administrator') return null", SOURCE)
         self.assertIn("array('admin', 'staff', 'customer'), true", SOURCE)
