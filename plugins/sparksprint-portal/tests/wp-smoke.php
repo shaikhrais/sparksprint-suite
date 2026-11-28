@@ -118,7 +118,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,$business_names[0])!==false && strpos($html,$business_names[1])===false,'customer sees own business only despite supplied account ID');
             $check(strpos($html,'Signed in as: Customer')!==false,'customer actual badge rendered');
             $customer_sections=SparkSprint_Portal::sidebar_sections();
-            $check(isset($customer_sections['My business']) && count($customer_sections)===1,'customer sees own role navigation only');
+            $check(isset($customer_sections['My business'],$customer_sections['Overview']) && count($customer_sections)===2,'customer sees own role navigation only');
             $check(strpos($html,'#ss-portal-customer')!==false && (strpos($html,'#ssrd-billing')!==false || strpos($html,'Customer access not yet implemented')!==false) && strpos($html,'page=ss-voip')===false,'customer links only actual profile, future features clearly unavailable');
             $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
         }
@@ -146,7 +146,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
                 ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
                 $check(strpos($html,'Signed in as: '.$label)!==false && strpos($html,'Administrator workspace views')===false,'sales role badge rendered without admin preview');
                 $staff_sections=SparkSprint_Portal::sidebar_sections();
-                $check(isset($staff_sections['My assigned work']) && count($staff_sections)===1 && strpos($html,'#ss-portal-sales')!==false,'staff uses actual assigned-work flow');
+                $check(isset($staff_sections['My assigned work'],$staff_sections['Overview']) && count($staff_sections)===2 && strpos($html,'#ss-portal-sales')!==false,'staff uses actual assigned-work flow');
                 $check(strpos($html,'page=ss-voip')===false && strpos($html,'page=sparksprint-leads')===false && strpos($html,'Staff access not yet implemented')!==false,'staff no admin or unavailable task access');
                 $voip_available=class_exists('SparkSprint_VoIP') && is_callable(array('SparkSprint_VoIP','render_call_preparation'));
                 $check($voip_available ? strpos($html,'#ss-portal-calling')!==false : strpos($html,'Calling workspace not installed or available')!==false,'calling feature availability reflected');

@@ -27,3 +27,6 @@ Run `python tests/static_checks.py` from plugin root for source-level checks. On
 - `php tests/smoke.php` (small stub tests; not a real WordPress runtime).
 - On a disposable WordPress install: check activation, classic and block editor fields, role authorization, nonce failure, autosave preservation, invalid/empty input, description escaping, canonical default/override, pagination, password protection, draft/404/feed and private site behavior.
 - Inspect the exact rendered HTML for a single description, native title, native canonical and expected Open Graph fields; validate schema in the Rich Results Test without unapproved production changes. Test Yoast/Rank Math and Jetpack separately to confirm suppression; test native sitemap and a deactivation rollback.
+
+## Version 0.2.1
+Native XML sitemap utility/password exclusion and author sitemap control are explicit opt-in settings. Place `[sparksprint_sitemap]` on an approved public directory page. No automatic content or robots changes.

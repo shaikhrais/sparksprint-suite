@@ -3,6 +3,7 @@
 define( 'ABSPATH', __DIR__ );
 function add_action( ...$args ) {}
 function add_filter( ...$args ) {}
+function add_shortcode( ...$args ) {}
 function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
 function wp_html_excerpt( $value, $limit, $more ) { return substr( strip_tags( $value ), 0, $limit ); }
 function wp_parse_url( $url ) { return parse_url( $url ); }

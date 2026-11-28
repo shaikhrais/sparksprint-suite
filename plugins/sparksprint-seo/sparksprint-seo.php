@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint SEO & Local SEO
  * Description: Independent page-level metadata, canonical URLs, Open Graph and owner-confirmed LocalBusiness schema.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -13,7 +13,7 @@
 defined( 'ABSPATH' ) || exit;
 
 final class SparkSprint_SEO {
-    const VERSION = '0.2.0';
+    const VERSION = '0.2.1';
     const TITLE = '_sparkseo_title';
     const SOCIAL_IMAGE = '_sparkseo_social_image';
     const BULK_PAGE_SIZE = 20;
@@ -30,6 +30,9 @@ final class SparkSprint_SEO {
         add_filter( 'document_title_parts', array( __CLASS__, 'document_title_parts' ), 99 );
         add_filter( 'get_canonical_url', array( __CLASS__, 'canonical' ), 10, 2 );
         add_action( 'wp_head', array( __CLASS__, 'render_metadata' ), 8 );
+        add_filter( 'wp_sitemaps_posts_query_args', array( __CLASS__, 'sitemap_query_args' ), 10, 2 );
+        add_filter( 'wp_sitemaps_add_provider', array( __CLASS__, 'sitemap_provider' ), 10, 2 );
+        add_shortcode( 'sparksprint_sitemap', array( __CLASS__, 'html_sitemap' ) );
     }
 
     private static function active_plugin_paths() {
@@ -199,6 +202,8 @@ final class SparkSprint_SEO {
             $out['country'] = '';
         }
         $out['url'] = self::clean_url( $input['url'] ?? '' );
+        $out['clean_sitemap'] = isset( $input['clean_sitemap'] ) && $input['clean_sitemap'] === '1' ? 1 : ( ( $input['clean_sitemap'] ?? null ) === 1 ? 1 : 0 );
+        $out['hide_author_sitemap'] = in_array( $input['hide_author_sitemap'] ?? null, array( 1, '1' ), true ) ? 1 : 0;
         return $out;
     }
 
@@ -221,6 +226,49 @@ final class SparkSprint_SEO {
             }
         }
         return true;
+    }
+
+
+    public static function excluded_page_ids() {
+        $ids = array();
+        foreach ( array( 'cart', 'checkout', 'my-account', 'account', 'portal', 'staff', 'customer', 'ssstage' ) as $slug ) {
+            $page = get_page_by_path( $slug, OBJECT, 'page' );
+            if ( $page ) $ids[] = (int) $page->ID;
+        }
+        if ( function_exists( 'wc_get_page_id' ) ) {
+            foreach ( array( 'cart', 'checkout', 'myaccount' ) as $name ) {
+                $id = (int) wc_get_page_id( $name );
+                if ( $id > 0 ) $ids[] = $id;
+            }
+        }
+        return array_values( array_unique( $ids ) );
+    }
+
+    public static function sitemap_query_args( $args, $post_type ) {
+        $options = self::sanitize_settings( get_option( self::SETTINGS, array() ) );
+        if ( self::competing_seo() || empty( $options['clean_sitemap'] ) || 'page' !== $post_type ) return $args;
+        $args['post__not_in'] = array_values( array_unique( array_merge( array_map( 'intval', (array) ( $args['post__not_in'] ?? array() ) ), self::excluded_page_ids() ) ) );
+        $args['has_password'] = false;
+        return $args;
+    }
+
+    public static function sitemap_provider( $provider, $name ) {
+        $options = self::sanitize_settings( get_option( self::SETTINGS, array() ) );
+        return ! self::competing_seo() && ! empty( $options['hide_author_sitemap'] ) && 'users' === $name ? false : $provider;
+    }
+
+    public static function html_sitemap() {
+        if ( '0' === (string) get_option( 'blog_public', '1' ) ) return '';
+        $pages = get_posts( array( 'post_type' => 'page', 'post_status' => 'publish', 'posts_per_page' => 200, 'has_password' => false, 'orderby' => 'title', 'order' => 'ASC', 'post__not_in' => self::excluded_page_ids() ) );
+        $html = '<nav aria-label="Public page directory"><ul>';
+        foreach ( $pages as $page ) {
+            if ( ! self::bulk_eligible_page( $page ) ) continue;
+            $url = get_permalink( $page );
+            if ( ! $url ) continue;
+            $html .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( get_the_title( $page ) ) . '</a></li>';
+        }
+        $html .= '</ul></nav>';
+        return $html;
     }
 
     private static function bulk_values( $id ) {
@@ -331,6 +379,7 @@ final class SparkSprint_SEO {
             echo '<tr><th scope="row"><label for="sparkseo-' . esc_attr( $key ) . '">' . esc_html( $label ) . '</label></th><td><input id="sparkseo-' . esc_attr( $key ) . '" class="regular-text" type="' . ( 'url' === $key ? 'url' : 'text' ) . '" name="' . esc_attr( self::SETTINGS . '[' . $key . ']' ) . '" value="' . esc_attr( $options[$key] ?? '' ) . '"></td></tr>';
         }
         echo '<tr><th scope="row">' . esc_html__( 'Publish structured data', 'sparksprint-seo' ) . '</th><td><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[enabled]" value="1" ' . checked( 1, $options['enabled'] ?? 0, false ) . '> ' . esc_html__( 'Enable on the homepage', 'sparksprint-seo' ) . '</label><br><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[confirmed]" value="1" ' . checked( 1, $options['confirmed'] ?? 0, false ) . '> ' . esc_html__( 'I confirm these details are accurate and may be published', 'sparksprint-seo' ) . '</label></td></tr>';
+        echo '<tr><th scope="row">Sitemap directory</th><td><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[clean_sitemap]" value="1" ' . checked( 1, $options['clean_sitemap'] ?? 0, false ) . '> Exclude login, transactional and password-protected pages from native page sitemap</label><br><label><input type="checkbox" name="' . esc_attr( self::SETTINGS ) . '[hide_author_sitemap]" value="1" ' . checked( 1, $options['hide_author_sitemap'] ?? 0, false ) . '> Exclude native author sitemap after review</label><p>Place [sparksprint_sitemap] in an approved public Sitemap page. These settings do not remove pages or replace access control or noindex.</p></td></tr>';
         echo '</table>';
         submit_button();
         echo '</form></div>';

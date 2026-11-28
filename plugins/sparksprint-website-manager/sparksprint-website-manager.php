@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -25,7 +25,7 @@ final class SparkSprint_Website_Manager {
         add_action('wp_ajax_ss_website_run_batch',array(__CLASS__,'ajax_batch'));
         add_action('admin_enqueue_scripts',array(__CLASS__,'assets'));
     }
-    static function assets($hook){if($hook==='tools_page_'.self::PAGE)wp_enqueue_script('ss-website-audit',plugins_url('assets/audit.js',__FILE__),array(),'0.1.0',true);}
+    static function assets($hook){if($hook==='tools_page_'.self::PAGE)wp_enqueue_script('ss-website-audit',plugins_url('assets/audit.js',__FILE__),array(),'0.2.0',true);}
     static function menu(){add_management_page('SparkSprint Website Manager','SS Website Manager',self::CAP,self::PAGE,array(__CLASS__,'screen'));}
     static function safe_url($url,$home){
         if(!is_string($url)||strlen($url)>2048||preg_match('/[\x00-\x20\x7f]/',$url))return false;
@@ -47,7 +47,7 @@ final class SparkSprint_Website_Manager {
         return array('status'=>(int)wp_remote_retrieve_response_code($r),'ms'=>$ms,'body'=>(string)wp_remote_retrieve_body($r),'robots'=>(string)wp_remote_retrieve_header($r,'x-robots-tag'),'error'=>'');
     }
     static function analyze($html,$expected,$url,$header=''){
-        $out=array('title'=>'','description'=>false,'h1'=>null,'lang'=>false,'viewport'=>false,'canonical'=>false,'noindex'=>false,'missing_alt'=>null,'images'=>null,'open_graph'=>false,'schema'=>false,'ids'=>array(),'issues'=>array());
+        $out=array('title'=>'','description'=>false,'description_text'=>'','og_description'=>false,'og_image'=>false,'blank_alt'=>null,'score'=>null,'h1'=>null,'lang'=>false,'viewport'=>false,'canonical'=>false,'noindex'=>false,'missing_alt'=>null,'images'=>null,'open_graph'=>false,'schema'=>false,'ids'=>array(),'issues'=>array());
         if(!is_string($html)||$html===''){$out['issues'][]='No HTML to inspect';return $out;}
         preg_match_all('/\b(?:G-[A-Z0-9]{6,20}|GTM-[A-Z0-9]{4,20}|GT-[A-Z0-9]{4,20}|AW-[0-9]{4,20})\b/',$html,$m);
         $out['ids']=array_slice(array_values(array_unique($m[0]??array())),0,30);
@@ -59,9 +59,10 @@ final class SparkSprint_Website_Manager {
         $x=new DOMXPath($d);
         $first=static function($q)use($x){$n=$x->query($q);return $n&&$n->length?$n->item(0):null;};
         $count=static function($q)use($x){$n=$x->query($q);return $n?$n->length:0;};
-        $title=$first('//title');$out['title']=$title?wp_html_excerpt(trim($title->textContent),180,''):'';
+        $title=$first('//head/title');$out['title']=$title?wp_html_excerpt(trim($title->textContent),180,''):'';
         $desc=$first('//meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="description"]');
         $out['description']=$desc&&trim($desc->getAttribute('content'))!=='';
+        $out['description_text']=$out['description']?wp_html_excerpt(trim($desc->getAttribute('content')),320,''):'';
         $out['h1']=$count('//h1');
         $node=$first('//html');$out['lang']=$node&&trim($node->getAttribute('lang'))!=='';
         $vp=$first('//meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="viewport"]');$out['viewport']=$vp&&trim($vp->getAttribute('content'))!=='';
@@ -74,9 +75,14 @@ final class SparkSprint_Website_Manager {
         $r=$x->query('//meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="robots" or translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="googlebot"]');
         $robots=$header;foreach($r as $n)$robots.=' '.$n->getAttribute('content');
         $out['noindex']=(bool)preg_match('/\b(?:noindex|none)\b/i',$robots);
-        $out['images']=$count('//img');$out['missing_alt']=$count('//img[not(@alt)]');
+        $out['images']=$count('//img');$out['missing_alt']=$count('//img[not(@alt)]');$out['blank_alt']=$count('//img[@alt and normalize-space(@alt)=""]');
         $out['open_graph']=$count('//meta[@property="og:title" and string-length(normalize-space(@content))>0]')>0;
+        $out['og_description']=$count('//head/meta[@property="og:description" and string-length(normalize-space(@content))>0]')>0;
+        $out['og_image']=$count('//head/meta[@property="og:image" and string-length(normalize-space(@content))>0]')>0;
         $out['schema']=$count('//script[@type="application/ld+json" and string-length(normalize-space(.))>0]')>0;
+        $schema_nodes=$x->query('//script[@type="application/ld+json"]');
+        foreach($schema_nodes as $schema_node){json_decode(trim($schema_node->textContent),true);if(json_last_error()!==JSON_ERROR_NONE){$out['issues'][]='Invalid JSON-LD syntax; review';break;}}
+        if(!$out['noindex']&&strlen($html)<self::LIMIT)$out['score']=array('passed'=>array_sum(array((int)($out['title']!==''),(int)$out['description'],(int)$out['canonical'],(int)$out['viewport'],(int)$out['open_graph'],(int)$out['og_description'],(int)$out['og_image'],(int)($out['h1']===1))),'total'=>8);
         if($out['title']==='')$out['issues'][]='Missing title';
         if(!$out['description'])$out['issues'][]='Missing meta description';
         if($out['h1']!==1)$out['issues'][]='Review heading structure: '.(int)$out['h1'].' H1 headings';
@@ -86,6 +92,9 @@ final class SparkSprint_Website_Manager {
         if($out['noindex'])$out['issues'][]='Noindex signal; confirm this is intentional';
         if($out['missing_alt']>0)$out['issues'][]=$out['missing_alt'].' images missing alt attribute';
         if(!$out['open_graph'])$out['issues'][]='Open Graph title not detected';
+        if(!$out['og_description'])$out['issues'][]='Open Graph description not detected';
+        if(!$out['og_image'])$out['issues'][]='Open Graph image not detected';
+        if($out['blank_alt']>0)$out['issues'][]=$out['blank_alt'].' empty alt attributes; review decorative vs informative images';
         if(!$out['schema'])$out['issues'][]='JSON-LD structured data not detected';
         if($expected!==''&&!in_array($expected,$out['ids'],true))$out['issues'][]='Expected tag not found in initial HTML; runtime Tag Assistant check required';
         if(strlen($html)>=self::LIMIT)$out['issues'][]='HTML may be truncated; results incomplete';
@@ -178,11 +187,23 @@ final class SparkSprint_Website_Manager {
         }
         $issue_pages=0;foreach($rows as $r)if(!empty($r['issues']))++$issue_pages;
         printf('<p>Pages with findings or exclusions: %d. WordPress site visibility: %s.</p>',$issue_pages,get_option('blog_public')?'Public setting enabled':'Search engine visibility discouraged');
-        echo '<table class="widefat striped"><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>HTML bytes</th><th>Tag IDs</th><th>Findings</th></tr></thead><tbody>';
+        $passed=0;$possible=0;$scores=0;$times=array();$titles=array();$descriptions=array();
+        foreach($rows as $r){
+            $a=$r['seo']??array();$score=$a['score']??null;
+            if(is_array($score)&&($score['total']??0)===8){$passed+=(int)$score['passed'];$possible+=8;$scores++;}
+            if(($r['status']??null)===200&&is_numeric($r['ms']??null))$times[]=(int)$r['ms'];
+            if(!empty($a['title']))$titles[strtolower(trim($a['title']))][]=($r['title']??'Page');
+            if(!empty($a['description_text']))$descriptions[strtolower(trim($a['description_text']))][]=($r['title']??'Page');
+        }
+        sort($times);$n=count($times);$median=$n?($n%2?$times[intdiv($n,2)]:round(($times[intdiv($n,2)-1]+$times[intdiv($n,2)])/2)):null;
+        printf('<p><strong>Metadata checklist:</strong> %s. %d/%d checks, %d eligible audited pages. Noindex, excluded and legacy/unparsed pages do not count. Eight equally weighted fields; not a Lighthouse or Google ranking score.</p>',esc_html($possible?round(100*$passed/$possible).'/100':'Not measured'),$passed,$possible,$scores);
+        printf('<p>Median successful HTML fetch: %s; last audit update: %s.</p>',esc_html($median===null?'Not measured':$median.' ms'),esc_html($s['updated']??'Not measured'));
+        foreach(array('Duplicate title'=>$titles,'Duplicate description'=>$descriptions) as $label=>$groups)foreach($groups as $group)if(count($group)>1)echo '<p>'.esc_html($label.': '.implode(', ',$group)).'</p>';
+        echo '<table class="widefat striped"><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>HTML bytes</th><th>Checklist</th><th>Tag IDs</th><th>Findings</th></tr></thead><tbody>';
         foreach($rows as $r){
             $url=$r['url']??'';$label=$r['title']??'Page';echo '<tr><td>';
             if(self::safe_url($url,home_url('/')))printf('<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',esc_url($url),esc_html($label));else echo esc_html($label);
-            printf('</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',esc_html((string)($r['status']??'—')),esc_html((string)($r['ms']??'—')),esc_html((string)($r['bytes']??'—')),esc_html(implode(', ',(array)($r['ids']??array()))?:'—'),esc_html(implode('; ',(array)($r['issues']??array()))?:'No findings from these checks'));
+            printf('</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',esc_html((string)($r['status']??'—')),esc_html((string)($r['ms']??'—')),esc_html((string)($r['bytes']??'—')),esc_html(isset($r['seo']['score']['passed'])?$r['seo']['score']['passed'].'/8':'—'),esc_html(implode(', ',(array)($r['ids']??array()))?:'—'),esc_html(implode('; ',(array)($r['issues']??array()))?:'No findings from these checks'));
         }
         echo '</tbody></table><h2>Sitemap and robots.txt</h2><p>Checks standard sitemap endpoints; a sitemap index counts child maps, not unique indexed pages. Google indexing is not inferred from sitemap presence.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_sitemap">';wp_nonce_field('ss_website_sitemap');submit_button('Check sitemap and robots','secondary','submit',false);echo '</form><ul>';
         foreach((array)($s['sitemaps']??array()) as $name=>$r)printf('<li>%s — HTTP %s; %s</li>',esc_html($name),esc_html((string)($r['status']??'Unknown')),esc_html(isset($r['type'])?$r['type'].' / '.$r['entries'].' loc entries':(isset($r['sitemap_directives'])?'Sitemap directives: '.$r['sitemap_directives'].'; root Disallow rule present: '.($r['global_disallow']?'yes (review agent scope)':'no'):$r['error'])));
