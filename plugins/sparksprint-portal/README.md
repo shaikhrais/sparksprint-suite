@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.1.4
+# SparkSprint Portal 0.1.5
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -29,3 +29,6 @@ Every authenticated workspace displays a badge reflecting the current actual rol
 ## 0.1.4 responsive workspace sidebar
 
 All authenticated roles have a keyboard-operable native Workspace menu with a content skip link. Actual administrators get the existing, capability-checked module destinations grouped by function. The read-only staff/customer previews retain only neutral preview navigation. Staff get their existing assigned-sales and manual-activity route; unimplemented delivery/workflow access is explicitly unavailable. If the optional VoIP module exports its authorized call-preparation workspace, actual Sales Manager/Sales Staff accounts see the local section only after their existing capability checks. Admin links to VoIP setup/manual logs; provider dialing is not enabled by the Portal. Customer menu links to the existing own-account profile only and marks other account features unavailable. No new capabilities, user switching, customer/assignment exposure or external provider actions.
+
+## 0.1.5 role dashboard integration
+Optional role dashboard action integrates scoped KPI views while preserving existing workflows.
