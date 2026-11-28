@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.1.7
+# SparkSprint Portal 0.1.8
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -38,3 +38,6 @@ Dedicated service delivery workspace for explicitly assigned delivery staff.
 
 ## 0.1.7
 Administrator portal links to native WordPress create/edit user management, gated by core capabilities. No default credentials are embedded.
+
+## 0.1.8
+Dedicated administrator entrance (?ss_portal=admin); staff and customers use ?ss_portal=1. Authentication and permissions remain native.
