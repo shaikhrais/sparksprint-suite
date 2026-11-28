@@ -20,3 +20,6 @@ HTML5 administrator user directory and role-based account creation via native Wo
 
 ## 0.1.4
 Explicit administrator billing grants tied to the existing invoice and subscription references, user and business. Read-only, no automatic payment or tax calculations.
+
+## 0.2.0
+Homepage gradient, three KPI columns on desktop, two on tablets and one on narrow phones.
