@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.4
+ * Version: 0.1.5
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.4';
+    const VERSION = '0.1.5';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -316,6 +316,8 @@ final class SparkSprint_Portal {
         echo '<div class="ss-portal__workspace-layout">';
         self::render_sidebar();
         echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1">';
+        // Optional overview plugin uses the actual authenticated role. Existing scoped workflows remain below.
+        do_action('sparksprint_portal_dashboard', $role);
         if ($role === 'administrator') {
             self::render_admin_workspace();
         } elseif (in_array($role, array('sales_agent', 'sales_manager'), true) && class_exists('SparkSprint_Sales')) {
