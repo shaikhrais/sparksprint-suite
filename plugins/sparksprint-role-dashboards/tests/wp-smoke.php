@@ -2,7 +2,7 @@
 if (!defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_SYNTHETIC_CI) throw new RuntimeException('Disposable CI only');
 function ssrd_wp_assert($ok,$label) {if (!$ok) throw new RuntimeException($label);echo "PASS: $label\n";}
 function ssrd_capture($role) {ob_start(); try {SparkSprint_Role_Dashboards::render($role);return ob_get_contents();} finally {ob_end_clean();}}
-$admin=get_current_user_id();$old_get=$_GET;$old_post=$_POST;$old_request=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??'GET';$users=[];$profiles=[];$tickets=[];$delivery_tasks=[];$shared_projects=[];$created_account=0;
+$admin=get_current_user_id();$old_get=$_GET;$old_post=$_POST;$old_request=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??'GET';$users=[];$profiles=[];$tickets=[];$delivery_tasks=[];$shared_projects=[];$created_account=0;$billing_posts=[];$billing_keys=[];
 try {
     $_GET=['ss_portal'=>'1'];
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'id="ssrd-overview"')!==false,'Actual admin dashboard rendered');
@@ -48,6 +48,18 @@ try {
         $project=wp_insert_post(['post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'Internal confidential '.$role,'meta_input'=>[SparkSprint_Customer_Projects::KEY=>['user'=>$users[$role],'business'=>$profiles[$role],'title'=>'Shared project '.$role,'summary'=>'Customer safe update']]],true);
         ssrd_wp_assert(!is_wp_error($project),'Shared project fixture');$shared_projects[]=$project;
     }
+    \SparkSprint\Commerce\Plugin::register_type();
+    foreach (['customer','other'] as $role) {
+        $ref='SYNTHETIC-INVOICE-'.strtoupper($role);
+        $invoice=wp_insert_post(['post_type'=>'ss_ledger_version','post_status'=>'private','post_title'=>'Restricted invoice','meta_input'=>['_ss_ledger_data'=>['kind'=>'invoice','reference'=>$ref,'customer_ref'=>'SYNTHETIC','status'=>'open','total_cents'=>10000,'paid_cents'=>2000,'balance_cents'=>8000,'version'=>1]]],true);
+        ssrd_wp_assert(!is_wp_error($invoice),'Synthetic invoice fixture');$billing_posts[]=$invoice;
+        $key=SparkSprint_Customer_Billing::key('invoice',$invoice);$billing_keys[]=$key;
+        update_option($key,['kind'=>'invoice','id'=>$invoice,'user'=>$users[$role],'business'=>$profiles[$role],'reference'=>$ref,'customer_ref'=>'SYNTHETIC'],false);
+        add_post_meta($profiles['customer'],SparkSprint_Customer_Billing::INDEX,$key); // Deliberately mismatched index: grant still governs scope.
+    }
+    wp_set_current_user($users['customer']);
+    $billing=ssrd_capture('customer');
+    ssrd_wp_assert(strpos($billing,'SYNTHETIC-INVOICE-CUSTOMER')!==false && strpos($billing,'SYNTHETIC-INVOICE-OTHER')===false && strpos($billing,'CAD 80.00')!==false,'Customer only sees explicitly granted billing and actual ledger balance');
     wp_set_current_user($users['customer']);
     $shared=ssrd_capture('customer');
     ssrd_wp_assert(strpos($shared,'Shared project customer')!==false && strpos($shared,'Shared project other')===false && strpos($shared,'Internal confidential')===false,'Only explicitly shared customer-safe project visible');
@@ -64,5 +76,5 @@ try {
     wp_set_current_user($users['other']);ssrd_wp_assert(SparkSprint_Dashboard_Requests::context()===null,'Other role cannot access customer request store');
     wp_set_current_user($users['customer']);delete_post_meta($profiles['customer'],SparkSprint_Customers::USER_META);ssrd_wp_assert(SparkSprint_Dashboard_Requests::context()===null,'Revoked ownership blocks request history');
 } finally {
-    wp_set_current_user($admin);foreach($shared_projects as $id)wp_delete_post($id,true);foreach($delivery_tasks as $id)wp_delete_post($id,true);foreach($tickets as $id)wp_delete_post($id,true);foreach($profiles as $id)wp_delete_post($id,true);require_once ABSPATH.'wp-admin/includes/user.php';if($created_account)wp_delete_user($created_account);foreach($users as $id)wp_delete_user($id);$_GET=$old_get;$_POST=$old_post;$_REQUEST=$old_request;$_SERVER['REQUEST_METHOD']=$old_method;
+    wp_set_current_user($admin);foreach($billing_keys as $key)delete_option($key);foreach($billing_posts as $id)wp_delete_post($id,true);foreach($shared_projects as $id)wp_delete_post($id,true);foreach($delivery_tasks as $id)wp_delete_post($id,true);foreach($tickets as $id)wp_delete_post($id,true);foreach($profiles as $id)wp_delete_post($id,true);require_once ABSPATH.'wp-admin/includes/user.php';if($created_account)wp_delete_user($created_account);foreach($users as $id)wp_delete_user($id);$_GET=$old_get;$_POST=$old_post;$_REQUEST=$old_request;$_SERVER['REQUEST_METHOD']=$old_method;
 }
