@@ -67,3 +67,29 @@ jobs:
           set -o pipefail
           php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
           grep -Fx 'Synthetic WordPress: 33 module activations, 33 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
+      - name: Capture actual role dashboards in disposable WordPress
+        env:
+          SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
+          SS_SCREENSHOT_CONTEXT: disposable
+          SS_SCREENSHOT_PASSWORD: synthetic-screenshot-only-2026
+          SS_SCREENSHOT_DIR: ${{ runner.temp }}/sparksprint-dashboard-screenshots
+          SS_PLAYWRIGHT_MODULE: ${{ runner.temp }}/ss-browser/node_modules/playwright
+        run: |
+          set -euo pipefail
+          sed -i 's@http://localhost.invalid@http://127.0.0.1:8088@g' "$SS_CI_WP_ROOT/wp-config.php"
+          cp tools/dashboard-screenshot-fixtures.php "$SS_CI_WP_ROOT/"
+          php "$SS_CI_WP_ROOT/dashboard-screenshot-fixtures.php"
+          rm "$SS_CI_WP_ROOT/dashboard-screenshot-fixtures.php"
+          npm install --prefix "$RUNNER_TEMP/ss-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/ss-browser/node_modules/.bin/playwright" install --with-deps chromium
+          php -S 127.0.0.1:8088 -t "$SS_CI_WP_ROOT" >"$RUNNER_TEMP/ss-php-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do if curl -fsS 'http://127.0.0.1:8088/?ss_portal=1' >/dev/null; then break; fi; sleep 1; done
+          node tools/dashboard-screenshots.cjs
+      - name: Upload authenticated dashboard screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparksprint-dashboard-screenshots
+          path: ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.png
+          if-no-files-found: error
