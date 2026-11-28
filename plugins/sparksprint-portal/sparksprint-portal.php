@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.1.9
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.1.9';
+    const VERSION = '0.2.0';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
@@ -109,6 +109,7 @@ final class SparkSprint_Portal {
     public static function enqueue_portal_styles() {
         if (!self::is_portal_request()) return;
         wp_enqueue_style('sparksprint-portal', plugin_dir_url(__FILE__) . 'assets/portal.css', array(), self::VERSION);
+        wp_enqueue_script('sparksprint-portal-ui',plugin_dir_url(__FILE__).'assets/portal-ui.js',array(),self::VERSION,true);
     }
 
     // Scope wp-login.php styling to the portal's exact, same-site return URL.
@@ -200,6 +201,7 @@ final class SparkSprint_Portal {
                 self::anchor_item('Service status', 'ss-portal-customer-preview')
             ));
             return array(
+                'Dashboard'=>array(self::anchor_item('Overview','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))),
                 'Growth and sales'=>array(
                     self::admin_module('Lead management','SparkSprint_Leads','admin.php',array('page'=>'sparksprint-leads')),
                     self::admin_module('Sales assignments','SparkSprint_Sales','admin.php',array('page'=>'sparksprint-sales'),'sparksprint_sales_work'),
@@ -229,6 +231,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Reporting','SparkSprint_Reporting','admin.php',array('page'=>'sparksprint-reporting')),
                 ),
                 'User management'=>array(
+                    self::anchor_item('HTML5 user workspace','ssrd-users',class_exists('SparkSprint_Dashboard_Users')),
                     array('label'=>'Manage user accounts and roles','url'=>current_user_can('list_users')?admin_url('users.php'):'','unavailable'=>'Permission required'),
                     array('label'=>'Create new user','url'=>current_user_can('create_users')?admin_url('user-new.php'):'','unavailable'=>'Permission required'),
                 ),
@@ -253,8 +256,8 @@ final class SparkSprint_Portal {
         if ($role === 'customer') {
             return array('My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
-                self::anchor_item('Invoices and payments','',false,'Customer access not yet implemented'),
-                self::anchor_item('Project updates and support','',false,'Customer access not yet implemented')
+                self::anchor_item('Invoices and subscriptions','ssrd-billing',class_exists('SparkSprint_Customer_Billing'),'Customer access not yet implemented'),
+                self::anchor_item('Project updates and support','ssrd-support',class_exists('SparkSprint_Dashboard_Requests'),'Customer access not yet implemented')
             ));
         }
         return array('My workspace'=>array(self::anchor_item('Workspace access','ss-portal-access')));
@@ -262,7 +265,7 @@ final class SparkSprint_Portal {
 
     private static function render_sidebar() {
         $sections = self::sidebar_sections();
-        echo '<aside class="ss-portal__sidebar"><details class="ss-portal__menu" open><summary>Workspace menu</summary>';
+        echo '<aside class="ss-portal__sidebar"><details class="ss-portal__menu" open><summary>Workspace menu</summary><div class="ss-portal__sidebar-profile"><span class="ss-portal__avatar" aria-hidden="true">SS</span><div><strong>'.esc_html(self::role_label(wp_get_current_user())).'</strong><small>Assigned workspace</small></div></div>';
         echo '<a class="ss-portal__skip" href="#ss-portal-content">Skip to workspace content</a>';
         $view = self::admin_view();
         if ($view !== null) self::admin_navigation($view);
@@ -271,7 +274,7 @@ final class SparkSprint_Portal {
             echo '<h2>' . esc_html($group) . '</h2><ul>';
             foreach ($items as $item) {
                 if ($item['url'] !== '') {
-                    printf('<li><a href="%s">%s</a></li>', esc_url($item['url']), esc_html($item['label']));
+                    printf('<li><a href="%s"><span class="ss-portal__menu-icon" aria-hidden="true">◇</span><span>%s</span></a></li>', esc_url($item['url']), esc_html($item['label']));
                 } else {
                     printf('<li class="ss-portal__disabled"><span>%s</span><small>%s</small></li>', esc_html($item['label']), esc_html($item['unavailable']));
                 }
@@ -322,8 +325,12 @@ final class SparkSprint_Portal {
             $admin_login=self::admin_request();
             echo '<div class="ss-portal__login-grid"><section class="ss-portal__intro" aria-labelledby="ss-portal-title">';
             echo '<p class="ss-portal__eyebrow">SparkSprint Media · '.($admin_login?'Administrator access':'Client and team access').'</p><h1 id="ss-portal-title">'.($admin_login?'Administrator sign in':'Welcome to SparkSprint').'</h1><p>Sign in to your assigned workspace.</p>';
-            echo '<p>Your account is assigned by the SparkSprint team. If you need access, contact your administrator.</p></section>';
-            echo '<section class="ss-portal__card ss-portal__login-card" aria-labelledby="ss-portal-login-title"><h2 id="ss-portal-login-title">Sign in</h2>';
+            echo '<p>Your account is assigned by the SparkSprint team. If you need access, contact your administrator.</p><svg class="ss-portal__login-art" viewBox="0 0 260 155" aria-hidden="true"><rect x="28" y="15" width="196" height="128" rx="14" fill="#fff" opacity=".18"/><rect x="48" y="35" width="156" height="85" rx="12" fill="#fff" opacity=".9"/><g fill="#4632da"><rect x="62" y="49" width="40" height="23" rx="7"/><rect x="109" y="49" width="40" height="23" rx="7" opacity=".65"/><rect x="156" y="49" width="34" height="23" rx="7" opacity=".45"/></g><path d="M63 105L97 89l22 7 31-18 35 10" fill="none" stroke="#06a8d0" stroke-width="6" stroke-linecap="round"/></svg></section>';
+            echo '<section class="ss-portal__card ss-portal__login-card" aria-labelledby="ss-portal-login-title">';
+            $logo_id=absint(get_theme_mod('custom_logo'));$logo=$logo_id?wp_get_attachment_image_url($logo_id,'full'):false;
+            if (!$logo && strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))==='sparksprint.ca') $logo='https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png';
+            if ($logo) echo '<img class="ss-portal__login-logo" src="'.esc_url($logo).'" alt="Spark Sprint Media">';
+            echo '<span class="ss-portal__role-badge">'.($admin_login?'Administrator access':'Staff &amp; customer access').'</span><h2 id="ss-portal-login-title">'.($admin_login?'Administrator sign in':'Staff &amp; customer sign in').'</h2>';
             wp_login_form(array(
                 'redirect' => $admin_login ? self::admin_entrance() : self::url(),
                 'form_id' => 'ss-portal-loginform',
