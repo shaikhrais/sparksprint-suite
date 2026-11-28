@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -25,8 +25,28 @@ final class SparkSprint_Website_Manager {
         add_action('wp_ajax_ss_website_run_batch',array(__CLASS__,'ajax_batch'));
         add_action('admin_enqueue_scripts',array(__CLASS__,'assets'));
     }
-    static function assets($hook){if($hook==='tools_page_'.self::PAGE)wp_enqueue_script('ss-website-audit',plugins_url('assets/audit.js',__FILE__),array(),'0.2.0',true);}
-    static function menu(){add_management_page('SparkSprint Website Manager','SS Website Manager',self::CAP,self::PAGE,array(__CLASS__,'screen'));}
+    static function assets($hook){if($hook==='tools_page_'.self::PAGE)wp_enqueue_script('ss-website-audit',plugins_url('assets/audit.js',__FILE__),array(),'0.2.1',true);}
+    static function menu(){add_management_page('SparkSprint Website Manager','SS Website Manager',self::CAP,self::PAGE,array(__CLASS__,'screen'));add_management_page('SparkSprint Website Performance','SS Website Performance',self::CAP,'sparksprint-website-performance',array(__CLASS__,'performance_screen'));}
+    static function performance_screen(){if(!current_user_can(self::CAP))wp_die('Access denied.','',array('response'=>403));echo '<div class="wrap">';self::render_performance_report();echo '</div>';}
+    static function render_performance_report(){
+        if(!current_user_can(self::CAP))return;
+        $state=self::state();$rows=array_values(array_filter((array)($state['checked']??array()),static function($r){return ($r['status']??null)===200 && is_array($r['seo']['performance']??null);}));
+        usort($rows,static function($a,$b){return ((int)($b['ms']??0))<=>((int)($a['ms']??0));});
+        echo '<section class="ssrd-card" id="ss-website-performance"><h2>Website performance report</h2><p>Measured server-side HTML fetch duration and HTML resource-reference counts. These are not full browser loading, network request totals, LCP, INP, CLS or a Lighthouse score. Run a fresh audit after updating the plugin.</p>';
+        printf('<p>Pages with performance evidence: %d. Audit updated: %s.</p>',count($rows),esc_html($state['updated']??'Not measured'));
+        echo '<p><a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Start or resume live page audit</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
+        echo '<div class="ssrd-table-wrap"><table class="widefat striped ssrd-table"><thead><tr><th>Page</th><th>HTML fetch ms</th><th>HTML bytes</th><th>Scripts / CSS</th><th>Images / lazy</th><th>Missing dimensions</th><th>Suggested review</th></tr></thead><tbody>';
+        foreach($rows as $row){
+            $p=$row['seo']['performance'];$review=array();
+            if((int)$row['ms']>1500)$review[]='Server response and cache';
+            if((int)$p['stylesheets']>20||(int)$p['scripts']>20)$review[]='Unused CSS/JS and third-party overhead';
+            if((int)$p['images_missing_dimensions']>0)$review[]='Image dimensions and layout shift';
+            if((int)$p['images']>5 && (int)$p['lazy_images']<2)$review[]='Below-fold lazy loading; prioritize hero';
+            printf('<tr><th scope="row">%s</th><td>%d</td><td>%d</td><td>%d / %d</td><td>%d / %d</td><td>%d</td><td>%s</td></tr>',esc_html($row['title']??'Page'),(int)$row['ms'],(int)$row['bytes'],(int)$p['scripts'],(int)$p['stylesheets'],(int)$p['images'],(int)$p['lazy_images'],(int)$p['images_missing_dimensions'],esc_html(implode('; ',$review)?:'No threshold findings; measure browser metrics'));
+        }
+        if(!$rows)echo '<tr><td colspan="7">No measured performance rows yet. Run the page audit.</td></tr>';
+        echo '</tbody></table></div><h3>Optimization backlog</h3><ol><li>Measure repeat requests and server cache safely; exclude logged-in, account and payment pages.</li><li>Optimize large images, specify width/height and lazy-load below-fold media; do not delay the hero.</li><li>Review unused CSS and scripts, font loading and unnecessary tracking. Regression-test forms and navigation.</li><li>Verify mobile and desktop Lighthouse plus available field data before and after.</li></ol></section>';
+    }
     static function safe_url($url,$home){
         if(!is_string($url)||strlen($url)>2048||preg_match('/[\x00-\x20\x7f]/',$url))return false;
         $u=wp_parse_url($url);$h=wp_parse_url($home);
@@ -47,7 +67,7 @@ final class SparkSprint_Website_Manager {
         return array('status'=>(int)wp_remote_retrieve_response_code($r),'ms'=>$ms,'body'=>(string)wp_remote_retrieve_body($r),'robots'=>(string)wp_remote_retrieve_header($r,'x-robots-tag'),'error'=>'');
     }
     static function analyze($html,$expected,$url,$header=''){
-        $out=array('title'=>'','description'=>false,'description_text'=>'','og_description'=>false,'og_image'=>false,'blank_alt'=>null,'score'=>null,'h1'=>null,'lang'=>false,'viewport'=>false,'canonical'=>false,'noindex'=>false,'missing_alt'=>null,'images'=>null,'open_graph'=>false,'schema'=>false,'ids'=>array(),'issues'=>array());
+        $out=array('title'=>'','description'=>false,'description_text'=>'','og_description'=>false,'og_image'=>false,'blank_alt'=>null,'score'=>null,'performance'=>null,'h1'=>null,'lang'=>false,'viewport'=>false,'canonical'=>false,'noindex'=>false,'missing_alt'=>null,'images'=>null,'open_graph'=>false,'schema'=>false,'ids'=>array(),'issues'=>array());
         if(!is_string($html)||$html===''){$out['issues'][]='No HTML to inspect';return $out;}
         preg_match_all('/\b(?:G-[A-Z0-9]{6,20}|GTM-[A-Z0-9]{4,20}|GT-[A-Z0-9]{4,20}|AW-[0-9]{4,20})\b/',$html,$m);
         $out['ids']=array_slice(array_values(array_unique($m[0]??array())),0,30);
@@ -76,6 +96,8 @@ final class SparkSprint_Website_Manager {
         $robots=$header;foreach($r as $n)$robots.=' '.$n->getAttribute('content');
         $out['noindex']=(bool)preg_match('/\b(?:noindex|none)\b/i',$robots);
         $out['images']=$count('//img');$out['missing_alt']=$count('//img[not(@alt)]');$out['blank_alt']=$count('//img[@alt and normalize-space(@alt)=""]');
+        $out['performance']=array('scripts'=>$count('//script[@src]'),'stylesheets'=>$count('//link[translate(@rel,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="stylesheet"]'),'inline_scripts'=>$count('//script[not(@src)]'),'images'=>$out['images'],'lazy_images'=>$count('//img[translate(@loading,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="lazy"]'),'images_missing_dimensions'=>$count('//img[not(@width) or not(@height) or normalize-space(@width)="" or normalize-space(@height)=""]'));
+
         $out['open_graph']=$count('//meta[@property="og:title" and string-length(normalize-space(@content))>0]')>0;
         $out['og_description']=$count('//head/meta[@property="og:description" and string-length(normalize-space(@content))>0]')>0;
         $out['og_image']=$count('//head/meta[@property="og:image" and string-length(normalize-space(@content))>0]')>0;

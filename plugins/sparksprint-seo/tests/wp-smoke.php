@@ -53,16 +53,19 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(get_post_meta($id,SparkSprint_SEO::CANONICAL,true)==='https://example.invalid/canonical','bulk leaves canonical unchanged');
         $row['hash']=SparkSprint_SEO::metadata_hash($id); $row['image']='';
         $check(SparkSprint_SEO::save_bulk_rows(array($id=>$row))===array('saved'=>1,'skipped'=>0) && get_post_meta($id,SparkSprint_SEO::SOCIAL_IMAGE,true)==='','explicit selected blank clears image override');
-        $prior=get_option(SparkSprint_SEO::SETTINGS,false);
+        $prior=get_option(SparkSprint_SEO::SETTINGS,false);$prior_public=get_option('blog_public');
         $utility=wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'Synthetic utility','post_name'=>'ssstage'));
         try {
             update_option(SparkSprint_SEO::SETTINGS,array('clean_sitemap'=>1,'hide_author_sitemap'=>1),false);
             $args=SparkSprint_SEO::sitemap_query_args(array('post__not_in'=>array(999999)),'page');
             $check(in_array($utility,$args['post__not_in'],true) && in_array(999999,$args['post__not_in'],true) && $args['has_password']===false,'native sitemap preserves exclusions and excludes utility pages');
             $check(SparkSprint_SEO::sitemap_provider(new stdClass(),'users')===false,'opt-in author sitemap exclusion');
+            $check(SparkSprint_SEO::html_sitemap()==='','private test site directory suppressed');
+            update_option('blog_public',1);
             $directory=SparkSprint_SEO::html_sitemap();
             $check(strpos($directory,'Synthetic SEO draft')!==false && strpos($directory,'Synthetic utility')===false,'HTML directory includes published public pages only');
         } finally {
+            update_option('blog_public',$prior_public);
             if($prior===false)delete_option(SparkSprint_SEO::SETTINGS);else update_option(SparkSprint_SEO::SETTINGS,$prior,false);
             if($utility)wp_delete_post($utility,true);
         }

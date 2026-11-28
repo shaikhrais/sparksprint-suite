@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.3.1
+ * Version: 0.3.2
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.3.1';
+    const VERSION = '0.3.2';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'prepare_portal'), 0);
@@ -235,7 +235,8 @@ final class SparkSprint_Portal {
                     self::admin_module('Email automation','SparkSprint_Email_Automation','admin.php',array('page'=>'ss-email-automation')),
                     self::admin_module('Messaging','SparkSprint_Messaging','admin.php',array('page'=>'ss-messaging')),
                     self::admin_module('Social integrations','SparkSprint_Integrations','admin.php',array('page'=>'sparksprint-integrations')),
-                    self::admin_module('Website performance and SEO audit','SparkSprint_Website_Manager','tools.php',array('page'=>'sparksprint-website-manager')),
+                    self::admin_module('Website SEO audit','SparkSprint_Website_Manager','tools.php',array('page'=>'sparksprint-website-manager')),
+                    self::anchor_item('Website performance report','ss-website-performance',is_callable(array('SparkSprint_Website_Manager','render_performance_report')),'Updated Website Manager required'),
                     self::admin_module('Visitors and tracking','SparkSprint_Visitors','tools.php',array('page'=>'sparksprint-visitors')),
                     is_callable(array('SparkSprint_SEO','render_bulk_page')) ? self::admin_module('Page metadata editor','SparkSprint_SEO','options-general.php',array('page'=>'sparksprint-seo-pages')) : self::anchor_item('Page metadata editor','',false,'Updated SEO module required'),
                     self::admin_module('SEO settings','SparkSprint_SEO','options-general.php',array('page'=>'sparksprint-seo')),
@@ -375,6 +376,7 @@ final class SparkSprint_Portal {
         do_action('sparksprint_portal_dashboard', $role);
         if ($role === 'administrator') {
             self::render_admin_workspace();
+            if(self::admin_view()==='admin' && current_user_can('manage_options') && is_callable(array('SparkSprint_Website_Manager','render_performance_report'))) SparkSprint_Website_Manager::render_performance_report();
         } elseif (in_array($role, array('sales_agent', 'sales_manager'), true) && class_exists('SparkSprint_Sales')) {
             echo '<section id="ss-portal-sales" class="ss-portal__card ss-portal__workspace-card" aria-label="Sales workspace">';
             SparkSprint_Sales::screen();

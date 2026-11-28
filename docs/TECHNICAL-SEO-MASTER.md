@@ -37,3 +37,6 @@ Sources:
 - https://developer.wordpress.org/reference/hooks/wp_sitemaps_posts_query_args/
 - https://developer.wordpress.org/reference/hooks/wp_sitemaps_add_provider/
 - https://help.openai.com/en/articles/12627856-publishers-and-developers-faq
+
+## Performance baseline
+The homepage contained 25 external-script references, 39 stylesheet links, 20 inline scripts, 17 image elements (1 marked lazy; 10 without both width and height), and 180 KiB uncompressed HTML. One later compressed HTML request returned HTTP 200, 49,433 transferred bytes, 10.35s TTFB and 10.69s total; the sample was substantially slower than the initial median. This is evidence of variability, not proof of a hosting defect. Brotli compression was observed; no cache HIT evidence in the returned public headers. Google PageSpeed API gave HTTP 429 quota errors on both requested strategies, so no Lighthouse or CWV scores available. Slowest original HTML fetches: Graphic Design 4.72s, Strategy 4.71s, Web Design 4.60s, Home 4.59s. Prioritize cache review, measured asset optimization, appropriate image dimensions and below-fold lazy loading; retest actual browser. No active site changes made.
