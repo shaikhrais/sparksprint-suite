@@ -22,7 +22,7 @@ assert all(checks.values())
 
 # Draft recommendations remain data-only; no plugin installation hook consumes them.
 import csv
-with (root / "draft-page-metadata.csv").open() as f:
+with (root / "tests" / "draft-page-metadata.csv").open() as f:
     rows = list(csv.DictReader(f))
 assert len(rows) == len({row["path"] for row in rows}) == 18
 assert all(row["social_image_url"] == "" for row in rows)
