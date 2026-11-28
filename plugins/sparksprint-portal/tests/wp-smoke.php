@@ -20,6 +20,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(!SparkSprint_Portal::restricted(wp_get_current_user()),'administrator recovery preserved');
         $check(SparkSprint_Portal::role(new WP_User(0))==='guest','guest resolved');
         $check(strpos(SparkSprint_Portal::url(),'?ss_portal=1')!==false,'portal route uses home URL with query');
+        $check(strpos(SparkSprint_Portal::admin_entrance(),'?ss_portal=admin')!==false,'separate administrator entrance');
+        $check(SparkSprint_Portal::login_redirect(admin_url(),SparkSprint_Portal::admin_entrance(),wp_get_current_user())===SparkSprint_Portal::admin_entrance(),'administrator redirects to dedicated route');
         $_GET=array('ss_portal'=>'1');
         $check(SparkSprint_Portal::is_portal_request(),'portal request identified');
         SparkSprint_Portal::enqueue_portal_styles();
@@ -83,6 +85,9 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(SparkSprint_Portal::role(get_user_by('id',$other))==='other','unassigned role resolved');
         $check(SparkSprint_Portal::role_label(get_user_by('id',$customer))==='Customer' && SparkSprint_Portal::role_label(get_user_by('id',$other))==='Unassigned','actual customer and unassigned role labels');
         wp_set_current_user($customer);
+        $_GET=array('ss_portal'=>'admin');ob_start();SparkSprint_Portal::render_view();$denied=ob_get_clean();
+        $check(strpos($denied,'Administrator access required')!==false && strpos($denied,'ssrd-overview')===false,'customer denied dedicated administrator route');
+        $_GET=array('ss_portal'=>'1');
         $expected=(defined('SPARKSPRINT_RESTRICT_WP_ADMIN') && SPARKSPRINT_RESTRICT_WP_ADMIN===true && class_exists('SparkSprint_Customers')) ? SparkSprint_Portal::url() : admin_url();
         $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===$expected,'login redirect respects opt-in and dependency');
         wp_set_current_user($admin_id);
