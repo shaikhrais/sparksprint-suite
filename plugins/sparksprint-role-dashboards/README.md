@@ -1,0 +1,10 @@
+# SparkSprint Role Dashboards v0.1.0
+
+Optional companion to Portal v0.1.5. Native responsive HTML5, scoped CSS, local SVG illustrations, semantic tables and charts, KPI/status widgets. No external network calls or tracking. Portal still provides its own login, header/footer, sidebar and existing native workflows; this module adds a role-based overview via a fixed hook. Administrator previews remain demonstrative only and never impersonate staff or customers.
+
+- Admin: actual CRM funnel, follow-ups, operations, booked consultation, project, subscription, support, finance snapshot widgets, real authorized administration destinations.
+- Sales manager: actual Sales-owned totals, due work and bounded assignment tables, charts; existing manager entry forms remain in Sales.
+- Caller: own assigned leads and own recorded call history for those assignments, permission indicators read from VoIP and CRM, links to actual scoped work forms. No automatic calls/messages.
+- Customer: explicitly linked business profile and service status; submit a private internal service/support request linked to the exact current profile and account, list only new owner-linked records. Existing records lacking explicit ownership (projects, invoices, subscriptions, content approvals, older support tickets) do not appear. Never infer ownership from company names or free-text references. No file uploads, automatic message or billing actions.
+
+Installation into disposable isolated staging only until WordPress runtime checks and role/screen acceptance pass. No production change without approval. `tests/*-logic.php` are isolated synthetic fixtures; `tests/wp-smoke.php` runs only in the suite's disposable CI. No secret values or real customer information required.
