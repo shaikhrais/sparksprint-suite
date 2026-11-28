@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.2
+ * Version: 0.3.3
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,9 +11,10 @@
 defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/ai-readiness.php';
 require_once __DIR__.'/includes/health-center.php';
+require_once __DIR__.'/includes/audit-fixes.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.2';
+    const VERSION='0.3.3';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -27,6 +28,7 @@ final class SparkSprint_Website_Manager {
         add_action('admin_post_ss_website_sitemap',array(__CLASS__,'sitemap'));
         add_action('wp_ajax_ss_website_run_batch',array(__CLASS__,'ajax_batch'));
         add_action('admin_post_ss_website_export',array(__CLASS__,'export'));
+        add_action('admin_post_ss_website_fix',array(__CLASS__,'fix'));
         add_action('wp_enqueue_scripts',array(__CLASS__,'portal_assets'));
         add_action('admin_enqueue_scripts',array(__CLASS__,'assets'));
     }
@@ -358,11 +360,23 @@ final class SparkSprint_Website_Manager {
         }finally{delete_option(self::LOCK);}
         self::done();
     }
+    static function fix(){
+        self::auth('ss_website_fix');
+        $target=isset($_POST['target'])&&is_string($_POST['target'])&&ctype_digit($_POST['target'])?(int)$_POST['target']:-1;
+        if($target<0)wp_die('Invalid target.','',array('response'=>400));
+        $fallback=isset($_POST['fallback'])&&is_string($_POST['fallback'])&&ctype_digit($_POST['fallback'])?(int)$_POST['fallback']:0;
+        $s=self::state();if(count((array)($s['checked']??array()))!==count((array)($s['queue']??array())))wp_die('Complete the audit before fixing recommendations.','',array('response'=>409));
+        self::lock();
+        try{$s=self::state();if(count((array)($s['checked']??array()))!==count((array)($s['queue']??array()))){$result=array('changed'=>0,'skipped'=>0);}else $result=SparkSprint_Audit_Fixes::apply($s['checked']??array(),$target,$fallback);if($result['changed']){$s['checked']=array();$s['started']=gmdate('c');unset($s['updated']);update_option(self::OPTION,$s,false);}}
+        finally{delete_option(self::LOCK);}
+        set_transient('sswa_fix_receipt_'.get_current_user_id(),$result,120);
+        self::done();
+    }
     static function screen(){
         if(!current_user_can(self::CAP))wp_die('Access denied.','',array('response'=>403));
         $s=self::state();$rows=(array)($s['checked']??array());$queue=(array)($s['queue']??array());$total=(int)($s['total']??0);
         SparkSprint_Website_Health_Center::render($s); SparkSprint_AI_Readiness::render($s); self::render_link_findings($s);
-        echo '<div class="wrap"><h1>SparkSprint Website Manager</h1><p>Audits selected public published WordPress content. No edits, no external crawling or visitor data. HTTP duration is a server-side fetch time, not Lighthouse or Core Web Vitals. Tag detection uses initial HTML, not JavaScript execution. Google Search Console and Tag Assistant are needed for true indexing and event delivery.</p><h2>Page audit</h2>';
+        echo '<div class="wrap"><h1>SparkSprint Website Manager</h1><p>Audits selected public published WordPress content. Audits are read-only; explicit Fix actions update eligible metadata only. No external crawling or visitor data. HTTP duration is a server-side fetch time, not Lighthouse or Core Web Vitals. Tag detection uses initial HTML, not JavaScript execution. Google Search Console and Tag Assistant are needed for true indexing and event delivery.</p><h2>Page audit</h2>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_start">';wp_nonce_field('ss_website_start');
         printf('<label>Expected tracking ID <input name="expected" value="%s" placeholder="GTM-XXXXXXXX" maxlength="24"></label> ',esc_attr($s['expected']??''));submit_button('Start / replace audit','secondary','submit',false);echo '</form>';
         if(isset($s['started'])){
@@ -385,11 +399,15 @@ final class SparkSprint_Website_Manager {
         printf('<p><strong>Metadata checklist:</strong> %s. %d/%d checks, %d eligible audited pages. Noindex, excluded and legacy/unparsed pages do not count. Eight equally weighted fields; not a Lighthouse or Google ranking score.</p>',esc_html($possible?round(100*$passed/$possible).'/100':'Not measured'),$passed,$possible,$scores);
         printf('<p>Median successful HTML fetch: %s; last audit update: %s.</p>',esc_html($median===null?'Not measured':$median.' ms'),esc_html($s['updated']??'Not measured'));
         foreach(array('Duplicate title'=>$titles,'Duplicate description'=>$descriptions) as $label=>$groups)foreach($groups as $group)if(count($group)>1)echo '<p>'.esc_html($label.': '.implode(', ',$group)).'</p>';
+        $receipt=get_transient('sswa_fix_receipt_'.get_current_user_id());if(is_array($receipt)){delete_transient('sswa_fix_receipt_'.get_current_user_id());printf('<p role="status">Saved %d changes; %d rows not applicable or unchanged. Start a fresh audit to verify.</p>',(int)$receipt['changed'],(int)$receipt['skipped']);}
+        SparkSprint_Audit_Fixes::render($rows);
         echo '<table class="widefat striped"><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>HTML bytes</th><th>Checklist</th><th>Tag IDs</th><th>Findings</th></tr></thead><tbody>';
-        foreach($rows as $r){
+        foreach($rows as $id=>$r){
             $url=$r['url']??'';$label=$r['title']??'Page';echo '<tr><td>';
             if(self::safe_url($url,home_url('/')))printf('<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',esc_url($url),esc_html($label));else echo esc_html($label);
-            printf('</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',esc_html((string)($r['status']??'—')),esc_html((string)($r['ms']??'—')),esc_html((string)($r['bytes']??'—')),esc_html(isset($r['seo']['score']['passed'])?$r['seo']['score']['passed'].'/8':'—'),esc_html(implode(', ',(array)($r['ids']??array()))?:'—'),esc_html(implode('; ',(array)($r['issues']??array()))?:'No findings from these checks'));
+            printf('</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>',esc_html((string)($r['status']??'—')),esc_html((string)($r['ms']??'—')),esc_html((string)($r['bytes']??'—')),esc_html(isset($r['seo']['score']['passed'])?$r['seo']['score']['passed'].'/8':'—'),esc_html(implode(', ',(array)($r['ids']??array()))?:'—'));
+            if(!empty($r['issues'])){echo '<ul>';foreach((array)$r['issues'] as $issue)SparkSprint_Audit_Fixes::finding((int)$id,$r,$issue);echo '</ul>';}else echo 'No findings from these checks';
+            echo '</td></tr>';
         }
         echo '</tbody></table><h2>Sitemap and robots.txt</h2><p>Checks standard sitemap endpoints; a sitemap index counts child maps, not unique indexed pages. Google indexing is not inferred from sitemap presence.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_sitemap">';wp_nonce_field('ss_website_sitemap');submit_button('Check sitemap and robots','secondary','submit',false);echo '</form><ul>';
         foreach((array)($s['sitemaps']??array()) as $name=>$r)printf('<li>%s — HTTP %s; %s</li>',esc_html($name),esc_html((string)($r['status']??'Unknown')),esc_html(isset($r['type'])?$r['type'].' / '.$r['entries'].' loc entries':(isset($r['sitemap_directives'])?'Sitemap directives: '.$r['sitemap_directives'].'; root Disallow rule present: '.($r['global_disallow']?'yes (review agent scope)':'no'):$r['error'])));

@@ -36,3 +36,12 @@ try{
         if(strpos($dashboard,$label)===false)throw new RuntimeException('Performance dashboard missing: '.$label);
 }finally{if($old===false)delete_option(SparkSprint_Website_Manager::OPTION);else update_option(SparkSprint_Website_Manager::OPTION,$old,false);}
 echo "Actual performance aggregates, error distribution, export rows and dashboard controls verified.\n";
+
+// Audit fixes must be explicit and only touch reviewed public metadata.
+if (!class_exists('SparkSprint_Audit_Fixes')) throw new RuntimeException('Missing audit fix module');
+if (SparkSprint_Audit_Fixes::image_candidate(0,array('status'=>404),0)!=='') throw new RuntimeException('HTTP failure cannot be repaired as SEO metadata');
+if (SparkSprint_Audit_Fixes::image_candidate(0,array('status'=>200,'seo'=>array('noindex'=>true,'og_image'=>false)),0)!=='') throw new RuntimeException('Noindex cannot be repaired automatically');
+if (SparkSprint_Audit_Fixes::apply(array(),0,0)!==array('changed'=>0,'skipped'=>0)) throw new RuntimeException('Empty audit must not write');
+ob_start(); SparkSprint_Audit_Fixes::render(array()); $fix_html=ob_get_clean();
+if (strpos($fix_html,'Fix All safe recommendations')===false || strpos($fix_html,'ss_website_fix')===false) throw new RuntimeException('Fix All action missing');
+echo "Audit fix guard and controls verified.\n";

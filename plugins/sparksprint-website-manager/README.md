@@ -16,3 +16,6 @@ Website operations health center, responsive status tables, saved plugin/update 
 
 ## Version 0.3.1
 Groups operational readiness into Primary setup, Security & recovery, Social media connections, Leads received & sources, Organic traffic & search, Traffic & analytics, Tracking, Vendor features and Plugin inventory. Uses the agency registry for recognized social providers and reads only aggregate lead source counts (including QA records; not real lead totals) from the local CRM if the module and schema are available. Missing attribution is explicit; no staff rankings are inferred; traffic and conversion figures remain unconnected unless source records exist.
+
+## 0.3.3 audit remediation
+Each finding includes a relevant review/fix destination. Fix image and Fix All safe recommendations are explicit administrator POST actions, restricted to public indexable audited content with a missing image and existing featured artwork or an administrator-selected local Media Library attachment. Existing metadata and excluded/template pages are untouched. The dashboard reports saved changes separately from a fresh audit; restart the saved scope using Run remaining pages. Other recommendations require editorial or provider review and are not automatically changed.
