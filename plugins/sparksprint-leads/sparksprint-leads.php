@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.1';
+    const VERSION = '0.1.2';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
@@ -195,6 +195,11 @@ final class SparkSprint_Leads {
             set_transient($bucket, $attempts + 1, 10 * MINUTE_IN_SECONDS);
         }
         $result = self::create($_POST, true);
+        // Internal success signal only: no personal data or external tracking.
+        // A duplicate, honeypot, or failed write is not a new conversion.
+        if ($result === 'created') {
+            do_action('sparksprint_public_lead_saved', 'website_inquiry');
+        }
         self::public_redirect(is_wp_error($result) ? 'retry' : 'received');
     }
 
