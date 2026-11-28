@@ -59,15 +59,31 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
     assert.match(downloads[kind],/Scope status/);
   }
   assert.match(downloads.html,/<!doctype html>/i);assert.match(downloads.csv,/Metadata checklist/);
-  const [pdfDownload]=await Promise.all([page.waitForEvent('download'),panel.getByRole('button',{name:'Download current full PDF',exact:true}).click()]);
-  assert.match(pdfDownload.suggestedFilename(),/^sparksprint-audit-.*\.pdf$/);
-  const pdf=fs.readFileSync(await pdfDownload.path());
-  assert.equal(pdf.subarray(0,8).toString(),'%PDF-1.4');
-  assert(pdf.includes(Buffer.from('SYNTHETIC performance notfound')),'PDF contains measured row');
-  const saved=panel.getByRole('button',{name:'Download saved PDF',exact:true});
+  const [reportPage]=await Promise.all([ctx.waitForEvent('page'),panel.getByRole('button',{name:'Export current full PDF',exact:true}).click()]);
+  await reportPage.waitForLoadState('domcontentloaded');
+  await reportPage.getByRole('heading',{name:'Website health report',exact:true}).waitFor();
+  assert(await reportPage.getByRole('button',{name:'Print / Save as PDF',exact:true}).isVisible());
+  assert.match(await reportPage.locator('main').innerText(),/SYNTHETIC performance notfound/);
+  assert.match(await reportPage.locator('main').innerText(),/WordPress operational checks/);
+  assert.match(await reportPage.locator('main').innerText(),/Homepage and lead readiness/);
+  await reportPage.emulateMedia({media:'print'});
+  assert.equal(await reportPage.locator('.toolbar').isVisible(),false,'Print controls excluded from PDF');
+  const pdf=await reportPage.pdf({printBackground:true,preferCSSPageSize:true});
+  assert.match(pdf.subarray(0,8).toString(),/^%PDF-1\.[0-9]$/);
+  assert(pdf.length>10000,'Real rendered browser PDF');
+  if(process.env.SS_SCREENSHOT_DIR){fs.writeFileSync(path.join(process.env.SS_SCREENSHOT_DIR,'website-audit-synthetic.pdf'),pdf);await reportPage.emulateMedia({media:'screen'});await reportPage.setViewportSize({width:1440,height:1000});await reportPage.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'website-audit-html5-preview.png')});}
+  await reportPage.close();
+  const saved=panel.getByRole('button',{name:'Export saved PDF',exact:true});
   assert(await saved.count()>=2,'Page and sitemap reports retained');
-  const [historyPdf]=await Promise.all([page.waitForEvent('download'),saved.first().click()]);
-  assert.equal(fs.readFileSync(await historyPdf.path()).subarray(0,8).toString(),'%PDF-1.4');
+  await saved.first().locator('..').getByRole('combobox',{name:'Report section'}).selectOption({label:'Sitemap and robots'});
+  const [historyPage]=await Promise.all([ctx.waitForEvent('page'),saved.first().click()]);
+  await historyPage.waitForLoadState('domcontentloaded');
+  await historyPage.getByRole('heading',{name:'Sitemap and robots',exact:true}).waitFor();
+  assert.match(await historyPage.locator('main').innerText(),/wp-sitemap\.xml/);
+  assert.doesNotMatch(await historyPage.locator('main').innerText(),/Homepage and lead readiness/);
+  const historyPdf=await historyPage.pdf({printBackground:true,preferCSSPageSize:true});
+  assert.match(historyPdf.subarray(0,8).toString(),/^%PDF-1\.[0-9]$/);
+  await historyPage.close();
   const refresh=panel.getByRole('button',{name:'Refresh and save local evidence',exact:true});
   await refresh.click();
   await page.getByText('Local evidence refresh: All local evidence',{exact:true}).waitFor({timeout:30000});
@@ -80,6 +96,6 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
     await page.setViewportSize({width:1440,height:1000});
     await native.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'performance-synthetic-desktop.png'),animations:'disabled'});
   }
-  console.log('Performance browser verified: native gauge, authorized full run, live batch counters, synthetic 404/4xx/5xx/redirect/2xx/unavailable results, sitemap, persistent reload and HTML/CSV exports. No network transport.');
+  console.log('Performance browser verified: native gauge, authorized full run, live batch counters, synthetic 404/4xx/5xx/redirect/2xx/unavailable results, sitemap, persistent reload, styled HTML/CSV and native HTML5 PDF exports. No network transport.');
  }finally{await ctx.close();await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

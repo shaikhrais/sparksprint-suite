@@ -55,9 +55,9 @@ try{
     $saved=SparkSprint_Report_History::find($history[0]['id']);
     if(!$saved||$saved['summary']['score']!==75||!isset($saved['tables']['Tracking'],$saved['tables']['Page SEO and performance'],$saved['tables']['WordPress operational checks'],$saved['tables']['Homepage and lead readiness']))throw new RuntimeException('Report snapshot evidence missing');
     if(SparkSprint_Report_History::find('invalid')!==null)throw new RuntimeException('Invalid report ID accepted');
-    $pdf=SparkSprint_Report_History::pdf(SparkSprint_Report_History::lines($saved,'All sections'));
-    if(strpos($pdf,'Homepage and lead readiness')===false||strpos($pdf,'WordPress operational checks')===false||substr($pdf,0,8)!=='%PDF-1.4')throw new RuntimeException('Report PDF invalid');
+    $reportHtml=SparkSprint_Report_HTML::render($saved,'All sections');
+    if(strpos($reportHtml,'Homepage and lead readiness')===false||strpos($reportHtml,'WordPress operational checks')===false||strpos($reportHtml,'Print / Save as PDF')===false||strpos($reportHtml,'<!doctype html>')!==0)throw new RuntimeException('HTML5 report invalid');
     ob_start();SparkSprint_Report_History::render($fixture);$ui=ob_get_clean();
-    foreach(array('Saved audit reports','Download current full PDF','Download saved PDF','Refresh and save local evidence') as $label)if(strpos($ui,$label)===false)throw new RuntimeException('Missing report UI: '.$label);
+    foreach(array('Saved audit reports','Export current full PDF','Export saved PDF','Refresh and save local evidence') as $label)if(strpos($ui,$label)===false)throw new RuntimeException('Missing report UI: '.$label);
 }finally{if($oldHistory===false)delete_option(SparkSprint_Report_History::OPTION);else update_option(SparkSprint_Report_History::OPTION,$oldHistory,false);}
 echo "Audit history retention, evidence and PDF controls verified.\n";

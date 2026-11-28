@@ -1,5 +1,5 @@
 <?php
-/** Bounded immutable report snapshots and native, offline text PDF export. */
+/** Bounded immutable report snapshots and HTML5 print/export controls. */
 defined('ABSPATH') || exit;
 final class SparkSprint_Report_History {
     const OPTION='sswa_report_history_v1';
@@ -40,7 +40,7 @@ final class SparkSprint_Report_History {
     static function render($s){
         if(!current_user_can('manage_options'))return;
         $m=SparkSprint_Website_Manager::performance_summary($s);
-        echo '<section class="sswa-widget"><h3>Saved audit reports</h3><p>Latest five snapshots are retained automatically when page or sitemap checks finish. Local section refreshes save current evidence; external services remain not connected until verified. Page and sitemap timestamps remain independent.</p>';
+        echo '<section class="sswa-widget"><h3>Saved audit reports</h3><p>Latest five snapshots are retained automatically when page or sitemap checks finish. Local section refreshes save current evidence; external services remain not connected until verified. Page and sitemap timestamps remain independent. Export PDF opens the professional HTML5 print view; choose Save as PDF.</p>';
         echo '<p><a class="button button-primary" href="'.esc_url(admin_url('tools.php?page=sparksprint-website-performance')).'">Open live dashboard</a></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_start"><input type="hidden" name="return_view" value="performance"><input type="hidden" name="run_full" value="1"><input type="hidden" name="expected" value="'.esc_attr($s['expected']??'').'"><label>Report scope <select name="scope"><option value="pages">Published pages</option><option value="all">Pages, articles and products</option></select></label> ';wp_nonce_field('ss_website_start');echo '<button class="button button-primary">Run full report (pages + sitemap + local evidence)</button></form>';
         self::download_form('','All sections');
         echo '<div class="sswa-section-actions"><strong>Section exports: </strong>';foreach(array('Page SEO and performance','Sitemap and robots','AI crawler policies','Internal link evidence','Search crawler activity') as $name){echo '<span>'.esc_html($name).' ';self::download_form('',$name);echo '</span> ';}echo '</div>';
@@ -51,14 +51,14 @@ final class SparkSprint_Report_History {
         echo '</tbody></table></div></section>';
     }
     static function download_form($id,$section){
-        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline-block"><input type="hidden" name="action" value="ss_website_pdf"><input type="hidden" name="report_id" value="'.esc_attr($id).'"><input type="hidden" name="section" value="'.esc_attr($section).'">';wp_nonce_field('ss_website_pdf');echo '<button class="button">'.esc_html($id?'Download saved PDF':($section==='All sections'?'Download current full PDF':'PDF')) .'</button></form> ';
+        echo '<form method="post" target="_blank" rel="noopener" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline-block"><input type="hidden" name="action" value="ss_website_pdf"><input type="hidden" name="report_id" value="'.esc_attr($id).'"><input type="hidden" name="section" value="'.esc_attr($section).'">';wp_nonce_field('ss_website_pdf');echo '<button class="button">'.esc_html($id?'Export saved PDF':($section==='All sections'?'Export current full PDF':'Export PDF')) .'</button></form> ';
     }
     static function saved_download_form($r){
-        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_pdf"><input type="hidden" name="report_id" value="'.esc_attr($r['id']??'').'">';
+        echo '<form method="post" target="_blank" rel="noopener" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_pdf"><input type="hidden" name="report_id" value="'.esc_attr($r['id']??'').'">';
         wp_nonce_field('ss_website_pdf');
         echo '<label>Report section <select name="section"><option value="All sections">All sections</option>';
         foreach(array_keys((array)($r['tables']??array())) as $key)printf('<option value="%s">%s</option>',esc_attr($key),esc_html($key));
-        echo '</select></label> <button class="button">Download saved PDF</button></form>';
+        echo '</select></label> <button class="button">Export saved PDF</button></form>';
     }
     static function section_controls($section) {
         if(!in_array($section,self::LOCAL,true))return;

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.5
+ * Version: 0.3.6
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,9 +14,10 @@ require_once __DIR__.'/includes/operational-audit.php';
 require_once __DIR__.'/includes/health-center.php';
 require_once __DIR__.'/includes/audit-fixes.php';
 require_once __DIR__.'/includes/report-history.php';
+require_once __DIR__.'/includes/report-html.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.5';
+    const VERSION='0.3.6';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -179,17 +180,14 @@ final class SparkSprint_Website_Manager {
             foreach(array($health,$ai,$links,$activity) as $table){fputcsv($fp,array(),',','"','');foreach($table as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');}
             fclose($fp);exit;
         }
-        header('Content-Type: text/html; charset=UTF-8');header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
-        echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>SparkSprint website audit</title><style>body{font:15px system-ui,sans-serif;color:#1e293b;margin:24px}table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid #cbd5e1;padding:6px;text-align:left;overflow-wrap:anywhere}th{background:#e2e8f0}h1,h2{color:#173b5b}@media print{body{margin:8px}table{font-size:9px}}</style><h1>SparkSprint website audit</h1><p>Save as PDF using your browser print dialog.</p><dl>';
-        foreach($summary as $key=>$value)echo '<dt><strong>'.esc_html($key).'</strong></dt><dd>'.esc_html((string)$value).'</dd>';
-        echo '</dl><h2>Page checks</h2>';
-        foreach(array($rows,$maps,$health,$ai,$links,$activity) as $index=>$table){
-            if($index===1)echo '<h2>Sitemap and robots checks</h2>';elseif($index===2)echo '<h2>Website operations and integrations</h2>';elseif($index===3)echo '<h2>AI crawler policy</h2>';elseif($index===4)echo '<h2>Internal links checked</h2>';elseif($index===5)echo '<h2>Search crawler activity</h2>';
-            echo '<table><thead><tr>';foreach($table[0] as $cell)echo '<th scope="col">'.esc_html((string)$cell).'</th>';echo '</tr></thead><tbody>';
-            foreach(array_slice($table,1) as $row){echo '<tr>';foreach($row as $cell)echo '<td>'.esc_html((string)$cell).'</td>';echo '</tr>';}
-            echo '</tbody></table>';
-        }
-        echo '</html>';exit;
+        self::html_report_headers();
+        echo SparkSprint_Report_HTML::render(SparkSprint_Report_History::snapshot($s,'Current evidence'),'All sections');exit;
+    }
+    private static function html_report_headers(){
+        header('Content-Type: text/html; charset=UTF-8');
+        $hash=base64_encode(hash('sha256',SparkSprint_Report_HTML::PRINT_SCRIPT,true));
+        header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'sha256-".$hash."'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+        header('Referrer-Policy: no-referrer');
     }
     static function safe_url($url,$home){
         if(!is_string($url)||strlen($url)>2048||preg_match('/[\x00-\x20\x7f]/',$url))return false;
@@ -379,8 +377,10 @@ final class SparkSprint_Website_Manager {
         $section=isset($_POST['section'])&&is_string($_POST['section'])?sanitize_text_field(wp_unslash($_POST['section'])):'';
         $r=$id===''?SparkSprint_Report_History::snapshot(self::state(),'Current evidence'):SparkSprint_Report_History::find($id);
         if(!$r||($section!=='All sections'&&!array_key_exists($section,$r['tables']??array())))wp_die('Report or section not found.','',array('response'=>404));
-        $pdf=SparkSprint_Report_History::pdf(SparkSprint_Report_History::lines($r,$section));
-        nocache_headers();header('Content-Type: application/pdf');header('X-Content-Type-Options: nosniff');header('Content-Disposition: attachment; filename="sparksprint-audit-'.gmdate('Y-m-d').'.pdf"');echo $pdf;exit;
+        // The PDF export uses the browser's native A4 print renderer on this exact HTML5 report.
+        // No server-side text dump or external conversion service.
+        nocache_headers();header('X-Content-Type-Options: nosniff');self::html_report_headers();
+        echo SparkSprint_Report_HTML::render($r,$section);exit;
     }
     static function fix(){
         self::auth('ss_website_fix');
