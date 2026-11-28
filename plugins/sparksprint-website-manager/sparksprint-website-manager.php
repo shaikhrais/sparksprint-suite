@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.7
+ * Version: 0.3.8
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -18,7 +18,7 @@ require_once __DIR__.'/includes/report-html.php';
 require_once __DIR__.'/includes/dashboard-access.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.7';
+    const VERSION='0.3.8';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -109,6 +109,12 @@ final class SparkSprint_Website_Manager {
         foreach(array('HTTP 200'=>'http_ok','Other 2xx'=>'other2xx','3xx redirect'=>'redirects','404 not found'=>'notfound','Other 4xx'=>'other4xx','5xx server error'=>'server5xx','Fetch unavailable'=>'unavailable','Other response'=>'other_status') as $label=>$key)printf('<div><span>%s</span><b data-sswa="%s">%d</b></div>',esc_html($label),esc_attr($key),(int)$m[$key]);
         echo '</div>';
         self::controls($state,$m); SparkSprint_Report_History::render($state);
+        echo '<section class="sswa-widget"><h3>Visual audit center</h3><p>All sections reflect the saved evidence. Refresh the page after an audit completes to update these visuals.</p><div class="ssv-overview">';
+        foreach(SparkSprint_Report_History::sections($state) as $name=>$table){
+            echo '<article class="ssv-panel"><h3>'.esc_html($name).'</h3>'.SparkSprint_Report_HTML::visual($name,$table);
+            SparkSprint_Report_History::download_form('',$name);echo '</article>';
+        }
+        echo '</div></section>';
         echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
         self::render_performance_table($rows);
         SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); self::render_link_findings($state);

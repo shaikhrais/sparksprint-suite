@@ -51,6 +51,60 @@ final class SparkSprint_Report_HTML {
         if(count($table)<2)$out.='<tr><td colspan="4">No measured records.</td></tr>';
         return $out.'</tbody></table></div>';
     }
+    /** Pure presentation of recorded evidence. No additional scans or inferred provider metrics. */
+    private static function chart_card($label,$value,$note=''){
+        return '<div class="ssv-kpi"><span>'.self::e($label).'</span><strong>'.self::e($value).'</strong><small>'.self::e($note).'</small></div>';
+    }
+    private static function bars($items,$label){
+        $max=0;foreach($items as $item)$max=max($max,(float)$item[1]);
+        $out='<figure class="ssv-chart"><figcaption>'.self::e($label).'</figcaption>';
+        if(!$items)$out.='<p>No measured values.</p>';
+        foreach($items as $item){$v=max(0,(float)$item[1]);$w=$max>0?100*$v/$max:0;
+            $out.='<div class="ssv-row"><span>'.self::e($item[0]).'</span><div class="ssv-track"><i style="width:'.round($w,2).'%"></i></div><b>'.self::number($v).'</b></div>';}
+        return $out.'</figure>';
+    }
+    private static function meter($label,$value,$max,$unit,$note){
+        $pct=$max>0&&is_numeric($value)?max(0,min(100,100*$value/$max)):0;
+        return '<figure class="ssv-meter"><figcaption>'.self::e($label).'</figcaption><svg viewBox="0 0 200 116" role="img" aria-label="'.self::e($label.': '.(is_numeric($value)?self::number($value).' '.$unit:'Not measured')).'"><path d="M20 100 A80 80 0 0 1 180 100" pathLength="100" fill="none" stroke="#e2e8f0" stroke-width="15"/><path d="M20 100 A80 80 0 0 1 180 100" pathLength="100" fill="none" stroke="#4632da" stroke-width="15" stroke-dasharray="'.round($pct,2).' 100"/><text x="100" y="88" text-anchor="middle" font-size="24" font-weight="700" fill="#243350">'.self::e(is_numeric($value)?self::number($value).' '.$unit:'N/A').'</text></svg><small>'.self::e($note).'</small></figure>';
+    }
+    public static function visual($name,$table){
+        $rows=array_slice($table,1);$h=$table[0]??array();$ix=array_flip($h);$out='<div class="ssv-visual" aria-label="'.self::e($name.' visual evidence').'">';
+        if(($h[0]??'')==='Category'){
+            $counts=array('Passed'=>0,'Warning'=>0,'Failed'=>0,'Not Connected'=>0);
+            foreach($rows as $r)if(isset($counts[$r[2]??'']))$counts[$r[2]]++;
+            $total=array_sum($counts);$out.='<div class="ssv-kpis">';
+            foreach($counts as $label=>$n)$out.=self::chart_card($label,$n,$total?round(100*$n/$total).'% of recorded checks':'No records');
+            $out.='</div><div class="ssv-stacked" role="img" aria-label="Status distribution">';
+            $colors=array('#00856c','#dc9314','#be3c48','#8291a6');$i=0;
+            foreach($counts as $n){$color=$colors[$i++];if($total&&$n)$out.='<i style="flex:'.$n.';background:'.$color.'"></i>';}
+            $out.='</div><small>Recorded status distribution; not a compliance or performance score.</small>';
+        }elseif($name==='Page SEO and performance'){
+            $passed=0;$total=0;$speeds=array();$ms=array();
+            foreach($rows as $r){if(is_numeric($r[$ix['Metadata checklist total']??-1]??null)){$total+=(int)$r[$ix['Metadata checklist total']];$passed+=(int)($r[$ix['Metadata checklist passed']??-1]??0);}
+                $v=$r[$ix['HTML fetch ms']??-1]??null;if((string)($r[$ix['HTTP']??-1]??'')==='200'&&is_numeric($v)&&$v>=0){$speeds[]=array($r[0]??'Page',(float)$v);$ms[]=(float)$v;}}
+            sort($ms);$n=count($ms);$median=$n?($ms[(int)floor(($n-1)/2)]+$ms[(int)floor($n/2)])/2:null;$max=$n?max($ms):0;
+            usort($speeds,static function($a,$b){return $b[1]<=>$a[1];});
+            $out.='<div class="ssv-meters">'.self::meter('Metadata checklist',$total?100*$passed/$total:null,100,'%', $passed.'/'.$total.' measured checks').self::meter('Median HTML fetch',$median,$max,'ms','Scale: 0 to slowest measured fetch (not Lighthouse)').'</div>'.self::bars(array_slice($speeds,0,8),'Slowest measured pages · milliseconds');
+        }elseif($name==='AI crawler policies'){
+            $allowed=0;$blocked=0;$measured=0;foreach($rows as $r)if(is_numeric($r[2]??null)&&is_numeric($r[3]??null)){$allowed+=(int)$r[2];$blocked+=(int)$r[3];$measured++;}
+            $out.='<div class="ssv-kpis">'.self::chart_card('Crawler policies measured',$measured).self::chart_card('Allowed path decisions',$measured?$allowed:'N/A').self::chart_card('Disallowed path decisions',$measured?$blocked:'N/A').'</div>'.self::bars($measured?array(array('Allowed',$allowed),array('Disallowed',$blocked)):array(),'Robots policy decisions · not actual crawls');
+        }elseif($name==='Sitemap and robots'){
+            $ok=0;$other=0;$unknown=0;$times=array();foreach($rows as $r){$status=$r[1]??null;if((string)$status==='200')$ok++;elseif(is_numeric($status))$other++;else $unknown++;if(is_numeric($r[2]??null))$times[]=array($r[0]??'Endpoint',max(0,(float)$r[2]));}
+            $out.='<div class="ssv-kpis">'.self::chart_card('HTTP 200',$ok).self::chart_card('Other HTTP',$other).self::chart_card('Not measured',$unknown).'</div>'.self::bars($times,'Endpoint fetch time · milliseconds');
+        }elseif($name==='Internal link evidence'){
+            $matched=null;$unknown=null;$findings=0;foreach($rows as $r){if(($r[0]??'')==='Summary'&&preg_match('/^(\d+) linked destinations matched; (\d+) not checked/',(string)($r[3]??''),$m)){$matched=(int)$m[1];$unknown=(int)$m[2];}elseif(is_numeric($r[2]??null))$findings++;}
+            $out.='<div class="ssv-kpis">'.self::chart_card('Matched destinations',$matched??'N/A').self::chart_card('Unchecked destinations',$unknown??'N/A').self::chart_card('Reported findings',$findings,'Up to 500 shown').'</div>';
+            if($matched!==null&&$unknown!==null)$out.=self::bars(array(array('Matched',$matched),array('Unchecked',$unknown)),'Link evidence coverage');
+        }elseif($name==='Search crawler activity'){
+            $confirmed=0;foreach($rows as $r)if(is_string($r[1]??null)&&preg_match('/^\d{4}-\d{2}-\d{2}/',$r[1]))$confirmed++;
+            $out.='<div class="ssv-kpis">'.self::chart_card('Listed providers',count($rows)).self::chart_card('Confirmed crawl dates',$confirmed).self::chart_card('No confirmed crawl date',count($rows)-$confirmed).'</div>'.self::bars(array(array('Confirmed',$confirmed),array('Not confirmed',count($rows)-$confirmed)),'Available crawl-date evidence');
+        }else{$out.=self::chart_card('Recorded rows',count($rows));}
+        if(!$rows)$out.='<p>No measured records yet.</p>';
+        return $out.'</div>';
+    }
+    public static function visual_css(){
+        return '.ssv-visual{padding:14px;margin:10px 0 16px;border:1px solid #dce3ee;border-radius:12px;background:#f8f9fd;color:#243350;break-inside:avoid-page}.ssv-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}.ssv-kpi{padding:10px;background:white;border:1px solid #dce3ee;border-radius:8px;min-width:0}.ssv-kpi span,.ssv-kpi small,.ssv-visual>small,.ssv-meter small{display:block;font-size:11px;color:#526177}.ssv-kpi strong{display:block;font-size:25px;line-height:1.25;overflow-wrap:anywhere}.ssv-stacked{display:flex;height:13px;border-radius:8px;overflow:hidden;background:#e2e8f0;margin:12px 0 6px}.ssv-chart,.ssv-meter{margin:12px 0 0}.ssv-chart figcaption,.ssv-meter figcaption{font-weight:700;font-size:13px;margin-bottom:8px}.ssv-row{display:grid;grid-template-columns:minmax(75px,35%) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:11px}.ssv-track{height:12px;border-radius:5px;background:#e2e8f0;overflow:hidden}.ssv-track i{display:block;height:100%;background:#4632da;border-radius:5px}.ssv-meters{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ssv-meter{text-align:center;background:white;border:1px solid #dce3ee;border-radius:10px;padding:10px}.ssv-meter svg{width:100%;max-width:180px;height:auto;display:block;margin:auto}.ssv-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ssv-panel{min-width:0;border:1px solid #dce3ee;border-radius:12px;padding:12px;background:white}.ssv-panel h3{margin:0}.ssv-panel .ssv-visual{margin-bottom:0}@media(max-width:700px){.ssv-overview{grid-template-columns:1fr}.ssv-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media print{.ssv-visual{padding:9px}.ssv-kpi strong{font-size:19px}.ssv-kpi span,.ssv-kpi small,.ssv-visual>small,.ssv-meter small{font-size:9px}.ssv-meter svg{max-width:140px}.ssv-row{font-size:9px}.ssv-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}';
+    }
     static function render($report,$section='All sections'){
         $m=(array)($report['summary']??array());$all=$section==='All sections';
         $tables=(array)($report['tables']??array());if(!$all)$tables=isset($tables[$section])?array($section=>$tables[$section]):array();
@@ -71,7 +125,7 @@ final class SparkSprint_Report_HTML {
 @page{size:A4;margin:13mm 12mm 15mm;@bottom-left{content:"SparkSprint Media  |  Website audit";font-size:9pt;color:#526177}@bottom-right{content:"Page " counter(page) " of " counter(pages);font-size:9pt;color:#526177}}
 @media print{html,body{background:white}body{font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.toolbar{display:none!important}.report{width:auto;margin:0;padding:0;border-radius:0;box-shadow:none}.hero{padding:22px;border-radius:10px}.hero h1{font-size:31px}.hero p{font-size:12px}.eyebrow{margin-top:17px}.metrics{margin:16px 0 10px;gap:7px}.metric{padding:9px}.metric b{font-size:20px}.metric span{font-size:10px}.summary{padding:12px;margin:12px 0}.status-card{padding:7px 9px}.section{margin-top:20px;break-inside:auto}.section-header,.section h3{break-after:avoid-page}.hero,.metrics,.summary,.note,.record{break-inside:avoid-page}.table-wrap{overflow:visible}table{font-size:9px;line-height:1.35;min-width:0!important}th{font-size:8.5px;padding:6px}td{padding:5px}thead{display:table-header-group}tr{break-inside:avoid-page}.badge{font-size:8px;padding:2px 4px}.reference{font-size:8px}.detail-grid{display:block}.record{display:inline-block;vertical-align:top;width:48.5%;margin:0 .8% 8px 0}.record dd{font-size:9px}.note,.endnote{font-size:10px}.section-header h2{font-size:19px}}
 CSS;
-        $out='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SparkSprint Website Audit | '.self::e($section).'</title><style>'.$css.'</style></head><body><nav class="toolbar" aria-label="Report export"><button id="ss-print" type="button">Print / Save as PDF</button><span>Choose Save as PDF in your browser. A4 print layout.</span></nav><main class="report">';
+        $out='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SparkSprint Website Audit | '.self::e($section).'</title><style>'.$css.self::visual_css().'</style></head><body><nav class="toolbar" aria-label="Report export"><button id="ss-print" type="button">Print / Save as PDF</button><span>Choose Save as PDF in your browser. A4 print layout.</span></nav><main class="report">';
         $logo=__DIR__.'/../assets/report-logo.png';$mark=is_readable($logo)?'<img class="brand-logo" alt="SparkSprint Media logo" src="data:image/png;base64,'.base64_encode((string)file_get_contents($logo)).'">':'<span class="logo-mark" aria-hidden="true">S</span>';
         $out.='<header class="hero"><div class="brand">'.$mark.' SparkSprint Media</div><div class="eyebrow">Website audit &amp; operational readiness</div><h1>'.self::e($all?'Website health report':$section).'</h1><p>Evidence-based review of public website content, technical SEO, WordPress configuration, marketing readiness and connected service status.</p><div class="hero-meta"><div><b>Report captured (UTC)</b>'.self::e($report['saved']??'Unknown').'</div><div><b>Page audit (UTC)</b>'.self::e($m['updated']??'Not measured').'</div><div><b>Report source</b>'.self::e($report['reason']??'Current evidence').'</div></div></header>';
         $out.='<section class="metrics" aria-label="Executive metrics"><article class="metric"><span>SEO metadata checklist</span><b>'.($score===null?'Not measured':$score.'/100').'</b><small>'.(int)($m['checks_passed']??0).'/'.(int)($m['checks_total']??0).' measured fields</small>';
@@ -81,7 +135,7 @@ CSS;
         foreach($counts as $key=>$n)$out.='<article class="status-card"><b>'.$n.'</b>'.self::status($key).'</article>';
         $out.='</div>';if($total){$out.='<div class="bar" role="img" aria-label="Operational status distribution">';$styles=array('Passed'=>'pass','Warning'=>'warn','Failed'=>'fail','Not Connected'=>'unknown');foreach($counts as $key=>$n)if($n)$out.='<span class="'.$styles[$key].'" style="width:'.round(100*$n/$total,3).'%"></span>';$out.='</div>';}
         $out.='<p class="note"><b>Scope status:</b> '.((int)($m['checked']??0)<(int)($m['selected']??0)?'Partial':'Selected pages complete').'. Sitemap checked: '.self::e($m['sitemap_checked']??'Not measured').'. The SEO checklist is not Lighthouse, search ranking, indexing or security certification. Not Connected includes unavailable or unverified evidence; it is not a failed test.</p></section>';
-        $idx=0;foreach($tables as $name=>$table){$idx++;$out.='<section class="section"><header class="section-header"><h2>'.self::e(sprintf('%02d',$idx).' · '.$name).'</h2><span>'.max(0,count($table)-1).' records</span></header>';if(($table[0][0]??'')==='Category')$out.=self::operational($table);elseif($name==='Page SEO and performance')$out.=self::page_table($table);else $out.=self::generic($table);$out.='</section>';}
+        $idx=0;foreach($tables as $name=>$table){$idx++;$out.='<section class="section"><header class="section-header"><h2>'.self::e(sprintf('%02d',$idx).' · '.$name).'</h2><span>'.max(0,count($table)-1).' records</span></header>';$out.=self::visual($name,$table);if(($table[0][0]??'')==='Category')$out.=self::operational($table);elseif($name==='Page SEO and performance')$out.=self::page_table($table);else $out.=self::generic($table);$out.='</section>';}
         $out.='<footer class="endnote">SparkSprint Media · Website Manager · Private administration report. Measurements and attestations reflect the captured evidence only. No claim of guaranteed search ranking, legal compliance, or conversion performance.</footer></main><script>'.self::PRINT_SCRIPT.'</script></body></html>';
         return $out;
     }

@@ -31,3 +31,7 @@ Both current HTML download and PDF export use one self-contained semantic HTML5 
 
 ## Secure branded dashboard entrance (0.3.7)
 Use the same-site /?ss_website_dashboard=1 link. Guests are redirected to native WordPress login with a scoped branded stylesheet; authorized administrators reach the existing report. Signed-in users without manage_options see a branded 403 and can explicitly sign out to switch accounts. Only direct GETs for the two audit admin pages are redirected when access is denied. No credentials, sessions, roles, admin capability, other login routes, exports or forms are changed.
+
+## 0.3.8 visual audit center
+
+All sixteen report sections share accessible visual evidence widgets with the dashboard and printable HTML5 report. The page section includes measured fetch and metadata meters and slowest-page bars. Status distributions are counts, not inferred compliance scores. Unknown provider data remains unverified. Screenshots and reports retain existing authorization.
