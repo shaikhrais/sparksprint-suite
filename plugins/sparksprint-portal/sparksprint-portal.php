@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,10 +11,11 @@ defined('ABSPATH') || exit;
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.2.0';
+    const VERSION = '0.2.1';
 
     public static function boot() {
         add_action('template_redirect', array(__CLASS__, 'serve'), 0);
+        add_filter('body_class',array(__CLASS__,'portal_body_class'));
         add_action('admin_init', array(__CLASS__, 'restrict_admin'), 1);
         add_action('wp_enqueue_scripts', array(__CLASS__, 'enqueue_portal_styles'));
         add_action('login_enqueue_scripts', array(__CLASS__, 'enqueue_native_login_styles'));
@@ -105,6 +106,8 @@ final class SparkSprint_Portal {
     public static function is_portal_request() {
         return isset($_GET['ss_portal']) && in_array($_GET['ss_portal'],array('1','admin'),true);
     }
+
+    public static function portal_body_class($classes) { if(self::is_portal_request())$classes[]='ss-portal-page';return $classes; }
 
     public static function enqueue_portal_styles() {
         if (!self::is_portal_request()) return;
