@@ -23,3 +23,6 @@ Explicit administrator billing grants tied to the existing invoice and subscript
 
 ## 0.2.0
 Homepage gradient, three KPI columns on desktop, two on tablets and one on narrow phones.
+
+## 0.2.1
+Compact KPI grids retain three columns on mobile as requested. Data forms and tables use their own responsive layouts.
