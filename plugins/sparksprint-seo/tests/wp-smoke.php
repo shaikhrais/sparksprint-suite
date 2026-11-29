@@ -29,6 +29,10 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(get_post_meta($id,SparkSprint_SEO::FOCUS,true)==='Synthetic editorial focus','editorial phrase persists separately');
         $check(get_post_meta($id,SparkSprint_SEO::SOCIAL_IMAGE,true)==='https://example.invalid/preview.png','social image persisted');
         $check(get_post($id)->post_title==='Synthetic SEO draft','post title unchanged');
+        $editor=SparkSprint_SEO_Editor_Sidebar::assess(SparkSprint_SEO_Editor_Sidebar::saved_data(get_post($id)));
+        $check(is_array($editor['rows']) && count($editor['rows'])>=9 && SparkSprint_SEO_Editor_Sidebar::allowed(get_post($id)),'SEO editor checklist uses actual saved WordPress data');
+        ob_start(); SparkSprint_SEO_Editor_Sidebar::render(get_post($id)); $editor_html=ob_get_clean();
+        $check(strpos($editor_html,'Saved-content checklist')!==false && strpos($editor_html,'#sparkseo-meta')!==false && strpos($editor_html,'not a ranking prediction')!==false,'actual sidebar output and metadata link');
         $asset=0;
         $upload=wp_upload_bits('ss-seo-synthetic.png',null,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJo8AAAAASUVORK5CYII='));
         $check(empty($upload['error']) && is_file($upload['file']),'synthetic image uploaded in disposable WordPress');
