@@ -5,6 +5,8 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
     ||wp_parse_url(home_url('/'),PHP_URL_HOST)!=='localhost.invalid'||!current_user_can('manage_options'))throw new RuntimeException('Disposable local WordPress required.');
 (static function(){
     $n=0;$check=static function($ok,$msg)use(&$n){if(!$ok)throw new RuntimeException('Customer report: '.$msg);++$n;};
+    // The disposable runner activates plugins after init; register the support dependency before capturing its real records.
+    SparkSprint_Support::register_tickets();
     $c='SparkSprint_Customer_Monthly_Reports';$c::register();$type=get_post_type_object($c::TYPE);
     $check($type&&!$type->public&&!$type->show_in_rest&&!$type->show_ui&&shortcode_exists('sparksprint_customer_monthly_reports'),'private CPT and native shortcode');
     $admin=(int)get_current_user_id();$users=array();$businesses=array();$posts=array();
