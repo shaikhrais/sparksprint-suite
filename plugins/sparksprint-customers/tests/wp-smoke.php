@@ -65,6 +65,27 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assign($pa,$b);
         remove_filter('redirect_post_location',['SparkSprint_Customers','invalid_redirect']);
         $assert((int)get_post_meta($pa,SparkSprint_Customers::USER_META,true)===$a,'Conflicting owner rejected');
+        SparkSprint_Account_Management::install();
+        $m1=$make_user();$m2=$make_user();
+        (new WP_User($m1))->set_role(SparkSprint_Account_Management::ROLE);
+        (new WP_User($m2))->set_role(SparkSprint_Account_Management::ROLE);
+        $assert(SparkSprint_Account_Management::save_assignment($pa,$admin),'Owner can serve as first account manager');
+        $assert(SparkSprint_Account_Management::save_assignment($pa,$m1) && SparkSprint_Account_Management::save_assignment($pb,$m2),'Assign existing customer businesses to two managers');
+        wp_set_current_user($m1);
+        ob_start();SparkSprint_Account_Management::render();$manager_html=ob_get_clean();
+        $assert(strpos($manager_html,$titleA)!==false,'Manager one workspace displays assigned business');
+        $assert(SparkSprint_Account_Management::save_followup($pa,'2027-01-03','healthy','Synthetic weekly check-in'),'Manager records next contact and outcome');
+        wp_set_current_user($m2);
+        ob_start();SparkSprint_Account_Management::render();$manager_html=ob_get_clean();
+        $assert(strpos($manager_html,$titleB)!==false,'Manager two workspace displays assigned business');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Account_Management::save_assignment($pa,$m2),'Owner can reassign customer to manager two');
+        wp_set_current_user($m2);
+        $assert(SparkSprint_Account_Management::owns($pa) && SparkSprint_Account_Management::owns($pb),'Manager two now owns both assigned customers');
+        wp_set_current_user($admin);
+        $relationship=get_post_meta($pa,SparkSprint_Account_Management::RELATION,true);
+        $assert($relationship['next']==='2027-01-03' && count($relationship['history'])===1,'Follow-up history persists across handoff');
+        $assert(SparkSprint_Account_Management::save_assignment($pa,0) && SparkSprint_Account_Management::save_assignment($pb,0),'Owner clears test assignments');
         // Dedicated brand editing is separate from ordinary subscriber profile access.
         if(!get_role('sparksprint_customer')) add_role('sparksprint_customer','SparkSprint Customer',array('read'=>true));
         (new WP_User($a))->set_role('sparksprint_customer');
