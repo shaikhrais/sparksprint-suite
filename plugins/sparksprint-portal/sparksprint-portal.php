@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.3.7
+ * Version: 0.3.8
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.3.7';
+    const VERSION = '0.3.8';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -235,6 +235,9 @@ final class SparkSprint_Portal {
                     self::admin_module('Sales assignments','SparkSprint_Sales','admin.php',array('page'=>'sparksprint-sales'),'sparksprint_sales_work'),
                     self::admin_post_type('Consultations','SparkSprint_Booking','ss_consultation'),
                     self::admin_module('Proposals','SparkSprint\\Proposals\\Plugin','admin.php',array('page'=>'sparksprint-proposals')),
+                    self::admin_module('Tender Readiness','SparkSprint\\Proposals\\Tenders\\TenderTracker','admin.php',array('page'=>'sparksprint-tenders')),
+                    self::admin_module('Sample showroom','SparkSprint\\Proposals\\Showcase','admin.php',array('page'=>'ss-agency-showcase')),
+                    self::admin_module('Customer proposal review','SparkSprint\\Proposals\\CustomerReview','admin.php',array('page'=>'sparksprint-proposal-review')),
                     self::admin_module('Partners and referrals','SparkSprint\\Partners\\Plugin','admin.php',array('page'=>'sparksprint-partners')),
                     self::admin_module('Calling setup / manual logs','SparkSprint_VoIP','admin.php',array('page'=>'ss-voip')),
                 ),
@@ -246,6 +249,9 @@ final class SparkSprint_Portal {
                     self::admin_post_type('Delivery tasks','SparkSprint_Delivery_Projects','ss_delivery_task'),
                     self::admin_post_type('Workflow tasks','SparkSprint_Workflows','ss_workflow_task'),
                     self::admin_post_type('Support tickets','SparkSprint_Support','spark_support_ticket'),
+                    self::admin_module('Customer conversations','SparkSprint_Support_Conversations','admin.php',array('page'=>'ss-support-conversations')),
+                    self::admin_module('Response targets','SparkSprint_Support_SLA','admin.php',array('page'=>'ss-support-sla')),
+                    self::admin_post_type('Internal knowledge base','SparkSprint_Support_Knowledge','spark_support_kb'),
                     self::admin_module('Team and commission ledger','SparkSprint_Team','admin.php',array('page'=>'sparksprint-team')),
                     self::admin_module('Order / invoice ledger','SparkSprint\\Commerce\\Plugin','admin.php',array('page'=>'sparksprint-commerce')),
                     self::admin_module('Subscriptions','SparkSprint\\Subscriptions\\Plugin','admin.php',array('page'=>'sparksprint-subscriptions')),
@@ -254,6 +260,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Campaign planning','SparkSprint_Campaigns','admin.php',array('page'=>'sparksprint-campaigns')),
                     self::admin_module('Content approval','SparkSprint_Content','admin.php',array('page'=>'sparksprint-content')),
                     array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module required'),
+                    self::admin_module('Creative Handoffs','SparkSprint_Creative_Handoff','admin.php',array('page'=>'sparksprint-creative-handoffs')),
                     self::admin_module('Notifications','SparkSprint_Notifications','admin.php',array('page'=>'ss-notifications')),
                     self::admin_module('Mail','SparkSprint_Mail','admin.php',array('page'=>'ss-mail')),
                     self::admin_module('Email automation','SparkSprint_Email_Automation','admin.php',array('page'=>'ss-email-automation')),
@@ -288,13 +295,14 @@ final class SparkSprint_Portal {
             ));
         }
         if ($role === 'delivery_staff') {
-            return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects')),array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module or permission required')));
+            return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects')),array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module or permission required'),array('label'=>'Assigned creative handoffs','url'=>class_exists('SparkSprint_Creative_Handoff') && SparkSprint_Creative_Handoff::dedicated_staff()?SparkSprint_Creative_Handoff::staff_url():'','unavailable'=>'Creative handoff module or permission required')));
         }
         if ($role === 'customer') {
             $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();
             return array('Overview'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))),'My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
                 self::anchor_item('Your brand preferences','ss-portal-brand',self::customer_brand_available()),
+                self::anchor_item('My proposal reviews','ss-proposal-review',$linked && class_exists('SparkSprint\\Proposals\\CustomerReview'),'No linked business or proposal module'),
                 self::anchor_item('Monthly artwork and approvals','ss-portal-content-approval',self::customer_content_available(),'No linked business or content approval module'),
                 self::anchor_item('Invoices and subscriptions','ssrd-billing',$linked && class_exists('SparkSprint_Customer_Billing'),'No linked business or billing module'),
                 self::anchor_item('Project updates','ssrd-projects',$linked && class_exists('SparkSprint_Customer_Projects') && class_exists('SparkSprint_Delivery_Projects'),'No linked business or project module'),

@@ -107,10 +107,12 @@ jobs:
           python3 tools/agency-showcase/test.py
           node tools/agency-showcase/verify-proposal.cjs
           node tools/agency-showcase/browser-smoke.cjs
+          node tools/agency-showcase/native-browser.cjs
           node tools/public-funnel-browser.cjs
           node tools/website-performance-browser.cjs
           SS_CREATIVE_PROTOTYPE_HTML="$PWD/tools/creative-engine/prototype/index.html" SS_TEST_WEBM_CAPTURE=1 node tools/creative-engine/prototype/browser-smoke.cjs
       - name: Upload authenticated dashboard screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sparksprint-dashboard-screenshots

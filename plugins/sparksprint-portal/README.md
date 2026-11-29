@@ -82,3 +82,6 @@ Images/ordered slides or storyboard previews are rendered by the content module 
 
 ## 0.3.6
 Mapped dedicated customer workspaces now show their private brand preferences section when the Customers 0.2.0 module is active. Native logo upload and revision save do not change global SparkSprint portal branding and require separate admin review before creative use. Administrator previews do not impersonate customer accounts.
+
+## 0.3.8 navigation
+Adds optional native links for verified Creative Studio, assigned Handoffs, private proposal/tender/showroom, support queue, response targets and internal knowledge base. Customer proposal review is exposed for precisely mapped customers. Modules remain independently installable.

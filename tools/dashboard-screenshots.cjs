@@ -23,13 +23,16 @@ async function verifyNavigation(page,key) {
     } else {
       const url=new URL(item.url,origin);
       const studio=url.pathname==='/'&&url.search==='?ss_creative_studio=1';
-      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio),'unexpected sidebar destination '+item.url);
+      const handoff=url.pathname==='/'&&url.search==='?ss_creative_handoff=1';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff),'unexpected sidebar destination '+item.url);
       if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
+      if(handoff)assert(key==='delivery','Creative handoff exposed to wrong role');
       const tab=await page.context().newPage();
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
         assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
         if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
+        if(handoff){assert(new URL(tab.url()).search==='?ss_creative_handoff=1'&&await tab.getByRole('heading',{name:'Assigned creative handoffs'}).count()===1,'Creative handoff destination missing');modules++;continue;}
         assert(new URL(tab.url()).pathname.startsWith('/wp-admin/'),key+' admin route mismatch');
         assert(await tab.locator('#wpbody-content').count()===1,key+' module has no admin body: '+item.label);
         const body=await tab.locator('#wpbody-content').innerText();
@@ -124,9 +127,9 @@ async function verifyWrites(page,key) {
     assert(await page.locator('body.ss-portal-app').count()===1,'standalone application shell missing');
     assert(!(await page.locator('#wpadminbar').isVisible()),'WordPress toolbar visible');
     assert(await page.locator('.ss-portal__workspace-layout').count()===1,'workspace missing');
-    const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth}));
-    assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
+    const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
+    assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
    }finally{await context.close()}
   }

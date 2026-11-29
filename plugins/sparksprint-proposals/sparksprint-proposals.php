@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Proposals
  * Description: Private admin-only proposal and quotation drafts with CAD calculations, immutable versions and printable internal copies.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -346,3 +346,6 @@ CustomerReview::boot();
 
 require_once __DIR__ . '/tenders/class-tender-tracker.php';
 \SparkSprint\Proposals\Tenders\TenderTracker::boot();
+
+require_once __DIR__ . '/includes/showcase.php';
+Showcase::boot();

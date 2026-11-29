@@ -1,17 +1,17 @@
 {
-  "as_of_utc": "2026-11-29 17:08 UTC",
-  "current_step": "Steps 01\u201304 implemented; step 05 corrections and step 07 support/proposal workflow code underway. Step 10 tender readiness implemented; verification pending.",
+  "as_of_utc": "2026-11-29 17:11 UTC",
+  "current_step": "First and second feature batches implemented; current browser gate is mobile overflow. New native showroom and private creative handoff code prepared for next exact CI.",
   "build": {
-    "number": 80,
-    "commit": "53f27676eb7dcfdb8bdf648ac2d829b37dec09f2",
-    "status": "Failed: obsolete version and navigation test expectations; runtime passed",
-    "url": "https://github.com/shaikhrais/sparksprint-suite/actions/runs/46287691407"
+    "number": 81,
+    "commit": "3f6f222d992a9a85094946e7295ef1641bbe4869",
+    "status": "Standalone and 33 WP runtime suites passed; mobile layout browser gate failed",
+    "url": "https://github.com/shaikhrais/sparksprint-suite/actions/runs/46288009797"
   },
   "updates": {
     "07": {
       "state": "Implemented, CI pending",
       "completed": "2026-11-29",
-      "evidence": "Five fictional industry HTML5 demos, original artwork, gallery and static link checks."
+      "evidence": "Five fictional industry HTML5 demos, original artwork, gallery and static link checks. Native private WordPress showroom added; browser pending."
     },
     "08": {
       "state": "Implemented, CI pending",
@@ -19,9 +19,9 @@
       "evidence": "Six original editable creative studio sample templates; browser verification queued."
     },
     "17": {
-      "state": "Implemented, CI pending",
+      "state": "Runtime verified; browser integration pending",
       "completed": "2026-11-29",
-      "evidence": "Native quote itemization, immutable versions, milestones, ongoing fee separation and printable view. Standalone proposal demo static and simulated checks passed."
+      "evidence": "Native quote itemization, immutable versions, milestones, ongoing fee separation and printable view. Standalone proposal demo static and simulated checks passed. Build #81 isolated WP runtime passed; complete browser run not yet passed."
     },
     "23": {
       "state": "Implemented, CI pending",
@@ -29,29 +29,34 @@
       "evidence": "Native private studio, 16 presets, custom dimensions, six gallery designs and local exports; browser CI pending."
     },
     "30": {
-      "state": "Implemented, CI pending",
+      "state": "Runtime verified; browser integration pending",
       "completed": "2026-11-29",
-      "evidence": "Support v0.2.0 private ticket threads, priority/status, response evidence and version history; static checks passed."
+      "evidence": "Support v0.2.0 private ticket threads, priority/status, response evidence and version history; static checks passed. Build #81 isolated WP runtime passed; complete browser run not yet passed."
     },
     "14": {
-      "state": "Implemented, CI pending",
+      "state": "Runtime verified; browser integration pending",
       "completed": "2026-11-29",
-      "evidence": "Private tender tracker: deadline/zone, official budget vs internal estimate, source, qualifications and go/no-go."
+      "evidence": "Private tender tracker: deadline/zone, official budget vs internal estimate, source, qualifications and go/no-go. Build #81 isolated WP runtime passed; complete browser run not yet passed."
     },
     "18": {
-      "state": "Implemented, CI pending",
+      "state": "Runtime verified; browser integration pending",
       "completed": "2026-11-29",
-      "evidence": "Private customer-scoped exact approved quotation review, expiry, revision request and withdrawal. Non-binding only."
+      "evidence": "Private customer-scoped exact approved quotation review, expiry, revision request and withdrawal. Non-binding only. Build #81 isolated WP runtime passed; complete browser run not yet passed."
     },
     "31": {
-      "state": "Implemented, CI pending",
+      "state": "Runtime verified; browser integration pending",
       "completed": "2026-11-29",
-      "evidence": "Business-hour response targets, opening policy snapshot, evidence and actual first reply."
+      "evidence": "Business-hour response targets, opening policy snapshot, evidence and actual first reply. Build #81 isolated WP runtime passed; complete browser run not yet passed."
     },
     "32": {
-      "state": "Implemented, CI pending",
+      "state": "Runtime verified; browser integration pending",
       "completed": "2026-11-29",
-      "evidence": "Private internal reviewed knowledge articles, immutable review fingerprint."
+      "evidence": "Private internal reviewed knowledge articles, immutable review fingerprint. Build #81 isolated WP runtime passed; complete browser run not yet passed."
+    },
+    "24": {
+      "state": "Partial implementation, CI pending",
+      "completed": "2026-11-29",
+      "evidence": "Private handoff metadata, assigned staff, exact approved asset verification receipt; actual render worker/storage not implemented."
     }
   },
   "steps": [
@@ -146,15 +151,15 @@
       "step": "Exact revision integration tests and browser QA",
       "state": "Needs correction",
       "completed": "",
-      "evidence": "CI #80: PHP syntax and all 33 isolated WP runtime smoke suites passed; static version assertion and browser route assertion need updated tests.",
+      "evidence": "Build #81 standalone and 33 runtime suites passed; admin mobile browser page 453px at 390px. Added precise diagnostic check.",
       "features": []
     },
     {
       "id": "05A",
       "step": "Correct old test assertions for new version and native studio route",
-      "state": "Implemented, CI pending",
+      "state": "Verified (standalone)",
       "completed": "2026-11-29",
-      "evidence": "Build #80 logs; no relaxation of authorization; exact route and allowed role checked",
+      "evidence": "Build #81 standalone passed; full browser failed on separate mobile width gate.",
       "features": [
         "23"
       ]
@@ -204,9 +209,9 @@
     {
       "id": "08",
       "step": "Secure render queue and delivery asset handoff",
-      "state": "Pending",
+      "state": "Partial implementation, CI pending",
       "completed": "",
-      "evidence": "Private storage and exact format verification required",
+      "evidence": "Private handoff metadata and acceptance implemented; actual renderer/storage/queue pending.",
       "features": [
         "24",
         "26",

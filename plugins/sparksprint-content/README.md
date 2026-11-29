@@ -1,4 +1,4 @@
-# SparkSprint Content Approval 0.3.0
+# SparkSprint Content Approval 0.3.2
 
 Private monthly artwork approval, customer feedback and internal publication calendar. This release extends the existing admin workflow; older agency/unassigned content records remain admin-only and continue through their original draft/review/admin approval/archive flow.
 
@@ -61,3 +61,6 @@ SparkSprint Customers now exposes an authorized, read-only current approved bran
 Genuinely missing brand profiles remain optional with an explicit label; existing no-brand content fingerprints are unchanged. Legacy installed Customers plugins without brand APIs are explicitly marked unavailable for legacy records, not described as verified. A configured pending, invalid, unavailable, removed or changed brand prevents progression from draft/review, including final motion-file approval, agency approval, internal scheduling and manually recorded publication. An already scheduled record stays visible but is held, and only return-to-draft/withdrawal is allowed. Approval of a new brand revision does not retroactively authorize old artwork. Review the latest approved brand, revise or confirm and save all three options, then obtain a fresh exact customer decision. Completed published/archived records keep their historical original state and fingerprint; later brand changes do not invalidate those historical records.
 
 Synthetic WordPress tests exercise missing brand, pending profile, approval, stale/incorrect posted digest, exact draft re-review, scheduled hold after a new customer brand revision, renewed selection and publication, and subsequent brand changes preserving historical publication. No brand permission, external access or publishing is inferred.
+
+## Native staff creative production
+Private Creative Studio for administrators/dedicated delivery staff, with 16 presets and local exports; private metadata-only Handoff workflow records approved source and exact file properties, assigned staff and separate acceptance. No provider publishing, render service, server upload, or public file URL.
