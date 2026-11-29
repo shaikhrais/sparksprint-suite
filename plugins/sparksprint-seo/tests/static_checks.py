@@ -4,7 +4,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 code = (root / "sparksprint-seo.php").read_text()
 checks = {
-    "Plugin header": all(x in code for x in ("Plugin Name: SparkSprint SEO", "Version: 0.3.1", "Requires PHP: 8.0")),
+    "Plugin header": all(x in code for x in ("Plugin Name: SparkSprint SEO", "Version: 0.4.0", "Requires PHP: 8.0")),
     "WordPress entry guard": "defined( 'ABSPATH' ) || exit;" in code,
     "Native canonical filter": "add_filter( 'get_canonical_url'" in code and code.count("rel=\"canonical\"") == 1 and "self::archive_canonical( $post_id )" in code and "self::eligible_singular() || is_paged() || ! empty( $_GET )" in code,
     "Authorization and nonce": all(x in code for x in ("current_user_can( 'edit_post', $post_id )", "wp_verify_nonce(", "current_user_can( 'manage_options' )", "settings_fields( 'sparkseo_settings' )")),
@@ -35,3 +35,18 @@ assert all(50 <= len(row["search_description"]) <= 160 and 10 <= len(row["search
 assert all(not row["search_title"] and not row["search_description"] for row in rows if row["status"] == "hold")
 assert "draft-page-metadata.csv" not in code
 print("PASS: Reviewed draft data is unique, bounded and never applied automatically")
+
+bench = (root / "benchmarks.php").read_text()
+checks = {
+    "Benchmark admin and focus phrase": all(x in code for x in ("benchmarks.php", "SparkSprint_SEO_Benchmarks::SLUG", "_sparkseo_focus_phrase", "sparkseo_focus", "settings_page_sparksprint-seo-benchmarks")),
+    "Benchmark form POST/capability/nonce": all(x in bench for x in ("current_user_can('manage_options')", "check_admin_referer($action)", "'POST'", "admin_post_sparkseo_benchmark_run", "admin_post_sparkseo_benchmark_export")),
+    "Bounded local source": all(x in bench for x in ("self::LIMIT+1", "self::MAX_SOURCE_BYTES", "LIBXML_NONET", "not_measured", "_elementor_edit_mode", "SparkSprint_SEO::excluded_page_ids", "SparkSprint_SEO::bulk_eligible_page")),
+    "No remote/executable content": all(x not in bench for x in ("wp_remote_get(", "wp_remote_post(", "curl_", "file_get_contents(", "do_shortcode(", "do_blocks(", "LIBXML_NOENT", "LIBXML_DTDLOAD", "eval(")),
+    "Explicit external unavailable": all(x in bench for x in ("'Not Connected'", "Lighthouse", "CrUX 75th percentile", "Search Console", "Google Ads Quality Score", "No field value available")),
+    "No score emulation": "score unavailable" in bench and "ranking probability or third-party score inferred" in bench and "100/100" in bench,
+    "Save and export evidence": all(x in bench for x in ("self::saved_snapshot()!==$snapshot", "update_option(self::OPTION,$snapshot,false)", "fputcsv(", "csv_cell(", "Content-Disposition", "nocache_headers()", "send_nosniff_header()")),
+    "Stable report interface": "public static function report_rows()" in bench and "array('Category','Check','Status','Evidence','Next action','Reference')" in bench,
+}
+for label, ok in checks.items():
+    print(("PASS" if ok else "FAIL") + ": " + label)
+assert all(checks.values())

@@ -34,4 +34,7 @@ Use the same-site /?ss_website_dashboard=1 link. Guests are redirected to native
 
 ## 0.3.8 visual audit center
 
-All sixteen report sections share accessible visual evidence widgets with the dashboard and printable HTML5 report. The page section includes measured fetch and metadata meters and slowest-page bars. Status distributions are counts, not inferred compliance scores. Unknown provider data remains unverified. Screenshots and reports retain existing authorization.
+All seventeen report sections share accessible visual evidence widgets with the dashboard and printable HTML5 report. The page section includes measured fetch and metadata meters and slowest-page bars. Status distributions are counts, not inferred compliance scores. Unknown provider data remains unverified. Screenshots and reports retain existing authorization.
+
+## 0.3.9 — SEO tool benchmarks
+The SEO tool benchmarks section reads the separate SparkSprint SEO benchmark module on demand and records its evidence alongside saved HTML5/PDF audit reports. Missing providers are not measured, never substituted with the eight-field metadata checklist or a claimed Rank Math, Yoast or Google score. The local section refresh does not contact external provider APIs.

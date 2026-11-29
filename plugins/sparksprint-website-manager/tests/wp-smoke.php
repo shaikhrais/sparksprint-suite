@@ -3,6 +3,11 @@ defined('ABSPATH')||exit;
 $home='https://example.invalid/';
 $html='<html lang="en"><head><title>Example</title><meta name="description" content="Test"><meta name="viewport" content="width=device-width"><link rel="canonical" href="https://example.invalid/"><meta property="og:title" content="Test"><meta property="og:description" content="Test"><meta property="og:image" content="https://example.invalid/cover.jpg"><script type="application/ld+json">{"@type":"WebPage"}</script></head><body><h1>Test</h1><img alt=""><script>G-TESTABC123</script></body></html>';
 $a=SparkSprint_Website_Manager::analyze($html,'G-TESTABC123',$home);
+$b=$a['rendered_benchmarks']??null;
+if(!is_array($b)||$b['approx_words']!==1||$b['title_chars']!==7||$b['description_chars']!==4)throw new RuntimeException('Initial HTML advisory counts incorrect');
+$builder=SparkSprint_Website_Manager::analyze('<html><body><nav>Excluded words</nav><main><h1>Useful service</h1><h2>Next step</h2><p>Request help.</p><script>not a word</script></main><footer>Excluded words</footer></body></html>','',$home);
+if(($builder['rendered_benchmarks']['approx_words']??null)!==6||$builder['rendered_benchmarks']['h2']!==1||$builder['rendered_benchmarks']['source']!=='Main landmark initial HTML')throw new RuntimeException('Main landmark advisory wrong');
+
 $checks=array(class_exists('SparkSprint_Website_Manager'),SparkSprint_Website_Manager::safe_url($home,$home),!SparkSprint_Website_Manager::safe_url('https://other.invalid/',$home),!SparkSprint_Website_Manager::safe_url('https://example.invalid/?ss_portal=1',$home),!SparkSprint_Website_Manager::safe_url('https://example.invalid/my-account/',$home),!SparkSprint_Website_Manager::safe_url('https://example.invalid:8080/',$home),$a['h1']===1,$a['missing_alt']===0,$a['issues']===array('1 empty alt attributes; review decorative vs informative images'),$a['score']===array('passed'=>8,'total'=>8),$a['blank_alt']===1,$a['performance']['images']===1,$a['performance']['images_missing_dimensions']===1,SparkSprint_Website_Manager::analyze($html,'G-TESTABC123',$home,'noindex')['score']===null,$a['ids']===array('G-TESTABC123'),SparkSprint_Website_Manager::analyze($html,'G-OTHER1234',$home,'noindex')['noindex']===true,SparkSprint_Website_Manager::xml_info('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.invalid/</loc></url></urlset>')['entries']===1,SparkSprint_Website_Manager::xml_info('<!DOCTYPE x><urlset/>')['type']==='invalid/unavailable');
 foreach($checks as $i=>$ok)if(!$ok)throw new RuntimeException('Website Manager assertion '.($i+1).' failed');
 ob_start();SparkSprint_Website_Manager::screen();$html=ob_get_clean();if(strpos($html,'Page audit')===false||strpos($html,'Sitemap and robots.txt')===false||strpos($html,'Metadata checklist')===false)throw new RuntimeException('Website Manager dashboard failed');
@@ -53,10 +58,17 @@ try{
     $history=SparkSprint_Report_History::all();
     if(count($history)!==5||$history[0]['reason']!=='Synthetic report 5')throw new RuntimeException('Report retention failed');
     $saved=SparkSprint_Report_History::find($history[0]['id']);
-    if(!$saved||$saved['summary']['score']!==75||!isset($saved['tables']['Tracking'],$saved['tables']['Page SEO and performance'],$saved['tables']['WordPress operational checks'],$saved['tables']['Homepage and lead readiness']))throw new RuntimeException('Report snapshot evidence missing');
+    if(!$saved||$saved['summary']['score']!==75||!isset($saved['tables']['Tracking'],$saved['tables']['Page SEO and performance'],$saved['tables']['WordPress operational checks'],$saved['tables']['Homepage and lead readiness'],$saved['tables']['SEO tool benchmarks']))throw new RuntimeException('Report snapshot evidence missing');
+    $benchmark=$saved['tables']['SEO tool benchmarks'];
+    if(($benchmark[0]??null)!==array('Category','Check','Status','Evidence','Next action','Reference')||count($benchmark)<2)throw new RuntimeException('Benchmark evidence rows missing');
+    foreach(array_slice($benchmark,1) as $row)if(!in_array($row[2]??'',array('Passed','Warning','Failed','Not Connected'),true))throw new RuntimeException('Invalid benchmark evidence status');
+    $newEvidence=SparkSprint_Report_History::benchmark_rows(array('checked'=>array(array('status'=>200,'seo'=>$builder))));
+    $coverage=array_values(array_filter($newEvidence,static function($r){return ($r[1]??'')==='Rendered-source coverage';}));
+    if(count($coverage)!==1||$coverage[0][2]!=='Passed'||strpos($coverage[0][3],'1 / 1')===false)throw new RuntimeException('Initial HTML report coverage failed');
+
     if(SparkSprint_Report_History::find('invalid')!==null)throw new RuntimeException('Invalid report ID accepted');
     $reportHtml=SparkSprint_Report_HTML::render($saved,'All sections');
-    if(strpos($reportHtml,'Homepage and lead readiness')===false||strpos($reportHtml,'WordPress operational checks')===false||strpos($reportHtml,'Print / Save as PDF')===false||strpos($reportHtml,'<!doctype html>')!==0)throw new RuntimeException('HTML5 report invalid');
+    if(strpos($reportHtml,'Homepage and lead readiness')===false||strpos($reportHtml,'WordPress operational checks')===false||strpos($reportHtml,'SEO tool benchmarks')===false||strpos($reportHtml,'Print / Save as PDF')===false||strpos($reportHtml,'<!doctype html>')!==0)throw new RuntimeException('HTML5 report invalid');
     ob_start();SparkSprint_Report_History::render($fixture);$ui=ob_get_clean();
     foreach(array('Saved audit reports','Export current full PDF','Export saved PDF','Refresh and save local evidence') as $label)if(strpos($ui,$label)===false)throw new RuntimeException('Missing report UI: '.$label);
 }finally{if($oldHistory===false)delete_option(SparkSprint_Report_History::OPTION);else update_option(SparkSprint_Report_History::OPTION,$oldHistory,false);}

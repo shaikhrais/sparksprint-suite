@@ -22,10 +22,11 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $_POST=array();
         $id=wp_insert_post(array('post_type'=>'page','post_status'=>'draft','post_title'=>'Synthetic SEO draft'),true);
         $check(!is_wp_error($id) && $id,'private synthetic draft created');
-        $_POST=wp_slash(array('sparkseo_nonce'=>wp_create_nonce('sparkseo_save_'.$id),'sparkseo_title'=>'Synthetic title','sparkseo_social_image'=>'https://example.invalid/preview.png','sparkseo_description'=>'Synthetic description','sparkseo_canonical'=>'https://example.invalid/canonical'));
+        $_POST=wp_slash(array('sparkseo_nonce'=>wp_create_nonce('sparkseo_save_'.$id),'sparkseo_title'=>'Synthetic title','sparkseo_focus'=>'Synthetic editorial focus','sparkseo_social_image'=>'https://example.invalid/preview.png','sparkseo_description'=>'Synthetic description','sparkseo_canonical'=>'https://example.invalid/canonical'));
         SparkSprint_SEO::save_meta($id,get_post($id));
         $check(get_post_meta($id,SparkSprint_SEO::DESCRIPTION,true)==='Synthetic description','description persisted');
         $check(get_post_meta($id,SparkSprint_SEO::TITLE,true)==='Synthetic title','search title persisted independently');
+        $check(get_post_meta($id,SparkSprint_SEO::FOCUS,true)==='Synthetic editorial focus','editorial phrase persists separately');
         $check(get_post_meta($id,SparkSprint_SEO::SOCIAL_IMAGE,true)==='https://example.invalid/preview.png','social image persisted');
         $check(get_post($id)->post_title==='Synthetic SEO draft','post title unchanged');
         $asset=0;
@@ -97,6 +98,56 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             update_option('blog_public',$prior_public);
             if($prior===false)delete_option(SparkSprint_SEO::SETTINGS);else update_option(SparkSprint_SEO::SETTINGS,$prior,false);
             if($utility)wp_delete_post($utility,true);
+        }
+
+        $other=0;$subscriber=0;$admin_id=get_current_user_id();$prior_snapshot=get_option(SparkSprint_SEO_Benchmarks::OPTION,false);
+        $old_request=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??'GET';
+        try {
+            $_POST=array();
+            wp_update_post(array('ID'=>$id,'post_content'=>'<h2>Synthetic editorial focus</h2><p>Useful page content.</p><a href="/services">Services</a>'));
+            $other=wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>'Synthetic builder SEO','post_content'=>'<h1>Stored fallback</h1>'),true);
+            $check(!is_wp_error($other) && $other>0,'benchmark fixture builder page created');
+            update_post_meta($other,'_elementor_edit_mode','builder');
+            $snapshot=SparkSprint_SEO_Benchmarks::capture('page');
+            $indexed=array_column($snapshot['rows'],null,'id');
+            $check(isset($indexed[$id],$indexed[$other]),'benchmark captures ordinary published eligible records');
+            $check($indexed[$id]['focus_phrase']==='Synthetic editorial focus' && $indexed[$id]['source']['status']==='measured'
+                && $indexed[$id]['source']['focus_in_content']===1 && $indexed[$id]['source']['internal_links']===1,'saved static source counts and configured phrase');
+            $check($indexed[$other]['source']['status']==='not_measured','Elementor rendered content unavailable in stored-source check');
+            $report=SparkSprint_SEO_Benchmarks::report_rows();
+            $indexed_report=array_column(array_slice($report,1),null,1);
+            $check($report[0]===array('Category','Check','Status','Evidence','Next action','Reference') &&
+                $indexed_report['Lighthouse Performance (mobile/desktop)'][2]==='Not Connected' &&
+                $indexed_report['Search Console Indexing'][2]==='Not Connected','admin report shape and external metrics unavailable');
+            $subscriber=wp_insert_user(array('user_login'=>'ss-seo-benchmark-'.wp_generate_password(10,false),'user_pass'=>wp_generate_password(),'role'=>'subscriber'));
+            $check(!is_wp_error($subscriber) && $subscriber>0,'synthetic subscriber created');
+            wp_set_current_user($subscriber);
+            $check(SparkSprint_SEO_Benchmarks::capture('page')===array() && SparkSprint_SEO_Benchmarks::report_rows()===array() && SparkSprint_SEO_Benchmarks::saved_snapshot()===array(),'nonadmin cannot retrieve local benchmark data');
+            wp_set_current_user($admin_id);
+            // Real POST run/save hook, redirect intercepted only in disposable CI.
+            $redirect_handler=static function($location,$status) {throw new RuntimeException('SS_BENCHMARK_REDIRECT:'.$status);};
+            add_filter('wp_redirect',$redirect_handler,PHP_INT_MAX,2);
+            try {
+                $_SERVER['REQUEST_METHOD']='POST';
+                $_POST=wp_slash(array('_wpnonce'=>wp_create_nonce('sparkseo_benchmark_run'),'content_type'=>'page'));
+                $_REQUEST=$_POST;
+                try {do_action('admin_post_sparkseo_benchmark_run'); throw new RuntimeException('No redirect');}
+                catch(RuntimeException $e) {$check($e->getMessage()==='SS_BENCHMARK_REDIRECT:303','run/save returns 303 after verification');}
+            } finally {remove_filter('wp_redirect',$redirect_handler,PHP_INT_MAX);}
+            $saved=SparkSprint_SEO_Benchmarks::saved_snapshot();
+            $check($saved && $saved['scope']==='page' && $saved['external_status']==='not_measured','stored snapshot preserves limitations');
+            ob_start(); SparkSprint_SEO_Benchmarks::render_page(); $html=ob_get_clean();
+            $check(strpos($html,'SEO benchmarks')!==false && strpos($html,'Export summary CSV')!==false &&
+                strpos($html,'Export full snapshot JSON')!==false && strpos($html,'sparkseo_benchmark_run')!==false,'actual admin UI exposes saved report and exports');
+        } finally {
+            wp_set_current_user($admin_id);
+            $_POST=array(); $_REQUEST=$old_request; $_SERVER['REQUEST_METHOD']=$old_method;
+            if($prior_snapshot===false)delete_option(SparkSprint_SEO_Benchmarks::OPTION);else update_option(SparkSprint_SEO_Benchmarks::OPTION,$prior_snapshot,false);
+            if($other && !is_wp_error($other))wp_delete_post($other,true);
+            if($subscriber && !is_wp_error($subscriber)) {
+                if(!function_exists('wp_delete_user'))require_once ABSPATH.'wp-admin/includes/user.php';
+                wp_delete_user($subscriber);
+            }
         }
     } finally {
         $_POST=$old_post;

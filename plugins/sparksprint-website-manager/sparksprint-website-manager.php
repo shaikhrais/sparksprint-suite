@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.3.8
+ * Version: 0.3.9
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -18,7 +18,7 @@ require_once __DIR__.'/includes/report-html.php';
 require_once __DIR__.'/includes/dashboard-access.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.3.8';
+    const VERSION='0.3.9';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -185,7 +185,7 @@ final class SparkSprint_Website_Manager {
             foreach($summary as $key=>$value)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),array($key,$value)),',','"','');
             fputcsv($fp,array(),',','"','');foreach($rows as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');
             fputcsv($fp,array(),',','"','');foreach($maps as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');
-            foreach(array($health,$ai,$links,$activity) as $table){fputcsv($fp,array(),',','"','');foreach($table as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');}
+            foreach(array($health,$ai,$links,$activity,SparkSprint_Report_History::benchmark_rows($s)) as $table){fputcsv($fp,array(),',','"','');foreach($table as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');}
             fclose($fp);exit;
         }
         self::html_report_headers();
@@ -236,6 +236,27 @@ final class SparkSprint_Website_Manager {
         $out['description']=$desc&&trim($desc->getAttribute('content'))!=='';
         $out['description_text']=$out['description']?wp_html_excerpt(trim($desc->getAttribute('content')),320,''):'';
         $out['h1']=$count('//h1');
+        // Source-only advisory evidence for builder-rendered pages, not browser visibility or vendor scores.
+        $out['rendered_benchmarks']=null;
+        if(strlen($html)<self::LIMIT){
+            $main=$first('//main | //*[@role="main"]');
+            $root=$main?:$first('//body');
+            if($root){
+                $text_parts=array();
+                $nodes=$x->query('.//text()[not(ancestor::script or ancestor::style or ancestor::noscript or ancestor::template or ancestor::svg or ancestor::nav or ancestor::header or ancestor::footer)]',$root);
+                foreach($nodes as $text_node)$text_parts[]=trim($text_node->nodeValue);
+                $text=implode(' ',$text_parts);
+                $words=preg_match_all('/[\p{L}\p{N}]+/u',$text);
+                $out['rendered_benchmarks']=array(
+                    'source'=>$main?'Main landmark initial HTML':'Body initial HTML (excluding common navigation blocks)',
+                    'approx_words'=>$words===false?null:$words,
+                    'h2'=>$count('//h2'),'h3'=>$count('//h3'),
+                    'title_chars'=>function_exists('mb_strlen')?mb_strlen($title?trim($title->textContent):'','UTF-8'):null,
+                    'description_chars'=>function_exists('mb_strlen')?mb_strlen($desc?trim($desc->getAttribute('content')):'','UTF-8'):null
+                );
+            }
+        }
+
         if($count('//head/title')>1)$out['issues'][]='Multiple document title tags';
         if($count('//head/meta[translate(@name,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")="description"]')>1)$out['issues'][]='Multiple meta description tags';
         $node=$first('//html');$out['lang']=$node&&trim($node->getAttribute('lang'))!=='';

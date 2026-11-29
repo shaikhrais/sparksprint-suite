@@ -4,7 +4,7 @@ defined('ABSPATH') || exit;
 final class SparkSprint_Report_History {
     const OPTION='sswa_report_history_v1';
     const MAX=5;
-    const LOCAL=array('Primary setup','WordPress operational checks','Homepage and lead readiness','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory');
+    const LOCAL=array('Primary setup','WordPress operational checks','Homepage and lead readiness','Security & recovery','Social media connections','Leads received & sources','Organic traffic & search','Traffic & analytics','Tracking','Vendor features','Plugin inventory','SEO tool benchmarks');
     static function all(){
         $h=get_option(self::OPTION,array());return is_array($h)?$h:array();
     }
@@ -14,7 +14,37 @@ final class SparkSprint_Report_History {
         $tables=array('Page SEO and performance'=>SparkSprint_Website_Manager::export_rows($s),'Sitemap and robots'=>$maps,'AI crawler policies'=>SparkSprint_AI_Readiness::rows($s),'Internal link evidence'=>SparkSprint_Website_Manager::link_findings($s),'Search crawler activity'=>SparkSprint_AI_Readiness::activity_rows());
         $health=SparkSprint_Website_Health_Center::report_rows($s);$header=array_shift($health);
         foreach($health as $r){$cat=$r[0]??'';if(!isset($tables[$cat]))$tables[$cat]=array($header);$tables[$cat][]=$r;}
+        $tables['SEO tool benchmarks']=self::benchmark_rows($s);
         return $tables;
+    }
+    static function benchmark_rows($state=array()){
+        // Integrate the SEO plugin's independently labelled evidence into saved HTML/PDF reports.
+        // Do not substitute the metadata checklist score for an actual third-party benchmark.
+        $benchmark_header=array('Category','Check','Status','Evidence','Next action','Reference');
+        $benchmark=array();
+        if(class_exists('SparkSprint_SEO_Benchmarks')&&is_callable(array('SparkSprint_SEO_Benchmarks','report_rows'))){
+            $benchmark=SparkSprint_SEO_Benchmarks::report_rows();
+        }
+        $rows=is_array($benchmark)&&count($benchmark)>1&&($benchmark[0]??null)===$benchmark_header
+            ?$benchmark
+            :array($benchmark_header,array('SEO tool benchmarks','SEO benchmark evidence','Not Connected','No benchmark evidence is available.','Install or open the SparkSprint SEO Benchmarks dashboard.',''));
+        $valid=0;$measured=0;$words=0;$word_pages=0;$h2=0;$h3=0;$main=0;
+        foreach((array)($state['checked']??array()) as $r){
+            if(($r['status']??null)!==200||!is_array($r['seo']??null)||!empty($r['seo']['noindex']))continue;
+            $valid++;$b=$r['seo']['rendered_benchmarks']??null;
+            if(!is_array($b))continue;
+            $measured++;$h2+=(int)($b['h2']??0);$h3+=(int)($b['h3']??0);
+            if(($b['source']??'')==='Main landmark initial HTML')$main++;
+            if(is_numeric($b['approx_words']??null)){$words+=(int)$b['approx_words'];$word_pages++;}
+        }
+        $ref='https://developers.google.com/search/docs/fundamentals/seo-starter-guide';
+        $rows[]=array('Initial HTML advisory','Rendered-source coverage',$measured>0?($measured===$valid?'Passed':'Warning'):'Not Connected',
+            $measured.' / '.$valid.' successful index-eligible initial HTML pages have current advisory measurements; '.$main.' contain a main landmark.',
+            'Rerun the page audit for new measurements. This is not a JavaScript/browser render.',$ref);
+        $rows[]=array('Initial HTML advisory','Heading and text inventory',$measured>0?'Passed':'Not Connected',
+            $measured>0?($h2.' H2 and '.$h3.' H3 headings; '.($word_pages?$words.' approximate words across '.$word_pages.' measured content areas':'word counts unavailable').'. No magic word count.'):'No measurements from the updated page audit yet.',
+            'Review clarity, page purpose and heading hierarchy; no arbitrary word-count target.',$ref);
+        return $rows;
     }
     static function snapshot($s,$reason){
         if(!current_user_can('manage_options'))return null;
@@ -43,7 +73,7 @@ final class SparkSprint_Report_History {
         echo '<section class="sswa-widget"><h3>Saved audit reports</h3><p>Latest five snapshots are retained automatically when page or sitemap checks finish. Local section refreshes save current evidence; external services remain not connected until verified. Page and sitemap timestamps remain independent. Export PDF opens the professional HTML5 print view; choose Save as PDF.</p>';
         echo '<p><a class="button button-primary" href="'.esc_url(SparkSprint_Dashboard_Access::url()).'">Open live dashboard</a></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_start"><input type="hidden" name="return_view" value="performance"><input type="hidden" name="run_full" value="1"><input type="hidden" name="expected" value="'.esc_attr($s['expected']??'').'"><label>Report scope <select name="scope"><option value="pages">Published pages</option><option value="all">Pages, articles and products</option></select></label> ';wp_nonce_field('ss_website_start');echo '<button class="button button-primary">Run full report (pages + sitemap + local evidence)</button></form>';
         self::download_form('','All sections');
-        echo '<div class="sswa-section-actions"><strong>Section exports: </strong>';foreach(array('Page SEO and performance','Sitemap and robots','AI crawler policies','Internal link evidence','Search crawler activity') as $name){echo '<span>'.esc_html($name).' ';self::download_form('',$name);echo '</span> ';}echo '</div>';
+        echo '<div class="sswa-section-actions"><strong>Section exports: </strong>';foreach(array('Page SEO and performance','Sitemap and robots','AI crawler policies','Internal link evidence','Search crawler activity','SEO tool benchmarks') as $name){echo '<span>'.esc_html($name).' ';self::download_form('',$name);echo '</span> ';}echo '</div>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_snapshot">';wp_nonce_field('ss_website_snapshot');echo '<button class="button" name="section" value="All local evidence">Refresh and save local evidence</button></form>';
         echo '<div class="sswa-table"><table class="widefat striped"><thead><tr><th>Saved UTC</th><th>Section / event</th><th>SEO checklist</th><th>Page coverage</th><th>Export</th></tr></thead><tbody>';
         foreach(self::all() as $r){$a=$r['summary']??array();printf('<tr><td>%s</td><td>%s</td><td>%s</td><td>%d/%d</td><td>',esc_html($r['saved']??''),esc_html($r['reason']??''),esc_html(isset($a['score'])?$a['score'].'/100':'Not measured'),(int)($a['checked']??0),(int)($a['selected']??0));self::saved_download_form($r);echo '</td></tr>';}

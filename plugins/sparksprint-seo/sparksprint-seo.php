@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint SEO & Local SEO
  * Description: Independent page-level metadata, canonical URLs, Open Graph and owner-confirmed LocalBusiness schema.
- * Version: 0.3.1
+ * Version: 0.4.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -11,10 +11,12 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/benchmarks.php';
 
 final class SparkSprint_SEO {
-    const VERSION = '0.3.1';
+    const VERSION = '0.4.0';
     const ALT_REVIEW = '_sparkseo_alt_review';
+    const FOCUS = '_sparkseo_focus_phrase';
     const TITLE = '_sparkseo_title';
     const SOCIAL_IMAGE = '_sparkseo_social_image';
     const BULK_PAGE_SIZE = 20;
@@ -117,6 +119,8 @@ final class SparkSprint_SEO {
         echo '<p><label for="sparkseo-title">' . esc_html__( 'Search title (optional)', 'sparksprint-seo' ) . '</label></p>';
         echo '<input class="widefat" id="sparkseo-title" name="sparkseo_title" maxlength="120" value="' . esc_attr( get_post_meta( $post->ID, self::TITLE, true ) ) . '">';
         echo '<p class="description">' . esc_html__( 'Leave blank to retain the WordPress title. Does not rename the page or change its URL.', 'sparksprint-seo' ) . '</p>';
+        echo '<p><label for="sparkseo-focus">Optional editorial focus phrase</label></p><input class="widefat" id="sparkseo-focus" name="sparkseo_focus" maxlength="160" value="' . esc_attr(get_post_meta($post->ID,self::FOCUS,true)) . '">';
+        echo '<p class="description">Used for literal benchmark checks only; not a meta keyword or ranking guarantee. Never add irrelevant phrases.</p>';
         echo '<p><label for="sparkseo-description">' . esc_html__( 'Search description', 'sparksprint-seo' ) . '</label></p>';
         echo '<textarea class="widefat" rows="3" maxlength="320" id="sparkseo-description" name="sparkseo_description">' . esc_textarea( get_post_meta( $post->ID, self::DESCRIPTION, true ) ) . '</textarea>';
         echo '<p class="description">' . esc_html__( 'Write a unique, accurate description; about 150–160 characters is usually a practical length. Leave blank to use an explicit post excerpt, if present.', 'sparksprint-seo' ) . '</p>';
@@ -146,6 +150,11 @@ final class SparkSprint_SEO {
             } elseif ( '' !== $value ) {
                 update_post_meta( $post_id, $key, wp_slash( $value ) );
             }
+        }
+        if (isset($_POST['sparkseo_focus']) && is_string($_POST['sparkseo_focus'])) {
+            $focus=self::text_value(wp_unslash($_POST['sparkseo_focus']),160);
+            if(''===$focus) delete_post_meta($post_id,self::FOCUS);
+            else update_post_meta($post_id,self::FOCUS,wp_slash($focus));
         }
         if ( isset( $_POST['sparkseo_description'] ) && is_string( $_POST['sparkseo_description'] ) ) {
             $description = self::text_value( wp_unslash( $_POST['sparkseo_description'] ) );
@@ -258,17 +267,18 @@ final class SparkSprint_SEO {
     public static function add_settings_page() {
         add_options_page( __( 'SparkSprint Page Metadata', 'sparksprint-seo' ), __( 'SparkSprint Page Metadata', 'sparksprint-seo' ), 'manage_options', 'sparksprint-seo-pages', array( __CLASS__, 'render_bulk_page' ) );
         add_options_page( __( 'SparkSprint Image Alt Review', 'sparksprint-seo' ), __( 'SparkSprint Image Alt Review', 'sparksprint-seo' ), 'manage_options', 'sparksprint-seo-images', array( __CLASS__, 'render_alt_page' ) );
+        add_options_page( 'SparkSprint SEO Benchmarks', 'SparkSprint SEO Benchmarks', 'manage_options', SparkSprint_SEO_Benchmarks::SLUG, array(SparkSprint_SEO_Benchmarks::class,'render_page') );
         add_options_page( __( 'SparkSprint SEO', 'sparksprint-seo' ), __( 'SparkSprint SEO', 'sparksprint-seo' ), 'manage_options', 'sparksprint-seo', array( __CLASS__, 'render_settings_page' ) );
     }
 
     public static function admin_assets( $hook ) {
-        if ( ! in_array( $hook, array( 'settings_page_sparksprint-seo', 'settings_page_sparksprint-seo-pages', 'settings_page_sparksprint-seo-images' ), true ) ) return;
+        if ( ! in_array( $hook, array( 'settings_page_sparksprint-seo', 'settings_page_sparksprint-seo-pages', 'settings_page_sparksprint-seo-images', 'settings_page_sparksprint-seo-benchmarks' ), true ) ) return;
         wp_enqueue_style( 'sparkseo-admin', plugins_url( 'assets/admin.css', __FILE__ ), array(), self::VERSION );
     }
 
     private static function admin_nav() {
         echo '<nav class="sparkseo-nav" aria-label="SEO sections">';
-        foreach ( array( 'sparksprint-seo' => 'Business & sitemap', 'sparksprint-seo-pages' => 'Content metadata', 'sparksprint-seo-images' => 'Image accessibility' ) as $slug => $label ) {
+        foreach ( array( 'sparksprint-seo' => 'Business & sitemap', 'sparksprint-seo-pages' => 'Content metadata', 'sparksprint-seo-images' => 'Image accessibility', 'sparksprint-seo-benchmarks' => 'SEO benchmarks' ) as $slug => $label ) {
             echo '<a href="' . esc_url( admin_url( 'options-general.php?page=' . $slug ) ) . '">' . esc_html( $label ) . '</a>';
         }
         echo '</nav>';

@@ -13,12 +13,12 @@ $part=SparkSprint_Report_HTML::render($r,'Sitemap and robots');
 ck(strpos($part,'WordPress operational checks')===false&&strpos($part,'wp-sitemap.xml')!==false,'Saved section isolated');
 echo "Professional HTML5 report escaping, status and section fixtures passed.\n";
 
-$sections=array('Page SEO and performance','Sitemap and robots','AI crawler policies','Internal link evidence','Search crawler activity','Security & recovery','Primary setup','WordPress operational checks','Homepage and lead readiness','Tracking','Social media connections','Leads received & sources','Traffic & analytics','Organic traffic & search','Vendor features','Plugin inventory');
+$sections=array('Page SEO and performance','Sitemap and robots','AI crawler policies','Internal link evidence','Search crawler activity','Security & recovery','Primary setup','WordPress operational checks','Homepage and lead readiness','Tracking','Social media connections','Leads received & sources','Traffic & analytics','Organic traffic & search','Vendor features','Plugin inventory','SEO tool benchmarks');
 foreach($sections as $name){$r['tables'][$name]=$r['tables'][$name]??array(array('Category','Check','Status','Evidence','Next action'),array($name,'Unknown','Not Connected','No evidence','Connect'));}
 $r['tables']['Page SEO and performance']=array(array('Page','HTTP','HTML fetch ms','Metadata checklist passed','Metadata checklist total'),array('Home',200,1088,8,8),array('About',200,1210,6,8),array('Excluded','','','',''));
 $html=SparkSprint_Report_HTML::render($r);
-ck(substr_count($html,'class="ssv-visual"')===16,'All sixteen report sections have visual widgets');
+ck(substr_count($html,'class="ssv-visual"')===17,'All seventeen report sections have visual widgets');
 ck(strpos($html,'Slowest measured pages')!==false&&strpos($html,'1,149 ms')!==false,'Real median meter and page chart');
 ck(strpos($html,'88 %')!==false,'Metadata meter weighted by checklist fields');
 ck(strpos(SparkSprint_Report_HTML::visual('AI crawler policies',array(array('Crawler','Purpose','Public paths allowed','Public paths disallowed'),array('Not checked','','',''))),'N/A')!==false,'Unknown crawler metrics not fabricated');
-echo "All sixteen section visual fixtures passed.\n";
+echo "All seventeen section visual fixtures passed.\n";
