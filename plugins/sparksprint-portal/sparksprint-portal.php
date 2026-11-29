@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.5.0
+ * Version: 0.6.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.5.0';
+    const VERSION = '0.6.0';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -244,6 +244,7 @@ final class SparkSprint_Portal {
                 'Clients and operations'=>array(
                     self::anchor_item('Customer onboarding','ss-portal-onboarding',self::customer_onboarding_available()),
                     self::admin_post_type('Customer businesses','SparkSprint_Customers','ss_customer_business'),
+                    self::admin_module('Customer handover inventory','SparkSprint_Customer_Handover','edit.php',array('post_type'=>'ss_customer_business','page'=>'ss-customer-handover')),
                     self::admin_module('Client onboarding briefs','SparkSprint_Customer_Onboarding','admin.php',array('page'=>'ss-customer-onboarding')),
                     self::admin_post_type('Service catalog','SparkSprint_Services','ss_service_package'),
                     self::admin_module('Service interest requests','SparkSprint_Service_Requests','edit.php',array('post_type'=>'ss_service_package','page'=>'ss-service-interest')),
@@ -261,6 +262,7 @@ final class SparkSprint_Portal {
                 ),
                 'Marketing and communications'=>array(
                     self::admin_module('Campaign planning','SparkSprint_Campaigns','admin.php',array('page'=>'sparksprint-campaigns')),
+                    self::admin_module('Editorial planning','SparkSprint_Editorial_Planning','admin.php',array('page'=>'sparksprint-editorial-planning')),
                     self::admin_module('Content approval','SparkSprint_Content','admin.php',array('page'=>'sparksprint-content')),
                     array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module required'),
                     self::admin_module('Creative Handoffs','SparkSprint_Creative_Handoff','admin.php',array('page'=>'sparksprint-creative-handoffs')),
@@ -270,6 +272,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Email automation','SparkSprint_Email_Automation','admin.php',array('page'=>'ss-email-automation')),
                     self::admin_module('Messaging','SparkSprint_Messaging','admin.php',array('page'=>'ss-messaging')),
                     self::admin_module('Social integrations','SparkSprint_Integrations','admin.php',array('page'=>'sparksprint-integrations')),
+                    self::admin_module('Hosting and privacy evidence','SparkSprint_Hosting_Privacy_Evidence','tools.php',array('page'=>'sparksprint-hosting-evidence')),
                     self::admin_module('Website SEO audit','SparkSprint_Website_Manager','tools.php',array('page'=>'sparksprint-website-manager')),
                     self::anchor_item('Website performance report','ss-website-performance',is_callable(array('SparkSprint_Website_Manager','render_performance_report')),'Updated Website Manager required'),
                     self::admin_module('Visitors and tracking','SparkSprint_Visitors','tools.php',array('page'=>'sparksprint-visitors')),
@@ -306,10 +309,13 @@ final class SparkSprint_Portal {
             $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();
             return array('Overview'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))),'My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
+                self::anchor_item('Handover inventory','ss-client-handover',$linked && class_exists('SparkSprint_Customer_Handover')),
                 self::anchor_item('Your onboarding brief','ss-client-onboarding',$linked && class_exists('SparkSprint_Customer_Onboarding'),'No linked business or onboarding module'),
                 self::anchor_item('Request a service','ss-service-requests',$linked && class_exists('SparkSprint_Service_Requests')),
                 self::anchor_item('Subscription renewal preferences','ss-portal-subscription-review',$linked && class_exists('SparkSprint\\Subscriptions\\Renewal')),
                 self::anchor_item('Approved creative files','ss-customer-assets',$linked && shortcode_exists('sparksprint_customer_asset_delivery')),
+                self::anchor_item('Hosting and privacy evidence','ss-customer-hosting-evidence',$linked && shortcode_exists('sparksprint_customer_hosting_evidence')),
+                self::anchor_item('Marketing account readiness','ss-portal-integrations',$linked && class_exists('SparkSprint_Integration_Evidence')),
                 self::anchor_item('Your brand preferences','ss-portal-brand',self::customer_brand_available()),
                 self::anchor_item('My proposal reviews','ss-proposal-review',$linked && class_exists('SparkSprint\\Proposals\\CustomerReview'),'No linked business or proposal module'),
                 self::anchor_item('Monthly artwork and approvals','ss-portal-content-approval',self::customer_content_available(),'No linked business or content approval module'),
@@ -457,6 +463,7 @@ final class SparkSprint_Portal {
             if (self::customer_content_available()) {
                 echo '<section id="ss-portal-content-approval" class="ss-portal__card ss-portal__workspace-card" aria-label="Monthly artwork and approvals">' . do_shortcode('[sparksprint_customer_content]') . '</section>';
             }
+            if (shortcode_exists('sparksprint_customer_hosting_evidence')) echo do_shortcode('[sparksprint_customer_hosting_evidence]');
             if (shortcode_exists('sparksprint_customer_asset_delivery')) echo do_shortcode('[sparksprint_customer_asset_delivery]');
             if (class_exists('SparkSprint_Customer_Monthly_Reports') && SparkSprint_Customer_Monthly_Reports::customer_context()!==null && shortcode_exists('sparksprint_customer_monthly_reports')) {
                 echo '<div class="ss-portal__card ss-portal__workspace-card">' . do_shortcode('[sparksprint_customer_monthly_reports]') . '</div>';

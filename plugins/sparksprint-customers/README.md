@@ -52,3 +52,6 @@ Native customer workspace: `[sparksprint_customer_brand]`; integrated into Porta
 
 ## 0.3.0 private onboarding briefs
 Mapped dedicated customers submit goals, audience, selected services, content constraints, accessibility needs and dependencies. Each edit appends a private bounded immutable revision; staff can request changes or record non-binding approval for the exact current fingerprint. Guest, subscriber, unrelated customer and stale revisions are rejected. No authorization for payment, outbound communication, publishing or contract execution.
+
+### Handover inventory (0.4.0)
+Private, versioned customer-safe checklist of website/domain, hosting/backup ownership, creative files, accounts, service documentation and open dependencies. The administrator records/shares an exact revision, with current mapped customer-only access and CSV export. A new private draft holds the old share; ownership, backups and external transfers are not performed by saving a status.

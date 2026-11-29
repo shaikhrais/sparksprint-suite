@@ -36,7 +36,7 @@ new = [
     "ss_artwork_month", "self::STATE_META", "add_option($lock", "published_confirm", "publish_reference",
 ] if p.name.endswith('-content') else ["ss_campaign_customer", "Open customer artwork calendar"])
 new += [
-    "Version: 0.4.0", "MAX_VARIANT_PREVIEW_BYTES=96000", "MAX_VARIANT_TOTAL_BYTES=640000",
+    "Version: 0.5.0", "MAX_VARIANT_PREVIEW_BYTES=96000", "MAX_VARIANT_TOTAL_BYTES=640000",
     "array_keys($variants)!==array(1,2,3)", "ss-creative-option", "name=\"variant\"", "data-ss-variant",
     "Storyboard only, not playable", "full_media_review", "safe_review_reference", "full_sha256", "full_confirm",
     "variant_fingerprint", "selected_variant_current", "creative_revision", "supported_surface", "format_review",

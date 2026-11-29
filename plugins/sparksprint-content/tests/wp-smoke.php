@@ -245,3 +245,5 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
 require __DIR__.'/creative-handoff-runtime.php';
 
 require __DIR__.'/creative-delivery-runtime.php';
+
+require __DIR__.'/editorial-planning-runtime.php';

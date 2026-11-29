@@ -111,6 +111,26 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assert(!SparkSprint_Customer_Onboarding::review($pa,1,$ofp,'approved',''),'Stale administrator approval unavailable');
         $assert(SparkSprint_Customer_Onboarding::review($pa,2,$ob[1]['fingerprint'],'approved','Reviewed scope'),'Administrator approves exact latest revision');
         $assert(SparkSprint_Customer_Onboarding::ledger($pa)[1]['review']['decision']==='approved','Private review evidence persisted');
+        // Handover inventory is separately created and shared, never a transfer or backup.
+        $items=[];foreach(SparkSprint_Customer_Handover::sections() as $key=>$label)$items[$key]=['state'=>'pending','note'=>'=Synthetic open action'];
+        $assert(SparkSprint_Customer_Handover::save($pa,0,$items,false),'Admin saves private handover draft');
+        wp_set_current_user($a);
+        $assert(SparkSprint_Customer_Handover::current($pa)===null,'Owner cannot see private draft');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Customer_Handover::save($pa,1,$items,true),'Admin records exact shared handover');
+        $assert(!SparkSprint_Customer_Handover::save($pa,1,$items,true),'Stale revision refused');
+        wp_set_current_user($a);
+        $handover=SparkSprint_Customer_Handover::current($pa);
+        $assert($handover&&$handover['version']===2&&$handover['items']===$items,'Owner sees current exact shared inventory');
+        $stream=fopen('php://temp','w+');SparkSprint_Customer_Handover::csv($stream,$handover);rewind($stream);$csv=stream_get_contents($stream);fclose($stream);
+        $assert(strpos($csv,$handover['fingerprint'])!==false&&strpos($csv,"'=Synthetic open action")!==false,'Export same inventory digest, formula text escaped');
+        wp_set_current_user($b);
+        $assert(SparkSprint_Customer_Handover::current($pa)===null,'Other customer cannot read shared inventory');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Customer_Handover::save($pa,2,$items,false),'New private revision holds previous export');
+        wp_set_current_user($a);
+        $assert(SparkSprint_Customer_Handover::current($pa)===null,'Prior share no longer available');
+        wp_set_current_user($admin);
         $assign($pa,'');
         wp_set_current_user($a);
         $assert(strpos(do_shortcode('[sparksprint_customer]'),$titleA)===false,'Clearing owner revokes access');
