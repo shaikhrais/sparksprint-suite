@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "1.0-draft",
+  "projectId": "demo-spark",
+  "tenantId": "demo",
+  "revisionId": "draft-1",
+  "brand": {"id": "spark", "version": 1, "tokens": {"bg": "#15133C", "primary": "#4632DA", "accent": "#06D9FA", "text": "#FFFFFF"}},
+  "locale": "en-CA",
+  "canvas": {"width": 1080, "height": 1350, "units": "px", "colorSpace":"srgb", "safeInsets":{"top":80,"right":80,"bottom":80,"left":80}},
+  "timeline": {"durationMs": 6000, "fps": {"numerator": 30, "denominator": 1}},
+  "assets": [
+    {"id":"brand-logo", "kind":"image", "mime":"image/png", "sha256":null, "licenseStatus":"review_required", "alt":"SparkSprint logo"},
+    {"id":"brand-font", "kind":"font", "mime":"font/woff2", "sha256":null, "licenseStatus":"review_required"}
+  ],
+  "scenes": [
+    {"id":"intro", "startMs":0, "endMs":6000, "transitionIn":{"type":"cut","durationMs":0},
+     "layers":[
+       {"id":"bg", "kind":"shape", "geometry":"rect", "box":{"x":0,"y":0,"w":1080,"h":1350}, "fill":{"kind":"linear","angleDeg":130,"stops":[{"at":0,"token":"bg","alpha":1},{"at":1,"token":"primary","alpha":1}]},"opacity":1,"decorative":true,"locked":true},
+       {"id":"logo", "kind":"image", "assetId":"brand-logo", "box":{"x":80,"y":80,"w":250,"h":140}, "fit":"contain", "opacity":1,"decorative":false},
+       {"id":"headline", "kind":"text", "text":"Plan. Review. Publish.", "font":{"assetId":"brand-font","family":"Montserrat","fallback":["sans-serif"],"weight":700,"sizePx":64,"lineHeight":1.15,"trackingPx":0}, "fill":{"kind":"solid","token":"text"},"box":{"x":80,"y":420,"w":920,"h":180},"alignment":"left","direction":"ltr","opacity":1,"transform":{"pivot":[0.5,0.5],"rotateDeg":0,"scale":[1,1],"skewDeg":[0,0]}}
+     ],
+     "tracks":[{"target":"headline.opacity","keys":[{"timeMs":0,"value":0,"easing":"ease-out"},{"timeMs":700,"value":1},{"timeMs":6000,"value":1}]}]
+    }
+  ],
+  "audioTracks": [],
+  "captionTracks": [],
+  "accessibility": {"alt":"SparkSprint graphic explaining a plan, review and publish workflow.", "readingOrder":["logo","headline"],"reducedMotion":{"strategy":"staticPoster","posterTimeMs":2000},"transcript":"Plan, review and publish."},
+  "exportProfiles": [{"id":"portrait-still","format":"jpeg","width":1080,"height":1350,"quality":0.92,"posterTimeMs":2000},{"id":"portrait-video","format":"mp4","videoCodec":"h264","width":1080,"height":1350,"fps":{"numerator":30,"denominator":1},"captions":"none","audio":"silent"}],
+  "approval": {"status":"draft","approverId":null,"approvedRevisionId":null,"approvedArtifactHashes":[],"destinations":[]}
+}

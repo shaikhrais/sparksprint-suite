@@ -104,6 +104,7 @@ jobs:
           node tools/monthly-artwork-browser.cjs
           node tools/public-funnel-browser.cjs
           node tools/website-performance-browser.cjs
+          SS_CREATIVE_PROTOTYPE_HTML="$PWD/tools/creative-engine/prototype/index.html" SS_TEST_WEBM_CAPTURE=1 node tools/creative-engine/prototype/browser-smoke.cjs
       - name: Upload authenticated dashboard screenshots
         uses: actions/upload-artifact@v4
         with:
