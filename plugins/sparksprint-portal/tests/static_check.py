@@ -20,6 +20,15 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("SparkSprint_Sales::screen()", SOURCE)
         self.assertIn("do_shortcode('[sparksprint_customer]')", SOURCE)
         self.assertIn("No workspace is assigned", SOURCE)
+    def test_customer_artwork_gate(self):
+        self.assertIn("self::role(wp_get_current_user()) === 'customer'", SOURCE)
+        self.assertIn("is_callable(array('SparkSprint_Customers', 'current_business_id'))", SOURCE)
+        self.assertIn("SparkSprint_Customers::current_business_id() > 0", SOURCE)
+        self.assertIn("shortcode_exists('sparksprint_customer_content')", SOURCE)
+        self.assertIn("if (self::customer_content_available())", SOURCE)
+        self.assertIn("do_shortcode('[sparksprint_customer_content]')", SOURCE)
+        self.assertIn("No linked business or content approval module", SOURCE)
+        self.assertIn("Customer onboarding checklist", SOURCE)
     def test_private_route(self):
         self.assertIn('nocache_headers()', SOURCE)
         self.assertIn('noindex, nofollow', SOURCE)

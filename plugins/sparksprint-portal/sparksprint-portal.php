@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.3.3
+ * Version: 0.3.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.3.3';
+    const VERSION = '0.3.4';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -193,6 +193,20 @@ final class SparkSprint_Portal {
             && is_callable(array('SparkSprint_VoIP','render_call_preparation'));
     }
 
+    /** A mapped customer is required; an administrator's preview is not a customer session. */
+    private static function customer_content_available() {
+        return is_user_logged_in() && self::role(wp_get_current_user()) === 'customer'
+            && is_callable(array('SparkSprint_Customers', 'current_business_id'))
+            && SparkSprint_Customers::current_business_id() > 0
+            && shortcode_exists('sparksprint_customer_content');
+    }
+
+    private static function customer_onboarding_available() {
+        if (self::admin_view() !== 'admin' || !current_user_can('manage_options') || !class_exists('SparkSprint_Customers')) return false;
+        $type = get_post_type_object(SparkSprint_Customers::POST_TYPE);
+        return $type && !empty($type->show_ui) && !empty($type->cap->edit_posts) && current_user_can($type->cap->edit_posts);
+    }
+
     public static function sidebar_sections() {
         if (!is_user_logged_in()) return array();
         $role = self::role(wp_get_current_user());
@@ -219,6 +233,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Calling setup / manual logs','SparkSprint_VoIP','admin.php',array('page'=>'ss-voip')),
                 ),
                 'Clients and operations'=>array(
+                    self::anchor_item('Customer onboarding','ss-portal-onboarding',self::customer_onboarding_available()),
                     self::admin_post_type('Customer businesses','SparkSprint_Customers','ss_customer_business'),
                     self::admin_post_type('Service catalog','SparkSprint_Services','ss_service_package'),
                     self::admin_post_type('Delivery projects','SparkSprint_Delivery_Projects','ss_delivery_project'),
@@ -272,6 +287,7 @@ final class SparkSprint_Portal {
             $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();
             return array('Overview'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))),'My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
+                self::anchor_item('Monthly artwork and approvals','ss-portal-content-approval',self::customer_content_available(),'No linked business or content approval module'),
                 self::anchor_item('Invoices and subscriptions','ssrd-billing',$linked && class_exists('SparkSprint_Customer_Billing'),'No linked business or billing module'),
                 self::anchor_item('Project updates','ssrd-projects',$linked && class_exists('SparkSprint_Customer_Projects') && class_exists('SparkSprint_Delivery_Projects'),'No linked business or project module'),
                 self::anchor_item('Service requests and support','ssrd-support',$linked && class_exists('SparkSprint_Dashboard_Requests'),'No linked business or request module')
@@ -337,7 +353,23 @@ final class SparkSprint_Portal {
                 echo '<p>Customers module unavailable or not assigned to this account.</p>';
             }
             echo '</article></div></section>';
+            self::render_customer_onboarding();
         }
+    }
+
+    private static function render_customer_onboarding() {
+        if (!self::customer_onboarding_available()) return;
+        $type = get_post_type_object(SparkSprint_Customers::POST_TYPE);
+        echo '<section id="ss-portal-onboarding" class="ss-portal__card" aria-labelledby="ss-portal-onboarding-title">';
+        echo '<p class="ss-portal__eyebrow">Client setup</p><h2 id="ss-portal-onboarding-title">Customer onboarding checklist</h2>';
+        echo '<ol><li>Confirm the customer identity and check whether their WordPress account already exists.';
+        if (current_user_can('list_users')) echo ' <a href="'.esc_url(admin_url('users.php')).'">Find existing users</a>.';
+        if (current_user_can('create_users')) echo ' If there is no existing account, <a href="'.esc_url(admin_url('user-new.php')).'">create a customer account</a> with the SparkSprint Customer role.';
+        echo '</li><li>Use the exact existing account ID and set the business status to Onboarding. Use a private business record and do not store credentials, billing details or personal contacts in it.';
+        if (!empty($type->cap->create_posts) && current_user_can($type->cap->create_posts)) echo ' <a href="'.esc_url(add_query_arg('post_type',SparkSprint_Customers::POST_TYPE,admin_url('post-new.php'))).'">Add customer business</a>.';
+        echo '</li><li>Confirm that the customer sees only their mapped profile in the customer portal. Share only customer-safe project summaries and artwork for review.</li>';
+        echo '<li>Prepare the monthly artwork and calendar in the Content Approval module when available. Obtain customer approval of the current revision before scheduling.</li>';
+        echo '<li>Confirm authorized social platform access separately before any external publishing. Neither onboarding nor this portal sends messages, creates provider accounts or starts ad spend.</li></ol></section>';
     }
 
     public static function render_view() {
@@ -392,6 +424,9 @@ final class SparkSprint_Portal {
             }
         } elseif ($role === 'customer' && shortcode_exists('sparksprint_customer')) {
             echo '<section id="ss-portal-customer" class="ss-portal__card ss-portal__workspace-card" aria-label="Customer workspace">' . do_shortcode('[sparksprint_customer]') . '</section>';
+            if (self::customer_content_available()) {
+                echo '<section id="ss-portal-content-approval" class="ss-portal__card ss-portal__workspace-card" aria-label="Monthly artwork and approvals">' . do_shortcode('[sparksprint_customer_content]') . '</section>';
+            }
         } elseif ($role === 'delivery_staff' && class_exists('SparkSprint_Role_Dashboards')) {
             // Assigned delivery workspace rendered by the overview plugin.
         } else {

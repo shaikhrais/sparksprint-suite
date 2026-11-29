@@ -25,6 +25,18 @@ specific = [
 ]
 for expected in common + specific:
     assert expected in s, expected
+new = [
+    "customer_id", "post_parent", "Customer ownership is fixed", "SparkSprint_Customers::POST_TYPE",
+] + ([
+    "sparksprint_customer_content", "ss_customer_artwork_decision", "'sparksprint_customer'",
+    "current_customer_id()", "check_admin_referer(self::CUSTOMER_ACTION.'_'.$id)",
+    "customer_approved", "changes_requested", "customer_decision", "self::schedule_connection_current",
+    "MAX_ARTWORK_BYTES", "is_uploaded_file(", "image/png", "data:", "nocache_headers()",
+    "SparkSprint_Integrations::records($customer_id)", "($row['scope'] ?? '')!=='content'",
+    "ss_artwork_month", "self::STATE_META", "add_option($lock", "published_confirm", "publish_reference",
+] if p.name.endswith('-content') else ["ss_campaign_customer", "Open customer artwork calendar"])
+for expected in new:
+    assert expected in s, expected
 for forbidden in ('admin_post_nopriv', 'wp_mail(', 'wp_remote_', 'register_rest_route(', "'post_status' => 'publish'"):
     assert forbidden not in s, forbidden
-print(f"{p.name}: {len(common)+len(specific)+5} source assertions passed, PHP/WP runtime pending.")
+print(f"{p.name}: {len(common)+len(specific)+len(new)+5} source assertions passed, PHP/WP runtime pending.")

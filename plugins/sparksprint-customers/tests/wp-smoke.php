@@ -48,14 +48,17 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         wp_set_current_user(0);
         $html=do_shortcode('[sparksprint_customer]');
         $assert(strpos($html,$titleA)===false && strpos($html,$titleB)===false,'Anonymous shortcode reveals no business');
+        $assert(SparkSprint_Customers::current_business_id()===0,'Anonymous resolves no business ID');
         wp_set_current_user($a);
         $html=do_shortcode('[sparksprint_customer user_id="'.$b.'" id="'.$pb.'"]');
         $assert(strpos($html,$titleA)!==false && strpos($html,$titleB)===false,'Customer A sees own private business despite injected shortcode attributes');
+        $assert(SparkSprint_Customers::current_business_id()===$pa,'Customer A resolves own canonical business ID');
         $assign($pa,$b);
         $assert((int)get_post_meta($pa,SparkSprint_Customers::USER_META,true)===$a,'Customer cannot reassign ownership through save hook');
         wp_set_current_user($b);
         $html=do_shortcode('[sparksprint_customer]');
         $assert(strpos($html,$titleB)!==false && strpos($html,$titleA)===false,'Customer B sees only own business');
+        $assert(SparkSprint_Customers::current_business_id()===$pb,'Customer B resolves own canonical business ID');
         wp_set_current_user($admin);
         $assign($pa,$b,'active',false);
         $assert((int)get_post_meta($pa,SparkSprint_Customers::USER_META,true)===$a,'Invalid nonce preserves owner');
@@ -65,6 +68,7 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assign($pa,'');
         wp_set_current_user($a);
         $assert(strpos(do_shortcode('[sparksprint_customer]'),$titleA)===false,'Clearing owner revokes access');
+        $assert(SparkSprint_Customers::current_business_id()===0,'Clearing owner revokes canonical business ID');
 
     } finally {
         $_POST=$original_post;

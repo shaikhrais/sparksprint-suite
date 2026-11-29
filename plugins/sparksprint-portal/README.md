@@ -65,3 +65,11 @@ Dedicated WordPress template_include route, independently authored signed-in sty
 
 ## 0.3.3
 Known portal data-entry forms preserve their native WordPress POST requests and show a Saving indicator while preventing duplicate submits of that same form. A one-time short-lived server receipt is emitted only on the matching action handler's actual HTTP 303 result, and is tied to the authenticated account. Results produce a dismissible success, error or informational toast without inferring success from clicks or editable result URLs. Existing inline messages remain as the no-JavaScript fallback. Other form handlers (including native wp-admin screens, search/filter forms and the calling-preparation dialog) are not intercepted. Subtle KPI hover/indicator transitions and saved-section highlighting respect reduced-motion settings. No live data polling, simulated KPI changes, provider calls or external activity.
+
+## 0.3.4 - Customer onboarding and monthly artwork
+
+The actual Admin workspace provides a native customer-onboarding checklist with core permission-checked user and business creation routes. It is absent from both administrator previews and other roles. Start by confirming the existing customer account; create a dedicated SparkSprint Customer account only if appropriate. The portal does not create accounts or send invites automatically.
+
+In the actual customer workspace, an optional Monthly artwork and approvals section is visible only if the dedicated customer role, canonical private business mapping, and `[sparksprint_customer_content]` shortcode are all present. The fixed shortcode receives no business ID or user input from the portal. Its own workflow must enforce ownership and approval checks. Missing module/ownership results in a disabled navigation entry, not a link to an empty or privileged surface. The separately rendered administrator customer preview is read-only and does not execute this shortcode.
+
+No live artwork publishing, external API transport, messaging, ad spend or account creation is enabled by this portal change. Verify the actual available content module using mapped and unmapped synthetic customer accounts and ensure all authenticated portal responses bypass page/CDN caches.

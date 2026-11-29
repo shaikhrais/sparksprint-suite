@@ -61,6 +61,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             SparkSprint_Customers::register_post_type();
             ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
             $check(strpos($html,'post_type=ss_customer_business')!==false,'Customers administration uses existing permitted route');
+            $check(strpos($html,'Customer onboarding checklist')!==false && strpos($html,'post-new.php?post_type=ss_customer_business')!==false,'Administrator onboarding links use native permitted routes');
         }
         $admin_roles=wp_get_current_user()->roles;
         $admin_caps=wp_get_current_user()->allcaps;
@@ -121,6 +122,36 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(isset($customer_sections['My business'],$customer_sections['Overview']) && count($customer_sections)===2,'customer sees own role navigation only');
             $check(strpos($html,'#ss-portal-customer')!==false && (strpos($html,'#ssrd-billing')!==false || strpos($html,'Customer access not yet implemented')!==false) && strpos($html,'page=ss-voip')===false,'customer links only actual profile, future features clearly unavailable');
             $check(strpos($html,'Administrator workspace views')===false && strpos($html,'Read-only administrator preview')===false,'customer never sees administrator preview navigation');
+            $check(SparkSprint_Customers::current_business_id()===(int)$fixture_posts[0],'mapped customer resolves canonical business ID');
+            // Verify the actual content module if installed. Additionally simulate its absence.
+            global $shortcode_tags;
+            $content_tag='sparksprint_customer_content';
+            $saved_content_cb=$shortcode_tags[$content_tag]??null;
+            try {
+                if (!shortcode_exists($content_tag)) add_shortcode($content_tag, static function(){return '<p>Synthetic artwork section</p>';});
+                ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
+                $check(strpos($content_html,'#ss-portal-content-approval')!==false && strpos($content_html,'id="ss-portal-content-approval"')!==false,'Mapped customer sees available artwork workspace');
+                remove_shortcode($content_tag);
+                ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
+                $check(strpos($content_html,'id="ss-portal-content-approval"')===false && strpos($content_html,'No linked business or content approval module')!==false,'Missing optional artwork module fails closed');
+                add_shortcode($content_tag, $saved_content_cb ?: static function(){return '<p>Synthetic artwork section</p>';});
+                wp_set_current_user($admin_id);
+                $_GET=array('ss_portal'=>'1','ss_view'=>'customer');
+                ob_start(); SparkSprint_Portal::render_view(); $preview=ob_get_clean();
+                $check(strpos($preview,'id="ss-portal-content-approval"')===false && strpos($preview,'Customer onboarding checklist')===false,'Read-only admin preview never renders artwork or onboarding forms');
+                wp_set_current_user($customer);
+                $_GET=array('ss_portal'=>'1','business_id'=>(string)$fixture_posts[1]);
+                delete_post_meta($fixture_posts[0],SparkSprint_Customers::USER_META);
+                ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
+                $check(SparkSprint_Customers::current_business_id()===0 && strpos($content_html,'id="ss-portal-content-approval"')===false && strpos($content_html,'No linked business or content approval module')!==false,'Cleared mapping disables artwork; supplied business ID ignored');
+                update_post_meta($fixture_posts[0],SparkSprint_Customers::USER_META,$customer);
+                wp_set_current_user($other);
+                ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
+                $check(strpos($content_html,'id="ss-portal-content-approval"')===false,'Mapped subscriber without dedicated role does not see artwork workspace');
+            } finally {
+                remove_shortcode($content_tag);
+                if ($saved_content_cb!==null) add_shortcode($content_tag,$saved_content_cb);
+            }
         }
         wp_set_current_user($other);
         $check(!SparkSprint_Portal::restricted(wp_get_current_user()),'other role restrictions remain unchanged');

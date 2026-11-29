@@ -18,6 +18,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
     $check(has_action('admin_post_'.SparkSprint_Content::ACTION), 'WP admin-post hook registered');
     $old_post=$_POST; $old_request=$_REQUEST; $old_get=$_GET; $old_method=$_SERVER['REQUEST_METHOD'] ?? 'GET';
     $title='Synthetic content '.wp_generate_uuid4();
+    $monthly_title=$title.' monthly';
+    $admin_id=get_current_user_id(); $customer_ids=array(); $user_ids=array();
     $redirect_handler=static function($location,$status) { throw new RuntimeException('SS_REDIRECT:'.$status.':'.$location); };
     $die_handler=static function() { return static function($message,$title='',$args=array()) { throw new RuntimeException('SS_DIE:'.(is_string($message)?$message:'WP error')); }; };
     add_filter('wp_redirect',$redirect_handler,PHP_INT_MAX,2);
@@ -32,6 +34,18 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             throw $e; 
         }
         throw new RuntimeException('Expected handler outcome.');
+    };
+    $customer_invoke=static function(array $payload) {
+        $_SERVER['REQUEST_METHOD']='POST';
+        $_POST=wp_slash(array_merge(array('_wpnonce'=>wp_create_nonce(SparkSprint_Content::CUSTOMER_ACTION.'_'.$payload['id']),
+            '_wp_http_referer'=>home_url('/?ss_portal=1')),$payload));
+        $_REQUEST=$_POST;
+        try {do_action('admin_post_'.SparkSprint_Content::CUSTOMER_ACTION);}
+        catch(RuntimeException $e) {
+            if(strpos($e->getMessage(),'SS_REDIRECT:')===0 || strpos($e->getMessage(),'SS_DIE:')===0) return $e->getMessage();
+            throw $e;
+        }
+        throw new RuntimeException('Expected customer handler outcome.');
     };
     $success=static function($result) use ($check) { $check(strpos($result,'SS_REDIRECT:303:')===0,'successful form save returns 303'); };
     $failure=static function($result) use ($check) { $check(strpos($result,'SS_DIE:')===0,'invalid workflow rejected'); };
@@ -55,11 +69,100 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $success($step('draft',3));
         $check($data($id)['approval']===null && $data($id)['status']==='draft','return to draft invalidates approval');
 
+        // Customer-specific records and independent actor approvals, synthetic data only.
+        $check(class_exists('SparkSprint_Customers') && class_exists('SparkSprint_Integrations'),'customer and integration dependencies active');
+        SparkSprint_Customers::register_post_type();
+        $check(shortcode_exists('sparksprint_customer_content') && has_action('admin_post_'.SparkSprint_Content::CUSTOMER_ACTION),'customer entry points registered');
+        foreach (array('owner','other') as $suffix) {
+            $user=wp_insert_user(array('user_login'=>'ss-artwork-'.wp_generate_password(12,false),'user_pass'=>wp_generate_password(),
+                'role'=>'sparksprint_customer'));
+            $check(!is_wp_error($user) && $user>0,'synthetic customer created');
+            $user_ids[]=(int)$user;
+            $profile=wp_insert_post(array('post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>$title.' '.$suffix),true);
+            $check(!is_wp_error($profile) && $profile>0,'synthetic business created');
+            $customer_ids[]=(int)$profile;
+            update_post_meta($profile,SparkSprint_Customers::USER_META,(string)$user);
+            update_post_meta($profile,SparkSprint_Customers::STATUS_META,'active');
+        }
+        $customer=$customer_ids[0]; $other=$customer_ids[1];
+        $planned=gmdate('Y-m-d',time()+3*DAY_IN_SECONDS); $month=substr($planned,0,7);
+        $monthly=array_merge($fields,array('title'=>$monthly_title,'sector'=>'general','customer_id'=>(string)$customer,
+            'planned_date'=>$planned,'platform'=>'facebook','body'=>'Synthetic customer-specific caption','source'=>'No real data'));
+        $failure($invoke(array_merge($monthly,array('planned_date'=>'2026-02-30'))));
+        $success($invoke($monthly));
+        $records=get_posts(array('post_type'=>SparkSprint_Content::TYPE,'post_status'=>'private','title'=>$monthly_title,'numberposts'=>2));
+        $check(count($records)===1,'one monthly record created'); $mid=$records[0]->ID;
+        $check($data($mid)['customer_id']===$customer && (int)get_post($mid)->post_parent===$customer &&
+            get_post_meta($mid,SparkSprint_Content::MONTH_META,true)===$month,'owner and month index stored');
+        $failure($invoke(array_merge($monthly,array('id'=>(string)$mid,'version'=>'1','customer_id'=>(string)$other))));
+        $check($data($mid)['customer_id']===$customer,'owner cannot be changed');
+        $monthly_step=static function($verb,$version,$extra=array()) use($mid,$invoke) {return $invoke(array_merge(array('id'=>(string)$mid,'version'=>(string)$version,'verb'=>$verb),$extra));};
+        $cust_step=static function($verb,$version,$extra=array()) use($mid,$customer_invoke) {return $customer_invoke(array_merge(array('id'=>(string)$mid,'version'=>(string)$version,'verb'=>$verb),$extra));};
+        $failure($monthly_step('review',1));
+        // CLI cannot create an HTTP-uploaded temporary file: inject the same validated raster data into the synthetic draft.
+        $img=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jB7sAAAAASUVORK5CYII=',true);
+        $artwork=SparkSprint_Content::artwork_from_bytes($img);
+        $check($artwork!==null,'PNG fixture accepted by upload validator');
+        $fixture=$data($mid); $fixture['artwork']=$artwork;
+        wp_update_post(wp_slash(array('ID'=>$mid,'post_content'=>wp_json_encode($fixture))));
+        $success($monthly_step('review',1));
+        $failure($monthly_step('approved',2,array('factual'=>'1','note'=>'No customer decision yet')));
+        wp_set_current_user($user_ids[1]);
+        $_GET=array('ss_artwork_month'=>$month);
+        $view=do_shortcode('[sparksprint_customer_content]');
+        $check(strpos($view,$monthly_title)===false && strpos($view,'Synthetic customer-specific caption')===false,'other customer sees no title or caption');
+        $failure($cust_step('customer_approved',2,array('confirm'=>'1')));
+        wp_set_current_user($user_ids[0]);
+        $view=do_shortcode('[sparksprint_customer_content]');
+        $check(strpos($view,$monthly_title)!==false && strpos($view,'Synthetic customer-specific caption')!==false &&
+            strpos($view,'data:image/png;base64,')!==false && strpos($view,'Approve artwork')!==false,'assigned customer sees exact private artwork and approval UI');
+        $failure($cust_step('customer_approved',2));
+        $failure($cust_step('changes_requested',2));
+        $success($cust_step('customer_approved',2,array('confirm'=>'1')));
+        $check($data($mid)['status']==='customer_approved' && $data($mid)['customer_decision']['actor']===$user_ids[0],'customer approval records actual actor');
+        $failure($cust_step('customer_approved',2,array('confirm'=>'1')));
+        wp_set_current_user($admin_id);
+        $success($monthly_step('approved',3,array('factual'=>'1','note'=>'Synthetic admin review')));
+        $failure($monthly_step('scheduled',4,array('scheduled_at'=>$planned.'T12:00')));
+        $connection=SparkSprint_Integrations::normalize(array('provider'=>'facebook','status'=>'manual_verified','asset_id'=>'synthetic Page A','scope'=>'content','confirmed'=>'1'));
+        $check(is_array($connection),'synthetic connection record valid');
+        update_post_meta($customer,SparkSprint_Integrations::META,array('facebook'=>$connection));
+        $failure($monthly_step('scheduled',4,array('scheduled_at'=>gmdate('Y-m-d',time()-DAY_IN_SECONDS).'T12:00')));
+        $success($monthly_step('scheduled',4,array('scheduled_at'=>$planned.'T12:00')));
+        $check($data($mid)['status']==='scheduled' && $data($mid)['schedule']['asset_id']==='synthetic Page A','queue binds exact platform asset');
+        $failure($monthly_step('published',5,array('published_confirm'=>'1','publish_reference'=>'Synthetic reference')));
+        $connectionB=$connection; $connectionB['asset_id']='synthetic Page B';
+        update_post_meta($customer,SparkSprint_Integrations::META,array('facebook'=>$connectionB));
+        $check(!SparkSprint_Content::schedule_connection_current($data($mid)),'changed asset holds scheduled content');
+        wp_set_current_user($user_ids[0]);
+        $success($cust_step('changes_requested',5,array('feedback'=>'Please revise the colors.')));
+        $check($data($mid)['status']==='changes_requested' && $data($mid)['approval']===null && $data($mid)['schedule']===null,'customer withdrawal cancels approval and queue');
+        wp_set_current_user($admin_id);
+        $success($monthly_step('draft',6));
+        $check($data($mid)['customer_decision']===null && strpos(wp_json_encode($data($mid)['history']),'Please revise the colors.')!==false,'revision clears decisions but preserves feedback history');
+        $success($monthly_step('review',7));
+        wp_set_current_user($user_ids[0]);
+        $success($cust_step('customer_approved',8,array('confirm'=>'1')));
+        wp_set_current_user($admin_id);
+        $success($monthly_step('approved',9,array('factual'=>'1','note'=>'Reapproved synthetic content')));
+        $success($monthly_step('scheduled',10,array('scheduled_at'=>$planned.'T12:00')));
+        // Fixture a past due slot without waiting; this is not a customer write or external publication.
+        $fixture=$data($mid); $fixture['schedule']['at_utc']=gmdate('Y-m-d H:i:s',time()-60);
+        wp_update_post(wp_slash(array('ID'=>$mid,'post_content'=>wp_json_encode($fixture))));
+        $failure($monthly_step('published',11,array('published_confirm'=>'1')));
+        $success($monthly_step('published',11,array('published_confirm'=>'1','publish_reference'=>'Synthetic manually recorded evidence')));
+        $check($data($mid)['status']==='published' && $data($mid)['publication']['reference']==='Synthetic manually recorded evidence','evidence-backed manual completion recorded');
+
     } finally {
+        wp_set_current_user($admin_id);
         remove_filter('wp_redirect',$redirect_handler,PHP_INT_MAX);
         remove_filter('wp_die_handler',$die_handler,PHP_INT_MAX);
         $_POST=$old_post; $_REQUEST=$old_request; $_GET=$old_get; $_SERVER['REQUEST_METHOD']=$old_method;
-        foreach (get_posts(array('post_type'=>SparkSprint_Content::TYPE,'post_status'=>'private','title'=>$title,'posts_per_page'=>-1,'fields'=>'ids')) as $id) wp_delete_post($id,true);
+        foreach (array($title,$monthly_title) as $cleanup_title)
+            foreach (get_posts(array('post_type'=>SparkSprint_Content::TYPE,'post_status'=>'private','title'=>$cleanup_title,'posts_per_page'=>-1,'fields'=>'ids')) as $id) wp_delete_post($id,true);
+        foreach($customer_ids as $profile) wp_delete_post($profile,true);
+        if(!function_exists('wp_delete_user')) require_once ABSPATH.'wp-admin/includes/user.php';
+        foreach($user_ids as $uid) wp_delete_user($uid);
     }
     echo "content: ".$assertions." WordPress assertions passed.\n";
 })();

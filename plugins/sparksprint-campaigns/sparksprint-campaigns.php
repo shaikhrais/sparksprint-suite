@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SparkSprint Campaign Planning
- * Description: Internal campaign plans, owner approval, and manual performance records; no external launch.
- * Version: 0.1.0
+ * Description: Private customer campaign plans, owner approval, and manual performance records; no external launch.
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -63,7 +63,23 @@ final class SparkSprint_Campaigns {
         $post = get_post($id);
         if (!$post || $post->post_type !== self::TYPE || $post->post_status !== 'private') return null;
         $data = json_decode($post->post_content, true);
-        return is_array($data) && isset($data['version'], $data['status']) && is_int($data['version']) ? array($post, $data) : null;
+        if (!is_array($data) || !isset($data['version'], $data['status']) || !is_int($data['version'])) return null;
+        $owner=$data['customer_id'] ?? 0;
+        if(!is_int($owner) || $owner<0 || (int)$post->post_parent!==$owner) return null;
+        return array($post,$data);
+    }
+    private static function customer_profile($id) {
+        if (!is_int($id) || $id<=0 || !class_exists('SparkSprint_Customers')) return null;
+        $post=get_post($id);
+        if(!$post || $post->post_type!==SparkSprint_Customers::POST_TYPE
+            || !in_array($post->post_status,array('publish','private'),true) || $post->post_password!=='' ||
+            !SparkSprint_Customers::valid_status(get_post_meta($id,SparkSprint_Customers::STATUS_META,true))) return null;
+        return $post;
+    }
+    private static function parse_id($raw) {
+        if (!is_string($raw) || !preg_match('/\A(?:0|[1-9][0-9]*)\z/D',$raw)) return null;
+        $id=filter_var($raw,FILTER_VALIDATE_INT,array('options'=>array('min_range'=>0)));
+        return $id===false ? null : $id;
     }
     private static function url($args = array()) {
         return add_query_arg(array_merge(array('page' => self::SLUG), $args), admin_url('admin.php'));
@@ -91,7 +107,7 @@ final class SparkSprint_Campaigns {
             if ($record && $record[1]['status'] !== 'draft') self::fail('Return the record to draft before editing.');
             $title = self::limit(sanitize_text_field(self::field('title')), 160);
             if ($title === '') self::fail('Title is required.');
-            $data = self::read_fields();
+            $data = self::read_fields($record ? $record[1] : null);
             $data['status'] = 'draft';
             $data['version'] = $record ? $record[1]['version'] + 1 : 1;
             $data['history'] = $record ? ($record[1]['history'] ?? array()) : array();
@@ -109,7 +125,7 @@ final class SparkSprint_Campaigns {
         $data['history'][] = array('actor' => $actor, 'time_utc' => $time, 'event' => $verb);
         $encoded = wp_json_encode($data);
         if (!$encoded || strlen($encoded) > 1000000) self::fail('Record exceeds storage limit.');
-        $postarr = array('post_type' => self::TYPE, 'post_title' => $title, 'post_status' => 'private', 'post_content' => $encoded);
+        $postarr = array('post_type' => self::TYPE, 'post_title' => $title, 'post_status' => 'private', 'post_content' => $encoded, 'post_parent'=>$data['customer_id'] ?? 0);
         if ($id) $postarr['ID'] = $id;
         $result = wp_insert_post(wp_slash($postarr), true);
         if (is_wp_error($result) || !$result) self::fail('Storage failed. No success is claimed.');
@@ -145,8 +161,9 @@ final class SparkSprint_Campaigns {
         $record = $id ? self::record($id) : null;
         if ($id && !$record) self::fail('Record unavailable.');
         $data = $record ? $record[1] : array('status'=>'draft','version'=>0);
+        if($record && !isset($data['customer_id'])) $data['customer_id']=0;
         echo '<div class="wrap"><h1>SparkSprint Campaign Planning</h1>';
-        echo '<p>Internal campaign planning and tracking only. No advertising spend, outbound communication or auto-publication.</p>';
+        echo '<p>Private customer campaign planning and tracking only. Artwork approval and its schedule are managed separately; no advertising spend, outbound communication or auto-publication.</p>';
         if (isset($_GET['ss_saved']) && $_GET['ss_saved'] === '1') echo '<p role="status">Record saved.</p>';
         printf('<p><a href="%s">New record</a></p>', esc_url(self::url()));
         if ($data['status'] === 'draft') {
@@ -168,16 +185,26 @@ final class SparkSprint_Campaigns {
             echo '</ul>';
         }
         $page = isset($_GET['ss_page']) && is_string($_GET['ss_page']) ? max(1, absint($_GET['ss_page'])) : 1;
-        $query = new WP_Query(array('post_type'=>self::TYPE,'post_status'=>'private','posts_per_page'=>25,'paged'=>$page,'orderby'=>'modified','order'=>'DESC'));
-        echo '<h2>Records</h2><table class="widefat"><thead><tr><th>Title</th><th>Status</th><th>Last modified</th></tr></thead><tbody>';
+        $raw=isset($_GET['ss_campaign_customer']) && is_string($_GET['ss_campaign_customer']) ? wp_unslash($_GET['ss_campaign_customer']) : '';
+        $owner=$raw==='' ? null : self::parse_id($raw);
+        if($raw!=='' && ($owner===null || ($owner && !self::customer_profile($owner)))) self::fail('Customer unavailable.');
+        echo '<h2>Records</h2><form method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'">';
+        self::select_field('Customer business','ss_campaign_customer',$raw,array(''=>'All')+self::customers());
+        submit_button('Filter records','secondary'); echo '</form>';
+        $args=array('post_type'=>self::TYPE,'post_status'=>'private','posts_per_page'=>25,'paged'=>$page,'orderby'=>'modified','order'=>'DESC');
+        if($owner!==null) $args['post_parent']=$owner;
+        $query = new WP_Query($args);
+        echo '<table class="widefat"><thead><tr><th>Title</th><th>Customer</th><th>Status</th><th>Last modified</th></tr></thead><tbody>';
         foreach ($query->posts as $item) {
             $rec = self::record($item->ID);
             if (!$rec) continue;
-            printf('<tr><td><a href="%s">%s</a></td><td>%s</td><td>%s</td></tr>', esc_url(self::url(array('ss_id'=>$item->ID,'ss_page'=>$page))), esc_html($item->post_title), esc_html(self::statuses()[$rec[1]['status']] ?? 'Unknown'), esc_html($item->post_modified));
+            if($owner!==null && ($rec[1]['customer_id'] ?? 0)!==$owner) continue;
+            $customer=self::customer_profile($rec[1]['customer_id'] ?? 0);
+            printf('<tr><td><a href="%s">%s</a></td><td>%s</td><td>%s</td><td>%s</td></tr>', esc_url(self::url(array('ss_id'=>$item->ID,'ss_page'=>$page,'ss_campaign_customer'=>$raw))), esc_html($item->post_title),esc_html($customer ? $customer->post_title : 'Agency / unassigned'), esc_html(self::statuses()[$rec[1]['status']] ?? 'Unknown'), esc_html($item->post_modified));
         }
         echo '</tbody></table><p>';
-        if ($page > 1) printf('<a href="%s">Previous</a> ', esc_url(self::url(array('ss_page'=>$page-1))));
-        if ($page < $query->max_num_pages) printf('<a href="%s">Next</a>', esc_url(self::url(array('ss_page'=>$page+1))));
+        if ($page > 1) printf('<a href="%s">Previous</a> ', esc_url(self::url(array('ss_page'=>$page-1,'ss_campaign_customer'=>$raw))));
+        if ($page < $query->max_num_pages) printf('<a href="%s">Next</a>', esc_url(self::url(array('ss_page'=>$page+1,'ss_campaign_customer'=>$raw))));
         echo '</p></div>';
     }
 
@@ -195,19 +222,30 @@ final class SparkSprint_Campaigns {
         if (!$date || $date->format('Y-m-d') !== $raw) self::fail('Enter a valid calendar date.');
         return $raw;
     }
-    private static function read_fields() {
+    private static function customers() {
+        $choices=array('0'=>'Agency / unassigned');
+        if (class_exists('SparkSprint_Customers')) foreach(get_posts(array('post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>array('publish','private'),'numberposts'=>200,'orderby'=>'title','order'=>'ASC')) as $post)
+            if(self::customer_profile((int)$post->ID)) $choices[(string)$post->ID]=$post->post_title;
+        return $choices;
+    }
+    private static function read_fields($previous=null) {
         $channel=self::field('channel');
         $start=self::date_value(self::field('start'));
         $end=self::date_value(self::field('end'));
         $objective=self::limit(sanitize_textarea_field(self::field('objective')), 4000);
         if (!isset(self::channels()[$channel]) || $end < $start || $objective === '') self::fail('Check channel, objective and date order.');
-        return array('channel'=>$channel,'start'=>$start,'end'=>$end,'budget_cents'=>self::amount(self::field('budget')),
+        $raw=self::field('customer_id');
+        $id=self::parse_id($raw==='' ? '0' : $raw);
+        if($id===null || ($id && !self::customer_profile($id))) self::fail('Choose an available customer business.');
+        if($previous && ($previous['customer_id'] ?? 0)!==$id) self::fail('Customer ownership is fixed; create a new campaign for another client.');
+        return array('customer_id'=>$id,'channel'=>$channel,'start'=>$start,'end'=>$end,'budget_cents'=>self::amount(self::field('budget')),
             'objective'=>$objective,'audience'=>self::limit(sanitize_textarea_field(self::field('audience')), 2000),
             'kpis'=>self::limit(sanitize_textarea_field(self::field('kpis')), 2000),'approval'=>null,'results'=>null);
     }
     private static function validate_transition($verb, &$data) {
         if ($verb === 'draft' || $verb === 'review') { $data['approval']=null; $data['results']=null; }
         if ($verb === 'approved') {
+            if (!empty($data['customer_id']) && !self::customer_profile($data['customer_id'])) self::fail('Customer unavailable.');
             if (self::field('reviewed') !== '1') self::fail('Document review and authorization first.');
             $reference=self::limit(sanitize_textarea_field(self::field('reference')),1000);
             if ($reference === '') self::fail('Approval reference is required.');
@@ -220,6 +258,10 @@ final class SparkSprint_Campaigns {
         }
     }
     private static function form_fields($data) {
+        if(isset($data['customer_id'])) {
+            $owner=self::customer_profile($data['customer_id']);
+            printf('<p>Customer: %s (fixed)</p><input type="hidden" name="customer_id" value="%d">',esc_html($owner ? $owner->post_title : 'Agency / unassigned'),$data['customer_id']);
+        } else self::select_field('Customer business (fixed after creation)','customer_id','0',self::customers());
         self::select_field('Channel', 'channel', $data['channel'] ?? 'seo', self::channels());
         self::input('Start date', 'start', $data['start'] ?? '', 'date');
         self::input('End date', 'end', $data['end'] ?? '', 'date');
@@ -229,6 +271,12 @@ final class SparkSprint_Campaigns {
         self::textarea('Measurement goals (not achieved results)', 'kpis', $data['kpis'] ?? '');
     }
     private static function summary_fields($data) {
+        $owner=self::customer_profile($data['customer_id'] ?? 0);
+        printf('<p>Customer: %s.</p>',esc_html($owner ? $owner->post_title : 'Agency / unassigned'));
+        if($owner && class_exists('SparkSprint_Content') && !empty($data['start'])) {
+            $url=add_query_arg(array('page'=>'sparksprint-content','ss_calendar_customer'=>$owner->ID,'ss_calendar_month'=>substr($data['start'],0,7)),admin_url('admin.php'));
+            printf('<p><a href="%s">Open customer artwork calendar for campaign start month</a></p>',esc_url($url));
+        }
         printf('<p>Channel: %s; %s to %s. Proposed budget CAD $%s.</p><p>Objective: %s</p><p>Audience: %s</p><p>Goals: %s</p>', esc_html(self::channels()[$data['channel']] ?? ''), esc_html($data['start'] ?? ''), esc_html($data['end'] ?? ''), esc_html(number_format(($data['budget_cents'] ?? 0)/100,2)), esc_html($data['objective'] ?? ''), esc_html($data['audience'] ?? ''), esc_html($data['kpis'] ?? ''));
         if (!empty($data['approval'])) printf('<p>Approval evidence: %s.</p>', esc_html($data['approval']['reference']));
         if (!empty($data['results'])) printf('<p>Manually recorded outcomes: %s</p>', esc_html($data['results']));
