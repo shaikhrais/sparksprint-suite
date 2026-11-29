@@ -32,11 +32,11 @@ new = [
     "current_customer_id()", "check_admin_referer(self::CUSTOMER_ACTION.'_'.$id)",
     "customer_approved", "changes_requested", "customer_decision", "self::schedule_connection_current",
     "MAX_ARTWORK_BYTES", "is_uploaded_file(", "image/png", "data:", "nocache_headers()",
-    "SparkSprint_Integrations::records($customer_id)", "($row['scope'] ?? '')!=='content'",
+    "SparkSprint_Integrations::client_readiness($customer_id,$provider,'content')", "connection_evidence_fingerprint", "connection_slot_current",
     "ss_artwork_month", "self::STATE_META", "add_option($lock", "published_confirm", "publish_reference",
 ] if p.name.endswith('-content') else ["ss_campaign_customer", "Open customer artwork calendar"])
 new += [
-    "Version: 0.6.0", "MAX_VARIANT_PREVIEW_BYTES=96000", "MAX_VARIANT_TOTAL_BYTES=640000",
+    "Version: 0.7.0", "MAX_VARIANT_PREVIEW_BYTES=96000", "MAX_VARIANT_TOTAL_BYTES=640000",
     "array_keys($variants)!==array(1,2,3)", "ss-creative-option", "name=\"variant\"", "data-ss-variant",
     "Storyboard only, not playable", "full_media_review", "safe_review_reference", "full_sha256", "full_confirm",
     "variant_fingerprint", "selected_variant_current", "creative_revision", "supported_surface", "format_review",

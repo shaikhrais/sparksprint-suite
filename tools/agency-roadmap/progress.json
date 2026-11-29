@@ -1,6 +1,6 @@
 {
-  "as_of_utc": "2026-11-29 17:52 UTC",
-  "current_step": "Exact ZIP archive rehearsal in Build #93 passed runtime, browser pending. Added separate disposable full encrypted backup recovery drill; exact verification pending.",
+  "as_of_utc": "2026-11-29 17:54 UTC",
+  "current_step": "Internal schedule upgraded to exact account evidence scope/revision and expiry. Legacy queue held for review rather than reinterpreted. CI pending.",
   "build": {
     "number": 92,
     "commit": "e4d73067da46cfd0f80066c149b79c5b741131b7",
@@ -176,7 +176,7 @@
     "26": {
       "state": "Verified candidate (internal scheduling)",
       "completed": "2026-11-29",
-      "evidence": "Exact approval and internal schedule workflow verified #87; no automatic external publication."
+      "evidence": "Exact approval and internal schedule workflow verified #87; no automatic external publication. New exact account evidence revision and expiry gate implemented; legacy schedules hold and no provider activity. CI pending."
     },
     "33": {
       "state": "Verified candidate (runtime)",

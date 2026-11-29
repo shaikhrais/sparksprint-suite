@@ -44,8 +44,8 @@ final class SparkSprint_Manual_Social_Readiness {
         if($d['status']==='scheduled'){
             $s=$d['schedule']??null;$at=SparkSprint_Manual_Social_Readiness_Data::timestamp($utc);
             if(!is_array($s)||($s['at_utc']??null)!==gmdate('Y-m-d H:i:s',$at)||($s['asset_id']??null)!==$account['asset_id']
-                ||($s['connection_checked_utc']??null)!==$account['checked_utc']||($s['fingerprint']??null)!==$source['fingerprint'])return null;
-            $schedule=array('at_utc'=>$s['at_utc'],'asset_id'=>$s['asset_id'],'connection_checked_utc'=>$s['connection_checked_utc'],'fingerprint'=>$s['fingerprint']);
+                ||($s['connection_checked_utc']??null)!==$account['checked_utc']||($s['connection_revision']??null)!==$account['revision']||($s['connection_evidence_fingerprint']??null)!==$account['evidence_fingerprint']||($s['connection_expires_on']??null)!==$account['expires_on']||($s['fingerprint']??null)!==$source['fingerprint'])return null;
+            $schedule=array('at_utc'=>$s['at_utc'],'asset_id'=>$s['asset_id'],'connection_checked_utc'=>$s['connection_checked_utc'],'connection_revision'=>$s['connection_revision'],'connection_evidence_fingerprint'=>$s['connection_evidence_fingerprint'],'connection_expires_on'=>$s['connection_expires_on'],'fingerprint'=>$s['fingerprint']);
         }
         return array('source'=>$source,'content_version'=>$d['version'],'content_status'=>$d['status'],'planned_utc'=>$utc,'existing_schedule'=>$schedule,
             'account'=>array('business_id'=>$account['business_id'],'owner_id'=>$account['owner_id'],'provider'=>$account['provider'],'asset_id'=>$account['asset_id'],'scope'=>'content','revision'=>$account['revision'],'checked_utc'=>$account['checked_utc'],'expires_on'=>$account['expires_on'],'fingerprint'=>$account['evidence_fingerprint']));

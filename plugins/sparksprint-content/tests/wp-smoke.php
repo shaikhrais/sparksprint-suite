@@ -166,14 +166,23 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $failure($monthly_step('approved',4,array('factual'=>'1','note'=>'Missing format check')));
         $success($monthly_step('approved',4,array('factual'=>'1','format_review'=>'1','note'=>'Synthetic admin review')));
         $failure($monthly_step('scheduled',5,array('scheduled_at'=>$planned.'T12:00')));
-        $connection=SparkSprint_Integrations::normalize(array('provider'=>'facebook','status'=>'manual_verified','asset_id'=>'synthetic Page A','scope'=>'content','confirmed'=>'1'));
+        $connection=SparkSprint_Integrations::normalize(array('provider'=>'facebook','status'=>'manual_verified','asset_id'=>'synthetic-page-a','scope'=>'content','confirmed'=>'1'));
         $check(is_array($connection),'synthetic connection record valid');
         update_post_meta($customer,SparkSprint_Integrations::META,array('facebook'=>$connection));
+        $failure($monthly_step('scheduled',5,array('scheduled_at'=>$planned.'T12:00')));
+        $evidence=array('provider'=>'facebook','status'=>'manual_verified','asset_id'=>'synthetic-page-a','scope'=>'content','confirmed'=>'1',
+          'mapped_confirmed'=>'1','owner_confirmed'=>'1','expires_on'=>gmdate('Y-m-d',time()+DAY_IN_SECONDS),'evidence_ref'=>'Synthetic exact account review');
+        $check(SparkSprint_Integration_Evidence::save_client($customer,$evidence,0),'Legacy evidence preserved; exact new review recorded');
+        $failure($monthly_step('scheduled',5,array('scheduled_at'=>$planned.'T12:00')));
+        $evidence['expires_on']=gmdate('Y-m-d',time()+10*DAY_IN_SECONDS);
+        $check(SparkSprint_Integration_Evidence::save_client($customer,$evidence,1),'Account review extended before planned slot');
         $failure($monthly_step('scheduled',5,array('scheduled_at'=>gmdate('Y-m-d',time()-DAY_IN_SECONDS).'T12:00')));
         $success($monthly_step('scheduled',5,array('scheduled_at'=>$planned.'T12:00')));
-        $check($data($mid)['status']==='scheduled' && $data($mid)['schedule']['asset_id']==='synthetic Page A' && $data($mid)['schedule']['fingerprint']===$data($mid)['customer_decision']['fingerprint'],'queue binds exact platform asset');
+        $check($data($mid)['status']==='scheduled' && $data($mid)['schedule']['asset_id']==='synthetic-page-a' && $data($mid)['schedule']['fingerprint']===$data($mid)['customer_decision']['fingerprint'],'queue binds exact platform asset');
         $failure($monthly_step('published',6,array('published_confirm'=>'1','publish_reference'=>'Synthetic reference')));
         $check(SparkSprint_Content::schedule_connection_current($data($mid)),'approved selected creative and current exact brand schedule valid');
+        $legacySlot=$data($mid);unset($legacySlot['schedule']['connection_evidence_fingerprint']);
+        $check(!SparkSprint_Content::schedule_connection_current($legacySlot),'Legacy slot without exact evidence held');
         $brand['primary']='#abcdef';
         wp_set_current_user($user_ids[0]);
         $check(SparkSprint_Customer_Brand::save_revision($customer,1,$brand),'configured brand changed after customer approval');
@@ -185,8 +194,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $ledger=get_post_meta($customer,SparkSprint_Customer_Brand::META,true); $brandB=$ledger[1]['fingerprint'];
         $check(SparkSprint_Customer_Brand::approve_revision($customer,2,$brandB),'admin approves revised brand');
         $check(!SparkSprint_Content::brand_review_current($data($mid)) && !SparkSprint_Content::schedule_connection_current($data($mid)),'newly approved brand does not retroactively renew queue');
-        $connectionB=$connection; $connectionB['asset_id']='synthetic Page B';
-        update_post_meta($customer,SparkSprint_Integrations::META,array('facebook'=>$connectionB));
+        $evidence['asset_id']='synthetic-page-b';
+        $check(SparkSprint_Integration_Evidence::save_client($customer,$evidence,2),'Exact new account evidence revision recorded');
         $check(!SparkSprint_Content::schedule_connection_current($data($mid)),'changed asset holds scheduled content');
         wp_set_current_user($user_ids[0]);
         $success($cust_step('changes_requested',6,array('feedback'=>'Please revise the colors.')));

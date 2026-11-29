@@ -64,3 +64,6 @@ Synthetic WordPress tests exercise missing brand, pending profile, approval, sta
 
 ## Native staff creative production
 Private Creative Studio for administrators/dedicated delivery staff, with 16 presets and local exports; private metadata-only Handoff workflow records approved source and exact file properties, assigned staff and separate acceptance. No provider publishing, render service, server upload, or public file URL.
+
+### Exact account evidence for internal publishing slots (0.7.0)
+New internal schedules require current client-owned provider-specific content permission, exact evidence revision and fingerprint, and a planned UTC date within recorded expiry. Existing legacy schedules remain historical but display a hold until returned to draft and reviewed under current evidence. Changing or reverifying the account holds the prior schedule; administrator must review again. This does not connect to, schedule through, or post to a provider. Manual publishing readiness remains a separate immutable review; no provider publication is inferred from it.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Content Approval
  * Description: Private customer artwork approval, monthly calendar and internal scheduling; no publishing transport.
- * Version: 0.6.0
+ * Version: 0.7.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -285,12 +285,15 @@ final class SparkSprint_Content {
         if (!self::customer_profile($customer_id) || !is_string($provider) || !isset(self::platforms()[$provider])
             || get_post_meta($customer_id,SparkSprint_Customers::STATUS_META,true)!=='active'
             || !class_exists('SparkSprint_Integrations')) return null;
-        $row = SparkSprint_Integrations::records($customer_id)[$provider] ?? null;
-        if (!is_array($row) || ($row['provider'] ?? '') !== $provider || ($row['status'] ?? '') !== 'manual_verified'
-            || ($row['manually_verified'] ?? false) !== true || ($row['scope'] ?? '')!=='content'
-            || !is_string($row['asset_id'] ?? null) || trim($row['asset_id']) === '') return null;
-        $checked = is_string($row['checked_utc'] ?? null) ? strtotime($row['checked_utc']) : false;
-        return $checked !== false && $checked <= time() && $checked >= time()-30*DAY_IN_SECONDS ? $row : null;
+        if(!is_callable(array('SparkSprint_Integrations','client_readiness')))return null;
+        // Legacy readiness rows remain historical; only the exact mapped customer's
+        // reviewed, unexpired content scope can support a new internal queue slot.
+        $row=SparkSprint_Integrations::client_readiness($customer_id,$provider,'content');
+        return is_array($row)&&is_string($row['asset_id']??null)&&$row['asset_id']!==''&&is_int($row['revision']??null)
+            &&is_string($row['evidence_fingerprint']??null)&&preg_match('/^[a-f0-9]{64}$/D',$row['evidence_fingerprint'])===1?$row:null;
+    }
+    private static function connection_slot_current($row,$at){
+        return is_array($row)&&is_int($at)&&$at>0&&is_string($row['expires_on']??null)&&gmdate('Y-m-d',$at)<=$row['expires_on'];
     }
     public static function integration_ready($customer_id,$provider) {
         return self::integration_record($customer_id,$provider)!==null;
@@ -299,7 +302,13 @@ final class SparkSprint_Content {
         $row=self::integration_record($data['customer_id'] ?? 0,$data['platform'] ?? '');
         $asset=$data['schedule']['asset_id'] ?? null;
         $user=$row ? self::assigned_user($data['customer_id']) : 0;
+        $at=is_string($data['schedule']['at_utc']??null)?strtotime($data['schedule']['at_utc'].' UTC'):false;
         return $row && is_string($asset) && $row['asset_id']===$asset
+            && self::connection_slot_current($row,$at)
+            && ($data['schedule']['connection_checked_utc']??null)===$row['checked_utc']
+            && ($data['schedule']['connection_revision']??null)===$row['revision']
+            && ($data['schedule']['connection_evidence_fingerprint']??null)===$row['evidence_fingerprint']
+            && ($data['schedule']['connection_expires_on']??null)===$row['expires_on']
             && $user>0 && ($data['customer_decision']['actor'] ?? 0)===$user
             && ($data['customer_decision']['decision'] ?? '')==='customer_approved'
             && !empty($data['approval']['format_review']) && self::selected_variant_current($data) && self::brand_review_current($data)
@@ -903,9 +912,9 @@ final class SparkSprint_Content {
                 || ($data['customer_decision']['decision'] ?? '')!=='customer_approved' || empty($data['approval'])
                 || !$connection || empty($data['approval']['format_review']) || !self::selected_variant_current($data) || ($data['approval']['fingerprint'] ?? '')!==($data['customer_decision']['fingerprint'] ?? null)) self::fail('Customer and admin approval, active service and current verified content permission are required.');
             $timestamp=self::schedule_timestamp(self::field('scheduled_at'));
-            if ($timestamp===null || $timestamp<=time() || gmdate('Y-m-d',$timestamp)!==($data['planned_date'] ?? '')) self::fail('Choose a future UTC time on the approved planned date.');
+            if ($timestamp===null || $timestamp<=time() || gmdate('Y-m-d',$timestamp)!==($data['planned_date'] ?? '') || !self::connection_slot_current($connection,$timestamp)) self::fail('Choose a future UTC time on the approved planned date within exact account evidence expiry.');
             $data['schedule']=array('at_utc'=>gmdate('Y-m-d H:i:s',$timestamp),'actor'=>get_current_user_id(),'created_utc'=>current_time('mysql',true),
-                'asset_id'=>$connection['asset_id'],'connection_checked_utc'=>$connection['checked_utc'],'fingerprint'=>$data['customer_decision']['fingerprint']);
+                'asset_id'=>$connection['asset_id'],'connection_checked_utc'=>$connection['checked_utc'],'connection_revision'=>$connection['revision'],'connection_evidence_fingerprint'=>$connection['evidence_fingerprint'],'connection_expires_on'=>$connection['expires_on'],'fingerprint'=>$data['customer_decision']['fingerprint']);
         }
         if ($verb==='published') {
             $due=isset($data['schedule']['at_utc']) ? strtotime($data['schedule']['at_utc'].' UTC') : false;

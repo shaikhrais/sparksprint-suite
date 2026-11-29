@@ -57,7 +57,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $check(!$c::current($receipt),'Prior receipt stale after account revision');
         $fresh=$c::snapshot($content,$utc);$check($fresh!==null,'Fresh preflight possible');
         $scheduled=$d;$scheduled['status']='scheduled';$scheduled['version']=5;
-        $scheduled['schedule']=array('at_utc'=>$date.' 12:00:00','asset_id'=>$fresh['account']['asset_id'],'connection_checked_utc'=>$fresh['account']['checked_utc'],'fingerprint'=>$fp);
+        $scheduled['schedule']=array('at_utc'=>$date.' 12:00:00','asset_id'=>$fresh['account']['asset_id'],'connection_checked_utc'=>$fresh['account']['checked_utc'],'connection_revision'=>$fresh['account']['revision'],'connection_evidence_fingerprint'=>$fresh['account']['fingerprint'],'connection_expires_on'=>$fresh['account']['expires_on'],'fingerprint'=>$fp);
         wp_update_post(wp_slash(array('ID'=>$content,'post_content'=>wp_json_encode($scheduled))));
         $check($c::snapshot($content,$date.'T13:00')===null&&$c::snapshot($content,$utc)!==null,'Existing exact schedule time required; no scheduling mutation');
         $scheduled['status']='draft';$scheduled['version']=6;wp_update_post(wp_slash(array('ID'=>$content,'post_content'=>wp_json_encode($scheduled))));
