@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.0
+ * Version: 0.8.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.0';
+    const VERSION = '0.8.1';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -47,6 +47,7 @@ final class SparkSprint_Portal {
     public static function role($user) {
         if (!$user instanceof WP_User || !$user->exists()) return 'guest';
         if (user_can($user, 'manage_options') || is_super_admin($user->ID)) return 'administrator';
+        if (class_exists('SparkSprint_Account_Management') && SparkSprint_Account_Management::manager($user)) return 'account_manager';
         if (user_can($user, 'sparksprint_sales_manage')) return 'sales_manager';
         if (user_can($user, 'sparksprint_sales_work')) return 'sales_agent';
         if (in_array(self::CUSTOMER_ROLE, $user->roles, true)) return 'customer';
@@ -60,6 +61,7 @@ final class SparkSprint_Portal {
             'sales_manager' => 'Sales Manager',
             'sales_agent' => 'Sales Staff',
             'customer' => 'Customer',
+            'account_manager' => 'Account Manager',
             'delivery_staff' => 'Service Delivery Staff',
             'other' => 'Unassigned',
             'guest' => 'Guest',
@@ -70,7 +72,7 @@ final class SparkSprint_Portal {
     public static function restricted($user) {
         // Customer portal is always the only interactive workspace for the dedicated business customer role.
         $role = self::role($user);
-        if ($role === 'customer') return true;
+        if (in_array($role,['customer','account_manager'],true)) return true;
         // Staff restriction remains opt-in; existing admin and unrelated WordPress roles are unaffected.
         if (!defined('SPARKSPRINT_RESTRICT_WP_ADMIN') || SPARKSPRINT_RESTRICT_WP_ADMIN !== true) return false;
         if (in_array($role, array('sales_agent', 'sales_manager'), true)) return class_exists('SparkSprint_Sales');
@@ -242,6 +244,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Calling setup / manual logs','SparkSprint_VoIP','admin.php',array('page'=>'ss-voip')),
                 ),
                 'Clients and operations'=>array(
+                    self::anchor_item('Account manager oversight','ss-account-management',class_exists('SparkSprint_Account_Management')),
                     self::anchor_item('Customer onboarding','ss-portal-onboarding',self::customer_onboarding_available()),
                     self::admin_post_type('Customer businesses','SparkSprint_Customers','ss_customer_business'),
                     self::admin_module('Customer handover inventory','SparkSprint_Customer_Handover','edit.php',array('post_type'=>'ss_customer_business','page'=>'ss-customer-handover')),
@@ -305,6 +308,7 @@ final class SparkSprint_Portal {
                 self::anchor_item('Delivery / workflow tasks','',false,'Staff access not yet implemented')
             ));
         }
+        if ($role === 'account_manager') return array('Customer relationships'=>array(self::anchor_item('My assigned customers','ss-account-management',class_exists('SparkSprint_Account_Management'))));
         if ($role === 'delivery_staff') {
             return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects')),array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module or permission required'),array('label'=>'Assigned creative handoffs','url'=>class_exists('SparkSprint_Creative_Handoff') && SparkSprint_Creative_Handoff::dedicated_staff()?SparkSprint_Creative_Handoff::staff_url():'','unavailable'=>'Creative handoff module or permission required'),array('label'=>'Private asset delivery requests','url'=>class_exists('SparkSprint_Creative_Delivery') && SparkSprint_Creative_Delivery::staff()?SparkSprint_Creative_Delivery::staff_url():'','unavailable'=>'Asset delivery module or permission required')));
         }
@@ -449,6 +453,7 @@ final class SparkSprint_Portal {
         do_action('sparksprint_portal_dashboard', $role);
         if ($role === 'administrator') {
             self::render_admin_workspace();
+            if(self::admin_view()==='admin' && class_exists('SparkSprint_Account_Management')) SparkSprint_Account_Management::render();
             if(self::admin_view()==='admin' && current_user_can('manage_options') && is_callable(array('SparkSprint_Website_Manager','render_performance_report'))) SparkSprint_Website_Manager::render_performance_report();
         } elseif (in_array($role, array('sales_agent', 'sales_manager'), true) && class_exists('SparkSprint_Sales')) {
             echo '<section id="ss-portal-sales" class="ss-portal__card ss-portal__workspace-card" aria-label="Sales workspace">';
@@ -473,6 +478,8 @@ final class SparkSprint_Portal {
             if (class_exists('SparkSprint_Customer_Monthly_Reports') && SparkSprint_Customer_Monthly_Reports::customer_context()!==null && shortcode_exists('sparksprint_customer_monthly_reports')) {
                 echo '<div class="ss-portal__card ss-portal__workspace-card">' . do_shortcode('[sparksprint_customer_monthly_reports]') . '</div>';
             }
+        } elseif ($role === 'account_manager' && class_exists('SparkSprint_Account_Management')) {
+            SparkSprint_Account_Management::render();
         } elseif ($role === 'delivery_staff' && class_exists('SparkSprint_Role_Dashboards')) {
             // Assigned delivery workspace rendered by the overview plugin.
         } else {

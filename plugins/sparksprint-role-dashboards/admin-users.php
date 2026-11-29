@@ -2,7 +2,7 @@
 /** Native WordPress account lifecycle behind the SparkSprint HTML5 workspace. */
 defined('ABSPATH') || exit;
 final class SparkSprint_Dashboard_Users {
-    const ROLES=['administrator'=>'Administrator','sparksprint_sales_manager'=>'Sales Manager','sparksprint_sales_agent'=>'Telecaller','sparksprint_delivery_staff'=>'Service Delivery Staff','sparksprint_customer'=>'Customer'];
+    const ROLES=['administrator'=>'Administrator','sparksprint_sales_manager'=>'Sales Manager','sparksprint_sales_agent'=>'Telecaller','sparksprint_delivery_staff'=>'Service Delivery Staff','sparksprint_customer'=>'Customer','sparksprint_account_manager'=>'Account Manager'];
     static function allowed(): bool {
         return is_user_logged_in() && class_exists('SparkSprint_Portal') && SparkSprint_Portal::role(wp_get_current_user())==='administrator' && current_user_can('list_users');
     }
