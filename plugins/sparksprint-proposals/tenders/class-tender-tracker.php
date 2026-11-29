@@ -32,13 +32,13 @@ final class TenderTracker {
     }
     private static function input(): array {
         $out=[];
-        foreach (['title','issuer','solicitation_id','source_url','scope','deadline_local','deadline_zone','budget_type','published_min','published_max','budget_source','estimate','qualifications','references','decision','decision_reason','next_action','proposal_reference','source_checked'] as $name) {
+        foreach (['title','issuer','solicitation_id','source_url','scope','deadline_local','deadline_zone','budget_type','published_min','published_max','budget_source','estimate','qualifications','references','decision','decision_reason','next_action','proposal_reference','source_checked','questions_deadline_local','questions_deadline_zone','addenda_evidence','access_fee_type','access_fee','fee_evidence','insurance_evidence','submission_channel','submission_details'] as $name) {
             $value=$_POST['ss_tender_'.$name]??'';
             if (!is_string($value)) { throw new \InvalidArgumentException('Invalid field.'); }
             $value=wp_unslash($value);
             if ($name==='source_url') {
                 $out[$name]=trim($value);
-            } elseif (in_array($name,['scope','qualifications','references','decision_reason','next_action'],true)) {
+            } elseif (in_array($name,['scope','qualifications','references','decision_reason','next_action','addenda_evidence','fee_evidence','insurance_evidence','submission_details'],true)) {
                 $out[$name]=sanitize_textarea_field($value);
             } else {
                 $out[$name]=sanitize_text_field($value);
@@ -96,8 +96,8 @@ final class TenderTracker {
         self::guard();
         $edit=self::id($_GET['edit']??0);$d=$edit?self::read($edit):null;
         if ($edit&&!$d) { wp_die('Record not found.','',['response'=>404]); }
-        $d=$d?:['decision'=>'review','budget_type'=>'unknown','revision'=>0];
-        foreach (['published_min','published_max','estimate'] as $key) { $d[$key]=self::money($d[$key.'_cents']??null); }
+        $d=$d?:['decision'=>'review','budget_type'=>'unknown','revision'=>0,'access_fee_type'=>'unknown','submission_channel'=>'unknown'];
+        foreach (['published_min','published_max','estimate','access_fee'] as $key) { $d[$key]=self::money($d[$key.'_cents']??null); }
         echo '<div class="wrap"><h1>Tender Readiness</h1><p>Private manual research and internal go/no-go only. No automatic retrieval, supplier registration, bid submission or outreach.</p>';
         if (!empty($_GET['saved']) && $edit) { echo '<p class="notice notice-info">Record loaded. Review saved details and source.</p>'; }
         echo '<p><a href="'.esc_url(self::url()).'">New opportunity</a> · <a href="'.esc_url(admin_url('admin.php?page=sparksprint-proposals')).'">Proposals</a></p><h2>Recent records (up to 100)</h2><table class="widefat striped"><thead><tr><th>Opportunity</th><th>Deadline (as recorded)</th><th>Internal decision</th><th>Next action</th></tr></thead><tbody>';
@@ -117,6 +117,17 @@ final class TenderTracker {
         self::field('scope','Scope and document requirements',$d,'textarea');
         self::field('deadline_local','Source-confirmed local deadline (blank if unknown)',$d,'datetime-local');
         self::options('deadline_zone','Source deadline timezone',[''=>'Unknown']+array_combine(TenderData::ZONES,TenderData::ZONES),$d);
+        self::field('questions_deadline_local','Buyer questions deadline (source local; blank if not listed)',$d,'datetime-local');
+        self::options('questions_deadline_zone','Buyer questions deadline timezone',[''=>'Unknown']+array_combine(TenderData::ZONES,TenderData::ZONES),$d);
+        if ($edit) {echo '<p>Recorded buyer questions deadline UTC: '.esc_html($d['questions_deadline_utc']??'Unknown').'</p>';}
+        self::field('addenda_evidence','Addenda review evidence (IDs, dates and document/page; record none only if checked)',$d,'textarea');
+        self::options('access_fee_type','Bid access fee status',['unknown'=>'Unknown / not checked','free'=>'No fee stated / confirmed free','paid'=>'Paid access fee stated'],$d);
+        self::field('access_fee','Published bid access fee (CAD; paid only)',$d);
+        self::field('fee_evidence','Bid access fee evidence (source/page; no payment action)',$d,'textarea');
+        self::field('insurance_evidence','Insurance requirements and available evidence/gaps (or documented not required)',$d,'textarea');
+        self::options('submission_channel','Documented submission channel',['unknown'=>'Unknown','portal'=>'Official procurement portal','email'=>'Documented email method','physical'=>'Physical delivery','other'=>'Other official method'],$d);
+        self::field('submission_details','Submission instructions and prerequisites (manual notes only; no credentials)',$d,'textarea');
+
         echo '<p>Timezone not listed or ambiguous daylight-saving time? Use the source-confirmed equivalent in UTC. Recheck amendments before action.</p>';
         self::options('budget_type','Published CAD budget',['unknown'=>'Unknown / not published','published-fixed'=>'Fixed amount','published-range'=>'Range','published-ceiling'=>'Ceiling'],$d);
         self::field('published_min','Published minimum (range only; CAD)',$d);self::field('published_max','Published amount / maximum / ceiling (CAD)',$d);

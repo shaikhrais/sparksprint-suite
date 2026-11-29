@@ -103,6 +103,9 @@ jobs:
           node tools/portal-feedback-browser.cjs
           node tools/monthly-artwork-browser.cjs
           node tools/customer-conversations-browser.cjs
+          node tools/customer-onboarding-browser.cjs
+          node tools/project-acceptance-browser.cjs
+          node tools/customer-monthly-report-browser.cjs
           node tools/creative-studio-browser.cjs
           python3 tools/agency-showcase/test.py
           node tools/agency-showcase/verify-proposal.cjs

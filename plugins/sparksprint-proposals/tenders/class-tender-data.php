@@ -3,6 +3,8 @@ namespace SparkSprint\Proposals\Tenders;
 final class TenderData {
     public const DECISIONS = ['review', 'go', 'no-go', 'hold', 'archived'];
     public const BUDGET_TYPES = ['unknown', 'published-fixed', 'published-range', 'published-ceiling'];
+    public const FEE_TYPES = ['unknown', 'free', 'paid'];
+    public const CHANNELS = ['unknown', 'portal', 'email', 'physical', 'other'];
     public const ZONES = ['America/Toronto','America/Vancouver','America/Edmonton','America/Winnipeg','America/Halifax','America/St_Johns','UTC'];
     public static function text(string $name, array $input, int $max, bool $required = false): string {
         $s = $input[$name] ?? '';
@@ -53,7 +55,7 @@ final class TenderData {
         $data = [];
         foreach (['title'=>160,'issuer'=>160,'solicitation_id'=>100,'source_url'=>2048,'scope'=>8000,
             'budget_source'=>500,'qualifications'=>4000,'references'=>4000,'decision_reason'=>2000,'next_action'=>2000,
-            'proposal_reference'=>160, 'source_checked'=>10] as $name=>$max) {
+            'proposal_reference'=>160, 'source_checked'=>10,'addenda_evidence'=>4000,'fee_evidence'=>1000,'insurance_evidence'=>4000,'submission_details'=>2000] as $name=>$max) {
             $data[$name] = self::text($name, $input, $max, in_array($name, ['title','issuer','source_url','scope','next_action'], true));
         }
         $parts = parse_url($data['source_url']);
@@ -64,6 +66,27 @@ final class TenderData {
         $data['deadline_local'] = self::text('deadline_local', $input, 16);
         $data['deadline_zone'] = self::text('deadline_zone', $input, 64);
         $data['deadline_utc'] = self::deadline($data['deadline_local'], $data['deadline_zone']);
+        $data['questions_deadline_local'] = self::text('questions_deadline_local', $input, 16);
+        $data['questions_deadline_zone'] = self::text('questions_deadline_zone', $input, 64);
+        $data['questions_deadline_utc'] = self::deadline($data['questions_deadline_local'], $data['questions_deadline_zone']);
+        if ($data['questions_deadline_utc'] && $data['deadline_utc'] && $data['questions_deadline_utc'] > $data['deadline_utc']) {
+            throw new \InvalidArgumentException('Buyer questions deadline must not be after bid closing.');
+        }
+        $data['access_fee_type'] = self::text('access_fee_type', $input, 16) ?: 'unknown';
+        if (!in_array($data['access_fee_type'], self::FEE_TYPES, true)) { throw new \InvalidArgumentException('Invalid access fee type.'); }
+        $data['access_fee_cents'] = self::amount(self::text('access_fee', $input, 16));
+        if (($data['access_fee_type']==='unknown' && $data['access_fee_cents']!==null) ||
+            ($data['access_fee_type']==='free' && $data['access_fee_cents']!==null) ||
+            ($data['access_fee_type']==='paid' && ($data['access_fee_cents']===null || $data['access_fee_cents']<=0)) ||
+            ($data['access_fee_type']!=='unknown' && $data['fee_evidence']==='')) {
+            throw new \InvalidArgumentException('Access fee needs source evidence and a positive amount only when paid; unknown/free leave amount blank.');
+        }
+        $data['submission_channel'] = self::text('submission_channel', $input, 32) ?: 'unknown';
+        if (!in_array($data['submission_channel'], self::CHANNELS, true)) { throw new \InvalidArgumentException('Invalid submission channel.'); }
+        if ($data['submission_channel']!=='unknown' && $data['submission_details']==='') {
+            throw new \InvalidArgumentException('Record the documented submission instructions for a known channel.');
+        }
+
         $data['budget_type'] = self::text('budget_type', $input, 32, true);
         if (!in_array($data['budget_type'], self::BUDGET_TYPES, true)) { throw new \InvalidArgumentException('Invalid budget type.'); }
         $data['published_min_cents'] = self::amount(self::text('published_min', $input, 16));
@@ -86,8 +109,8 @@ final class TenderData {
                 throw new \InvalidArgumentException('Invalid source review date.');
             }
         }
-        if ($data['decision']==='go' && (!$data['deadline_utc'] || !$data['source_checked'] || !$data['qualifications'] || !$data['references'])) {
-            throw new \InvalidArgumentException('Internal go requires verified source review date, closing deadline, qualification and reference notes. It does not authorize submission.');
+        if ($data['decision']==='go' && (!$data['deadline_utc'] || !$data['source_checked'] || !$data['qualifications'] || !$data['references'] || !$data['addenda_evidence'] || !$data['insurance_evidence'] || $data['access_fee_type']==='unknown' || $data['submission_channel']==='unknown')) {
+            throw new \InvalidArgumentException('Internal go requires verified source review date, closing deadline, qualification/reference notes, addenda and insurance evidence, fee status and documented submission channel. It does not authorize submission.');
         }
         return $data;
     }

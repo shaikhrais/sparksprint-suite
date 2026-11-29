@@ -93,4 +93,7 @@ foreach ($records as $key=>$row) {
         }
     }
 }
+$project=wp_insert_post(array('post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'Fictional browser delivery project'),true);
+if(!$project||is_wp_error($project)) throw new RuntimeException('Synthetic project fixture failed.');
+$fixture['project_id']=(int)$project;
 echo json_encode($fixture,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);

@@ -111,3 +111,5 @@ try {
     if($old_method===null) unset($_SERVER['REQUEST_METHOD']); else $_SERVER['REQUEST_METHOD']=$old_method;
     if($old===null) delete_option(SparkSprint_Reporting::OPTION); else update_option(SparkSprint_Reporting::OPTION,$old,false);
 }
+
+require __DIR__.'/customer-monthly-report-runtime.php';

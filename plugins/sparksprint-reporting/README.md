@@ -1,4 +1,4 @@
-# SparkSprint Reporting 0.2.0
+# SparkSprint Reporting 0.3.0
 
 Admin-only, independently activated WordPress module: **SS Reporting** → monthly data entry. Open a month, enter verified period totals and a source reference (no customer details), and save. Re-saving the selected month replaces only that month. Other months are retained in private non-autoloaded WordPress options, including the pre-upgrade latest snapshot. A month can be blank/unknown; an explicit zero remains zero.
 
@@ -8,3 +8,22 @@ Admin-only, independently activated WordPress module: **SS Reporting** → month
 - Report functions and save/export handlers require manage_options. Mutations and export are POST-only and nonce-protected. No public endpoint or REST exposure.
 
 The disposable WordPress smoke fixture tests rendering, save/readback, month history, filter, CSV rows, calculated figures, invalid inputs/nonce, and permissions; it restores fixture options afterward. No live deployment is authorized by these tests.
+
+## Private customer monthly service reports (v0.3.0)
+
+The existing administrator-only agency KPI dashboard stays unchanged. A separate **SS Reporting → Customer reports** menu captures a single mapped customer's selected UTC month into a new immutable private draft, with report revision number and SHA-256. Capturing another revision never overwrites an already reviewed report. Open the exact HTML preview, review the evidence and limitations, then explicitly share that exact digest internally with the current assigned customer account. No mail, message, provider API or external publication occurs. Withdraw a shared version to revoke customer access while preserving its historical audit record. A changed or ambiguous account assignment fails closed; recapture for a newly assigned customer.
+
+Sources are carefully scoped:
+
+- **Content workflow:** current visible planned artwork records of selected customer and planned UTC month, current status breakdown, platform breakdown, stored manual publication reference presence and current internal schedule hold checks. Drafts/archives are excluded. Manually recorded published is a workflow status, not independent proof that an account posted.
+- **Support:** exact customer/user-linked validated conversation ledgers opened in the UTC month, current closed/resolved statuses, actual recorded nonempty support-message first-response timestamps and median elapsed calendar hours for responded conversations only. This is not a business-hours/SLA/notification receipt. Legacy portal requests are counted separately via their exact owner/business metadata and have no inferred response timing. Message bodies and staff identities are not included.
+- **Projects:** only explicitly customer-shared titles, status and administrator-entered progress from the current snapshot, not monthly totals or automatically derived completion. Never copy internal project notes or task data.
+- **External performance:** reach, impressions, engagements, link clicks, leads, ad spend are unknown unless an administrator explicitly enters reviewed customer-specific month/source values. Manual values are labeled separately from measured local timestamps and are not provider-imported; blank remains unavailable, explicit zero remains zero. Optional customer-safe service note is labeled manual narrative.
+
+Every adapter is explicitly bounded (up to 100 records; project adapter's overall shared-record scan is site-wide then exact ownership-filtered). Partial observations are labeled, absent adapters yield unavailable rather than a fictitious zero. Reporting snapshots reflect source state as captured, not automatic retrospective period totals, live dashboards or guaranteed completeness.
+
+The customer portal shortcode `[sparksprint_customer_monthly_reports]` lists only the currently assigned customer's reviewed shared versions. Each exact report has a self-contained HTML5 view with summary cards, evidence tables, printable A4 styling, **Print / Save as PDF** (browser-generated), downloadable static HTML and CSV from the same immutable payload. The downloaded HTML contains no live authorization nonce or server links. CSV text cells are neutralized for spreadsheet formulas. Print and export never fetch external assets. Customer PDF conversion occurs using their browser print functionality, not a hidden server PDF engine.
+
+The report is private; do not place its contents or downloads into public folders or share client materials without permission. Host caching must exclude authenticated portal/report URLs and respect private/no-store headers. The private CPT has no public query, REST route, native editing or export, and share/export enforce role, exact identity, digest and POST nonce/version as appropriate.
+
+Verification: `tests/customer-monthly-report-static.py` source checks, `tests/customer-monthly-report-fixture.php` pure assertions, `tests/customer-monthly-report-runtime.php` included in existing disposable WordPress smoke, and `tools/customer-monthly-report-browser.cjs` actual administrator capture/exact sharing, customer/other-customer/guest isolation, CSV and HTML downloads, browser print-to-PDF and withdrawal. The latter produces synthetic desktop/mobile screenshots and an actual synthetic PDF in the CI screenshot folder. No production deployment is implied by local source checks.

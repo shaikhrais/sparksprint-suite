@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Reporting
  * Description: Private business KPI snapshots and calculations.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -268,3 +268,6 @@ final class SparkSprint_Reporting {
     }
 }
 SparkSprint_Reporting::boot();
+
+require_once __DIR__.'/customer-monthly-reports.php';
+SparkSprint_Customer_Monthly_Reports::boot();

@@ -1,0 +1,7 @@
+.ss-project-acceptance{display:grid;gap:.9rem}.ss-project-acceptance h2,.ss-project-acceptance h3{margin:0}
+.ss-project-acceptance article{border:1px solid #d8dced;border-left:4px solid #4632da;border-radius:10px;padding:1rem;background:#fff;overflow-wrap:anywhere}
+.ss-project-acceptance code{overflow-wrap:anywhere;word-break:break-word}.ss-project-acceptance form{display:grid;gap:.7rem}
+.ss-project-acceptance label{display:grid;gap:.35rem;font-weight:650}.ss-project-acceptance textarea,.ss-project-acceptance input:not([type=checkbox]),.ss-project-acceptance select{max-width:100%;border:1px solid #cbd1e5;border-radius:8px;padding:.65rem}
+.ss-project-acceptance button{justify-self:start;padding:.7rem 1rem;background:#4632da;color:#fff;border:0;border-radius:8px;cursor:pointer}
+.ss-project-acceptance button[value=changes]{background:#fff;color:#4632da;border:1px solid #4632da}.ss-project-review-list{display:grid;gap:.5rem;padding-left:1.3rem}
+.ss-project-acceptance :focus-visible{outline:3px solid #06d9fa;outline-offset:2px}@media(max-width:550px){.ss-project-acceptance button{width:100%}}

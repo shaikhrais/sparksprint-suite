@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Customers
  * Description: Private business profiles and service status linked to existing WordPress accounts.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: SparkSprint Media Inc.
@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/brand.php';
 
 final class SparkSprint_Customers {
-    const VERSION = '0.2.0';
+    const VERSION = '0.3.0';
     const POST_TYPE = 'ss_customer_business';
     const USER_META = '_ss_customer_user_id';
     const STATUS_META = '_ss_customer_service_status';
@@ -333,3 +333,5 @@ final class SparkSprint_Customers {
 }
 
 SparkSprint_Customers::boot();
+require_once __DIR__.'/onboarding.php';
+SparkSprint_Customer_Onboarding::boot();

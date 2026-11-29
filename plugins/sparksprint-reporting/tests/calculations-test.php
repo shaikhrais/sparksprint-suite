@@ -2,6 +2,7 @@
 if (PHP_SAPI !== 'cli' || defined('ABSPATH')) exit(2);
 define('ABSPATH',__DIR__);
 function add_action(...$args){}
+function add_shortcode(...$args){}
 function current_user_can($cap){return $cap==='manage_options';}
 require dirname(__DIR__).'/sparksprint-reporting.php';
 function check($cond,$label){if(!$cond) throw new RuntimeException($label); echo "PASS: $label\n";}

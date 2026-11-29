@@ -85,3 +85,6 @@ Mapped dedicated customer workspaces now show their private brand preferences se
 
 ## 0.3.8 navigation
 Adds optional native links for verified Creative Studio, assigned Handoffs, private proposal/tender/showroom, support queue, response targets and internal knowledge base. Customer proposal review is exposed for precisely mapped customers. Modules remain independently installable.
+
+## 0.4.0
+Adds optional native admin and mapped customer links for onboarding briefs, project delivery reviews and monthly evidence reports. Each module retains its own authentication and exact-record visibility gates.

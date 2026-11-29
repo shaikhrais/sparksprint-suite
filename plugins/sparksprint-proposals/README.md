@@ -25,3 +25,6 @@ PHP and WP CLI were unavailable in the build workspace. The Python checks are st
 
 ## 0.3.0
 Admin may share one current internally approved exact quote version with a single mapped customer for non-binding review. A customer may mark reviewed or request changes, never accept a binding contract or payment. Revocation and expiry remove visibility; create a new version to share again. Private tender records track official source, deadline, documented budget vs estimate and qualifications without submitting bids.
+
+## 0.3.2
+Improved printable sample proposal page flow. Tender readiness adds question deadline, addenda, access fee, insurance and submission-channel evidence; no purchase or bid submission.
