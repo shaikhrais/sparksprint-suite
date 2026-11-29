@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           while IFS= read -r -d '' test; do php "$test"; done < <(find plugins themes tools -type f -path '*/tests/*' -name '*.php' ! -name 'wp-smoke.php' -print0)
       - name: Verify actual offline MP4 and GIF conversion
-        run: cd tools/creative-engine/motion-export && python3 -m unittest -v test_motion_export.py
+        run: cd tools/creative-engine/motion-export && python3 -m unittest -v test_motion_export.py test_render_queue.py
       - name: Verify independent installable packages
         run: python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
   wordpress-synthetic:
