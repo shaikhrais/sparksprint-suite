@@ -4,8 +4,10 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 code = (root / "sparksprint-support.php").read_text()
 thread = (root / "conversations.php").read_text()
+sla=(root / "sla.php").read_text()
+kb=(root / "knowledge.php").read_text()
 checks = {
-    "Independent plugin header and guard": all(x in code for x in ("Plugin Name: SparkSprint Support", "Version: 0.2.0", "defined( 'ABSPATH' ) || exit;")),
+    "Independent plugin header and guard": all(x in code for x in ("Plugin Name: SparkSprint Support", "Version: 0.3.0", "defined( 'ABSPATH' ) || exit;")),
     "CPT is not publicly exposed": all(x in code for x in ("'public' => false", "'publicly_queryable' => false", "'show_in_rest' => false", "'exclude_from_search' => true", "'rewrite' => false", "'query_var' => false", "'can_export' => false", "'has_archive' => false")),
     "Published tickets remain private": "array( 'publish', 'future' )" in code and "$data['post_status'] = 'private';" in code,
     "Admin-only permissions": all(x in code for x in ("'map_meta_cap' => false", "array_fill_keys(", "'manage_options'", "current_user_can( 'edit_post', $post_id )", "current_user_can( 'read_post', $post_id )")),
@@ -18,7 +20,9 @@ checks = {
     "Private immutable thread ledger and CAS": all(x in thread for x in ("count($rows)!==1", "MAX_EVENTS", "update_post_meta($id,self::META,wp_slash($next),$old)", "post_status!=='private'")),
     "Existing portal hook and legacy separation": all(x in thread for x in ("sparksprint_portal_dashboard", "sparksprint_customer_support")) and "SparkSprint_Support_Conversations::has_ledger" in code,
     "Actual support response timing": all(x in thread for x in ("response_evidence", "first_response", "elapsed_seconds", "support_replies")),
-    "No external request or messages": all(x not in code+thread for x in ("wp_remote_get(", "wp_remote_post(", "wp_mail(", "curl_exec(", "register_rest_route(")),
+    "Future-ticket business schedule and explicit target only": all(x in sla for x in ("enabled'=>false", "elapsed_business_seconds", "DateTimeZone", "snapshot", "No business-hour response target", "not contractual", "wp_verify_nonce")) and "'sla'=>SparkSprint_Support_SLA::snapshot" in thread,
+    "Internal knowledge article private and review-gated": all(x in kb for x in ("'public'=>false", "'show_in_rest'=>false", "'can_export'=>false", "manage_options", "wp_verify_nonce", "fingerprint", "'private'")),
+    "No external request or messages": all(x not in code+thread+sla+kb for x in ("wp_remote_get(", "wp_remote_post(", "wp_mail(", "curl_exec(", "register_rest_route(")),
 }
 for label, ok in checks.items():
     print(("PASS" if ok else "FAIL") + ": " + label)

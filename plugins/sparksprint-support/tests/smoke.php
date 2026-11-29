@@ -34,3 +34,25 @@ same( 0, SparkSprint_Support::assignment( array( '10' ) ), 'invalid assignment r
 same( 'private', SparkSprint_Support::sanitize_ticket_post( array( 'post_type' => SparkSprint_Support::POST_TYPE, 'post_status' => 'publish', 'post_title' => '<b>Test</b>' ) )['post_status'], 'published ticket converted to private' );
 same( 'draft', SparkSprint_Support::sanitize_ticket_post( array( 'post_type' => SparkSprint_Support::POST_TYPE, 'post_status' => 'draft', 'post_title' => 'Test' ) )['post_status'], 'draft preserved' );
 same( 'manage_options', SparkSprint_Support::capabilities()['read_post'], 'read capability is administrator-only' );
+
+$cfg=SparkSprint_Support_SLA::defaults();
+same(false,$cfg['enabled'],'Response targets disabled until administrator enables');
+same($cfg,SparkSprint_Support_SLA::normalize($cfg),'Business-hours config valid');
+$invalid=$cfg;$invalid['close']='08:00';same(null,SparkSprint_Support_SLA::normalize($invalid),'Overnight schedule refused');
+$invalid=$cfg;$invalid['days']=array(1,1);same(null,SparkSprint_Support_SLA::normalize($invalid),'Duplicate working days refused');
+$invalid=$cfg;$invalid['minutes']['urgent']=0;same(null,SparkSprint_Support_SLA::normalize($invalid),'Invalid target refused');
+// Fri Nov 27 2026 16:00 Toronto to Mon Nov 30 10:00 Toronto = 2 working hours.
+same(7200,SparkSprint_Support_SLA::elapsed_business_seconds('2026-11-27 21:00:00','2026-11-30 15:00:00',$cfg),'Weekend excluded from actual business response time');
+// Fri before DST transition to Monday after; local open/close remain wall-clock 09:00–17:00.
+same(7200,SparkSprint_Support_SLA::elapsed_business_seconds('2026-03-06 21:00:00','2026-03-09 14:00:00',$cfg),'DST offset respected across working shifts');
+same(0,SparkSprint_Support_SLA::elapsed_business_seconds('2026-11-28 12:00:00','2026-11-28 18:00:00',$cfg),'Closed weekday contributes no business time');
+same(null,SparkSprint_Support_SLA::elapsed_business_seconds('2026-11-30 15:00:00','2026-11-27 21:00:00',$cfg),'Reversed timestamps unavailable');
+$cfg['enabled']=true;$snapshot=array('schedule'=>$cfg,'opening_priority'=>'high','target_minutes'=>120);
+same(true,SparkSprint_Support_SLA::valid_snapshot($snapshot),'Exact opening target snapshot');
+$evidence=array('created'=>'2026-11-27 21:00:00','first_response'=>'2026-11-30 15:00:00');
+same('within',SparkSprint_Support_SLA::indicator(array('sla'=>$snapshot),$evidence)['state'],'Arrival at exact internal target is within');
+$evidence['first_response']='2026-11-30 15:01:00';
+same('exceeded',SparkSprint_Support_SLA::indicator(array('sla'=>$snapshot),$evidence)['state'],'Actual response after target flagged');
+$evidence['first_response']=null;
+same(false,SparkSprint_Support_SLA::indicator(array('sla'=>$snapshot),$evidence,'2026-11-30 15:01:00')['received'],'Awaiting reply remains distinct from observed outcome');
+same(null,SparkSprint_Support_SLA::indicator(array(),$evidence),'No retroactive target for legacy ticket');

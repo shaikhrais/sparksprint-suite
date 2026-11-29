@@ -11,3 +11,5 @@
 .ss-support-history small,.ss-support-list span{display:block;color:#5f6d85;font-size:.8rem;margin-top:.25rem}
 .ss-support-history p{margin:.5rem 0 0}.ss-support-list a{font-weight:700}.ss-support-workspace :focus-visible{outline:3px solid #06d9fa;outline-offset:2px}
 @media(max-width:550px){.ss-support-workspace button{width:100%}.ss-support-thread{padding:.8rem}}
+
+.ss-support-target{padding:.7rem;border:1px solid #c6c9ef;background:#f4f2ff;border-radius:8px;margin:.6rem 0;color:#34305e}.ss-support-target p{margin:.25rem 0}.ss-support-target strong{color:#4632da}

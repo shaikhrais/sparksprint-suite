@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Support
  * Description: Private support queue and isolated mapped customer conversations.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -12,9 +12,11 @@
 
 defined( 'ABSPATH' ) || exit;
 require_once __DIR__.'/conversations.php';
+require_once __DIR__.'/sla.php';
+require_once __DIR__.'/knowledge.php';
 
 final class SparkSprint_Support {
-    const VERSION = '0.2.0';
+    const VERSION = '0.3.0';
     const POST_TYPE = 'spark_support_ticket';
     const NONCE_FIELD = 'spark_support_nonce';
     const FIELDS = array(
@@ -28,6 +30,8 @@ final class SparkSprint_Support {
 
     public static function boot() {
         SparkSprint_Support_Conversations::boot();
+        SparkSprint_Support_SLA::boot();
+        SparkSprint_Support_Knowledge::boot();
         add_action( 'init', array( __CLASS__, 'register_tickets' ) );
         add_filter( 'wp_insert_post_data', array( __CLASS__, 'sanitize_ticket_post' ), 10, 1 );
         add_action( 'add_meta_boxes_' . self::POST_TYPE, array( __CLASS__, 'add_ticket_fields' ) );

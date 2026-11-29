@@ -74,6 +74,7 @@ final class SparkSprint_Support_Conversations {
             ||!is_array($r['events']??null)||count($r['events'])!==$r['version']||$r['version']<1||$r['version']>self::MAX_EVENTS
             ||!is_string($r['status']??null)||!isset(SparkSprint_Support::status_options()[$r['status']])
             ||!is_string($r['severity']??null)||!isset(SparkSprint_Support::severity_options()[$r['severity']])) return null;
+        if(isset($r['sla'])&&!SparkSprint_Support_SLA::valid_snapshot($r['sla'])) return null;
         if(array_keys($r['events'])!==range(0,$r['version']-1)) return null;
         $last_time='';
         foreach($r['events'] as $i=>$e) {
@@ -108,6 +109,7 @@ final class SparkSprint_Support_Conversations {
             'post_parent'=>$business,'post_author'=>$owner)),true);
         if(is_wp_error($id)||!$id) return 0;
         $record=array('business'=>$business,'owner'=>$owner,'subject'=>$subject,'version'=>1,'status'=>'new','severity'=>$severity,
+            'sla'=>SparkSprint_Support_SLA::snapshot($severity),
             'events'=>array(array('sequence'=>1,'actor'=>$owner,'role'=>'customer','at'=>self::utc(),'message'=>$message,'status'=>'new','severity'=>$severity)));
         if(!add_post_meta($id,self::META,wp_slash($record),true)) {
             wp_delete_post($id,true); // Only the newly created, otherwise orphaned post.
@@ -181,6 +183,7 @@ final class SparkSprint_Support_Conversations {
     private static function history($record) {
         $ev=self::response_evidence($record);
         echo '<dl class="ss-support-evidence"><div><dt>Opened (UTC)</dt><dd>'.esc_html($ev['created']).'</dd></div><div><dt>First support reply (UTC)</dt><dd>'.esc_html($ev['first_response']??'No reply yet').'</dd></div><div><dt>Time to first reply</dt><dd>'.esc_html($ev['elapsed_seconds']===null?'Not measured yet':number_format($ev['elapsed_seconds']/60,1).' minutes').'</dd></div><div><dt>Support replies</dt><dd>'.esc_html((string)$ev['support_replies']).'</dd></div></dl>';
+        SparkSprint_Support_SLA::render($record,$ev);
         echo '<ol class="ss-support-history">';
         foreach($record['events'] as $event) {
             printf('<li><strong>%s</strong> <small>%s UTC · %s · %s priority</small>',esc_html($event['role']==='customer'?'Customer':'SparkSprint support'),esc_html($event['at']),
@@ -257,11 +260,12 @@ final class SparkSprint_Support_Conversations {
     public static function admin_page() {
         if(!current_user_can('manage_options')) return;
         echo '<div class="wrap ss-support-workspace"><h1>Private customer conversations</h1>';
+        printf('<p><a href="%s">Response targets</a> · <a href="%s">Internal knowledge base</a></p>',esc_url(admin_url('admin.php?page=ss-support-sla')),esc_url(admin_url('edit.php?post_type='.SparkSprint_Support_Knowledge::TYPE)));
         $id=self::selected_ticket('ticket');$r=$id?self::read($id):null;
         if($r) {
             printf('<p>Business record #%d. %s</p>',$r['business'],self::business_current($r['business'],$r['owner'])?'Current original owner mapping intact.':'Original owner mapping changed; customer access revoked.');
             self::detail($id,$r,true);
         }
-        self::list_threads(true);echo '</div>';
+        self::list_threads(true);SparkSprint_Support_Knowledge::render_reference();echo '</div>';
     }
 }

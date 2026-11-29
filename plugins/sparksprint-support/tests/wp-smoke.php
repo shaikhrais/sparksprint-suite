@@ -8,7 +8,7 @@ $original_user=get_current_user_id();
 $saved_post=$_POST;
 $subscriber=wp_insert_user(array('user_login'=>$ref,'user_pass'=>wp_generate_password(),'user_email'=>$ref.'@example.test','role'=>'subscriber'));
 ss_smoke_support_assert(!is_wp_error($subscriber),'Synthetic support subscriber');
-$id=0;$thread=0;$businesses=array();$other=0;
+$id=0;$thread=0;$businesses=array();$other=0;$kb_id=0;$old_sla=get_option(SparkSprint_Support_SLA::OPTION,null);
 try {
     $_POST=array();
     $id=wp_insert_post(array('post_type'=>SparkSprint_Support::POST_TYPE,'post_status'=>'publish','post_title'=>'Synthetic support ticket'),true);
@@ -44,11 +44,14 @@ try {
         add_post_meta($bid,SparkSprint_Customers::STATUS_META,'active',true);
         $businesses[]=(int)$bid;
     }
+    $schedule=SparkSprint_Support_SLA::defaults();$schedule['enabled']=true;
+    update_option(SparkSprint_Support_SLA::OPTION,$schedule,false);
     wp_set_current_user($subscriber);$_POST=array();
     $thread=SparkSprint_Support_Conversations::create('Fictional private support subject','Initial fictional customer message','high');
     ss_smoke_support_assert($thread>0&&get_post_status($thread)==='private','New native customer request creates private ticket');
     $r=SparkSprint_Support_Conversations::read($thread);
     ss_smoke_support_assert($r&&$r['business']===$businesses[0]&&$r['status']==='new'&&$r['severity']==='high','Ticket exact owner mapping and priority');
+    ss_smoke_support_assert($r['sla']['target_minutes']===120&&$r['sla']['opening_priority']==='high','Enabled SLA snapshot captured at ticket opening');
     ss_smoke_support_assert(SparkSprint_Support_Conversations::read($id)===null,'Legacy internal ticket never exposed as conversation');
     $_GET['ss_support_ticket']=(string)$thread;
     $html=do_shortcode('[sparksprint_customer_support]');
@@ -59,6 +62,8 @@ try {
     ss_smoke_support_assert(SparkSprint_Support_Conversations::read($thread)===null&&!SparkSprint_Support_Conversations::reply($thread,1,'Other customer reply'),'Second customer cannot read or reply to first ticket');
     ss_smoke_support_assert(strpos(do_shortcode('[sparksprint_customer_support]'),'Fictional private support subject')===false,'Requested other ticket discloses no content');
     wp_set_current_user($original_user);
+    $schedule['minutes']['high']=30;update_option(SparkSprint_Support_SLA::OPTION,$schedule,false);
+    ss_smoke_support_assert(SparkSprint_Support_Conversations::read($thread)['sla']['target_minutes']===120,'Changing schedule never retroactively changes opening target');
     ss_smoke_support_assert(SparkSprint_Support_Conversations::support_reply($thread,1,'','waiting','high'),'Administrator records status only');
     $r=SparkSprint_Support_Conversations::read($thread);
     $e=SparkSprint_Support_Conversations::response_evidence($r);
@@ -92,10 +97,37 @@ try {
     wp_set_current_user(0);
     ss_smoke_support_assert(SparkSprint_Support_Conversations::read($thread)===null&&do_shortcode('[sparksprint_customer_support]')==='','Guest has no conversation access');
     unset($_GET['ss_support_ticket']);
+    wp_set_current_user($original_user);$_POST=array();
+    SparkSprint_Support_Knowledge::register();
+    $kb_id=wp_insert_post(array('post_type'=>SparkSprint_Support_Knowledge::TYPE,'post_status'=>'draft','post_title'=>'Fictional troubleshooting article'),true);
+    ss_smoke_support_assert(!is_wp_error($kb_id)&&$kb_id,'Native private knowledge article created');
+    $article=array('summary'=>'Fictional symptom','steps'=>"1. Verify local fixture.\n2. Record result.",'limitations'=>'Do not affect customer data.','source'=>'Fictional test evidence');
+    $_POST=wp_slash(array('kb_nonce'=>wp_create_nonce('ss_support_kb_'.$kb_id),'kb_version'=>'0','kb'=>$article));
+    wp_update_post(array('ID'=>$kb_id,'post_title'=>'Fictional troubleshooting article'));
+    $kb=SparkSprint_Support_Knowledge::read($kb_id);
+    ss_smoke_support_assert($kb&&$kb['version']===1&&!$kb['reviewed'],'Draft instructions saved and not reviewed');
+    $_POST=wp_slash(array('kb_nonce'=>wp_create_nonce('ss_support_kb_'.$kb_id),'kb_version'=>'1','kb'=>$article,'kb_review'=>'1'));
+    wp_update_post(array('ID'=>$kb_id,'post_status'=>'publish'));
+    $kb=SparkSprint_Support_Knowledge::read($kb_id);
+    ss_smoke_support_assert(get_post_status($kb_id)==='private'&&$kb['version']===2&&$kb['reviewed'],'Explicit exact article review recorded on native private save');
+    wp_set_current_user($subscriber);
+    ss_smoke_support_assert(SparkSprint_Support_Knowledge::read($kb_id)===null&&!current_user_can('read_post',$kb_id),'Customer cannot read private staff knowledge article');
+    wp_set_current_user($original_user);
+    $_POST=array();wp_update_post(array('ID'=>$kb_id,'post_title'=>'Changed fictional article title'));
+    ss_smoke_support_assert(!SparkSprint_Support_Knowledge::read($kb_id)['reviewed'],'Changing reviewed title invalidates exact review fingerprint');
+    $_POST=wp_slash(array('kb_nonce'=>'invalid','kb_version'=>'2','kb'=>array_merge($article,array('steps'=>'Changed without permission')),'kb_review'=>'1'));
+    wp_update_post(array('ID'=>$kb_id,'post_title'=>'Changed fictional article title'));
+    ss_smoke_support_assert(SparkSprint_Support_Knowledge::read($kb_id)['article']['steps']===$article['steps'],'Invalid article nonce cannot overwrite instructions');
+    $kb_type=get_post_type_object(SparkSprint_Support_Knowledge::TYPE);
+    ss_smoke_support_assert(!$kb_type->publicly_queryable&&!$kb_type->show_in_rest,'Knowledge article has no direct public/REST route');
+
 
 } finally {
     wp_set_current_user($original_user);
     $_POST=$saved_post;
+    if($old_sla===null) delete_option(SparkSprint_Support_SLA::OPTION);
+    else update_option(SparkSprint_Support_SLA::OPTION,$old_sla,false);
+    if($kb_id&&!is_wp_error($kb_id)) wp_delete_post($kb_id,true);
     if ($thread && !is_wp_error($thread)) wp_delete_post($thread,true);
     foreach($businesses as $bid) wp_delete_post($bid,true);
     if($other&&!is_wp_error($other)) wp_delete_user($other);

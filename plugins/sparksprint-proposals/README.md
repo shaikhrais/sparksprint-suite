@@ -1,4 +1,4 @@
-# SparkSprint Proposals 0.2.0 (private itemized proposals)
+# SparkSprint Proposals 0.3.0 (private itemized proposals, customer reviews and tender readiness)
 
 Independently installable WordPress plugin for a private admin proposal/quotation workflow. Requires WordPress 6.5+ and PHP 8.0+. No other SparkSprint plugin, custom theme, network service or payment provider is required.
 
@@ -22,3 +22,6 @@ Run:
 - php tests/quote-test.php
 
 PHP and WP CLI were unavailable in the build workspace. The Python checks are structural only; PHP lint and executable arithmetic tests remain pending. Before deployment, test standalone activation, new quote and revision, stale-version rejection, failed input and nonce checks, non-admin access, public route/REST/search/feed exclusion, private print cache headers, responsive print, and deactivation/reactivation with synthetic data. Verify staging backup and retention before live use. No live installation or site changes were performed.
+
+## 0.3.0
+Admin may share one current internally approved exact quote version with a single mapped customer for non-binding review. A customer may mark reviewed or request changes, never accept a binding contract or payment. Revocation and expiry remove visibility; create a new version to share again. Private tender records track official source, deadline, documented budget vs estimate and qualifications without submitting bids.

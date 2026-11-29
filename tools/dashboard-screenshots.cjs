@@ -22,11 +22,15 @@ async function verifyNavigation(page,key) {
       assert(found,key+' linked section absent: '+item.label+' '+item.url); anchors++;
     } else {
       const url=new URL(item.url,origin);
-      assert(url.origin===origin&&url.pathname.startsWith('/wp-admin/'),'unexpected sidebar destination '+item.url);
+      const studio=url.pathname==='/'&&url.search==='?ss_creative_studio=1';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio),'unexpected sidebar destination '+item.url);
+      if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
       const tab=await page.context().newPage();
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
-        assert(response&&response.ok()&&new URL(tab.url()).pathname.startsWith('/wp-admin/'),key+' module failed: '+item.label+' '+tab.url());
+        assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
+        if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
+        assert(new URL(tab.url()).pathname.startsWith('/wp-admin/'),key+' admin route mismatch');
         assert(await tab.locator('#wpbody-content').count()===1,key+' module has no admin body: '+item.label);
         const body=await tab.locator('#wpbody-content').innerText();
         assert(body.trim().length>15&&!/critical error on this website|Sorry, you are not allowed to access this page|Fatal error:/i.test(body),key+' invalid page '+item.label);

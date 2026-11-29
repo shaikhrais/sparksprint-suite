@@ -15,9 +15,9 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
     $posts = [];
     $users = [];
     require_once ABSPATH . 'wp-admin/includes/user.php';
-    $make_user = static function () use (&$users, $suffix, $assert) {
+    $make_user = static function ($role="subscriber") use (&$users, $suffix, $assert) {
         $login = 'ss-' . $suffix . '-' . count($users);
-        $id = wp_insert_user(['user_login'=>$login,'user_pass'=>wp_generate_password(),'user_email'=>$login.'@example.invalid','role'=>'subscriber']);
+        $id = wp_insert_user(['user_login'=>$login,'user_pass'=>wp_generate_password(),'user_email'=>$login.'@example.invalid','role'=>$role]);
         $assert(!is_wp_error($id) && $id, 'Create synthetic subscriber');
         $users[]=(int)$id;
         return (int)$id;
@@ -25,7 +25,7 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
 
     // Real WordPress nonce validation and admin_post callback. Intercept only terminal
     // redirect/die transport in this CLI process so assertions can inspect storage.
-    $invoke = static function ($action, $fields, $valid_nonce=true) {
+    $invoke = static function ($action, $fields, $valid_nonce=true,$nonce_action=null) {
         $previous = [$_POST, $_REQUEST, $_SERVER['REQUEST_METHOD'] ?? 'GET'];
         $terminal = null;
         $redirect = static function ($location) use (&$terminal) {
@@ -41,7 +41,7 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         add_filter('wp_redirect',$redirect,PHP_INT_MAX);
         add_filter('wp_die_handler',$die_handler,PHP_INT_MAX);
         $_SERVER['REQUEST_METHOD']='POST';
-        $_POST=wp_slash(array_merge($fields,['action'=>$action,'_wpnonce'=>$valid_nonce?wp_create_nonce($action):'invalid-test-nonce']));
+        $_POST=wp_slash(array_merge($fields,['action'=>$action,'_wpnonce'=>$valid_nonce?wp_create_nonce($nonce_action??$action):'invalid-test-nonce']));
         $_REQUEST=$_POST;
         try {
             do_action('admin_post_'.$action);
@@ -89,6 +89,39 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assert($d['milestones']===$f['ss_milestones'] && $d['ongoing']===$f['ss_ongoing'] && $d['assumptions']===$f['ss_assumptions'],'Additional sections saved in exact revision');
         $f['ss_base']=(string)$third;$f['ss_items']='Invalid | -10';
         $assert($invoke('ss_proposal_save',$f)[0]==='die','Invalid itemized fee rejected');
+        $f['ss_items']='Design | 100';$f['ss_status']='approved';
+        $fourth=$identifier($invoke('ss_proposal_save',$f),'base');$assert($fourth>0,'Approved customer-safe version saved');$posts[]=$fourth;
+        $customer=$make_user('sparksprint_customer');$other=$make_user('sparksprint_customer');
+        $business=wp_insert_post(['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>'Synthetic quote customer'],true);
+        $assert(!is_wp_error($business)&&$business,'Synthetic business created');$posts[]=(int)$business;
+        add_post_meta($business,SparkSprint_Customers::USER_META,(string)$customer,true);
+        add_post_meta($business,SparkSprint_Customers::STATUS_META,'active',true);
+        $share=['quote'=>(string)$fourth,'business'=>(string)$business,'days'=>'14','confirm'=>'1','operation'=>'share'];
+        $assert($invoke('ss_quote_share',$share,true,'ss_quote_share_'.$fourth)[0]==='redirect','Admin explicitly shares current approved quote');
+        $decision=['quote'=>(string)$fourth,'decision'=>'revision_requested','comment'=>'Please review scope','confirm'=>'1'];
+        wp_set_current_user($other);
+        $assert($invoke('ss_quote_decide',$decision,true,'ss_quote_decide_'.$fourth)[0]==='die','Unrelated customer cannot review quotation');
+        wp_set_current_user($customer);
+        ob_start();\SparkSprint\Proposals\CustomerReview::portal('customer');$html=ob_get_clean();
+        $assert(strpos($html,'Synthetic quotation')!==false,'Mapped customer sees shared exact version');
+        $assert($invoke('ss_quote_decide',$decision,true,'ss_quote_decide_'.$fourth)[0]==='redirect','Mapped customer submits non-binding revision request');
+        $state=get_post_meta($fourth,\SparkSprint\Proposals\CustomerReview::KEY,true);
+        $assert($state['decision']==='revision_requested'&&$state['decided_by']===$customer,'Exact review evidence persisted');
+        $assert($invoke('ss_quote_decide',$decision,true,'ss_quote_decide_'.$fourth)[0]==='die','Duplicate review denied');
+        wp_set_current_user($admin);
+        $assert($invoke('ss_quote_share',['quote'=>(string)$fourth,'operation'=>'revoke'],true,'ss_quote_share_'.$fourth)[0]==='redirect','Administrator revokes exact visibility');
+        wp_set_current_user($customer);ob_start();\SparkSprint\Proposals\CustomerReview::portal('customer');$html=ob_get_clean();
+        $assert(strpos($html,'Synthetic quotation')===false,'Revoked proposal absent from customer view');
+        wp_set_current_user($admin);
+        \SparkSprint\Proposals\Tenders\TenderTracker::register_type();
+        $type=get_post_type_object('ss_tender_record');
+        $assert($type&&!$type->public&&!$type->show_in_rest&&$type->cap->edit_posts==='manage_options','Tender tracker private and admin only');
+        $t=['ss_tender_title'=>'Fictional website tender','ss_tender_issuer'=>'Fictional issuer','ss_tender_source_url'=>'https://example.invalid/rfp','ss_tender_scope'=>'Synthetic scope','ss_tender_next_action'=>'Review details','ss_tender_budget_type'=>'unknown','ss_tender_decision'=>'review'];
+        $tid=$identifier($invoke('ss_tender_save',$t),'edit');
+        $assert($tid>0,'Create private tender through native callback');$posts[]=$tid;
+        $td=get_post_meta($tid,'_ss_tender_private',true);
+        $assert($td['published_max_cents']===null && $td['revision']===1,'Unknown budget stays unknown; version saved');
+
 
 
     } finally {
