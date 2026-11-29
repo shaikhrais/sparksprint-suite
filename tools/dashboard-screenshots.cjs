@@ -149,6 +149,9 @@ async function verifyWrites(page,key) {
      await page.locator('#ss-portal-submit').click();
      await page.locator('.ss-app-title').waitFor({state:'visible',timeout:20000});
      assert((await page.locator('.ss-app-title').innerText()).includes(label));
+     // The workspace header can stream before later portal hook sections. Wait for the
+     // complete actual response before asserting each declared navigation anchor.
+     await page.waitForLoadState('load');
      await verifyNavigation(page,key);
      await verifyWrites(page,key);
    }finally{await context.close()}
