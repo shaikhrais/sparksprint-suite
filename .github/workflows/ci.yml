@@ -153,6 +153,10 @@ jobs:
           cp tools/backup-recovery-fixture.php tools/backup-recovery-restore.php "$SS_CI_WP_ROOT/"
           php "$SS_CI_WP_ROOT/backup-recovery-fixture.php" > "$RUNNER_TEMP/ss-recovery.zip"
           php "$SS_CI_WP_ROOT/backup-recovery-restore.php"
+          cp -a "$SS_CI_WP_ROOT/wp-admin" "$SS_CI_WP_ROOT/wp-includes" "$RUNNER_TEMP/ss-recovery-restored/"
+          cp "$SS_CI_WP_ROOT/wp-load.php" "$SS_CI_WP_ROOT/wp-settings.php" "$SS_CI_WP_ROOT/wp-blog-header.php" "$SS_CI_WP_ROOT/index.php" "$RUNNER_TEMP/ss-recovery-restored/"
+          cp tools/backup-recovery-boot.php "$RUNNER_TEMP/ss-recovery-restored/"
+          php "$RUNNER_TEMP/ss-recovery-restored/backup-recovery-boot.php"
           rm "$SS_CI_WP_ROOT/backup-recovery-fixture.php" "$SS_CI_WP_ROOT/backup-recovery-restore.php" "$RUNNER_TEMP/ss-recovery.zip"
           cp "$RUNNER_TEMP/ss-recovery-verification.json" "$RUNNER_TEMP/sparksprint-packages/recovery-evidence.json"
       - name: Record tested package evidence
