@@ -1,0 +1,315 @@
+{
+  "version": 1,
+  "canvas": {
+    "width": 1200,
+    "height": 628,
+    "fps": 24,
+    "frames": 144
+  },
+  "poster_frame": 143,
+  "layers": [
+    {
+      "id": "background",
+      "type": "gradient",
+      "top": "#24214c",
+      "bottom": "#24214c"
+    },
+    {
+      "id": "brand-badge",
+      "type": "rect",
+      "width": 37,
+      "height": 37,
+      "fill": "#06d9fa",
+      "radius": 8,
+      "transform": {
+        "x": 44,
+        "y": 44,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    },
+    {
+      "id": "brand-arrow",
+      "type": "text",
+      "width": 37,
+      "height": 16,
+      "text": "\u2197",
+      "font": "bold",
+      "size": 24,
+      "fill": "#24214c",
+      "spacing": 3,
+      "align": "center",
+      "transform": {
+        "x": 44,
+        "y": 49,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    },
+    {
+      "id": "brand-label",
+      "type": "text",
+      "width": 1063,
+      "height": 14,
+      "text": "SparkSprint Media",
+      "font": "bold",
+      "size": 15,
+      "fill": "#ffffff",
+      "spacing": 2,
+      "align": "left",
+      "transform": {
+        "x": 90,
+        "y": 53,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    },
+    {
+      "id": "header-rule",
+      "type": "rect",
+      "width": 1112,
+      "height": 2,
+      "fill": "#595677",
+      "radius": 0,
+      "transform": {
+        "x": 44,
+        "y": 95,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    },
+    {
+      "id": "eyebrow",
+      "type": "text",
+      "width": 967,
+      "height": 11,
+      "text": "WEB + SOCIAL / ONE STRATEGY",
+      "font": "bold",
+      "size": 13,
+      "fill": "#06d9fa",
+      "spacing": 2,
+      "align": "center",
+      "transform": {
+        "x": 116,
+        "y": 265,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": [
+        {
+          "frame": 0,
+          "easing": "linear",
+          "x": 116,
+          "y": 312,
+          "opacity": 0,
+          "scale": 1
+        },
+        {
+          "frame": 29,
+          "easing": "linear",
+          "x": 116,
+          "y": 265,
+          "opacity": 1,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "headline",
+      "type": "text",
+      "width": 967,
+      "height": 45,
+      "text": "Turn attention into action.",
+      "font": "bold",
+      "size": 58,
+      "fill": "#ffffff",
+      "spacing": 8,
+      "align": "center",
+      "transform": {
+        "x": 116,
+        "y": 288,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": [
+        {
+          "frame": 0,
+          "easing": "linear",
+          "x": 116,
+          "y": 335,
+          "opacity": 0,
+          "scale": 1
+        },
+        {
+          "frame": 29,
+          "easing": "linear",
+          "x": 116,
+          "y": 288,
+          "opacity": 1,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "description",
+      "type": "text",
+      "width": 967,
+      "height": 18,
+      "text": "A stronger website. Consistent social content. A clearer path from discovery to inquiry.",
+      "font": "sans",
+      "size": 19,
+      "fill": "#e0e0e6",
+      "spacing": 2,
+      "align": "center",
+      "transform": {
+        "x": 116,
+        "y": 346,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": [
+        {
+          "frame": 0,
+          "easing": "linear",
+          "x": 116,
+          "y": 393,
+          "opacity": 0,
+          "scale": 1
+        },
+        {
+          "frame": 29,
+          "easing": "linear",
+          "x": 116,
+          "y": 346,
+          "opacity": 1,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "cta-bg",
+      "type": "rect",
+      "width": 202,
+      "height": 32,
+      "fill": "#06d9fa",
+      "radius": 7,
+      "transform": {
+        "x": 499,
+        "y": 380,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": [
+        {
+          "frame": 0,
+          "easing": "linear",
+          "x": 499,
+          "y": 427,
+          "opacity": 0,
+          "scale": 1
+        },
+        {
+          "frame": 29,
+          "easing": "linear",
+          "x": 499,
+          "y": 380,
+          "opacity": 1,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "cta",
+      "type": "text",
+      "width": 202,
+      "height": 13,
+      "text": "Request a website audit",
+      "font": "bold",
+      "size": 13,
+      "fill": "#24214c",
+      "spacing": 2,
+      "align": "center",
+      "transform": {
+        "x": 499,
+        "y": 389,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": [
+        {
+          "frame": 0,
+          "easing": "linear",
+          "x": 499,
+          "y": 436,
+          "opacity": 0,
+          "scale": 1
+        },
+        {
+          "frame": 29,
+          "easing": "linear",
+          "x": 499,
+          "y": 389,
+          "opacity": 1,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "footer-rule",
+      "type": "rect",
+      "width": 1112,
+      "height": 2,
+      "fill": "#545273",
+      "radius": 0,
+      "transform": {
+        "x": 44,
+        "y": 559,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    },
+    {
+      "id": "footer-url",
+      "type": "text",
+      "width": 634,
+      "height": 10,
+      "text": "sparksprint.ca",
+      "font": "sans",
+      "size": 10,
+      "fill": "#d3d3db",
+      "spacing": 1,
+      "align": "left",
+      "transform": {
+        "x": 44,
+        "y": 570,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    },
+    {
+      "id": "footer-studio",
+      "type": "text",
+      "width": 467,
+      "height": 8,
+      "text": "SPARKSPRINT / STUDIO",
+      "font": "sans",
+      "size": 10,
+      "fill": "#d3d3db",
+      "spacing": 1,
+      "align": "right",
+      "transform": {
+        "x": 689,
+        "y": 570,
+        "opacity": 1,
+        "scale": 1
+      },
+      "keyframes": []
+    }
+  ]
+}

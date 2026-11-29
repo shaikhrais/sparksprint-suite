@@ -33,6 +33,53 @@ try {
     $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE email_key = %s", $key));
     ss_lead_assert((int) $row->opted_out === 1 && (int) $row->marketing_consent === 0, 'Duplicate cannot clear opt-out or overwrite consent');
     ss_lead_assert(strpos(SparkSprint_Leads::form(), 'ss_lead_nonce') !== false, 'Shortcode generates nonce field');
+    if (defined('SPARKSPRINT_SYNTHETIC_CI') && SPARKSPRINT_SYNTHETIC_CI === true && wp_get_environment_type() === 'local' && wp_parse_url(home_url('/'), PHP_URL_HOST) === 'localhost.invalid') {
+        $signals = [];
+        $capture = static function($type) use (&$signals) { $signals[] = $type; };
+        $redirect = static function($location, $status) { throw new RuntimeException('SS_REDIRECT:' . $status . ':' . $location); };
+        $old_post = $_POST;
+        $old_method = $_SERVER['REQUEST_METHOD'] ?? null;
+        $old_remote = $_SERVER['REMOTE_ADDR'] ?? null;
+        $new_email = 'synthetic-' . wp_generate_uuid4() . '@example.test';
+        $fresh = array_merge($fields, array('email' => $new_email, 'ss_lead_nonce' => wp_create_nonce('sparksprint_lead_submit')));
+        $invoke = static function($values) {
+            $_POST = wp_slash($values);
+            $_SERVER['REQUEST_METHOD'] = 'POST';
+            $_SERVER['REMOTE_ADDR'] = '';
+            try { SparkSprint_Leads::submit(); }
+            catch (RuntimeException $e) {
+                if (strpos($e->getMessage(), 'SS_REDIRECT:303:') === 0) return;
+                throw $e;
+            }
+            throw new RuntimeException('Expected inquiry redirect');
+        };
+        add_action('sparksprint_public_lead_saved', $capture);
+        add_filter('wp_redirect', $redirect, PHP_INT_MAX, 2);
+        try {
+            $invoke(array_merge($fresh, array('reply_consent' => '0')));
+            $invoke(array_merge($fresh, array('website_confirm' => 'filled')));
+            ss_lead_assert($signals === [], 'Invalid and honeypot submissions do not signal');
+            $invoke($fresh);
+            ss_lead_assert($signals === ['website_inquiry'], 'New public lead signals once with no personal data');
+            $invoke($fresh);
+            ss_lead_assert($signals === ['website_inquiry'], 'Duplicate public lead does not signal');
+        } finally {
+            remove_action('sparksprint_public_lead_saved', $capture);
+            remove_filter('wp_redirect', $redirect, PHP_INT_MAX);
+            $_POST = $old_post;
+            if ($old_method === null) unset($_SERVER['REQUEST_METHOD']); else $_SERVER['REQUEST_METHOD'] = $old_method;
+            if ($old_remote === null) unset($_SERVER['REMOTE_ADDR']); else $_SERVER['REMOTE_ADDR'] = $old_remote;
+            $wpdb->delete($table, array('email_key' => hash('sha256', $new_email)));
+        }
+    }
+
+    $plan=json_encode(array('posts'=>'8 posts','platforms'=>array('Instagram','LinkedIn'),'extras'=>array('SEO review')));
+    $social=$fields;$social['service']='Social media';$social['ss_social_plan']=wp_slash($plan);
+    $validated=SparkSprint_Leads::validate($social,true);
+    ss_lead_assert(strpos($validated['notes'],'8 posts')!==false && strpos($validated['notes'],'SEO review')!==false,'Quote-only plan stored as restricted notes');
+    $social['ss_social_plan']=wp_slash(json_encode(array('posts'=>'8 posts','platforms'=>array('invalid arbitrary text'),'extras'=>array())));
+    ss_lead_assert(SparkSprint_Leads::validate($social,true)['notes']==='','Unrecognized plan option omitted');
+    ss_lead_assert(strpos(SparkSprint_Leads::form(array('social_plan'=>'1')),'ss_social_plan')!==false,'Landing form includes plan field only when requested');
 } finally {
     $wpdb->delete($table, array('email_key' => $key));
 }

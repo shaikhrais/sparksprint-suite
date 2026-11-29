@@ -4,6 +4,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'sparksprint-portal.php').read_text()
 PORTAL_CSS = (ROOT / 'assets/portal.css').read_text()
+APP_CSS = (ROOT / 'assets/app.css').read_text()
+PORTAL_JS = (ROOT / 'assets/portal-ui.js').read_text()
+TEMPLATE = (ROOT / 'templates/portal.php').read_text()
 LOGIN_CSS = (ROOT / 'assets/native-login.css').read_text()
 class PortalChecks(unittest.TestCase):
     def test_recovery(self):
@@ -18,6 +21,25 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("SparkSprint_Sales::screen()", SOURCE)
         self.assertIn("do_shortcode('[sparksprint_customer]')", SOURCE)
         self.assertIn("No workspace is assigned", SOURCE)
+    def test_customer_artwork_gate(self):
+        self.assertIn("self::role(wp_get_current_user()) === 'customer'", SOURCE)
+        self.assertIn("is_callable(array('SparkSprint_Customers', 'current_business_id'))", SOURCE)
+        self.assertIn("SparkSprint_Customers::current_business_id() > 0", SOURCE)
+        self.assertIn("shortcode_exists('sparksprint_customer_content')", SOURCE)
+        self.assertIn("if (self::customer_content_available())", SOURCE)
+        self.assertIn("do_shortcode('[sparksprint_customer_content]')", SOURCE)
+        self.assertIn("No linked business or content approval module", SOURCE)
+        self.assertIn("Customer onboarding checklist", SOURCE)
+    def test_customer_creative_cards(self):
+        for selector in ('.ss-creatives', '.ss-creative-option', '.ss-creative-previews', '.ss-creative-format',
+                         '.ss-creative-fingerprint', '.ss-creative-selection', '.ss-creative-option--choosing'):
+            self.assertIn('#ss-portal-content-approval '+selector, APP_CSS)
+        self.assertIn('grid-template-columns:minmax(0,1fr)', APP_CSS)
+        self.assertIn('input[type=radio]:focus-visible', APP_CSS)
+        self.assertIn('prefers-reduced-motion:reduce', APP_CSS)
+        self.assertIn("const artwork = workspace.querySelector('#ss-portal-content-approval')", PORTAL_JS)
+        self.assertIn("action?.value !== 'ss_customer_artwork_decision'", PORTAL_JS)
+        self.assertIn("if (confirmation) confirmation.checked = false", PORTAL_JS)
     def test_private_route(self):
         self.assertIn('nocache_headers()', SOURCE)
         self.assertIn('noindex, nofollow', SOURCE)
@@ -26,8 +48,8 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("wp_doing_ajax() || $pagenow === 'admin-post.php'", SOURCE)
         self.assertIn("array('response' => 403)", SOURCE)
     def test_theme_shell_and_scoped_styles(self):
-        self.assertIn('get_header()', SOURCE)
-        self.assertIn('get_footer()', SOURCE)
+        self.assertIn('get_header()', TEMPLATE)
+        self.assertIn('get_footer()', TEMPLATE)
         self.assertIn('if (!self::is_portal_request()) return;', SOURCE)
         self.assertIn("wp_enqueue_style('sparksprint-portal'", SOURCE)
         self.assertIn('.ss-portal .ss-portal__login-grid', PORTAL_CSS)
@@ -35,16 +57,28 @@ class PortalChecks(unittest.TestCase):
         self.assertIn(':focus-visible', PORTAL_CSS)
         self.assertIn('#4632da', PORTAL_CSS)
         self.assertIn('#06d9fa', PORTAL_CSS)
+    def test_authenticated_app_shell(self):
+        self.assertIn("body_class('ss-portal-app')", TEMPLATE)
+        self.assertIn('if (!is_user_logged_in()) {\n    get_header();', TEMPLATE)
+        self.assertIn('wp_head()', TEMPLATE)
+        self.assertIn('wp_footer()', TEMPLATE)
+        self.assertIn('.ssrd .ssrd-hero{display:none}', APP_CSS)
+        self.assertIn("add_filter('template_include'", SOURCE)
+        self.assertIn('assets/app.css', SOURCE)
+        self.assertIn('grid-template-columns:248px minmax(0,1fr)', APP_CSS)
+        self.assertIn('@media(max-width:800px)', APP_CSS)
+        self.assertIn('ss-portal__app-brand', SOURCE)
+        self.assertIn('ss-portal__app-account', SOURCE)
     def test_native_login_branding_scope(self):
-        self.assertIn("wp_unslash($_REQUEST['redirect_to']) === self::url()", SOURCE)
+        self.assertIn("in_array(wp_unslash($_REQUEST['redirect_to']),array(self::url(),self::admin_entrance()),true)", SOURCE)
         self.assertIn("get_theme_mod('custom_logo')", SOURCE)
         self.assertIn("wp_parse_url($logo, PHP_URL_HOST) === wp_parse_url(home_url('/'), PHP_URL_HOST)", SOURCE)
         self.assertIn("if (!self::is_native_portal_login()) return;", SOURCE)
         self.assertIn('.login form', LOGIN_CSS)
         self.assertIn("if (!$logo && strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST)) === 'sparksprint.ca')", SOURCE)
         self.assertIn('https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png', SOURCE)
-        self.assertLess(SOURCE.index('get_header()'), SOURCE.index('self::render_view();'))
-        self.assertLess(SOURCE.index('self::render_view();'), SOURCE.index('get_footer()'))
+        self.assertLess(TEMPLATE.index('get_header()'), TEMPLATE.index('SparkSprint_Portal::render_view();'))
+        self.assertLess(TEMPLATE.index('SparkSprint_Portal::render_view();'), TEMPLATE.index('get_footer()'))
     def test_admin_preview_is_not_impersonation(self):
         self.assertIn("self::role(wp_get_current_user()) !== 'administrator') return null", SOURCE)
         self.assertIn("array('admin', 'staff', 'customer'), true", SOURCE)
@@ -55,7 +89,9 @@ class PortalChecks(unittest.TestCase):
         self.assertNotIn('wp_set_auth_cookie(', SOURCE)
         self.assertIn('aria-current="page"', SOURCE)
     def test_actual_role_badge(self):
-        self.assertIn("self::role_label(wp_get_current_user())", SOURCE)
+        self.assertIn("$user = wp_get_current_user();", SOURCE)
+        self.assertIn("self::role_label($user)", SOURCE)
+        self.assertNotIn('<header class="ss-portal__workspace-header"', SOURCE)
         for label in ('Administrator', 'Sales Manager', 'Sales Staff', 'Customer', 'Unassigned'):
             self.assertIn("'"+label+"'", SOURCE)
         self.assertIn('Signed in as:', SOURCE)
@@ -66,8 +102,10 @@ class PortalChecks(unittest.TestCase):
         for expected in ('sidebar_sections()', 'class_exists($class) && current_user_can($cap)',
                          'get_post_type_object($type)', 'current_user_can($object->cap->edit_posts)',
                          'Workspace navigation', '<summary>Workspace menu</summary>', 'Skip to workspace content',
-                         'Staff access not yet implemented', 'Customer access not yet implemented'):
+                         'Staff access not yet implemented', 'No linked business or billing module',
+                         'No linked business or project module', 'No linked business or request module'):
             self.assertIn(expected, SOURCE)
+        self.assertIn("$linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();", SOURCE)
         self.assertIn('SparkSprint_VoIP::render_call_preparation()', SOURCE)
         self.assertIn("is_callable(array('SparkSprint_VoIP','render_call_preparation'))", SOURCE)
         self.assertIn("current_user_can('sparksprint_sales_work') || current_user_can('sparksprint_sales_manage')", SOURCE)

@@ -15,3 +15,17 @@ Activate on an isolated WordPress site (WP 6.6+, PHP 7.4+). Select Subscriptions
 ## Tests
 
 `php tests/record-test.php` tests pure validation and state changes. `python3 tests/check.py` performs source structure checks only. A passing structural check does not establish PHP/runtime or WordPress integration validity.
+
+## 0.2.0 — Customer service renewal review
+Existing canonical subscription register stays authoritative; no duplicate post type or ledger table. Schema 2 adds three fields to the same row: business ID, original owner ID, and a bounded private append-only renewal review history. The schema upgrade is additive through WordPress dbDelta, checks the new fields and preserves prior reference/plan/price/date/status and revision. An existing schema-1 administrator session upgrades before using the new workflow; new installations use schema 2. Test staging and take an authorized backup before live upgrade.
+
+An administrator opens an existing service, verifies the precise customer and explicitly binds that row to its unique current dedicated customer account. Free-text legacy customer references never auto-map. Binding is immutable; reassignment revokes access rather than transferring prior service correspondence. Legacy unbound rows remain administrator-only. A customer sees only their explicitly submitted, customer-safe service review snapshots.
+
+1. Create a private next-service-period draft with explicit inclusive dates and customer-facing note. Review binds the canonical service plan, price, cycle, review date, service status, exact owner, period and fingerprint. No automatic dates are inferred.
+2. Explicitly submit the current exact draft. It appears in the customer's private portal service review panel. The customer may record their wish to continue (explicit acknowledgement), request changes (feedback required), or prefer not to renew. None is a contract, payment or automatic service acceptance.
+3. Administrator separately reviews the exact preference and records the next period or non-renewal with actual customer-safe evidence. A new draft can supersede a prior open review; changing canonical service terms holds prior approval, requires a new review, and never overwrites history. A later proposed period cannot overlap a previously recorded confirmed period.
+4. The canonical service status, amount and review date stay under the existing manual register. Final renewal evidence never charges, cancels, schedules billing, changes dates/status or sends email/SMS. The register shows last reviewed status and proposed/recorded period; stale historical snapshots are labelled.
+
+Each action uses native authenticated WordPress forms, nonce, exact customer/administrator role, current owner, canonical row revision and reviewed fingerprint. Optimistic concurrency on the same row rejects stale competing actions. Data remains bounded (48 review events with reserved decision space) and is not silently deleted. The portal response uses no-cache signals; staging/live CDN must also exclude logged-in customer pages. No public endpoints, files, external recipients or payment providers are involved.
+
+Synthetic runtime tests exercise native admin-post handlers, schema reactivation with preserved legacy row, binding, private draft, exact customer review and stale service change, admin final review, later non-renewal, canonical no-payment/no-status changes and tenant reassignment. Source checks alone are not runtime certification.

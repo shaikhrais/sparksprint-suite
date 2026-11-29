@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.1.4
+# SparkSprint Portal 0.3.0
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -29,3 +29,64 @@ Every authenticated workspace displays a badge reflecting the current actual rol
 ## 0.1.4 responsive workspace sidebar
 
 All authenticated roles have a keyboard-operable native Workspace menu with a content skip link. Actual administrators get the existing, capability-checked module destinations grouped by function. The read-only staff/customer previews retain only neutral preview navigation. Staff get their existing assigned-sales and manual-activity route; unimplemented delivery/workflow access is explicitly unavailable. If the optional VoIP module exports its authorized call-preparation workspace, actual Sales Manager/Sales Staff accounts see the local section only after their existing capability checks. Admin links to VoIP setup/manual logs; provider dialing is not enabled by the Portal. Customer menu links to the existing own-account profile only and marks other account features unavailable. No new capabilities, user switching, customer/assignment exposure or external provider actions.
+
+## 0.1.5 role dashboard integration
+Optional role dashboard action integrates scoped KPI views while preserving existing workflows.
+
+## 0.1.6
+Dedicated service delivery workspace for explicitly assigned delivery staff.
+
+## 0.1.7
+Administrator portal links to native WordPress create/edit user management, gated by core capabilities. No default credentials are embedded.
+
+## 0.1.8
+Dedicated administrator entrance (?ss_portal=admin); staff and customers use ?ss_portal=1. Authentication and permissions remain native.
+
+## 0.1.9
+Dedicated SparkSprint customer role always redirects to its portal and cannot navigate the native backend. Staff restriction remains opt-in; administrator recovery remains unchanged. Other WordPress / WooCommerce roles are unchanged.
+
+## 0.2.0
+Approved responsive homepage-aligned login and sidebar design.
+
+## 0.2.1
+Subtle shadow below the existing theme header only on portal routes.
+
+## 0.2.2
+Brand-gradient top navigation on portal routes only; retains shadow and existing role logic.
+
+## 0.2.3
+Standalone authenticated app shell with compact header, gradient sidebar, no public navigation or oversized hero. Login pages retain original theme shell.
+
+## 0.2.4
+Removed the signed-in top bar entirely; branding, account identity and logout are in the responsive gradient sidebar. Public sign-in is unchanged.
+
+## 0.3.0
+Dedicated WordPress template_include route, independently authored signed-in stylesheet and full-height sidebar. Preserves native login and role restrictions.
+
+## 0.3.3
+Known portal data-entry forms preserve their native WordPress POST requests and show a Saving indicator while preventing duplicate submits of that same form. A one-time short-lived server receipt is emitted only on the matching action handler's actual HTTP 303 result, and is tied to the authenticated account. Results produce a dismissible success, error or informational toast without inferring success from clicks or editable result URLs. Existing inline messages remain as the no-JavaScript fallback. Other form handlers (including native wp-admin screens, search/filter forms and the calling-preparation dialog) are not intercepted. Subtle KPI hover/indicator transitions and saved-section highlighting respect reduced-motion settings. No live data polling, simulated KPI changes, provider calls or external activity.
+
+## 0.3.4 - Customer onboarding and monthly artwork
+
+The actual Admin workspace provides a native customer-onboarding checklist with core permission-checked user and business creation routes. It is absent from both administrator previews and other roles. Start by confirming the existing customer account; create a dedicated SparkSprint Customer account only if appropriate. The portal does not create accounts or send invites automatically.
+
+In the actual customer workspace, an optional Monthly artwork and approvals section is visible only if the dedicated customer role, canonical private business mapping, and `[sparksprint_customer_content]` shortcode are all present. The fixed shortcode receives no business ID or user input from the portal. Its own workflow must enforce ownership and approval checks. Missing module/ownership results in a disabled navigation entry, not a link to an empty or privileged surface. The separately rendered administrator customer preview is read-only and does not execute this shortcode.
+
+No live artwork publishing, external API transport, messaging, ad spend or account creation is enabled by this portal change. Verify the actual available content module using mapped and unmapped synthetic customer accounts and ensure all authenticated portal responses bypass page/CDN caches.
+
+## 0.3.5 — Customer creative comparison UI
+
+The optional monthly artwork section uses a responsive three-option comparison grid, private preview cards, format/fingerprint details, native numbered radio group and selected-option emphasis. On narrow screens it uses a single-column layout, and keyboard/focus and reduced-motion behavior remain available. A changed native radio choice resets the exact approval checkbox so the customer explicitly reviews the new choice again. This JavaScript is only a presentation enhancement; it does not approve an option or send a form. The content module remains authoritative for authorization, variant/revision matching and all workflow state transitions.
+
+Images/ordered slides or storyboard previews are rendered by the content module using its own private-media controls. Storyboards must be clearly labelled and are not final playable video or animation review. No external media endpoint, publishing or ad action is added by the portal.
+
+## 0.3.6
+Mapped dedicated customer workspaces now show their private brand preferences section when the Customers 0.2.0 module is active. Native logo upload and revision save do not change global SparkSprint portal branding and require separate admin review before creative use. Administrator previews do not impersonate customer accounts.
+
+## 0.3.8 navigation
+Adds optional native links for verified Creative Studio, assigned Handoffs, private proposal/tender/showroom, support queue, response targets and internal knowledge base. Customer proposal review is exposed for precisely mapped customers. Modules remain independently installable.
+
+## 0.4.0
+Adds optional native admin and mapped customer links for onboarding briefs, project delivery reviews and monthly evidence reports. Each module retains its own authentication and exact-record visibility gates.
+
+0.5.0: role-scoped native links to private service interests, subscription renewal preferences, and exact approved raster delivery. The modules continue to enforce their own access and review gates.

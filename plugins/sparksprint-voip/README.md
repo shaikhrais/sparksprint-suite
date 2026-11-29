@@ -22,3 +22,9 @@ The administrator can manually log completed calls with business reference, dire
 Run `php -l sparksprint-voip.php`, `php -l class-call-provider.php`, `node --check assets/call.js`, `php tests/call-pure.php`, and `python tests/static_check.py` for isolated local checks. Disposable local WordPress CI `tests/wp-smoke.php` additionally verifies stored linked lead/assignment scope, opt-out, stale review, popup data boundaries and unavailable provider. Neither tests nor install place calls. Browser responsive/keyboard behavior and authorized provider connection must be verified on isolated staging before activation.
 
 No live configuration, external calls, provider spending or production activation have occurred.
+
+## AI receptionist roadmap
+
+See [Twilio AI calling design](../../docs/TWILIO-AI-CALLING.md) in the suite source. The proposed pilot is inbound opt-in assistance plus individually reviewed human callbacks. There is no AI receptionist or live Twilio dialer in this version; no provider credentials or activation are included.
+
+A separate synthetic acceptance model can be exercised with `python tests/ai_policy_simulation.py`. It is not loaded by WordPress and cannot call a provider. Passing this model does not establish PHP implementation or live provider readiness.

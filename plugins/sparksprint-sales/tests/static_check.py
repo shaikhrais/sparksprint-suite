@@ -46,6 +46,19 @@ class SalesSourceTests(unittest.TestCase):
         self.assertIn("!self::call_permission($row)", function("log", "menu"))
         self.assertIn("'permission_state' => 'opted_out'", function("log", "menu"))
 
+    def test_work_entry_and_summary(self):
+        save = function("save_work", "log")
+        for token in ("qualification", "requirements", "appointment_status", "appointment_utc", "self::schema_ready()", "self::can_view($row, $actor, $manager)"):
+            self.assertIn(token, save)
+        self.assertIn("return 'forbidden'", save)
+        self.assertIn("wp_timezone()", function("appointment_utc", "statuses"))
+        summary = function("summary", "render_summary")
+        self.assertIn("current_user_can(self::MANAGE_CAP)", summary)
+        self.assertIn("WHERE assigned_user = %d", summary)
+        self.assertIn("AND a.assigned_user = %d AND l.actor_user = %d", summary)
+        self.assertIn("qualification='Qualified'", summary)
+        self.assertIn("appointment_status='Scheduled'", summary)
+
     def test_optional_readonly_reference(self):
         adapter = function("linked_lead", "call_permission")
         self.assertIn("class_exists('SparkSprint_Leads')", adapter)

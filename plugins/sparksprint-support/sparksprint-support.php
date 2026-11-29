@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SparkSprint Support
- * Description: Independent administrator-only private support ticket queue.
- * Version: 0.1.0
+ * Description: Private support queue and isolated mapped customer conversations.
+ * Version: 0.4.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -11,8 +11,12 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__.'/conversations.php';
+require_once __DIR__.'/sla.php';
+require_once __DIR__.'/knowledge.php';
 
 final class SparkSprint_Support {
+    const VERSION = '0.4.0';
     const POST_TYPE = 'spark_support_ticket';
     const NONCE_FIELD = 'spark_support_nonce';
     const FIELDS = array(
@@ -25,6 +29,9 @@ final class SparkSprint_Support {
     );
 
     public static function boot() {
+        SparkSprint_Support_Conversations::boot();
+        SparkSprint_Support_SLA::boot();
+        SparkSprint_Support_Knowledge::boot();
         add_action( 'init', array( __CLASS__, 'register_tickets' ) );
         add_filter( 'wp_insert_post_data', array( __CLASS__, 'sanitize_ticket_post' ), 10, 1 );
         add_action( 'add_meta_boxes_' . self::POST_TYPE, array( __CLASS__, 'add_ticket_fields' ) );
@@ -143,6 +150,10 @@ final class SparkSprint_Support {
         if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $post->ID ) ) {
             return;
         }
+        if(SparkSprint_Support_Conversations::has_ledger($post->ID)) {
+            printf('<p>This private customer conversation has its own versioned response ledger. <a href="%s">Open customer conversation</a>.</p>',esc_url(admin_url('admin.php?page=ss-support-conversations&ticket='.(int)$post->ID)));
+            return;
+        }
         wp_nonce_field( 'spark_support_save_' . $post->ID, self::NONCE_FIELD );
         echo '<p>' . esc_html__( 'The WordPress title above is the ticket subject. These records are internal only. Do not enter passwords, payment card numbers or patient information.', 'sparksprint-support' ) . '</p>';
         foreach ( array( 'business' => __( 'Customer business', 'sparksprint-support' ), 'reference' => __( 'Reference (optional)', 'sparksprint-support' ) ) as $field => $label ) {
@@ -172,6 +183,7 @@ final class SparkSprint_Support {
         if ( self::POST_TYPE !== $post->post_type || ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) || wp_is_post_autosave( $post_id ) || wp_is_post_revision( $post_id ) || ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $post_id ) ) {
             return;
         }
+        if ( SparkSprint_Support_Conversations::has_ledger($post_id) ) return;
         if ( ! isset( $_POST[self::NONCE_FIELD] ) || ! is_string( $_POST[self::NONCE_FIELD] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST[self::NONCE_FIELD] ) ), 'spark_support_save_' . $post_id ) || ! isset( $_POST['spark_support'] ) || ! is_array( $_POST['spark_support'] ) ) {
             return;
         }
@@ -205,6 +217,14 @@ final class SparkSprint_Support {
         if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'read_post', $post_id ) ) {
             return;
         }
+        if(SparkSprint_Support_Conversations::has_ledger($post_id)) {
+            $r=SparkSprint_Support_Conversations::read((int)$post_id);
+            if(!$r){echo esc_html__('Conversation unavailable','sparksprint-support');return;}
+            if('spark_support_business'===$column) printf('<a href="%s">Customer #%d · Conversation</a>',esc_url(admin_url('admin.php?page=ss-support-conversations&ticket='.(int)$post_id)),$r['business']);
+            elseif('spark_support_status'===$column) echo esc_html(self::status_options()[$r['status']]);
+            elseif('spark_support_severity'===$column) echo esc_html(self::severity_options()[$r['severity']]);
+            return;
+        }
         if ( 'spark_support_business' === $column ) {
             echo esc_html( self::value( $post_id, 'business', '—' ) );
             $ref = self::value( $post_id, 'reference' );
@@ -231,6 +251,7 @@ final class SparkSprint_Support {
         if ( self::POST_TYPE !== $post_type || 'top' !== $which || ! current_user_can( 'manage_options' ) ) {
             return;
         }
+        echo '<p>Filters below apply to legacy internal tickets. Use Customer conversations for live conversation status.</p>';
         foreach ( array( 'spark_status_filter' => self::status_options(), 'spark_severity_filter' => self::severity_options() ) as $key => $options ) {
             $selected = self::filter_input( $key, $options );
             $label = 'spark_status_filter' === $key ? __( 'All ticket statuses', 'sparksprint-support' ) : __( 'All severities', 'sparksprint-support' );
@@ -255,9 +276,14 @@ final class SparkSprint_Support {
                 $meta_query[] = $value === $config[2] ? array( 'relation' => 'OR', $clause, array( 'key' => self::FIELDS[$field], 'compare' => 'NOT EXISTS' ) ) : $clause;
             }
         }
+        $has_filter=self::filter_input('spark_status_filter',self::status_options())!==''||self::filter_input('spark_severity_filter',self::severity_options())!=='';
+        if($has_filter) $meta_query[]=array('key'=>SparkSprint_Support_Conversations::META,'compare'=>'NOT EXISTS');
         if ( ! empty( $meta_query ) ) {
             $query->set( 'meta_query', $meta_query );
         }
     }
 }
 SparkSprint_Support::boot();
+
+require_once __DIR__.'/inbox-receipts.php';
+SparkSprint_Support_Inbox_Receipts::boot();

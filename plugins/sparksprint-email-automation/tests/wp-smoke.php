@@ -1,0 +1,89 @@
+<?php
+// Disposable WordPress only. No external messages, real enrollment or scheduling.
+if (!defined('ABSPATH') || PHP_SAPI!=='cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || SPARKSPRINT_SYNTHETIC_CI!==true || wp_get_environment_type()!=='local') throw new RuntimeException('Disposable local WordPress required.');
+if (!class_exists('SparkSprint_Email_Automation') || !class_exists('SparkSprint_Leads')) throw new RuntimeException('Activate Email Automation and Leads in local CI.');
+require_once ABSPATH.'wp-admin/includes/admin.php';
+global $wpdb;
+$assert=static function($ok,$label){if(!$ok)throw new RuntimeException('FAIL: '.$label);echo 'PASS: '.$label."\n";};
+$admin=get_current_user_id();$old_post=$_POST;$old_req=$_REQUEST;$old_method=$_SERVER['REQUEST_METHOD']??null;
+$old_get=$_GET;
+$go=static function($location){throw new LogicException('SS_EA_REDIRECT:'.$location);};
+$die=static function(){return static function(){throw new RuntimeException('SS_EA_DENIED');};};
+$action=static function($name,$payload,$nonce_action=null,$nonce_override=null)use($go,$die){
+    $_POST=wp_slash(array_merge($payload,array('_wpnonce'=>$nonce_override??wp_create_nonce($nonce_action??$name))));
+    $_REQUEST=$_POST;$_SERVER['REQUEST_METHOD']='POST';
+    add_filter('wp_redirect',$go,PHP_INT_MAX);add_filter('wp_die_handler',$die,PHP_INT_MAX);
+    try {
+        do_action('admin_post_'.$name);
+        throw new RuntimeException('No redirect/rejection for '.$name);
+    }catch(LogicException $e){
+        if(strpos($e->getMessage(),'SS_EA_REDIRECT:')!==0)throw $e;
+        parse_str((string)parse_url(substr($e->getMessage(),15),PHP_URL_QUERY),$query);
+        return $query['result']??'redirect';
+    }catch(RuntimeException $e){
+        if($e->getMessage()!=='SS_EA_DENIED')throw $e;
+        return 'denied';
+    }finally{
+        remove_filter('wp_redirect',$go,PHP_INT_MAX);remove_filter('wp_die_handler',$die,PHP_INT_MAX);
+    }
+};
+$token=wp_generate_uuid4();$title='Synthetic flow '.$token;
+$flow_ids=array();$run_ids=array();$crm_ids=array();
+$draft=array('type'=>'draft_email','subject'=>'Synthetic draft','body'=>'Synthetic body','sender'=>'Example Sender','contact'=>'Example contact details','unsubscribe'=>'Example opt-out instruction');
+$steps=array(array('type'=>'condition','stage'=>'New'),array('type'=>'wait','hours'=>'48'),$draft,array('type'=>'internal_task','task'=>'Review draft'));
+$latest_run=static function($flow)use($wpdb,&$run_ids){
+    $id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE flow_id=%d ORDER BY id DESC LIMIT 1',SparkSprint_Email_Automation::runs(),$flow));
+    if($id)$run_ids[]=$id;return SparkSprint_Email_Automation::run($id);
+};
+$create_lead=static function($suffix)use($token,&$crm_ids,$wpdb,$assert){
+    $mail='synthetic-ea-'.$token.'-'.$suffix.'@example.test';
+    $result=SparkSprint_Leads::create(array('business'=>'Synthetic automation fixture','email'=>$mail,'service'=>'Website audit','reply_consent'=>'1','marketing_consent'=>'1'),true);
+    $assert($result==='created','Synthetic consented CRM fixture created');
+    $id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE email_key=%s',SparkSprint_Leads::table(),hash('sha256',$mail)));
+    if($id)$crm_ids[]=$id;
+    $assert($id>0,'Synthetic CRM internal ID available');return $id;
+};
+try {
+    $assert(current_user_can('manage_options') && get_option(SparkSprint_Email_Automation::SCHEMA)===SparkSprint_Email_Automation::VERSION,'Actual administrator and automation schema');
+    if(class_exists('SparkSprint_Notifications') && !post_type_exists(SparkSprint_Notifications::SUPPRESS)) SparkSprint_Notifications::register();
+    $payload=array('title'=>$title,'trigger'=>'manual','parent'=>'0','steps'=>$steps);
+    $assert($action('ss_ea_save',$payload)==='saved','Actual flow draft admin POST saved');
+    $flow=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE title=%s ORDER BY id DESC LIMIT 1',SparkSprint_Email_Automation::flows(),$title));
+    $flow_ids[]=$flow;$record=SparkSprint_Email_Automation::flow($flow);
+    $assert($record && count($record['steps'])===4 && $record['steps'][1]['hours']===48,'Canonical workflow persisted and digest verifies');
+    $assert($action('ss_ea_save',$payload,null,'invalid')==='denied','Invalid flow nonce denied');
+    $preview=array('flow'=>(string)$flow,'event'=>'manual','lead'=>'0','sample_stage'=>'New');
+    $assert($action('ss_ea_rehearse',$preview)==='rehearsed','Actual synthetic sample rehearsal recorded');
+    $sample=$latest_run($flow);
+    $assert($sample['status']==='sample_only' && strpos($sample['plan_json'],'draft_only')!==false,'Sample produces draft timeline, not queued delivery');
+    $confirm=array('run'=>(string)$sample['id'],'confirm'=>'1','permission_review'=>'1');
+    $assert($action('ss_ea_approve',$confirm,'ss_ea_approve_'.$sample['id'])==='expired','Sample cannot be approved');
+    $preview['sample_stage']='Won';$assert($action('ss_ea_rehearse',$preview)==='rehearsed','False-condition rehearsal recorded');
+    $blocked=$latest_run($flow);
+    $assert($blocked['status']==='blocked','Condition not met blocks downstream draft path');
+    $first=$create_lead('a');$preview['lead']=(string)$first;$preview['sample_stage']='New';
+    $assert($action('ss_ea_rehearse',$preview)==='rehearsed','Actual CRM opt-in lead rehearsal recorded');
+    $pending=$latest_run($flow);$assert($pending['status']==='review_pending','Explicit marketing consent allows only pending review');
+    $wpdb->update(SparkSprint_Leads::table(),array('opted_out'=>1),array('id'=>$first));
+    $confirm['run']=(string)$pending['id'];
+    $assert($action('ss_ea_approve',$confirm,'ss_ea_approve_'.$pending['id'])==='changed','Withdrawn consent invalidates existing review');
+    $assert(SparkSprint_Email_Automation::run((int)$pending['id'])['status']==='review_pending','Rejected review never records approved state');
+    $second=$create_lead('b');$preview['lead']=(string)$second;
+    $assert($action('ss_ea_rehearse',$preview)==='rehearsed','Second synthetic opted-in rehearsal created');
+    $pending=$latest_run($flow);$confirm['run']=(string)$pending['id'];
+    $assert($action('ss_ea_approve',$confirm,'ss_ea_approve_'.$pending['id'],'invalid')==='denied','Invalid approval nonce denied');
+    $assert($action('ss_ea_approve',$confirm,'ss_ea_approve_'.$pending['id'])==='approved','Exact one-run confirmation records reviewed rehearsal only');
+    $assert(SparkSprint_Email_Automation::run((int)$pending['id'])['status']==='approved_rehearsal','Approval state persisted without delivery');
+    $assert($action('ss_ea_approve',$confirm,'ss_ea_approve_'.$pending['id'])==='expired','Review approval cannot replay');
+    $_GET=array();
+    ob_start();try{SparkSprint_Email_Automation::screen();$screen=ob_get_contents();}finally{ob_end_clean();}
+    $assert(strpos($screen,'Email Automation Builder')!==false && strpos($screen,'Synthetic draft')!==false && strpos($screen,'Rehearsal audit history')!==false,'Actual admin builder and dry-run draft history render');
+    $assert(strpos($screen,'synthetic-ea-'.$token)===false,'Admin automation workspace does not render CRM recipient address');
+    wp_set_current_user(0);
+    $assert($action('ss_ea_save',$payload)==='denied','Unauthenticated caller cannot create workflow');
+}finally{
+    wp_set_current_user($admin);$_POST=$old_post;$_REQUEST=$old_req;$_GET=$old_get;
+    if($old_method===null)unset($_SERVER['REQUEST_METHOD']);else $_SERVER['REQUEST_METHOD']=$old_method;
+    foreach(array_unique($flow_ids) as $id)if($id){$wpdb->delete(SparkSprint_Email_Automation::runs(),array('flow_id'=>$id));$wpdb->delete(SparkSprint_Email_Automation::flows(),array('id'=>$id));}
+    foreach($crm_ids as $id)$wpdb->delete(SparkSprint_Leads::table(),array('id'=>$id));
+}
