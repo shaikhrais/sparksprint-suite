@@ -73,6 +73,12 @@ try{
     foreach(array('Saved audit reports','Export current full PDF','Export saved PDF','Refresh and save local evidence') as $label)if(strpos($ui,$label)===false)throw new RuntimeException('Missing report UI: '.$label);
 }finally{if($oldHistory===false)delete_option(SparkSprint_Report_History::OPTION);else update_option(SparkSprint_Report_History::OPTION,$oldHistory,false);}
 echo "Audit history retention, evidence and PDF controls verified.\n";
+$indexnow=SparkSprint_Indexing_Controls::report_rows();
+if(count($indexnow)<2||strpos($indexnow[1][3],'no submission recorded')===false)throw new RuntimeException('IndexNow no-submission evidence missing');
+ob_start();SparkSprint_Indexing_Controls::render();$indexnow_html=ob_get_clean();
+if(strpos($indexnow_html,'On-demand IndexNow submission')===false||strpos($indexnow_html,'Setup required')===false||strpos($indexnow_html,'No submission recorded')===false)throw new RuntimeException('IndexNow disabled setup UI missing');
+if(!isset(SparkSprint_Report_History::sections($fixture)['IndexNow submission receipts']))throw new RuntimeException('IndexNow report evidence missing');
+echo "IndexNow setup and no-submission evidence verified in disposable WordPress.\n";
 
 require __DIR__.'/hosting-privacy-evidence-runtime.php';
 
