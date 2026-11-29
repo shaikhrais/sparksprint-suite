@@ -75,3 +75,5 @@ try{
 echo "Audit history retention, evidence and PDF controls verified.\n";
 
 require __DIR__.'/hosting-privacy-evidence-runtime.php';
+
+require __DIR__.'/accessibility-evidence-runtime.php';

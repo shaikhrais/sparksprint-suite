@@ -1,6 +1,6 @@
 {
-  "as_of_utc": "2026-11-29 17:43 UTC",
-  "current_step": "Build #87 fully passed; #88 runtime passed but new route browser allowlist failed, corrected in #89. Next readiness register and handover source written, CI pending.",
+  "as_of_utc": "2026-11-29 17:44 UTC",
+  "current_step": "Additional accessibility maintenance source written. Build #90 standalone fixture needed new shortcode registration stub; corrected for next build. Browser status pending.",
   "build": {
     "number": 87,
     "commit": "606663a50dd3ffbf8803c97166817d941a66a289",
@@ -99,6 +99,10 @@
     "36": {
       "state": "Implemented, CI pending",
       "evidence": "Existing canonical connection register enhanced with current exact mapped owner, specific account scope, manual evidence and bounded expiry; no provider authorization or live connection implied."
+    },
+    "44": {
+      "state": "Implemented, CI pending",
+      "evidence": "Private nine-area manual accessibility observations, dated remediation, review and expiry, customer isolation. Does not claim WCAG conformity."
     }
   },
   "steps": [
