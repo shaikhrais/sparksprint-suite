@@ -91,8 +91,9 @@ async function login(context, username, url, expectedRole) {
         assert.equal(await article(b,fixture.approval.title).count(),0,'Second account cannot view first customer’s approved artwork');
         assert.equal(await article(b,fixture.revision.title).count(),0,'Second account cannot view first customer’s feedback');
         assert.equal(await section(b).locator('input[name="id"][value="'+fixture.approval.id+'"]').count(),0,'Only second customer own actions exposed');
-        assert.equal((await b.goto(adminRecord(fixture.approval.id),{waitUntil:'domcontentloaded'})).status(),200);
-        assert.match(b.url(),/\?ss_portal=1/,'Dedicated customer cannot reach administrative record');
+        const deniedRecord = await b.goto(adminRecord(fixture.approval.id),{waitUntil:'domcontentloaded'});
+        // WordPress may deny the capability before the optional dashboard redirect runs.
+        assert.ok(deniedRecord.status()===403 || (deniedRecord.status()===200 && /\?ss_portal=1/.test(b.url())), 'Dedicated customer must be denied or redirected to its own portal');
         assert.equal(await b.getByText(fixture.approval.title,{exact:true}).count(),0,'Admin record navigation leaks no other customer data');
 
         const admin = await login(adminContext,fixture.admin,adminPortal,/Administrator/);
