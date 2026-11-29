@@ -24,15 +24,18 @@ async function verifyNavigation(page,key) {
       const url=new URL(item.url,origin);
       const studio=url.pathname==='/'&&url.search==='?ss_creative_studio=1';
       const handoff=url.pathname==='/'&&url.search==='?ss_creative_handoff=1';
-      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff),'unexpected sidebar destination '+item.url);
+      const assetDelivery=url.pathname==='/'&&url.search==='?ss_creative_delivery=1';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery),'unexpected sidebar destination '+item.url);
       if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
       if(handoff)assert(key==='delivery','Creative handoff exposed to wrong role');
+      if(assetDelivery)assert(key==='delivery','Private asset delivery exposed to wrong role');
       const tab=await page.context().newPage();
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
         assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
         if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
         if(handoff){assert(new URL(tab.url()).search==='?ss_creative_handoff=1'&&await tab.getByRole('heading',{name:'Assigned creative handoffs'}).count()===1,'Creative handoff destination missing');modules++;continue;}
+        if(assetDelivery){assert(new URL(tab.url()).search==='?ss_creative_delivery=1'&&await tab.getByRole('heading',{name:'Assigned private raster delivery requests'}).count()===1,'Private raster delivery destination missing');modules++;continue;}
         assert(new URL(tab.url()).pathname.startsWith('/wp-admin/'),key+' admin route mismatch');
         assert(await tab.locator('#wpbody-content').count()===1,key+' module has no admin body: '+item.label);
         const body=await tab.locator('#wpbody-content').innerText();
