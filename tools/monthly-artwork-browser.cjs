@@ -157,6 +157,8 @@ async function login(context, username, url, expectedRole) {
         assert.equal(await uploadedArtwork.getByRole('img',{name:'Current artwork preview'}).getAttribute('src'),'data:image/png;base64,'+fixture.png_base64,'Customer sees exact uploaded image');
         assert.equal(await uploadedArtwork.locator('input[name="id"]').getAttribute('value'),String(artworkId),'Customer controls are for the new persistent ID');
         await appearance(uploadedArtwork.getByRole('button',{name:'Approve artwork',exact:true}),'Customer can explicitly decide on new artwork');
+        assert.equal(await uploadedArtwork.evaluate(el=>getComputedStyle(el).borderLeftWidth),'4px','Artwork card stylesheet is loaded in authenticated app');
+        assert.equal(await uploadedArtwork.getByRole('button',{name:'Approve artwork',exact:true}).evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(8, 101, 61)','Approve action visually distinct');
         await b.goto(portal,{waitUntil:'domcontentloaded'});
         await appearance(article(b,fixture.beta_record.title),'Second customer still sees own monthly artwork');
         assert.equal(await article(b,newArtworkTitle).count(),0,'New uploaded artwork is also isolated from second customer');
