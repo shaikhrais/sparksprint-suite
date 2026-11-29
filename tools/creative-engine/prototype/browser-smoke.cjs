@@ -24,7 +24,7 @@ async function decoded(page,bytes,mime){
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.goto(pathToFileURL(source).href);
  await page.locator('#exportSupport').waitFor({state:'visible'});
- await page.waitForFunction(()=>document.getElementById('exportSupport').textContent.includes('Optional encoders:'));
+ await page.locator('#exportSupport').filter({hasText:'Optional encoders:'}).waitFor({state:'visible'});
  assert.deepEqual(await page.locator('#canvas').evaluate(c=>[c.width,c.height]),[1080,1080]);
  const original=await page.locator('#canvas').evaluate(c=>c.toDataURL());
  await page.locator('#headline').fill('Original fictional demo');
@@ -47,14 +47,14 @@ async function decoded(page,bytes,mime){
  // A genuine local PNG is loaded by the private browser editor; no remote asset fetch.
  await page.getByText('03 · Brand mark & image',{exact:true}).click();
  await page.locator('#logoFile').setInputFiles({name:'fictional-logo.png',mimeType:'image/png',buffer:png.bytes});
- await page.waitForFunction(()=>document.getElementById('status').textContent.includes('Local logo loaded.'));
+ await page.locator('#status').filter({hasText:'Local logo loaded.'}).waitFor({state:'visible'});
  const json=JSON.parse((await download(page,'json')).bytes.toString());
  assert.deepEqual(json.canvas,{width:1080,height:1920});assert.equal(json.scene.headline,'<literal> & offline creative');assert.ok(json.assets.logo.data.startsWith('data:image/png;base64,'));
  const replay=await download(page,'replay');
  assert.ok(!replay.bytes.toString().includes('<literal>'),'User text is embedded as escaped JSON, not injected HTML');
  const clip=await context.newPage();clip.on('pageerror',e=>errors.push(String(e)));
  await clip.goto(pathToFileURL(replay.file).href);
- await clip.waitForFunction(()=>!document.getElementById('play').disabled);
+ await clip.locator('#play:enabled').waitFor({state:'visible'});
  assert.equal(await clip.locator('#play').textContent(),'▶ Play scene');assert.equal(await clip.locator('#scrub').inputValue(),'6');
  assert.match(await clip.locator('#note').textContent(),/Reduced motion preference/);
  assert.deepEqual(await clip.locator('#canvas').evaluate(c=>[c.width,c.height]),[1080,1920]);
