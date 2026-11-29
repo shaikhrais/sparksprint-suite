@@ -7,7 +7,7 @@ thread = (root / "conversations.php").read_text()
 sla=(root / "sla.php").read_text()
 kb=(root / "knowledge.php").read_text()
 checks = {
-    "Independent plugin header and guard": all(x in code for x in ("Plugin Name: SparkSprint Support", "Version: 0.3.0", "defined( 'ABSPATH' ) || exit;")),
+    "Independent plugin header and guard": all(x in code for x in ("Plugin Name: SparkSprint Support", "Version: 0.4.0", "defined( 'ABSPATH' ) || exit;")),
     "CPT is not publicly exposed": all(x in code for x in ("'public' => false", "'publicly_queryable' => false", "'show_in_rest' => false", "'exclude_from_search' => true", "'rewrite' => false", "'query_var' => false", "'can_export' => false", "'has_archive' => false")),
     "Published tickets remain private": "array( 'publish', 'future' )" in code and "$data['post_status'] = 'private';" in code,
     "Admin-only permissions": all(x in code for x in ("'map_meta_cap' => false", "array_fill_keys(", "'manage_options'", "current_user_can( 'edit_post', $post_id )", "current_user_can( 'read_post', $post_id )")),

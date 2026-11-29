@@ -134,3 +134,5 @@ try {
     if ($id && !is_wp_error($id)) wp_delete_post($id,true);
     if (!is_wp_error($subscriber)) wp_delete_user($subscriber);
 }
+
+require __DIR__.'/inbox-receipt-wp-smoke.php';

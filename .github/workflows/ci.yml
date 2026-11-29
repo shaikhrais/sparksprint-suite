@@ -15,7 +15,7 @@ jobs:
       - name: Install PHP test extensions
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd
+          sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd ffmpeg
       - name: Build verified Manager bundle
         run: |
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
@@ -31,6 +31,8 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r -d '' test; do php "$test"; done < <(find plugins themes tools -type f -path '*/tests/*' -name '*.php' ! -name 'wp-smoke.php' -print0)
+      - name: Verify actual offline MP4 and GIF conversion
+        run: cd tools/creative-engine/motion-export && python3 -m unittest -v test_motion_export.py
       - name: Verify independent installable packages
         run: python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
   wordpress-synthetic:
@@ -57,8 +59,8 @@ jobs:
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
-          cp -a plugins/. "$RUNNER_TEMP/wordpress/wp-content/plugins/"
-          cp -a themes/. "$RUNNER_TEMP/wordpress/wp-content/themes/"
+          python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
+          python3 tools/install-test-packages.py "$RUNNER_TEMP/wordpress" "$RUNNER_TEMP/sparksprint-packages"
           cp tools/wp-synthetic.php "$RUNNER_TEMP/wordpress/wp-synthetic.php"
       - name: Verify plugin activation and WordPress smoke functions
         env:
@@ -129,4 +131,19 @@ jobs:
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.png
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.pdf
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.csv
+          if-no-files-found: error
+
+      - name: Record tested package evidence
+        if: success()
+        run: |
+          python3 tools/package-release-evidence.py "$RUNNER_TEMP/sparksprint-packages"
+      - name: Upload exact tested candidate packages
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparksprint-tested-installable-packages
+          path: |
+            ${{ runner.temp }}/sparksprint-packages/SparkSprint-Suite-0.1.0-installable.zip
+            ${{ runner.temp }}/sparksprint-packages/manifest.json
+            ${{ runner.temp }}/sparksprint-packages/release-evidence.json
           if-no-files-found: error

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Support
  * Description: Private support queue and isolated mapped customer conversations.
- * Version: 0.3.0
+ * Version: 0.4.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -16,7 +16,7 @@ require_once __DIR__.'/sla.php';
 require_once __DIR__.'/knowledge.php';
 
 final class SparkSprint_Support {
-    const VERSION = '0.3.0';
+    const VERSION = '0.4.0';
     const POST_TYPE = 'spark_support_ticket';
     const NONCE_FIELD = 'spark_support_nonce';
     const FIELDS = array(
@@ -284,3 +284,6 @@ final class SparkSprint_Support {
     }
 }
 SparkSprint_Support::boot();
+
+require_once __DIR__.'/inbox-receipts.php';
+SparkSprint_Support_Inbox_Receipts::boot();

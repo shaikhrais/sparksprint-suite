@@ -1,11 +1,11 @@
 {
-  "as_of_utc": "2026-11-29 17:44 UTC",
-  "current_step": "Additional accessibility maintenance source written. Build #90 standalone fixture needed new shortcode registration stub; corrected for next build. Browser status pending.",
+  "as_of_utc": "2026-11-29 17:51 UTC",
+  "current_step": "Exact installable ZIP rehearsal and original offline MP4/GIF proof added. Manual publishing readiness and support inbox receipt workflow written; combined CI pending.",
   "build": {
-    "number": 87,
-    "commit": "606663a50dd3ffbf8803c97166817d941a66a289",
-    "status": "Success: standalone, 33 WordPress runtime suites and full browser acceptance",
-    "url": "https://github.com/shaikhrais/sparksprint-suite/actions/runs/46290633320"
+    "number": 92,
+    "commit": "e4d73067da46cfd0f80066c149b79c5b741131b7",
+    "status": "Success: standalone, 33/33 WordPress runtime suites, browser workflows and packages",
+    "url": "https://github.com/shaikhrais/sparksprint-suite/actions/runs/46291341916"
   },
   "updates": {
     "07": {
@@ -54,8 +54,9 @@
       "evidence": "Private internal reviewed knowledge articles, immutable review fingerprint. Build #81 isolated WP runtime passed. Build #85 full isolated runtime passed; individual interactive browser flows are not all separately covered."
     },
     "24": {
-      "state": "Runtime verified, browser pending",
-      "evidence": "Private exact approved PNG/JPEG/WebP byte delivery; GD decode, owner and reviewer checks, revocable download; source written, CI pending. External isolated motion rendering is still outstanding. Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending."
+      "state": "Partial verified candidate",
+      "evidence": "Private exact approved PNG/JPEG/WebP byte delivery; GD decode, owner and reviewer checks, revocable download;  External isolated motion rendering is still outstanding. Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending. Build #89 passed runtime; browser test locator issue corrected in #92. Build #92 terminal success; exact isolated runtime verified. Actual PNG carousel original-byte downloads, staff request, separate admin release, customer isolation and withdrawal verified in browser. Server-side motion renderer remains pending. Offline bounded WebM\u2192actual H.264 MP4 and GIF tested locally, 720\u00d7720 six-second original agency concept. Production queue/worker not connected.",
+      "completed": "2026-11-29"
     },
     "21": {
       "state": "Verified candidate",
@@ -73,36 +74,152 @@
       "evidence": "Private monthly report snapshots, canonical workflow/support/project evidence and labeled optional source values; admin shares exact version, customer HTML/CSV/print PDF and withdrawal. Build #87 passed the isolated WordPress runtime stage; browser acceptance completed successfully."
     },
     "19": {
-      "state": "Runtime verified, browser pending",
-      "evidence": "Native private non-binding service interest; exact immutable price/scope snapshot, manager review, stale and duplicate prevention; source written, CI pending. Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Native private non-binding service interest; exact immutable price/scope snapshot, manager review, stale and duplicate prevention;  Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending. Build #89 passed runtime; browser test locator issue corrected in #92. Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
     },
     "20": {
-      "state": "Runtime verified, browser pending",
-      "evidence": "Canonical subscription additive review fields; customer preference and separate admin recording; no charging or cancellation. Source written, CI pending. Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Canonical subscription additive review fields; customer preference and separate admin recording; no charging or cancellation.  Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending. Build #89 passed runtime; browser test locator issue corrected in #92. Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
     },
     "43": {
-      "state": "Runtime verified, browser pending",
-      "evidence": "Private partner onboarding, referral evidence, assigned follow-up and migration; no automatic communications or payments. Source written, CI pending. Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Private partner onboarding, referral evidence, assigned follow-up and migration; no automatic communications or payments.  Build #88 passed isolated WordPress runtime and standalone; browser stopped on a new expected route allowlist; corrected in Build #89, pending. Build #89 passed runtime; browser test locator issue corrected in #92. Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
     },
     "45": {
-      "state": "Implemented, CI pending",
-      "evidence": "Private exact versioned customer handover inventory and owner CSV; no live transfers, credentials or backups."
+      "state": "Verified candidate (browser)",
+      "evidence": "Private exact versioned customer handover inventory and owner CSV; no live transfers, credentials or backups.  Build #92 terminal success; exact isolated runtime verified. Actual browser draft/share, exact owner CSV and revision hold passed.",
+      "completed": "2026-11-29"
     },
     "29": {
-      "state": "Implemented, CI pending",
-      "evidence": "Private editorial briefs and manually recorded sources, image rights, accessibility, exact revision readiness; no external fetch or publication."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Private editorial briefs and manually recorded sources, image rights, accessibility, exact revision readiness; no external fetch or publication.  Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
     },
     "05": {
-      "state": "Implemented, CI pending",
-      "evidence": "Private customer hosting and privacy evidence register with ten manual sections, source/observation dates, exact review, next-review date; no compliance guarantees."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Private customer hosting and privacy evidence register with ten manual sections, source/observation dates, exact review, next-review date; no compliance guarantees.  Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
     },
     "36": {
-      "state": "Implemented, CI pending",
-      "evidence": "Existing canonical connection register enhanced with current exact mapped owner, specific account scope, manual evidence and bounded expiry; no provider authorization or live connection implied."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Existing canonical connection register enhanced with current exact mapped owner, specific account scope, manual evidence and bounded expiry; no provider authorization or live connection implied.  Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
     },
     "44": {
-      "state": "Implemented, CI pending",
-      "evidence": "Private nine-area manual accessibility observations, dated remediation, review and expiry, customer isolation. Does not claim WCAG conformity."
+      "state": "Verified candidate (runtime)",
+      "evidence": "Private nine-area manual accessibility observations, dated remediation, review and expiry, customer isolation. Does not claim WCAG conformity.  Build #92 terminal success; exact isolated runtime verified.",
+      "completed": "2026-11-29"
+    },
+    "01": {
+      "state": "Verified candidate (theme layout)",
+      "completed": "2026-11-29",
+      "evidence": "Isolated WordPress theme registration and actual responsive native dashboards verified #87; exact live visual parity remains unverified."
+    },
+    "02": {
+      "state": "Verified candidate",
+      "completed": "2026-11-29",
+      "evidence": "Five native role dashboards captured at desktop/mobile; 47 admin destinations and mapped customer isolation verified #87."
+    },
+    "03": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "Plugin manager and 34 independent packages checked on #87; production installation/rollback still separate. CI updated to install exact deterministic archives, overlay tests separately and attach exact package evidence; verification pending."
+    },
+    "04": {
+      "state": "Partial live",
+      "completed": "2026-11-29",
+      "evidence": "Existing provider backup verified previously; eight isolated backup runtime checks #87, no archive/transport/restore in CI. Restore proof pending."
+    },
+    "06": {
+      "state": "Partial live; verified funnel candidate",
+      "completed": "2026-11-29",
+      "evidence": "Public audit \u2192 actual CRM persistence \u2192 admin status and notes verified #87; fictional site samples separate from production."
+    },
+    "10": {
+      "state": "Verified candidate (runtime and browser)",
+      "completed": "2026-11-29",
+      "evidence": "Actual native gauge/full audit/synthetic response and sitemap fixtures, persistent HTML/CSV and PDF export #87; manual conformance review separate."
+    },
+    "12": {
+      "state": "Verified candidate",
+      "completed": "2026-11-29",
+      "evidence": "Actual consent-aware public inquiry persisted in CRM with admin readback #87. No external prospect traffic."
+    },
+    "13": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "17 WordPress booking assertions and admin destination #87."
+    },
+    "15": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "CRM Kanban runtime and native admin destination #87; real staff adoption not inferred."
+    },
+    "16": {
+      "state": "Verified candidate (manual workflow)",
+      "completed": "2026-11-29",
+      "evidence": "Manager assignment, actual caller qualification and synthetic call log persisted in browser #87. Real phone provider not activated."
+    },
+    "22": {
+      "state": "Verified candidate",
+      "completed": "2026-11-29",
+      "evidence": "Actual own logo/palette and two independent customer scopes, approval and pending revision after change #87."
+    },
+    "25": {
+      "state": "Verified candidate",
+      "completed": "2026-11-29",
+      "evidence": "Three options, upload, selected exact caption and carousel, storyboard gating, customer revisions and separate admin review browser #87."
+    },
+    "26": {
+      "state": "Verified candidate (internal scheduling)",
+      "completed": "2026-11-29",
+      "evidence": "Exact approval and internal schedule workflow verified #87; no automatic external publication."
+    },
+    "33": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "Actual consent, suppression and persistent opt-out checks #87; no external delivery or provider permissions inferred."
+    },
+    "35": {
+      "state": "Verified candidate",
+      "completed": "2026-11-29",
+      "evidence": "Assigned delivery staff status/work log and manager assignment persisted via actual browser #87."
+    },
+    "37": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "24 campaign runtime assertions #87; paid advertising remains unlaunched and requires approved budget/account."
+    },
+    "38": {
+      "state": "Verified candidate (local evidence)",
+      "completed": "2026-11-29",
+      "evidence": "Native reporting calculations and database-backed KPI snapshots, explicit unknown denominators #87; live analytics source access remains separate."
+    },
+    "39": {
+      "state": "Partial live; verified candidate",
+      "completed": "2026-11-29",
+      "evidence": "Native full performance audit, live batch counters and report persistence with HTML5/PDF/CSV export #87; test transport is synthetic."
+    },
+    "40": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "Exact cents and retention calculations, persisted synthetic KPI snapshot #87; real revenue remains unverified."
+    },
+    "42": {
+      "state": "Verified candidate (runtime)",
+      "completed": "2026-11-29",
+      "evidence": "Audit history retention, evidence and PDF controls verified #87; full business production evidence not yet established."
+    },
+    "27": {
+      "state": "Manual preflight implemented, CI pending",
+      "evidence": "Exact approved current creative, exact customer account and required permission evidence, plan time/expiry, immutable manual review. External API posting remains unconnected."
+    },
+    "34": {
+      "state": "Manual receipt register implemented, CI pending",
+      "evidence": "Existing canonical support ticket scoped to current exact owner, manual provider receipt metadata and duplicate prevention. No API inbox retrieval or outbound messaging."
     }
   },
   "steps": [
@@ -237,9 +354,9 @@
     {
       "id": "07",
       "step": "Project acceptance, onboarding, and service workflow",
-      "state": "Partially verified candidate",
-      "completed": "",
-      "evidence": "Build #87 passed exact onboarding and delivery acceptance browser workflows; Build #88 service lifecycle runtime passed, browser pending. Handover inventory written.",
+      "state": "Verified candidate (local workflow)",
+      "completed": "2026-11-29",
+      "evidence": "Build #92 passed runtime and browser including customer onboarding, project acceptance, subscriptions and private handover inventory; real provider actions remain separate.",
       "features": [
         "13",
         "18",
@@ -255,9 +372,9 @@
     {
       "id": "08",
       "step": "Secure render queue and delivery asset handoff",
-      "state": "Partially verified candidate",
+      "state": "Partial verified candidate",
       "completed": "",
-      "evidence": "Exact metadata handoff plus original private approved raster delivery implemented and runtime passed #88; actual HTTP browser pending. Motion render service remains outstanding.",
+      "evidence": "Build #92 exact private raster delivery: original ordered PNG bytes, GD decoding, assigned staff, independent admin review, owner-only access and withdrawal. Editorial planning verified at runtime. Isolated MP4/GIF rendering worker and external dispatch pending.",
       "features": [
         "24",
         "26",
@@ -283,9 +400,9 @@
     {
       "id": "10",
       "step": "Business reporting, tender and recurring operations",
-      "state": "Partially verified candidate",
-      "completed": "",
-      "evidence": "Build #87 monthly report browser and A4 PDF verified; tender refinement runtime passed. Partner/referral runtime passed #88, further readiness registers in development.",
+      "state": "Verified candidate (local workflow)",
+      "completed": "2026-11-29",
+      "evidence": "Build #92 monthly report and A4 PDF browser, partner/referrals, hosting/privacy 34 runtime assertions, accessibility 35 runtime assertions. Real customer and tender evidence still required.",
       "features": [
         "05",
         "14",

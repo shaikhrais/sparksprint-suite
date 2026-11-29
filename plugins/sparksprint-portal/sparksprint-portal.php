@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.7.0
+ * Version: 0.8.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.7.0';
+    const VERSION = '0.8.0';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -253,6 +253,7 @@ final class SparkSprint_Portal {
                     self::admin_post_type('Delivery tasks','SparkSprint_Delivery_Projects','ss_delivery_task'),
                     self::admin_post_type('Workflow tasks','SparkSprint_Workflows','ss_workflow_task'),
                     self::admin_post_type('Support tickets','SparkSprint_Support','spark_support_ticket'),
+                    self::admin_module('Manual inbox receipts','SparkSprint_Support_Inbox_Receipts','edit.php',array('post_type'=>'spark_support_ticket','page'=>'ss-support-inbox-receipts')),
                     self::admin_module('Customer conversations','SparkSprint_Support_Conversations','admin.php',array('page'=>'ss-support-conversations')),
                     self::admin_module('Response targets','SparkSprint_Support_SLA','admin.php',array('page'=>'ss-support-sla')),
                     self::admin_post_type('Internal knowledge base','SparkSprint_Support_Knowledge','spark_support_kb'),
@@ -265,6 +266,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Editorial planning','SparkSprint_Editorial_Planning','admin.php',array('page'=>'sparksprint-editorial-planning')),
                     self::admin_module('Content approval','SparkSprint_Content','admin.php',array('page'=>'sparksprint-content')),
                     array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module required'),
+                    self::admin_module('Manual publishing readiness','SparkSprint_Manual_Social_Readiness','admin.php',array('page'=>'sparksprint-social-readiness')),
                     self::admin_module('Creative Handoffs','SparkSprint_Creative_Handoff','admin.php',array('page'=>'sparksprint-creative-handoffs')),
                     self::admin_module('Private asset delivery','SparkSprint_Creative_Delivery','admin.php',array('page'=>'sparksprint-creative-delivery')),
                     self::admin_module('Notifications','SparkSprint_Notifications','admin.php',array('page'=>'ss-notifications')),

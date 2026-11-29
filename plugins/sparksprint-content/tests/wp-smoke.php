@@ -247,3 +247,5 @@ require __DIR__.'/creative-handoff-runtime.php';
 require __DIR__.'/creative-delivery-runtime.php';
 
 require __DIR__.'/editorial-planning-runtime.php';
+
+require __DIR__.'/manual-social-readiness-runtime.php';
