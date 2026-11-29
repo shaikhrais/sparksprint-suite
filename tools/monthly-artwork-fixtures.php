@@ -1,0 +1,65 @@
+<?php
+/** Fictional monthly artwork records for browser acceptance on disposable CI only. */
+if (PHP_SAPI !== 'cli' || getenv('GITHUB_ACTIONS') !== 'true' || getenv('SS_SCREENSHOT_CONTEXT') !== 'disposable') exit(2);
+$root = realpath((string)getenv('SS_CI_WP_ROOT'));
+if (!$root || $root !== realpath(__DIR__) || !is_file($root.'/wp-config.php')) exit(3);
+$_SERVER['HTTP_HOST']='127.0.0.1:8088';
+$_SERVER['REQUEST_URI']='/';
+$_SERVER['REQUEST_METHOD']='GET';
+$_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
+require $root.'/wp-load.php';
+if (wp_get_environment_type() !== 'local' || DB_NAME !== 'sparksprint_ci' || WP_HOME !== 'http://127.0.0.1:8088'
+    || !defined('WP_HTTP_BLOCK_EXTERNAL') || WP_HTTP_BLOCK_EXTERNAL !== true
+    || !defined('SPARKSPRINT_SYNTHETIC_CI') || SPARKSPRINT_SYNTHETIC_CI !== true) exit(4);
+$password = (string)getenv('SS_SCREENSHOT_PASSWORD');
+if (strlen($password) < 20 || !class_exists('SparkSprint_Content') || !class_exists('SparkSprint_Customers')
+    || !class_exists('SparkSprint_Portal') || !get_role(SparkSprint_Portal::CUSTOMER_ROLE)) exit(5);
+// The existing disposable dashboard administrator is reused. No new admin or external account.
+$admin = get_user_by('login','ss-demo-administrator');
+if (!$admin || !user_can($admin,'manage_options')) exit(6);
+wp_set_current_user($admin->ID);
+add_filter('pre_wp_mail', static function(){return true;});
+$fixture = array('admin'=>'ss-demo-administrator','alpha'=>'ss-artwork-alpha','beta'=>'ss-artwork-beta');
+foreach (array('alpha','beta') as $key) {
+    $id = wp_insert_user(array('user_login'=>$fixture[$key],'user_pass'=>$password,'user_email'=>$fixture[$key].'@example.invalid',
+        'display_name'=>'Fictional artwork '.ucfirst($key),'role'=>SparkSprint_Portal::CUSTOMER_ROLE));
+    if (!$id || is_wp_error($id)) throw new RuntimeException('Failed fictional customer fixture: '.$key);
+    $business = wp_insert_post(array('post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private',
+        'post_title'=>'Fictional artwork '.ucfirst($key).' business',
+        'meta_input'=>array(SparkSprint_Customers::USER_META=>(int)$id,SparkSprint_Customers::STATUS_META=>'active',
+            SparkSprint_Customers::SERVICE_META=>'Fictional monthly artwork')),true);
+    if (!$business || is_wp_error($business)) throw new RuntimeException('Failed fictional business fixture: '.$key);
+    $fixture[$key.'_business']=(int)$business;
+}
+$month=(new DateTimeImmutable('first day of next month',new DateTimeZone('UTC')))->format('Y-m');
+$fixture['month']=$month;
+$png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAFAAAAAwCAIAAAAJh2qgAAAAxklEQVR42u3asRHCMAyFYYdjnbAAVZiBKg2rQUPFDHRZgInYAIgjCT37f60L3Xev0Z01TOO19JRd6SyAAQMGDBgw4P9l//l5ecxWk47nOw2b5fm6dAT+XdsCeJVWHrxWqw2u0AqD67Sq4Gotm1br9eqBN2rFwNu1SmATrQzYSqsBNtQKgG212cHm2tRgD21esJM2KdhPyy7der3pwN7aXOAAbSJwjDYLOEybAhypLV+/WgJyOtwixw1c8QAGDBgwYMCAATvlDRklNPjNXSaMAAAAAElFTkSuQmCC',true);
+$artwork=SparkSprint_Content::artwork_from_bytes($png);
+if (!$artwork) throw new RuntimeException('Raster fixture rejected.');
+$fixture['png_base64']=base64_encode($png);
+$records=array(
+    'approval'=>array('alpha','review','05','FICTIONAL ALPHA — review and approve'),
+    'revision'=>array('alpha','review','12','FICTIONAL ALPHA — request changes'),
+    'hidden'=>array('alpha','draft','20','FICTIONAL ALPHA — private agency draft'),
+    'beta_record'=>array('beta','review','09','FICTIONAL BETA — separate review'),
+);
+foreach ($records as $key=>$row) {
+    list($owner,$status,$day,$title)=$row;
+    $business=$fixture[$owner.'_business'];
+    $date=$month.'-'.$day;
+    $body='Fictional test caption '.$key.'; never published.';
+    $data=array('sector'=>'general','channel'=>'social','body'=>$body,'source'=>'Fictional CI artwork only',
+        'customer_id'=>$business,'planned_date'=>$date,'platform'=>'facebook','artwork'=>$artwork,
+        'customer_decision'=>null,'approval'=>null,'schedule'=>null,'publication'=>null,
+        'status'=>$status,'version'=>1,'history'=>array(array('actor'=>(int)$admin->ID,'time_utc'=>current_time('mysql',true),'event'=>'fixture')));
+    $post=wp_insert_post(wp_slash(array('post_type'=>SparkSprint_Content::TYPE,'post_status'=>'private','post_title'=>$title,
+        'post_author'=>(int)$admin->ID,'post_parent'=>$business,'post_content'=>wp_json_encode($data),
+        'meta_input'=>array(SparkSprint_Content::MONTH_META=>$month,SparkSprint_Content::DATE_META=>$date,SparkSprint_Content::STATE_META=>$status))),true);
+    if (!$post || is_wp_error($post)) throw new RuntimeException('Failed artwork fixture: '.$key);
+    $saved=get_post($post);
+    if (!$saved || $saved->post_status!=='private' || (int)$saved->post_parent!==$business || json_decode($saved->post_content,true)!==$data) {
+        throw new RuntimeException('Artwork fixture was not stored exactly: '.$key);
+    }
+    $fixture[$key]=array('id'=>(int)$post,'title'=>$title,'caption'=>$body,'planned_date'=>$date);
+}
+echo json_encode($fixture,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);

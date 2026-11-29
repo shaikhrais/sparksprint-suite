@@ -118,3 +118,20 @@ body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-h
 .ss-portal .ss-portal__sidebar-profile{background:#fff}
 .ss-portal .ss-portal__side-nav li a:hover,.ss-portal .ss-portal__side-nav li a[aria-current="page"]{background:#e8e5ff;color:#3723bd;border-left-color:#06d9fa}
 
+
+/* Customer monthly artwork cards; scoped to the authenticated approval workspace. */
+.ss-portal .ss-customer-content { display:grid; gap:.7rem; min-width:0; }
+.ss-portal .ss-customer-content > h2,.ss-portal .ss-customer-content > p { margin-block:0 .35rem; }
+.ss-portal .ss-customer-content > article { min-width:0; display:grid; gap:.65rem; border:1px solid var(--ss-portal-line); border-left:4px solid var(--ss-portal-purple); border-radius:14px; background:#fbfbff; padding:clamp(1rem,2.4vw,1.75rem); margin-block:.5rem; }
+.ss-portal .ss-customer-content > article h3 { margin:0; font-size:1.25rem; }
+.ss-portal .ss-customer-content > article p { margin:0; color:var(--ss-portal-muted); }
+.ss-portal .ss-customer-content > article img { display:block; max-width:100%; height:auto; object-fit:contain; border:1px solid var(--ss-portal-line); border-radius:10px; background:#fff; }
+.ss-portal .ss-customer-content > article pre { white-space:pre-wrap; overflow-wrap:anywhere; font:inherit; padding:1rem; border:1px solid var(--ss-portal-line); border-radius:10px; background:white; color:var(--ss-portal-ink); margin:0; }
+.ss-portal .ss-customer-content > article form { display:flex; align-items:flex-start; flex-wrap:wrap; gap:.65rem; border-top:1px solid var(--ss-portal-line); padding-top:1rem; }
+.ss-portal .ss-customer-content > article form p { flex:0 0 100%; }
+.ss-portal .ss-customer-content button[value="customer_approved"] { background:#08653d; border-color:#08653d; }
+.ss-portal .ss-customer-content button[value="customer_approved"]:hover { background:#064d2e; border-color:#064d2e; }
+.ss-portal .ss-customer-content button[value="changes_requested"] { background:#fff; color:#3522bd; border-color:#4632da; }
+.ss-portal .ss-customer-content button[value="changes_requested"]:hover { background:#f3f1ff; color:#3522bd; }
+.ss-portal .ss-customer-content [role="status"] { border:1px solid #a5d7b6; background:#eefaf0; color:#14532d; border-radius:9px; padding:.8rem; font-weight:700; }
+@media(max-width:480px){.ss-portal .ss-customer-content > article form button{width:100%;}.ss-portal .ss-customer-content > article{padding:1rem;}}
