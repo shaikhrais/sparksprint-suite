@@ -10,7 +10,7 @@ $_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
 require $root.'/wp-load.php';
 if (wp_get_environment_type() !== 'local' || DB_NAME !== 'sparksprint_ci' || WP_HOME !== 'http://127.0.0.1:8088'
     || !defined('WP_HTTP_BLOCK_EXTERNAL') || WP_HTTP_BLOCK_EXTERNAL !== true
-    || !defined('SPARKSPRINT_SYNTHETIC_CI') || SPARKSPRINT_SYNTHETIC_CI !== true) exit(4);
+    || !defined('DISABLE_WP_CRON') || DISABLE_WP_CRON !== true) { fwrite(STDERR, 'Refusing non-disposable WordPress fixture configuration.\n'); exit(4); }
 $password = (string)getenv('SS_SCREENSHOT_PASSWORD');
 if (strlen($password) < 20 || !class_exists('SparkSprint_Content') || !class_exists('SparkSprint_Customers')
     || !class_exists('SparkSprint_Portal') || !get_role(SparkSprint_Portal::CUSTOMER_ROLE)) exit(5);

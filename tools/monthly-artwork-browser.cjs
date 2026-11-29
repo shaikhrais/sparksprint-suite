@@ -2,10 +2,11 @@
 // Real browser acceptance, hard-bound to the isolated CI server. Never connect to external platforms.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const path = require('node:path');
 const origin = 'http://127.0.0.1:8088';
 if (process.env.GITHUB_ACTIONS !== 'true' || process.env.SS_SCREENSHOT_CONTEXT !== 'disposable' ||
     typeof process.env.SS_SCREENSHOT_PASSWORD !== 'string' || process.env.SS_SCREENSHOT_PASSWORD.length < 20 ||
-    !process.env.SS_ARTWORK_FIXTURES || !process.env.SS_PLAYWRIGHT_MODULE) {
+    !process.env.SS_ARTWORK_FIXTURES || !process.env.SS_PLAYWRIGHT_MODULE || !process.env.SS_SCREENSHOT_DIR) {
     throw new Error('Disposable synthetic CI only');
 }
 const { chromium } = require(process.env.SS_PLAYWRIGHT_MODULE);
@@ -109,11 +110,66 @@ async function login(context, username, url, expectedRole) {
         await appearance(admin.getByText(/Status: Changes requested; version 2\./),'Admin sees recorded changes request');
         assert.ok((await admin.locator('.wrap').innerText()).includes(feedback),'Admin sees feedback reference');
 
+        // Agency creates another artwork through the actual multipart admin form.
+        // It uses only a fixture PNG buffer; no public attachment or provider upload.
+        const newArtworkTitle='FICTIONAL ALPHA — actual admin uploaded artwork';
+        const newArtworkCaption='Fictional caption created through the browser; never published.';
+        const newDate=fixture.month+'-23';
+        const png=Buffer.from(fixture.png_base64,'base64');
+        assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a','Fixture buffer is PNG');
+        await admin.goto(origin+'/wp-admin/admin.php?page=sparksprint-content',{waitUntil:'domcontentloaded'});
+        const draftForm=admin.locator('form:has(input[name="action"][value="ss_content_save"]):has(input[name="verb"][value="save"])');
+        await appearance(draftForm.getByRole('button',{name:'Save draft',exact:true}),'Native artwork draft form');
+        assert.equal((await draftForm.getAttribute('enctype')).toLowerCase(),'multipart/form-data');
+        await draftForm.locator('input[name="title"]').fill(newArtworkTitle);
+        await draftForm.locator('select[name="customer_id"]').selectOption(String(fixture.alpha_business));
+        await draftForm.locator('input[name="planned_date"]').fill(newDate);
+        await draftForm.locator('select[name="platform"]').selectOption('facebook');
+        await draftForm.locator('select[name="sector"]').selectOption('general');
+        await draftForm.locator('input[name="channel"]').fill('Social media');
+        await draftForm.locator('textarea[name="body"]').fill(newArtworkCaption);
+        await draftForm.locator('textarea[name="source"]').fill('Fictional CI fixture; no publication.');
+        await draftForm.locator('input[name="artwork"]').setInputFiles({name:'fictional-artwork.png',mimeType:'image/png',buffer:png});
+        const actualUpload=admin.waitForRequest(req=>req.method()==='POST'&&new URL(req.url()).pathname==='/wp-admin/admin-post.php');
+        await Promise.all([
+            admin.waitForURL(url=>url.pathname==='/wp-admin/admin.php'&&url.searchParams.get('page')==='sparksprint-content'
+                &&url.searchParams.has('ss_id')&&url.searchParams.get('ss_saved')==='1',{timeout:20000}),
+            draftForm.getByRole('button',{name:'Save draft',exact:true}).click(),
+        ]);
+        assert.match(await (await actualUpload).headerValue('content-type'),/^multipart\/form-data; boundary=/i,'Actual browser multipart POST');
+        const artworkId=Number(new URL(admin.url()).searchParams.get('ss_id'));
+        assert.ok(Number.isSafeInteger(artworkId)&&artworkId>0,'WordPress returned new persistent artwork ID');
+        await appearance(admin.getByText(/Status: Draft; version 1\./),'Actual admin upload created a private draft');
+        const newPreview=admin.getByRole('img',{name:'Current artwork preview'}).first();
+        await appearance(newPreview,'Admin private preview after upload');
+        assert.equal(await newPreview.getAttribute('src'),'data:image/png;base64,'+fixture.png_base64,'Uploaded PNG stored and shown exactly');
+        await a.goto(portal,{waitUntil:'domcontentloaded'});
+        assert.equal(await article(a,newArtworkTitle).count(),0,'New draft is not visible before submitting for review');
+        const reviewButton=admin.getByRole('button',{name:'Submit for review',exact:true});
+        await appearance(reviewButton,'Admin review submission form');
+        await reviewButton.click();
+        await appearance(admin.getByText(/Status: Awaiting customer \/ admin review; version 2\./),'WordPress persisted review transition');
+        await a.goto(portal,{waitUntil:'domcontentloaded'});
+        const uploadedArtwork=article(a,newArtworkTitle);
+        await appearance(uploadedArtwork,'New admin-uploaded artwork appears for mapped customer');
+        await appearance(uploadedArtwork.getByText(newArtworkCaption,{exact:true}),'Customer sees actual uploaded caption');
+        assert.equal(await uploadedArtwork.getByRole('img',{name:'Current artwork preview'}).getAttribute('src'),'data:image/png;base64,'+fixture.png_base64,'Customer sees exact uploaded image');
+        assert.equal(await uploadedArtwork.locator('input[name="id"]').getAttribute('value'),String(artworkId),'Customer controls are for the new persistent ID');
+        await appearance(uploadedArtwork.getByRole('button',{name:'Approve artwork',exact:true}),'Customer can explicitly decide on new artwork');
+        await b.goto(portal,{waitUntil:'domcontentloaded'});
+        await appearance(article(b,fixture.beta_record.title),'Second customer still sees own monthly artwork');
+        assert.equal(await article(b,newArtworkTitle).count(),0,'New uploaded artwork is also isolated from second customer');
+
+        // Deliver a genuine rendered screenshot of the mapped fictional customer content panel.
+        fs.mkdirSync(process.env.SS_SCREENSHOT_DIR,{recursive:true});
+        await section(a).screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'customer-monthly-artwork.png'),animations:'disabled'});
+
         const guest = await guestContext.newPage();
         await guest.goto(portal,{waitUntil:'domcontentloaded'});
         assert.equal(await section(guest).count(),0,'Guest sees no artwork');
         assert.equal(await guest.getByText(fixture.approval.title,{exact:true}).count(),0,'Guest cannot read customer artwork');
-        console.log('Verified browser workflow: own private artwork and caption, explicit customer approval and revision, persistent server receipt/status/feedback, second-account isolation, neutral admin preview, separate admin approval, guest denial. No provider traffic or publication.');
+        assert.equal(await guest.getByText(newArtworkTitle,{exact:true}).count(),0,'Guest cannot read new uploaded artwork');
+        console.log('Verified browser workflow: actual native admin multipart artwork upload and review, own private artwork and caption, explicit customer approval and revision, persistent server receipt/status/feedback, second-account isolation, neutral admin preview, separate admin approval, guest denial and fictional customer monthly screenshot. No provider traffic or publication.');
     } finally {
         await Promise.all([alphaContext.close(),betaContext.close(),adminContext.close(),guestContext.close()]);
         await browser.close();
