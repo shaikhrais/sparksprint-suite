@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.3.6
+ * Version: 0.3.7
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.3.6';
+    const VERSION = '0.3.7';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -253,6 +253,7 @@ final class SparkSprint_Portal {
                 'Marketing and communications'=>array(
                     self::admin_module('Campaign planning','SparkSprint_Campaigns','admin.php',array('page'=>'sparksprint-campaigns')),
                     self::admin_module('Content approval','SparkSprint_Content','admin.php',array('page'=>'sparksprint-content')),
+                    array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module required'),
                     self::admin_module('Notifications','SparkSprint_Notifications','admin.php',array('page'=>'ss-notifications')),
                     self::admin_module('Mail','SparkSprint_Mail','admin.php',array('page'=>'ss-mail')),
                     self::admin_module('Email automation','SparkSprint_Email_Automation','admin.php',array('page'=>'ss-email-automation')),
@@ -287,7 +288,7 @@ final class SparkSprint_Portal {
             ));
         }
         if ($role === 'delivery_staff') {
-            return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects'))));
+            return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects')),array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module or permission required')));
         }
         if ($role === 'customer') {
             $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();

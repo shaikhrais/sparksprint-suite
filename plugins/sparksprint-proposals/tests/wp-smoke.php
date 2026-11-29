@@ -81,6 +81,15 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assert($data['version']===2 && $data['total_cents']===22600 && (int)get_post($second)->post_parent===$root,'Revision linked to original and persisted totals');
         $assert(get_post_meta($root,'_ss_proposal',true)['total_cents']===11300,'Original proposal unchanged');
         $assert($invoke('ss_proposal_save',$f)[0]==='die','Stale proposal version rejected');
+        $f['ss_base']=(string)$second;$f['ss_items']="Discovery | 6000\nBuild | 17000";
+        $f['ss_milestones']='Discovery then sign-off';$f['ss_ongoing']='Optional maintenance 500/month';$f['ss_assumptions']='Client provides approved copy';
+        $third=$identifier($invoke('ss_proposal_save',$f),'base');$assert($third>0,'Itemized proposal revision saved');$posts[]=$third;
+        $d=get_post_meta($third,'_ss_proposal',true);
+        $assert($d['subtotal_cents']===2300000 && $d['total_cents']===2599000 && count($d['items'])===2,'Itemized fees override entered subtotal; recurring fees excluded');
+        $assert($d['milestones']===$f['ss_milestones'] && $d['ongoing']===$f['ss_ongoing'] && $d['assumptions']===$f['ss_assumptions'],'Additional sections saved in exact revision');
+        $f['ss_base']=(string)$third;$f['ss_items']='Invalid | -10';
+        $assert($invoke('ss_proposal_save',$f)[0]==='die','Invalid itemized fee rejected');
+
 
     } finally {
         wp_set_current_user($admin);

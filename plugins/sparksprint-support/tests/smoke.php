@@ -3,6 +3,7 @@
 define( 'ABSPATH', __DIR__ );
 function add_action( ...$args ) {}
 function add_filter( ...$args ) {}
+function add_shortcode( ...$args ) {}
 function __( $value, $domain ) { return $value; }
 function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
 function sanitize_textarea_field( $value ) { return trim( strip_tags( $value ) ); }

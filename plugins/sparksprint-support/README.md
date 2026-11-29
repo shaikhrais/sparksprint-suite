@@ -22,3 +22,17 @@ PHP CLI and WordPress are unavailable locally. Static checks and a pure-function
 - Run `python tests/static_checks.py` from plugin root.
 - With PHP installed, run `php -l sparksprint-support.php` and `php tests/smoke.php`.
 - On staging activate only this plugin, add a synthetic ticket as administrator, verify fields and private status, edit/save and filter by status and severity, test corrupted fields and rejected nonce, verify an unassigned staff account cannot view/administer private tickets, test no public page/REST response/search output or sitemap entry, confirm no outbound email, and deactivate/reactivate for data persistence. Do not use real customer data or publish without owner approval.
+
+## 0.2.0 — Mapped customer conversations
+
+Existing admin-only tickets and their legacy filters remain private and are **never** converted into shared customer conversations by free-text business name. New conversations originate only from the signed-in dedicated SparkSprint Customer account and exact unique mapped business. The portal hook shows the workspace only to an actual mapped customer; it is also available as `[sparksprint_customer_support]` for a properly secured signed-in page. No new accounts or messages are sent externally.
+
+- Native customer form: subject, low/normal/high/urgent priority, bounded plain-text message; private ticket status starts New.
+- Administrator: Support Tickets → Customer conversations. Review the actual customer thread and record a response, status, or priority. The old native editor links to the separate conversation and cannot overwrite its ledger. Native legacy-ticket filters remain separate.
+- Customer can reply to a new/open/waiting/resolved ticket; replying to waiting/resolved reopens it. Closed tickets require a new thread.
+- Exact actor, chronological UTC timestamps, version number, status, priority and immutable append-only conversation history are recorded. Stale saves are refused using the previous complete metadata value. No raw credentials, patient information or payment details should be entered.
+- Response evidence records time to first **actual nonempty support reply**, first reply timestamp and count. Status-only changes are not counted. This is an internal evidence measurement, not a promised SLA or external delivery receipt.
+- Each ticket retains up to 80 events; no silent deletion or automatic truncation. The current ticket and paginated archive are accessible only to the mapped original owner or administrator; reassignment revokes access without transferring previous messages. No public attachments, REST, email, SMS or provider integrations.
+- Before live use, verify the actual production cache/CDN excludes all customer workspace pages and signed-in responses. Existing native role restrictions and data-retention procedures still apply.
+
+The synthetic WordPress smoke tests exercise the real customer creation, response, status/priority, timestamp evidence, version gating, old ticket separation, portal/shortcode, reassignment and guest isolation paths. Source-level checks are not PHP runtime verification.

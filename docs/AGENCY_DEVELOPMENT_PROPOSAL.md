@@ -1,0 +1,2 @@
+# Agency platform proposal
+The canonical 45-feature inventory is tools/agency-roadmap/features.json. Build its HTML5 and CSV views with python tools/agency-roadmap/build.py. Priority, implementation, verification and missing dependencies are identified per feature. The roadmap is intentionally not a representation of completed production software. P0 is minimum usable sales and delivery; P1 is operational integration; P2 is scale. Relative estimates assume sequential priority, adequate capacity and confirmed third-party access.
