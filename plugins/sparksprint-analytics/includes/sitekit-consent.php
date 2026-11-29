@@ -22,12 +22,10 @@ final class SparkSprint_SiteKit_Consent {
         <section id="ss-sitekit-consent" hidden aria-label="Website privacy preferences">
           <div id="ss-sitekit-panel" hidden role="region" aria-labelledby="ss-sitekit-title">
             <h2 id="ss-sitekit-title">Your privacy choices</h2>
-            <p>Optional analytics helps us measure website visits. Optional marketing helps us measure advertising. Necessary website functions remain available whichever choice you make.</p>
+            <p>Accept enables optional analytics and marketing cookies to measure visits and advertising. Decline keeps optional cookies off. Necessary website functions remain available either way.</p>
             <?php if (get_privacy_policy_url()) : ?><p><a href="<?php echo esc_url(get_privacy_policy_url()); ?>">Privacy policy</a></p><?php endif; ?>
-            <p><label><input id="ss-sitekit-statistics" type="checkbox"> Allow optional analytics</label></p>
-            <p><label><input id="ss-sitekit-marketing" type="checkbox"> Allow optional marketing</label></p>
             <p id="ss-sitekit-status" role="status" aria-live="polite"></p>
-            <div class="ss-sitekit-actions"><button id="ss-sitekit-reject" type="button">Reject optional cookies</button><button id="ss-sitekit-save" type="button">Save my choices</button></div>
+            <div class="ss-sitekit-actions"><button id="ss-sitekit-reject" type="button">Decline</button><button id="ss-sitekit-save" type="button">Accept</button></div>
           </div>
           <button id="ss-sitekit-preferences" type="button" aria-controls="ss-sitekit-panel" aria-expanded="false">Privacy preferences</button>
         </section>
