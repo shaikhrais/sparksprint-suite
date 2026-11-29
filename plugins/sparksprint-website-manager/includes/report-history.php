@@ -15,7 +15,12 @@ final class SparkSprint_Report_History {
         $health=SparkSprint_Website_Health_Center::report_rows($s);$header=array_shift($health);
         foreach($health as $r){$cat=$r[0]??'';if(!isset($tables[$cat]))$tables[$cat]=array($header);$tables[$cat][]=$r;}
         $tables['SEO tool benchmarks']=self::benchmark_rows($s);
+        $tables['Google Search Console indexing']=self::indexing_rows();
         return $tables;
+    }
+    static function indexing_rows(){
+        if(class_exists('SparkSprint_Indexing_Evidence'))return SparkSprint_Indexing_Evidence::report_rows();
+        return array(array('URL or metric','Google-reported reason','Classification','Recommended action'),array('SEO indexing evidence unavailable','','Not measured','Install the updated SparkSprint SEO plugin.'));
     }
     static function benchmark_rows($state=array()){
         // Integrate the SEO plugin's independently labelled evidence into saved HTML/PDF reports.
