@@ -1,6 +1,8 @@
-# SparkSprint Agency 0.2.0
+# SparkSprint Agency 0.3.0
 
-Independent native WordPress block theme; no plugin required. Preserves the existing draft theme's deep navy, teal and soft mint design tokens and adds warm accent details, responsive layout, global typography, accessible focus indicators, a site-title/logo header and native responsive WordPress Navigation, refreshed page/archive/search/404 templates, and a clear audit CTA. The homepage layout is available as the **Agency homepage** block pattern; the **Free audit hero** pattern can also be inserted. Patterns are editorial starting points, not published content.
+Independent native WordPress block theme; no plugin required. Uses the verified public SparkSprint purple, cyan and slate brand colours in place of the original teal draft, with accessible restrained accents, responsive layout, global typography, accessible focus indicators, a site-title/logo header and native responsive WordPress Navigation, refreshed page/archive/search/404 templates, and a clear audit CTA. The homepage layout is available as the **Agency homepage** block pattern; the **Free audit hero** pattern can also be inserted. Patterns are editorial starting points, not published content.
+
+**Not yet a visual replacement:** this independent candidate is not an exact replica of the existing Elementor site. The installed Visual Parity child remains the lower-risk transition; its Customizer preview currently did not render, so activation is blocked until a real staging comparison. Do not change production.
 
 ## Non-destructive theme installation
 

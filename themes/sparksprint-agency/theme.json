@@ -11,38 +11,38 @@
       "palette": [
         {
           "slug": "ink",
-          "name": "Deep navy",
-          "color": "#132536"
+          "name": "Brand slate",
+          "color": "#3D4459"
         },
         {
           "slug": "muted",
-          "name": "Slate",
-          "color": "#456175"
+          "name": "Muted slate",
+          "color": "#535971"
         },
         {
           "slug": "accent",
-          "name": "Teal",
-          "color": "#007e79"
+          "name": "SparkSprint purple",
+          "color": "#4632DA"
         },
         {
           "slug": "accent-dark",
-          "name": "Deep teal",
-          "color": "#00635f"
+          "name": "SparkSprint purple",
+          "color": "#4632DA"
         },
         {
           "slug": "surface",
-          "name": "Soft mint",
-          "color": "#f1f8f7"
+          "name": "Soft lavender",
+          "color": "#f5f3ff"
         },
         {
           "slug": "line",
-          "name": "Mint border",
-          "color": "#d6e8e5"
+          "name": "Lavender border",
+          "color": "#e2dff8"
         },
         {
           "slug": "spark",
-          "name": "Warm amber",
-          "color": "#efb64a"
+          "name": "Brand cyan",
+          "color": "#06D9FA"
         },
         {
           "slug": "white",
@@ -104,7 +104,7 @@
   "styles": {
     "color": {
       "background": "#ffffff",
-      "text": "#132536"
+      "text": "#3D4459"
     },
     "typography": {
       "fontFamily": "var:preset|font-family|system",
@@ -121,7 +121,7 @@
     "elements": {
       "button": {
         "color": {
-          "background": "#00635f",
+          "background": "#4632DA",
           "text": "#ffffff"
         },
         "border": {
@@ -142,7 +142,7 @@
       },
       "link": {
         "color": {
-          "text": "#00635f"
+          "text": "#4632DA"
         }
       },
       "heading": {
