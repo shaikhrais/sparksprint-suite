@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint SEO & Local SEO
  * Description: Independent page-level metadata, canonical URLs, Open Graph and owner-confirmed LocalBusiness schema.
- * Version: 0.4.1
+ * Version: 0.4.2
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -13,9 +13,10 @@
 defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/benchmarks.php';
 require_once __DIR__ . '/includes/indexing-evidence.php';
+require_once __DIR__ . '/includes/editor-seo-sidebar.php';
 
 final class SparkSprint_SEO {
-    const VERSION = '0.4.1';
+    const VERSION = '0.4.2';
     const ALT_REVIEW = '_sparkseo_alt_review';
     const FOCUS = '_sparkseo_focus_phrase';
     const TITLE = '_sparkseo_title';
@@ -654,3 +655,4 @@ final class SparkSprint_SEO {
     }
 }
 SparkSprint_SEO::boot();
+SparkSprint_SEO_Editor_Sidebar::boot();
