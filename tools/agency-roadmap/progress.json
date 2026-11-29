@@ -1,15 +1,15 @@
 {
-  "as_of_utc": "2026-11-29 17:11 UTC",
-  "current_step": "First and second feature batches implemented; current browser gate is mobile overflow. New native showroom and private creative handoff code prepared for next exact CI.",
+  "as_of_utc": "2026-11-29 17:13 UTC",
+  "current_step": "Step 05 browser gate: table-width diagnostic isolated the audit table wrappers, now corrected in the portal and awaiting exact CI.",
   "build": {
-    "number": 81,
-    "commit": "3f6f222d992a9a85094946e7295ef1641bbe4869",
-    "status": "Standalone and 33 WP runtime suites passed; mobile layout browser gate failed",
-    "url": "https://github.com/shaikhrais/sparksprint-suite/actions/runs/46288009797"
+    "number": 82,
+    "commit": "f118e94c75e3f8f0551ddfe64cb477c3e7141b71",
+    "status": "Standalone and 33 WP runtime suites passed; mobile viewport overflow remained",
+    "url": "https://github.com/shaikhrais/sparksprint-suite/actions/runs/46288222544"
   },
   "updates": {
     "07": {
-      "state": "Implemented, CI pending",
+      "state": "Implemented, runtime verified; browser pending",
       "completed": "2026-11-29",
       "evidence": "Five fictional industry HTML5 demos, original artwork, gallery and static link checks. Native private WordPress showroom added; browser pending."
     },
@@ -54,9 +54,9 @@
       "evidence": "Private internal reviewed knowledge articles, immutable review fingerprint. Build #81 isolated WP runtime passed; complete browser run not yet passed."
     },
     "24": {
-      "state": "Partial implementation, CI pending",
+      "state": "Partial implementation, runtime verified",
       "completed": "2026-11-29",
-      "evidence": "Private handoff metadata, assigned staff, exact approved asset verification receipt; actual render worker/storage not implemented."
+      "evidence": "Private handoff metadata, assigned staff, exact approved asset verification receipt; actual render worker/storage not implemented. Build #82 native WP runtime verified; true render worker/storage pending."
     }
   },
   "steps": [
@@ -151,7 +151,7 @@
       "step": "Exact revision integration tests and browser QA",
       "state": "Needs correction",
       "completed": "",
-      "evidence": "Build #81 standalone and 33 runtime suites passed; admin mobile browser page 453px at 390px. Added precise diagnostic check.",
+      "evidence": "Build #82 standalone and 33 runtime suites passed. Browser identified overflowing embedded audit tables; establish stable stylesheet/font loaded measurement and explicit narrow-screen scroll wrappers.",
       "features": []
     },
     {

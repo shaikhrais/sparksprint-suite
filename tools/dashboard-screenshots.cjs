@@ -127,6 +127,8 @@ async function verifyWrites(page,key) {
     assert(await page.locator('body.ss-portal-app').count()===1,'standalone application shell missing');
     assert(!(await page.locator('#wpadminbar').isVisible()),'WordPress toolbar visible');
     assert(await page.locator('.ss-portal__workspace-layout').count()===1,'workspace missing');
+    await page.waitForLoadState('load');
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));

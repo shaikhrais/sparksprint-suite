@@ -159,3 +159,15 @@ body.ss-portal-app .elementor-location-header,body.ss-portal-app .elementor-loca
 @media(prefers-reduced-motion:reduce) {
  .ss-portal #ss-portal-content-approval .ss-creative-option {transition:none!important}
 }
+
+/* The administrator embeds audit tables from independently installed plugins.
+   Keep their intrinsic table widths inside explicit scroll regions on narrow screens. */
+.ss-portal .sswa-dashboard,.ss-portal .sswh,.ss-portal .sswa-widget,.ss-portal .sswh-section{min-width:0;max-width:100%}
+.ss-portal .sswa-table,.ss-portal .sswh-table-wrap,.ss-portal .ssrd-table-wrap{display:block;box-sizing:border-box;min-width:0;width:100%;max-width:100%;overflow-x:auto}
+.ss-portal .sswa-table table,.ss-portal .sswh-table-wrap table{max-width:none;overflow-wrap:anywhere}
+@media(max-width:800px){
+ .ss-portal .sswa-dashboard{width:100%;overflow-x:auto}
+ .ss-portal .sswh{width:100%;overflow-x:auto}
+ .ss-portal .sswa-table,.ss-portal .sswh-table-wrap{contain:inline-size}
+ .ss-portal .sswa-table th,.ss-portal .sswa-table td,.ss-portal .sswh-table th,.ss-portal .sswh-table td{white-space:normal;overflow-wrap:anywhere}
+}
