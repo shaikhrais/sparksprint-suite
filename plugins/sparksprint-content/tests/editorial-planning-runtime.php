@@ -7,6 +7,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
 (static function(){
     $c='SparkSprint_Editorial_Planning';$check=static function($ok,$message){if(!$ok)throw new RuntimeException('Editorial: '.$message);echo "PASS Editorial: $message\n";};
     $check(class_exists($c)&&has_action('admin_post_'.$c::ACTION),'module route registered');
+    $c::register(); // Disposable activation occurs after the init hook.
     $admin=(int)get_current_user_id();$posts=array();$users=array();$oldPost=$_POST;$oldRequest=$_REQUEST;$oldMethod=$_SERVER['REQUEST_METHOD']??'GET';
     $redirect=static function($url,$status){throw new RuntimeException('SS_EDITORIAL_REDIRECT:'.$status.':'.$url);};
     $die=static function(){return static function($message){throw new RuntimeException('SS_EDITORIAL_DENIED:'.(is_string($message)?$message:'WP error'));};};
