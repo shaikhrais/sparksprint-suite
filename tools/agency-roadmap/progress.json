@@ -1,6 +1,6 @@
 {
-  "as_of_utc": "2026-11-29 17:51 UTC",
-  "current_step": "Exact installable ZIP rehearsal and original offline MP4/GIF proof added. Manual publishing readiness and support inbox receipt workflow written; combined CI pending.",
+  "as_of_utc": "2026-11-29 17:52 UTC",
+  "current_step": "Exact ZIP archive rehearsal in Build #93 passed runtime, browser pending. Added separate disposable full encrypted backup recovery drill; exact verification pending.",
   "build": {
     "number": 92,
     "commit": "e4d73067da46cfd0f80066c149b79c5b741131b7",
@@ -131,7 +131,7 @@
     "04": {
       "state": "Partial live",
       "completed": "2026-11-29",
-      "evidence": "Existing provider backup verified previously; eight isolated backup runtime checks #87, no archive/transport/restore in CI. Restore proof pending."
+      "evidence": "Existing provider backup verified previously; eight isolated backup runtime checks #87, no archive/transport/restore in CI. Restore proof pending. Native encrypted backup generation and independent empty MariaDB recovery drill implemented for CI; no production archive or live database used."
     },
     "06": {
       "state": "Partial live; verified funnel candidate",

@@ -50,6 +50,17 @@ jobs:
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
+      restore_db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-restore-root-only
+          MARIADB_DATABASE: sparksprint_restore_ci
+          MARIADB_USER: sparksprint_restore_ci
+          MARIADB_PASSWORD: synthetic-restore-db-only
+        ports: [3308:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - name: Prepare standalone WordPress on disposable runner
@@ -133,6 +144,17 @@ jobs:
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.csv
           if-no-files-found: error
 
+      - name: Rehearse actual encrypted backup recovery in separate disposable database
+        if: success()
+        env:
+          SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
+        run: |
+          set -euo pipefail
+          cp tools/backup-recovery-fixture.php tools/backup-recovery-restore.php "$SS_CI_WP_ROOT/"
+          php "$SS_CI_WP_ROOT/backup-recovery-fixture.php" > "$RUNNER_TEMP/ss-recovery.zip"
+          php "$SS_CI_WP_ROOT/backup-recovery-restore.php"
+          rm "$SS_CI_WP_ROOT/backup-recovery-fixture.php" "$SS_CI_WP_ROOT/backup-recovery-restore.php" "$RUNNER_TEMP/ss-recovery.zip"
+          cp "$RUNNER_TEMP/ss-recovery-verification.json" "$RUNNER_TEMP/sparksprint-packages/recovery-evidence.json"
       - name: Record tested package evidence
         if: success()
         run: |
@@ -146,4 +168,5 @@ jobs:
             ${{ runner.temp }}/sparksprint-packages/SparkSprint-Suite-0.1.0-installable.zip
             ${{ runner.temp }}/sparksprint-packages/manifest.json
             ${{ runner.temp }}/sparksprint-packages/release-evidence.json
+            ${{ runner.temp }}/sparksprint-packages/recovery-evidence.json
           if-no-files-found: error
