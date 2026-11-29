@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint SEO & Local SEO
  * Description: Independent page-level metadata, canonical URLs, Open Graph and owner-confirmed LocalBusiness schema.
- * Version: 0.4.0
+ * Version: 0.4.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -12,9 +12,10 @@
 
 defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/benchmarks.php';
+require_once __DIR__ . '/includes/indexing-evidence.php';
 
 final class SparkSprint_SEO {
-    const VERSION = '0.4.0';
+    const VERSION = '0.4.1';
     const ALT_REVIEW = '_sparkseo_alt_review';
     const FOCUS = '_sparkseo_focus_phrase';
     const TITLE = '_sparkseo_title';
@@ -550,6 +551,7 @@ final class SparkSprint_SEO {
         $options = self::sanitize_settings( get_option( self::SETTINGS, array() ) );
         echo '<div class="wrap sparkseo-admin"><header class="sparkseo-header"><h1>' . esc_html__( 'SparkSprint SEO & Local SEO', 'sparksprint-seo' ) . '</h1><p>Search appearance, accessibility and local business information.</p></header>';
         self::admin_nav();
+        SparkSprint_Indexing_Evidence::render(true);
         echo '<p><a href="' . esc_url( admin_url( 'options-general.php?page=sparksprint-seo-pages' ) ) . '">Bulk edit published page metadata</a></p>';
         echo '<p>' . esc_html__( 'Page metadata is edited on each page or post. LocalBusiness structured data is optional and only appears on the main public homepage.', 'sparksprint-seo' ) . '</p>';
         if ( self::competing_seo() ) {
