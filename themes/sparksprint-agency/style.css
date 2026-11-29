@@ -1,8 +1,8 @@
 /*
 Theme Name: SparkSprint Agency
 Theme URI: https://sparksprint.ca/
-Description: Independent responsive block theme for digital agencies and local service businesses.
-Version: 0.2.0
+Description: Independent responsive block theme using SparkSprint’s existing brand palette.
+Version: 0.3.0
 Requires at least: 6.6
 Requires PHP: 8.0
 Author: Spark Sprint Media Inc.
@@ -10,21 +10,21 @@ Text Domain: sparksprint-agency
 License: GPL-2.0-or-later
 */
 :root {
-  --ss-ink: #132536;
-  --ss-muted: #456175;
-  --ss-accent: #007e79;
-  --ss-accent-dark: #00635f;
-  --ss-surface: #f1f8f7;
-  --ss-line: #d6e8e5;
-  --ss-spark: #efb64a;
+  --ss-ink: #3D4459;
+  --ss-muted: #535971;
+  --ss-accent: #4632DA;
+  --ss-accent-dark: #4632DA;
+  --ss-surface: #f5f3ff;
+  --ss-line: #e2dff8;
+  --ss-spark: #06D9FA;
   --ss-white: #fff;
   --ss-radius: 20px;
-  --ss-shadow: 0 12px 36px rgba(19,37,54,.08);
+  --ss-shadow: 0 12px 36px rgba(61,68,89,.08);
 }
 body { overflow-wrap: break-word; }
 *, *::before, *::after { box-sizing: border-box; }
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
-  outline: 3px solid #af660d; outline-offset: 4px;
+  outline: 3px solid #4632DA; outline-offset: 4px;
 }
 img { max-width: 100%; height: auto; }
 .wp-site-blocks { min-height: 100vh; display:flex; flex-direction:column; }
@@ -57,7 +57,7 @@ img { max-width: 100%; height: auto; }
 .ss-page-title { max-width:782px; }
 .ss-hero, .ss-home-hero {
   position:relative; overflow:hidden; border-radius:var(--ss-radius);
-  background: radial-gradient(ellipse at 94% 2%, #d9efeb 0, transparent 48%), linear-gradient(130deg,#f9fcfb,#eff8f6);
+  background: radial-gradient(ellipse at 94% 2%, #d9faff 0, transparent 48%), linear-gradient(130deg,#faf9ff,#f0edff);
   border:1px solid var(--ss-line);
   padding:clamp(2.5rem,6vw,5.75rem) clamp(1.25rem,4vw,4rem);
 }
@@ -90,13 +90,13 @@ img { max-width: 100%; height: auto; }
 .ss-card h3, .ss-service-card h3, .ss-industry-card h3 { margin-block:.65rem; font-size:1.3rem; }
 .ss-card p, .ss-service-card p, .ss-industry-card p { color:var(--ss-muted); font-size: .98rem; }
 .ss-card-index { display:inline-block; background:var(--ss-surface); border:1px solid var(--ss-line); border-radius:8px; padding:.3rem .65rem; color:var(--ss-accent-dark); font-size:.8rem; font-weight:800; letter-spacing:.04em; }
-.ss-industry-card { border-top:4px solid var(--ss-accent); box-shadow:0 4px 10px rgba(19,37,54,.04); }
+.ss-industry-card { border-top:4px solid var(--ss-accent); box-shadow:0 4px 10px rgba(61,68,89,.04); }
 .ss-audit-cta {
   border-radius:var(--ss-radius); padding:clamp(1.65rem,5vw,3.5rem);
   background:var(--ss-ink); color:#fff;
 }
 .ss-audit-cta h2, .ss-audit-cta h3 { color:#fff; }
-.ss-audit-cta p { color:#e4eeef; }
+.ss-audit-cta p { color:#eeefff; }
 .ss-audit-cta .ss-kicker { color:#fff; }
 .ss-audit-cta .ss-button, .ss-audit-cta .wp-block-button__link { color:var(--ss-ink); background:var(--ss-spark); }
 .ss-audit-cta a:not(.ss-button):not(.wp-block-button__link) { color:#fff; }
@@ -105,11 +105,11 @@ img { max-width: 100%; height: auto; }
   background:var(--ss-ink); color:#fff; padding-block:clamp(2rem,4vw,3.5rem);
 }
 .ss-footer .wp-block-site-title { color:#fff; }
-.ss-footer p, .ss-footer .wp-block-site-tagline { color:#c7dadd; }
+.ss-footer p, .ss-footer .wp-block-site-tagline { color:#e0e4f2; }
 .ss-footer h2 { color:#fff; }
-.ss-footer a:not(.ss-button) { color:#eaf6f4; }
+.ss-footer a:not(.ss-button) { color:#f4f5ff; }
 .ss-footer a:focus-visible { outline-color:var(--ss-spark); }
-.ss-footer-rule { border-top:1px solid #36515d; margin-top:1.5rem; padding-top:1rem; font-size:.875rem; }
+.ss-footer-rule { border-top:1px solid #777e92; margin-top:1.5rem; padding-top:1rem; font-size:.875rem; }
 .ss-refined-entry { padding-bottom:2rem; border-bottom:1px solid var(--ss-line); }
 .ss-refined-entry .wp-block-post-title a { color:var(--ss-ink); }
 .ss-refined-entry .wp-block-post-date { color:var(--ss-muted); font-size:.875rem; }
