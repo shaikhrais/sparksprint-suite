@@ -16,6 +16,7 @@ final class SparkSprint_Report_History {
         foreach($health as $r){$cat=$r[0]??'';if(!isset($tables[$cat]))$tables[$cat]=array($header);$tables[$cat][]=$r;}
         $tables['SEO tool benchmarks']=self::benchmark_rows($s);
         $tables['Google Search Console indexing']=self::indexing_rows();
+        if(class_exists('SparkSprint_Indexing_Controls'))$tables['IndexNow submission receipts']=SparkSprint_Indexing_Controls::report_rows();
         return $tables;
     }
     static function indexing_rows(){
