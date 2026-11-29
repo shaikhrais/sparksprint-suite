@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.5.1
+ * Version: 0.5.2
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -10,6 +10,7 @@
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/ai-readiness.php';
+require_once __DIR__.'/includes/indexing-controls.php';
 require_once __DIR__.'/includes/operational-audit.php';
 require_once __DIR__.'/includes/health-center.php';
 require_once __DIR__.'/includes/audit-fixes.php';
@@ -18,7 +19,7 @@ require_once __DIR__.'/includes/report-html.php';
 require_once __DIR__.'/includes/dashboard-access.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.5.1';
+    const VERSION='0.5.2';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -27,6 +28,7 @@ final class SparkSprint_Website_Manager {
     const MAX_PAGES=1000;
     static function boot(){
         SparkSprint_Dashboard_Access::boot();
+        SparkSprint_Indexing_Controls::boot();
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_website_start',array(__CLASS__,'start'));
         add_action('admin_post_ss_website_next',array(__CLASS__,'next_batch'));
@@ -117,7 +119,7 @@ final class SparkSprint_Website_Manager {
         echo '</div></section>';
         echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
         self::render_performance_table($rows);
-        SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); self::render_link_findings($state); if(class_exists('SparkSprint_Indexing_Evidence'))SparkSprint_Indexing_Evidence::render();
+        SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); SparkSprint_Indexing_Controls::render(); self::render_link_findings($state); if(class_exists('SparkSprint_Indexing_Evidence'))SparkSprint_Indexing_Evidence::render();
         echo '<h3>HTTP failures and exclusions</h3><div class="sswa-table"><table><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>Finding</th></tr></thead><tbody>';
         $errors=0;foreach((array)($state['checked']??array()) as $row){if(($row['status']??null)===200)continue;$errors++;
             printf('<tr><th scope="row">%s</th><td>%s</td><td>%s</td><td>%s</td></tr>',esc_html($row['title']??'Page'),esc_html((string)($row['status']??'Not measured')),esc_html((string)($row['ms']??'—')),esc_html(implode('; ',(array)($row['issues']??array()))));
@@ -185,7 +187,7 @@ final class SparkSprint_Website_Manager {
             foreach($summary as $key=>$value)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),array($key,$value)),',','"','');
             fputcsv($fp,array(),',','"','');foreach($rows as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');
             fputcsv($fp,array(),',','"','');foreach($maps as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');
-            foreach(array($health,$ai,$links,$activity,SparkSprint_Report_History::benchmark_rows($s),SparkSprint_Report_History::indexing_rows()) as $table){fputcsv($fp,array(),',','"','');foreach($table as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');}
+            foreach(array($health,$ai,$links,$activity,SparkSprint_Report_History::benchmark_rows($s),SparkSprint_Report_History::indexing_rows(),SparkSprint_Indexing_Controls::report_rows()) as $table){fputcsv($fp,array(),',','"','');foreach($table as $row)fputcsv($fp,array_map(array(__CLASS__,'csv_cell'),$row),',','"','');}
             fclose($fp);exit;
         }
         self::html_report_headers();
@@ -426,7 +428,7 @@ final class SparkSprint_Website_Manager {
     static function screen(){
         if(!current_user_can(self::CAP))wp_die('Access denied.','',array('response'=>403));
         $s=self::state();$rows=(array)($s['checked']??array());$queue=(array)($s['queue']??array());$total=(int)($s['total']??0);
-        SparkSprint_Website_Health_Center::render($s); SparkSprint_AI_Readiness::render($s); self::render_link_findings($s); if(class_exists('SparkSprint_Indexing_Evidence'))SparkSprint_Indexing_Evidence::render();
+        SparkSprint_Website_Health_Center::render($s); SparkSprint_AI_Readiness::render($s); SparkSprint_Indexing_Controls::render(); self::render_link_findings($s); if(class_exists('SparkSprint_Indexing_Evidence'))SparkSprint_Indexing_Evidence::render();
         echo '<div class="wrap"><h1>SparkSprint Website Manager</h1><p>Audits selected public published WordPress content. Audits are read-only; explicit Fix actions update eligible metadata only. No external crawling or visitor data. HTTP duration is a server-side fetch time, not Lighthouse or Core Web Vitals. Tag detection uses initial HTML, not JavaScript execution. Google Search Console and Tag Assistant are needed for true indexing and event delivery.</p><h2>Page audit</h2>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_start">';wp_nonce_field('ss_website_start');
         printf('<label>Expected tracking ID <input name="expected" value="%s" placeholder="GTM-XXXXXXXX" maxlength="24"></label> ',esc_attr($s['expected']??''));submit_button('Start / replace audit','secondary','submit',false);echo '</form>';
