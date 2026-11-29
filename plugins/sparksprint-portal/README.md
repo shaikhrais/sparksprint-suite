@@ -73,3 +73,12 @@ The actual Admin workspace provides a native customer-onboarding checklist with 
 In the actual customer workspace, an optional Monthly artwork and approvals section is visible only if the dedicated customer role, canonical private business mapping, and `[sparksprint_customer_content]` shortcode are all present. The fixed shortcode receives no business ID or user input from the portal. Its own workflow must enforce ownership and approval checks. Missing module/ownership results in a disabled navigation entry, not a link to an empty or privileged surface. The separately rendered administrator customer preview is read-only and does not execute this shortcode.
 
 No live artwork publishing, external API transport, messaging, ad spend or account creation is enabled by this portal change. Verify the actual available content module using mapped and unmapped synthetic customer accounts and ensure all authenticated portal responses bypass page/CDN caches.
+
+## 0.3.5 — Customer creative comparison UI
+
+The optional monthly artwork section uses a responsive three-option comparison grid, private preview cards, format/fingerprint details, native numbered radio group and selected-option emphasis. On narrow screens it uses a single-column layout, and keyboard/focus and reduced-motion behavior remain available. A changed native radio choice resets the exact approval checkbox so the customer explicitly reviews the new choice again. This JavaScript is only a presentation enhancement; it does not approve an option or send a form. The content module remains authoritative for authorization, variant/revision matching and all workflow state transitions.
+
+Images/ordered slides or storyboard previews are rendered by the content module using its own private-media controls. Storyboards must be clearly labelled and are not final playable video or animation review. No external media endpoint, publishing or ad action is added by the portal.
+
+## 0.3.6
+Mapped dedicated customer workspaces now show their private brand preferences section when the Customers 0.2.0 module is active. Native logo upload and revision save do not change global SparkSprint portal branding and require separate admin review before creative use. Administrator previews do not impersonate customer accounts.

@@ -24,6 +24,27 @@
         active();
     }
 
+    // A changed choice is a fresh review: clear the confirmation so the
+    // customer acknowledges the exact selected creative again. This is only
+    // a visual/native-form convenience; the content plugin validates the
+    // chosen variant, current revision and approval on every server request.
+    const artwork = workspace.querySelector('#ss-portal-content-approval');
+    if (artwork) {
+        artwork.addEventListener('change', event => {
+            const radio = event.target;
+            if (!(radio instanceof HTMLInputElement) || radio.type !== 'radio' || radio.name !== 'variant' || !radio.checked) return;
+            const form = radio.form;
+            const action = form?.querySelector('input[type="hidden"][name="action"]');
+            if (!form || action?.value !== 'ss_customer_artwork_decision' || !['1','2','3'].includes(radio.value)) return;
+            const confirmation = form.querySelector('input[type="checkbox"][name="confirm"]');
+            if (confirmation) confirmation.checked = false;
+            const card = form.closest('.ss-customer-content > article');
+            card?.querySelectorAll('.ss-creative-option[data-ss-variant]').forEach(option => {
+                option.classList.toggle('ss-creative-option--choosing', option.dataset.ssVariant === radio.value);
+            });
+        });
+    }
+
     const managedActions = new Set([
         'ss_sales_assign', 'ss_sales_update', 'ss_sales_log', 'ssrd_create_user',
         'ssrd_billing_share', 'ssrd_submit_request', 'ssrd_delivery_log', 'ssrd_delivery_update'

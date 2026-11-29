@@ -37,21 +37,44 @@ $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAFAAAAAwCAIAAAAJh2qgAAAAxklEQVR42u3a
 $artwork=SparkSprint_Content::artwork_from_bytes($png);
 if (!$artwork) throw new RuntimeException('Raster fixture rejected.');
 $fixture['png_base64']=base64_encode($png);
+$png2=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAFAAAAAwCAIAAAAJh2qgAAAAx0lEQVR42u3ZQQqDMBCFYU3deAMPqVCQXkIRBC/pJYRuCxWqySR9mn+WYiAf85BkLOt2KHIqV2RWgAEDBgwYMOD/VeW9cp1e3w+bfhQHlx5Hy13qVdinwT+1Huate1p5HstsFumD1M+XBVvtYmgDV/GVTg4OaZRak12CHUuZiXTmYKs06qSaDgMGDBgw4OuAre53OvdEOgw4PI1Scw8Xe8dqUx4ibdoowSFedXb3Mca0KYtBfBj7nr9aOHgABgwYMGDAgAEfqTeetjlbwKZDLQAAAABJRU5ErkJggg==',true);
+$png3=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAFAAAAAwCAIAAAAJh2qgAAAAzElEQVR42u3ZQQqDMBCFYQ3eR+gFutIjiBfwVL1A6RG6686VZ3IrKKjJJD6bf5ZiIB/zkGQsm3oscipXZFaAAQMGDBgw4Ouq8l75fb3XD9uhFweXHkfLTepd2KfBu1oP8+/zsPI8u8ks0gepy5cFW+1iaANX8ZVODg5plFqTXYIdS5mJdOZgqzTqpJoOAwYMGDDg+4Ct7nc690Q6DDg8jVJzDxd7x2pTHiJt2ijBIV51dvcxxrQpi0F8GPs/f7Vw8AAMGDBgwIABAz5SM8qzOskUXJZiAAAAAElFTkSuQmCC',true);
+$fixture['png_variants_base64']=array(base64_encode($png),base64_encode($png2),base64_encode($png3));
+$artwork2=SparkSprint_Content::artwork_from_bytes($png2);
+$artwork3=SparkSprint_Content::artwork_from_bytes($png3);
+if(!$artwork2 || !$artwork3) throw new RuntimeException('Additional raster fixture rejected.');
+
 $records=array(
     'approval'=>array('alpha','review','05','FICTIONAL ALPHA — review and approve'),
     'revision'=>array('alpha','review','12','FICTIONAL ALPHA — request changes'),
     'hidden'=>array('alpha','draft','20','FICTIONAL ALPHA — private agency draft'),
+    'motion'=>array('alpha','review','16','FICTIONAL ALPHA — animation direction only'),
+    'legacy'=>array('alpha','review','18','FICTIONAL ALPHA — legacy review'),
     'beta_record'=>array('beta','review','09','FICTIONAL BETA — separate review'),
 );
 foreach ($records as $key=>$row) {
     list($owner,$status,$day,$title)=$row;
     $business=$fixture[$owner.'_business'];
     $date=$month.'-'.$day;
-    $body='Fictional test caption '.$key.'; never published.';
+    $body='Fictional internal brief '.$key.'; never published.';
+    $motionFormat=$key==='motion'?'animation':'video';
+    $motionHash=hash('sha256','Synthetic production hash reference only; no actual final file provided: '.$key);
+    $variants=array();
+    if($key!=='legacy') {
+        $base=array('production_sha256'=>'','production_notes'=>'','duration_seconds'=>0,'width'=>0,'height'=>0);
+        $variants[1]=array('format'=>'image','title'=>'Fictional image '.$key,'caption'=>'Fictional image caption '.$key,'previews'=>array(1=>$artwork))+$base;
+        $variants[2]=array('format'=>'carousel','title'=>'Fictional carousel '.$key,'caption'=>'Fictional carousel caption '.$key,'previews'=>array(1=>$artwork2,2=>$artwork3))+$base;
+        $variants[3]=array('format'=>$motionFormat,'title'=>'Fictional '.$motionFormat.' '.$key,'caption'=>'Fictional motion caption '.$key,
+            'previews'=>array(1=>$artwork3),'production_sha256'=>$motionHash,
+            'production_notes'=>'Synthetic storyboard and hash reference only; no final file reviewed.',
+            'duration_seconds'=>12,'width'=>1080,'height'=>1920);
+        if(!SparkSprint_Content::variants_ready($variants)) throw new RuntimeException('Malformed three-option fixture: '.$key);
+    }
     $data=array('sector'=>'general','channel'=>'social','body'=>$body,'source'=>'Fictional CI artwork only',
-        'customer_id'=>$business,'planned_date'=>$date,'platform'=>'facebook','artwork'=>$artwork,
+        'customer_id'=>$business,'planned_date'=>$date,'platform'=>'facebook','artwork'=>$key==='legacy'?$artwork:null,'variants'=>$variants,
         'customer_decision'=>null,'approval'=>null,'schedule'=>null,'publication'=>null,
-        'status'=>$status,'version'=>1,'history'=>array(array('actor'=>(int)$admin->ID,'time_utc'=>current_time('mysql',true),'event'=>'fixture')));
+        'status'=>$status,'version'=>1,'creative_revision'=>$variants?1:0,'history'=>array(array('actor'=>(int)$admin->ID,'time_utc'=>current_time('mysql',true),'event'=>'fixture')));
+    if($variants&&!SparkSprint_Content::options_supported($data)) throw new RuntimeException('Unsupported organic placement fixture: '.$key);
     $post=wp_insert_post(wp_slash(array('post_type'=>SparkSprint_Content::TYPE,'post_status'=>'private','post_title'=>$title,
         'post_author'=>(int)$admin->ID,'post_parent'=>$business,'post_content'=>wp_json_encode($data),
         'meta_input'=>array(SparkSprint_Content::MONTH_META=>$month,SparkSprint_Content::DATE_META=>$date,SparkSprint_Content::STATE_META=>$status))),true);
@@ -60,6 +83,14 @@ foreach ($records as $key=>$row) {
     if (!$saved || $saved->post_status!=='private' || (int)$saved->post_parent!==$business || json_decode($saved->post_content,true)!==$data) {
         throw new RuntimeException('Artwork fixture was not stored exactly: '.$key);
     }
-    $fixture[$key]=array('id'=>(int)$post,'title'=>$title,'caption'=>$body,'planned_date'=>$date);
+    $fixture[$key]=array('id'=>(int)$post,'title'=>$title,'caption'=>$body,'planned_date'=>$date,'motion_hash'=>$motionHash);
+    if($variants) {
+        $fixture[$key]['options']=array();
+        foreach($variants as $i=>$v) {
+            $fp=SparkSprint_Content::variant_fingerprint($data,(int)$i);
+            if(!preg_match('/^[a-f0-9]{64}$/D',$fp)) throw new RuntimeException('Invalid option fingerprint.');
+            $fixture[$key]['options'][]=array('title'=>$v['title'],'caption'=>$v['caption'],'format'=>$v['format'],'fingerprint'=>$fp);
+        }
+    }
 }
 echo json_encode($fixture,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);

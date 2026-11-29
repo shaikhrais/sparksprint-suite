@@ -3,7 +3,7 @@ defined('ABSPATH') || exit;
 $in=array('provider'=>'facebook','status'=>'manual_verified','asset_id'=>'Page Test 123','scope'=>'content','confirmed'=>'1');
 $base=SparkSprint_Integrations::normalize($in);
 $checks=array(
- class_exists('SparkSprint_Integrations'),count(SparkSprint_Integrations::providers())===19,
+ class_exists('SparkSprint_Integrations'),count(SparkSprint_Integrations::providers())===21,
  SparkSprint_Integrations::normalize(array_replace($in,array('provider'=>'bing_webmaster','asset_id'=>'example.com','scope'=>'read_only')))['status']==='manual_verified',
  SparkSprint_Integrations::target('0')===0,
  SparkSprint_Integrations::target('-1')===false,
@@ -12,6 +12,9 @@ $checks=array(
  SparkSprint_Integrations::normalize(array_replace($in,array('confirmed'=>'0')))===false,
  SparkSprint_Integrations::normalize(array_replace($in,array('asset_id'=>'https://example.invalid')))===false,
  SparkSprint_Integrations::normalize(array_replace($in,array('scope'=>'not_allowed')))===false,
+ SparkSprint_Integrations::normalize(array_replace($in,array('provider'=>'x','asset_id'=>'Synthetic X profile')))['provider']==='x',
+ SparkSprint_Integrations::normalize(array_replace($in,array('provider'=>'threads','asset_id'=>'Synthetic Threads profile')))['provider']==='threads',
+ SparkSprint_Integrations::normalize(array_replace($in,array('provider'=>'threads','confirmed'=>'0')))===false,
  SparkSprint_Integrations::normalize(array_replace($in,array('provider'=>'fake')))===false,
  SparkSprint_Integrations::normalize(array_replace($in,array('status'=>'revoked')))['asset_id']==='',
  SparkSprint_Integrations::state_label(array('status'=>'manual_verified','checked_utc'=>'2020-01-01'))==='Needs reverification (older than 30 days)',

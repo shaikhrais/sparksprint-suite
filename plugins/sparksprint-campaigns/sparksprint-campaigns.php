@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Campaign Planning
  * Description: Private customer campaign plans, owner approval, and manual performance records; no external launch.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -163,7 +163,7 @@ final class SparkSprint_Campaigns {
         $data = $record ? $record[1] : array('status'=>'draft','version'=>0);
         if($record && !isset($data['customer_id'])) $data['customer_id']=0;
         echo '<div class="wrap"><h1>SparkSprint Campaign Planning</h1>';
-        echo '<p>Private customer campaign planning and tracking only. Artwork approval and its schedule are managed separately; no advertising spend, outbound communication or auto-publication.</p>';
+        echo '<p>Private customer campaign planning and tracking only. Artwork choices, exact customer selection, final asset review and scheduling are separate; no advertising spend, outbound communication or auto-publication.</p>';
         if (isset($_GET['ss_saved']) && $_GET['ss_saved'] === '1') echo '<p role="status">Record saved.</p>';
         printf('<p><a href="%s">New record</a></p>', esc_url(self::url()));
         if ($data['status'] === 'draft') {
@@ -275,7 +275,7 @@ final class SparkSprint_Campaigns {
         printf('<p>Customer: %s.</p>',esc_html($owner ? $owner->post_title : 'Agency / unassigned'));
         if($owner && class_exists('SparkSprint_Content') && !empty($data['start'])) {
             $url=add_query_arg(array('page'=>'sparksprint-content','ss_calendar_customer'=>$owner->ID,'ss_calendar_month'=>substr($data['start'],0,7)),admin_url('admin.php'));
-            printf('<p><a href="%s">Open customer artwork calendar for campaign start month</a></p>',esc_url($url));
+            printf('<p><a href="%s">Open customer artwork calendar for campaign start month</a></p><p>Use the client’s current approved brand preferences, then prepare three creative options for each platform and planned date. Only the selected, finalized option may proceed to the separate artwork schedule; campaign approval does not authorize it.</p>',esc_url($url));
         }
         printf('<p>Channel: %s; %s to %s. Proposed budget CAD $%s.</p><p>Objective: %s</p><p>Audience: %s</p><p>Goals: %s</p>', esc_html(self::channels()[$data['channel']] ?? ''), esc_html($data['start'] ?? ''), esc_html($data['end'] ?? ''), esc_html(number_format(($data['budget_cents'] ?? 0)/100,2)), esc_html($data['objective'] ?? ''), esc_html($data['audience'] ?? ''), esc_html($data['kpis'] ?? ''));
         if (!empty($data['approval'])) printf('<p>Approval evidence: %s.</p>', esc_html($data['approval']['reference']));

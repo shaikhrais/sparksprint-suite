@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Content Approval
  * Description: Private customer artwork approval, monthly calendar and internal scheduling; no publishing transport.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -94,7 +94,7 @@ final class SparkSprint_Content {
     }
     public static function status_label($status) {
         $labels=array('draft'=>'Draft','review'=>'Awaiting customer / admin review','changes_requested'=>'Changes requested',
-            'customer_approved'=>'Customer approved; admin review pending','approved'=>'Approved','scheduled'=>'Scheduled internally',
+            'customer_approved'=>'Customer selected; final review / admin approval pending','approved'=>'Approved','scheduled'=>'Scheduled internally',
             'published'=>'Manually recorded published','archived'=>'Archived');
         return $labels[$status] ?? 'Unknown';
     }
@@ -110,6 +110,7 @@ final class SparkSprint_Content {
         $allowed = self::transitions()[$data['status'] ?? ''] ?? array();
         if (!empty($data['customer_id']) && ($data['status'] ?? '') === 'review') return array('draft');
         if (empty($data['customer_id'])) return array_values(array_diff($allowed, array('scheduled')));
+        if(in_array($data['status'] ?? '',array('customer_approved','approved','scheduled'),true) && (!self::selected_variant_current($data) || !self::brand_review_current($data))) return array('draft');
         return $allowed;
     }
 
@@ -122,6 +123,68 @@ final class SparkSprint_Content {
         if (!SparkSprint_Customers::valid_status(get_post_meta($id, SparkSprint_Customers::STATUS_META, true))) return null;
         return $post;
     }
+    /** Only a minimal approved brand revision stamp leaves Customers; no brand assets or private URLs. */
+    public static function current_brand_context($owner) {
+        if (!is_int($owner) || $owner<1) return array('state'=>'not_applicable','fingerprint'=>'');
+        if (!class_exists('SparkSprint_Customers')) return array('state'=>'unavailable','fingerprint'=>'');
+        $has_state=method_exists('SparkSprint_Customers','brand_state');
+        $has_digest=method_exists('SparkSprint_Customers','approved_brand_fingerprint');
+        if(!$has_state && !$has_digest) return array('state'=>'legacy_unavailable','fingerprint'=>'');
+        if(!$has_state || !$has_digest) return array('state'=>'unavailable','fingerprint'=>'');
+        $state=SparkSprint_Customers::brand_state($owner);
+        if(!is_string($state) || !in_array($state,array('missing','pending','approved','invalid','unavailable'),true))
+            return array('state'=>'unavailable','fingerprint'=>'');
+        if($state!=='approved') return array('state'=>$state,'fingerprint'=>'');
+        $digest=SparkSprint_Customers::approved_brand_fingerprint($owner);
+        if(!is_string($digest) || !preg_match('/\A[a-f0-9]{64}\z/D',$digest)) return array('state'=>'invalid','fingerprint'=>'');
+        return array('state'=>'approved','fingerprint'=>$digest);
+    }
+    private static function valid_brand_snapshot($snapshot) {
+        if(!is_array($snapshot) || !is_string($snapshot['state'] ?? null) || !is_string($snapshot['fingerprint'] ?? null)) return false;
+        if($snapshot['state']==='approved') return (bool)preg_match('/\A[a-f0-9]{64}\z/D',$snapshot['fingerprint']);
+        return in_array($snapshot['state'],array('missing','pending','invalid','unavailable','legacy_unavailable','not_applicable','needs_review'),true)
+            && $snapshot['fingerprint']==='';
+    }
+    /** Pure comparison: missing brand is optional; configured but unapproved/unknown never silently passes. */
+    public static function brand_snapshot_matches($saved,$current) {
+        if(!self::valid_brand_snapshot($current) || ($saved!==null && !self::valid_brand_snapshot($saved))) return false;
+        if($current['state']==='approved')
+            return $saved!==null && $saved['state']==='approved' && hash_equals($current['fingerprint'],$saved['fingerprint']);
+        if($current['state']==='missing')
+            return $saved===null || in_array($saved['state'],array('missing','legacy_unavailable'),true);
+        if($current['state']==='legacy_unavailable')
+            return $saved===null || $saved['state']==='legacy_unavailable';
+        return false;
+    }
+    public static function brand_review_current($data) {
+        $owner=$data['customer_id'] ?? 0;
+        return !$owner || self::brand_snapshot_matches($data['brand_context'] ?? null,self::current_brand_context($owner));
+    }
+    private static function describe_brand_context($snapshot) {
+        if($snapshot===null) return 'Legacy record; no brand revision was captured.';
+        if(!self::valid_brand_snapshot($snapshot)) return 'Invalid recorded brand revision.';
+        switch($snapshot['state']) {
+            case 'approved': return 'Approved brand revision SHA-256: '.$snapshot['fingerprint'].'.';
+            case 'missing': return 'No brand profile configured; optional brand review uses the displayed creative only.';
+            case 'legacy_unavailable': return 'Brand profile feature unavailable in the installed legacy Customers plugin; no brand verification claimed.';
+            case 'pending': return 'Configured brand profile is awaiting approval.';
+            case 'needs_review': return 'An approved brand exists, but agency review of that exact revision has not yet been recorded.';
+            case 'invalid': return 'Configured brand profile is invalid or its revision could not be verified.';
+            case 'unavailable': return 'Brand profile state could not be verified.';
+            default: return 'Brand profile not applicable.';
+        }
+    }
+    private static function render_brand_context($data) {
+        if(empty($data['customer_id'])) return;
+        echo '<p class="ss-brand-review">Recorded brand context: '.esc_html(self::describe_brand_context($data['brand_context'] ?? null)).'</p>';
+        // Historical completed publications are never invalidated or relabelled based on a later brand change.
+        if(in_array($data['status'] ?? '',array('published','archived'),true)) return;
+        $current=self::current_brand_context($data['customer_id']);
+        if(!self::brand_snapshot_matches($data['brand_context'] ?? null,$current)) {
+            echo '<p class="ss-brand-hold">Brand review on hold: '.esc_html(self::describe_brand_context($current)).' The agency must return artwork to draft, review it against the current approved brand, save and request a fresh customer decision.</p>';
+        }
+    }
+
     private static function assigned_user($id) {
         if (!self::customer_profile($id)) return 0;
         $user = SparkSprint_Customers::exact_assigned_user($id);
@@ -160,7 +223,62 @@ final class SparkSprint_Content {
     }
     private static function platforms() {
         return array('facebook'=>'Facebook Page','instagram'=>'Instagram Business','tiktok'=>'TikTok Business Center',
-            'linkedin'=>'LinkedIn Company Page','youtube'=>'YouTube Studio','pinterest'=>'Pinterest Business');
+            'linkedin'=>'LinkedIn Company Page','youtube'=>'YouTube Studio','pinterest'=>'Pinterest Business',
+            'x'=>'X profile','threads'=>'Threads profile');
+    }
+    /** Conservative organic surfaces only; no paid ads or auto-conversion to different formats. */
+    public static function organic_surfaces() {
+        return array(
+            'facebook'=>array('image'=>'Page image post','carousel'=>'Page multi-image post (not paid carousel)','video'=>'Page video post','animation'=>'Page video post (rendered video)'),
+            'instagram'=>array('image'=>'Feed image post','carousel'=>'Feed multi-image carousel','video'=>'Reel (video)','animation'=>'Reel (rendered video)'),
+            'tiktok'=>array('image'=>'Photo post','carousel'=>'Multi-photo post','video'=>'Video post','animation'=>'Video post (rendered video)'),
+            'linkedin'=>array('image'=>'Company Page image post','carousel'=>'Company Page multi-image post (not document/ad carousel)','video'=>'Company Page video post','animation'=>'Company Page video post (rendered video)'),
+            'youtube'=>array('video'=>'YouTube Studio video upload','animation'=>'YouTube Studio video upload (rendered video)'),
+            'pinterest'=>array('image'=>'Image Pin','video'=>'Video Pin','animation'=>'Video Pin (rendered video)'),
+            'x'=>array('image'=>'Photo post','carousel'=>'Multi-photo post','video'=>'Video post','animation'=>'Video post (rendered video)'),
+            'threads'=>array('image'=>'Photo post','carousel'=>'Multi-photo carousel','video'=>'Video post','animation'=>'Video post (rendered video)'),
+        );
+    }
+    public static function supported_surface($platform,$format) {
+        return is_string($platform) && is_string($format) ? (self::organic_surfaces()[$platform][$format] ?? '') : '';
+    }
+    public static function options_supported($data) {
+        if(!is_int($data['creative_revision'] ?? null) || $data['creative_revision']<1 || !self::variants_ready($data['variants'] ?? null)) return false;
+        foreach($data['variants'] as $v) if(self::supported_surface($data['platform'] ?? '',$v['format'])==='') return false;
+        return true;
+    }
+    public static function platform_guides() {
+        return array('facebook'=>'https://secure.facebook.com/business/learn/video/create-first-post?locale=en_GB',
+            'instagram'=>'https://business-auth.facebook.com/business/learn/lessons/introduction-meta-business-suite',
+            'tiktok'=>'https://support.tiktok.com/en/using-tiktok/creating-videos/editing-posting-and-deleting',
+            'linkedin'=>'https://www.linkedin.com/help/linkedin/answer/a7494039',
+            'youtube'=>'https://support.google.com/youtube/answer/4603579',
+            'pinterest'=>'https://help.pinterest.com/en/article/create-a-pin-from-an-image-or-video',
+            'x'=>'https://help.x.com/en/using-x/how-to-post',
+            'threads'=>'https://about.fb.com/news/2024/10/find-your-community-with-new-threads-educational-insights/amp/');
+    }
+    /** Agency design suggestions, NOT verified provider upload limits or acceptance checks. */
+    public static function design_guidance() {
+        return array(
+            'facebook'=>array('image'=>'1080 × 1080 (1:1) or 1080 × 1350 (4:5)', 'motion'=>'1920 × 1080 (16:9) or 1080 × 1920 (9:16); preview cropping'),
+            'instagram'=>array('image'=>'1080 × 1350 (4:5) or 1080 × 1080 (1:1); consistent carousel crop', 'motion'=>'1080 × 1920 (9:16) for Reels; keep critical text away from edges'),
+            'tiktok'=>array('image'=>'1080 × 1920 (9:16) for photo posts; keep text in safe area', 'motion'=>'1080 × 1920 (9:16); check safe area, captions and audio'),
+            'linkedin'=>array('image'=>'1080 × 1080 (1:1) or 1200 × 627 (approx. 1.91:1)', 'motion'=>'1920 × 1080 (16:9) or 1080 × 1920 (9:16); preview feed crop'),
+            'youtube'=>array('image'=>'Static post not supported in this workflow', 'motion'=>'1920 × 1080 (16:9) for landscape video; 1080 × 1920 (9:16) for vertical video; verify its actual surface'),
+            'pinterest'=>array('image'=>'1000 × 1500 (2:3) portrait Pin', 'motion'=>'1080 × 1620 (2:3) or 1080 × 1920 (9:16); preview feed crop'),
+            'x'=>array('image'=>'1200 × 675 (16:9) or 1080 × 1080 (1:1); review multi-photo crop', 'motion'=>'1920 × 1080 (16:9) or 1080 × 1920 (9:16); verify account/device limits'),
+            'threads'=>array('image'=>'1080 × 1350 (4:5) or 1080 × 1080 (1:1); review carousel crop', 'motion'=>'1080 × 1920 (9:16) or 1920 × 1080 (16:9); preview in Threads'),
+        );
+    }
+    private static function render_design_guidance($platform='') {
+        $guidance=self::design_guidance();$guides=self::platform_guides();
+        echo '<h3>Creative design starting points</h3><p>Suggested agency template dimensions (width × height), not guaranteed platform specifications or upload validation. Use the exact intended organic placement, verify current account/device rules and preview the final crop, captions and safe areas.</p>';
+        echo '<table class="widefat"><thead><tr><th scope="col">Platform</th><th scope="col">Photo / slides</th><th scope="col">Rendered video / animation</th></tr></thead><tbody>';
+        foreach(self::platforms() as $key=>$name) {
+            if($platform!=='' && $key!==$platform) continue;
+            printf('<tr><th scope="row"><a href="%s" target="_blank" rel="noopener noreferrer">%s</a></th><td>%s</td><td>%s</td></tr>',esc_url($guides[$key]),esc_html($name),esc_html($guidance[$key]['image']),esc_html($guidance[$key]['motion']));
+        }
+        echo '</tbody></table>';
     }
     /** Require exact client record and recently checked content permission, not an API connection. */
     private static function integration_record($customer_id,$provider) {
@@ -184,7 +302,9 @@ final class SparkSprint_Content {
         return $row && is_string($asset) && $row['asset_id']===$asset
             && $user>0 && ($data['customer_decision']['actor'] ?? 0)===$user
             && ($data['customer_decision']['decision'] ?? '')==='customer_approved'
-            && !empty($data['approval']);
+            && !empty($data['approval']['format_review']) && self::selected_variant_current($data) && self::brand_review_current($data)
+            && ($data['approval']['fingerprint'] ?? '')===($data['customer_decision']['fingerprint'] ?? null)
+            && ($data['schedule']['fingerprint'] ?? '')===($data['customer_decision']['fingerprint'] ?? null);
     }
     /** Pure validation for bounded raster previews kept inside the private record; no public media URLs. */
     public static function artwork_from_bytes($bytes) {
@@ -193,6 +313,9 @@ final class SparkSprint_Content {
         if (!$info || !in_array($info['mime'] ?? '',array('image/png','image/jpeg','image/webp'),true)
             || $info[0] < 1 || $info[1] < 1 || $info[0] > 8192 || $info[1] > 8192
             || $info[0]*$info[1] > self::MAX_ARTWORK_PIXELS) return null;
+        // Raster previews must be still images, not disguised motion media.
+        if(($info['mime']==='image/png' && strpos($bytes,'acTL')!==false)
+            || ($info['mime']==='image/webp' && (strpos($bytes,'ANIM')!==false || strpos($bytes,'ANMF')!==false))) return null;
         return array('mime'=>$info['mime'],'data'=>base64_encode($bytes),'sha256'=>hash('sha256',$bytes));
     }
     private static function read_artwork($previous) {
@@ -220,6 +343,180 @@ final class SparkSprint_Content {
         printf('<p><img alt="Current artwork preview" style="max-width:100%%;max-height:320px;height:auto" src="%s"></p>',
             esc_attr('data:'.$verified['mime'].';base64,'.$verified['data']));
     }
+    /** Exactly three numbered customer options; uploaded image/slides are the reviewed bytes.
+     * Motion files remain outside this plugin. Storyboard previews are not final-file approval. */
+    const MAX_VARIANT_PREVIEW_BYTES=96000;
+    const MAX_VARIANT_TOTAL_BYTES=640000;
+    public static function formats() {
+        return array('image'=>'Single image','video'=>'Video storyboard','animation'=>'Animation storyboard','carousel'=>'Ordered carousel slides');
+    }
+    public static function motion_variant($variant) {
+        return in_array($variant['format'] ?? '',array('video','animation'),true);
+    }
+    public static function variants_ready($variants) {
+        if(!is_array($variants) || array_keys($variants)!==array(1,2,3)) return false;
+        $total=0;$fingerprints=array();
+        foreach($variants as $variant) {
+            if(!is_array($variant) || !is_string($variant['format'] ?? null) || !isset(self::formats()[$variant['format']]) || !is_string($variant['title'] ?? null)
+                || trim($variant['title'])==='' || !is_string($variant['caption'] ?? null) || trim($variant['caption'])===''
+                || !is_array($variant['previews'] ?? null) || array_keys($variant['previews'])!==range(1,count($variant['previews']))) return false;
+            $count=count($variant['previews']);$format=$variant['format'];$motion=self::motion_variant($variant);
+            if(($format==='image' && $count!==1) || ($format==='carousel' && ($count<2 || $count>4))
+                || ($motion && ($count<1 || $count>3))) return false;
+            if($motion && (!is_string($variant['production_sha256'] ?? null) || !preg_match('/\A[a-f0-9]{64}\z/D',$variant['production_sha256'])
+                || !is_string($variant['production_notes'] ?? null) || trim($variant['production_notes'])==='' || !self::safe_review_reference($variant['production_notes'])
+                || !is_int($variant['duration_seconds'] ?? null) || $variant['duration_seconds']<1 || $variant['duration_seconds']>86400
+                || !is_int($variant['width'] ?? null) || $variant['width']<1 || $variant['width']>8192
+                || !is_int($variant['height'] ?? null) || $variant['height']<1 || $variant['height']>8192)) return false;
+            foreach($variant['previews'] as $preview) {
+                if(!self::verified_artwork($preview)) return false;
+                $length=strlen(base64_decode($preview['data'],true));
+                if($length>self::MAX_VARIANT_PREVIEW_BYTES) return false;
+                $total+=$length;
+            }
+            $asset=self::variant_payload($variant);
+            if(!$asset) return false;
+            $serialized=json_encode(array($asset['format'],$asset['caption'],$asset['previews'],$asset['production_sha256']));
+            if(!is_string($serialized)) return false;
+            $key=hash('sha256',$serialized);
+            if(isset($fingerprints[$key])) return false;
+            $fingerprints[$key]=true;
+        }
+        return $total<=self::MAX_VARIANT_TOTAL_BYTES;
+    }
+    private static function safe_review_reference($value) {
+        // Record a short human review reference, not access credentials or share links.
+        return is_string($value) && !preg_match('~(?:https?://|ftp://|www\.|data:|bearer\s+)~i',$value);
+    }
+    private static function variant_payload($v) {
+        $hashes=array();
+        foreach($v['previews'] ?? array() as $p) {
+            if(!self::verified_artwork($p)) return null;
+            $hashes[]=$p['sha256'];
+        }
+        return array('format'=>$v['format'] ?? '', 'title'=>$v['title'] ?? '', 'caption'=>$v['caption'] ?? '', 'previews'=>$hashes,
+            'production_sha256'=>$v['production_sha256'] ?? '', 'production_notes'=>$v['production_notes'] ?? '',
+            'duration_seconds'=>$v['duration_seconds'] ?? 0,'width'=>$v['width'] ?? 0,'height'=>$v['height'] ?? 0);
+    }
+    /** Fingerprint binds the choice, ordered media hashes, caption and contextual publication target. */
+    public static function variant_fingerprint($data,$option) {
+        if(!is_int($option) || $option<1 || $option>3 || !self::options_supported($data)) return '';
+        $payload=self::variant_payload($data['variants'][$option]);
+        $context=array('option'=>$option,'creative_revision'=>$data['creative_revision'],'customer_id'=>$data['customer_id'] ?? 0,'platform'=>$data['platform'] ?? '',
+            'planned_date'=>$data['planned_date'] ?? '', 'surface'=>self::supported_surface($data['platform'] ?? '',$payload['format']), 'sector'=>$data['sector'] ?? '', 'channel'=>$data['channel'] ?? '');
+        $brand=$data['brand_context'] ?? null;
+        if($brand!==null && !self::valid_brand_snapshot($brand)) return '';
+        if(($brand['state'] ?? '')==='approved') $context['approved_brand_revision']=$brand['fingerprint'];
+        $serialized=json_encode(array($context,$payload));
+        return is_string($serialized)?hash('sha256',$serialized):'';
+    }
+    /** A motion decision is incomplete until customer explicitly attests to full final-file review.
+     * For legacy artwork, fail closed; migrate to draft and request a new three-option decision. */
+    public static function selected_variant_current($data) {
+        $decision=$data['customer_decision'] ?? array();
+        if(($decision['decision'] ?? '')!=='customer_approved' || !is_int($decision['variant'] ?? null) || ($decision['creative_revision'] ?? null)!==($data['creative_revision'] ?? 0)) return false;
+        $option=$decision['variant'];$fingerprint=self::variant_fingerprint($data,$option);
+        if($fingerprint==='' || !is_string($decision['fingerprint'] ?? null) || !hash_equals($fingerprint,$decision['fingerprint'])) return false;
+        if(!self::motion_variant($data['variants'][$option])) return true;
+        $full=$decision['full_media_review'] ?? array();
+        return ($full['actor'] ?? null)===($decision['actor'] ?? null) && ($full['fingerprint'] ?? '')===$fingerprint
+            && ($full['sha256'] ?? '')===$data['variants'][$option]['production_sha256'] && !empty($full['reference']);
+    }
+    private static function read_variant_preview($key,$previous) {
+        if(self::field('remove_'.$key)==='1') $previous=null;
+        if(!isset($_FILES[$key])) return $previous;
+        $file=$_FILES[$key];
+        if(!is_array($file) || !is_int($file['error'] ?? null)) self::fail('Invalid preview upload.');
+        if($file['error']===UPLOAD_ERR_NO_FILE) return $previous;
+        if($file['error']!==UPLOAD_ERR_OK || !is_string($file['tmp_name'] ?? null) || !is_uploaded_file($file['tmp_name'])
+            || !is_int($file['size'] ?? null) || $file['size']>self::MAX_VARIANT_PREVIEW_BYTES) self::fail('Each private raster preview must be at most 96,000 bytes.');
+        $art=self::artwork_from_bytes(file_get_contents($file['tmp_name'],false,null,0,self::MAX_VARIANT_PREVIEW_BYTES+1));
+        if(!$art || strlen(base64_decode($art['data'],true))>self::MAX_VARIANT_PREVIEW_BYTES) self::fail('Invalid private raster preview.');
+        return $art;
+    }
+    private static function read_variants($previous) {
+        $rows=array();$total=0;
+        for($i=1;$i<=3;$i++) {
+            $prefix='variant_'.$i.'_';$old=$previous[$i] ?? array();
+            $format=self::field($prefix.'format');
+            if(!isset(self::formats()[$format])) self::fail('Choose a valid format for each option.');
+            $p=array();$max=$format==='image'?1:($format==='carousel'?4:3);
+            for($j=$max+1;$j<=4;$j++) {
+                if(isset($_FILES[$prefix.'preview_'.$j]) && ($_FILES[$prefix.'preview_'.$j]['error'] ?? null)!==UPLOAD_ERR_NO_FILE)
+                    self::fail('Preview count exceeds the selected format limit.');
+            }
+            for($j=1;$j<=$max;$j++) {
+                $art=self::read_variant_preview($prefix.'preview_'.$j,$old['previews'][$j] ?? null);
+                if($art) {$p[$j]=$art;$total+=strlen(base64_decode($art['data'],true));}
+            }
+            $motion=in_array($format,array('video','animation'),true);
+            $sha=$motion?strtolower(trim(self::field($prefix.'production_sha256'))):'';
+            $notes=$motion?self::limit(sanitize_textarea_field(self::field($prefix.'production_notes')),2000):'';
+            if(!self::safe_review_reference($notes)) self::fail('Production notes cannot contain share links or access tokens.');
+            if($sha!=='' && !preg_match('/\A[a-f0-9]{64}\z/D',$sha)) self::fail('Enter a valid final-file SHA-256 fingerprint.');
+            $rows[$i]=array('format'=>$format,'title'=>self::limit(sanitize_text_field(self::field($prefix.'title')),160),
+                'caption'=>self::limit(sanitize_textarea_field(self::field($prefix.'caption')),4000),'previews'=>$p,
+                'production_sha256'=>$sha,'production_notes'=>$notes,
+                'duration_seconds'=>$motion?(self::parse_id(self::field($prefix.'duration_seconds')) ?? 0):0,
+                'width'=>$motion?(self::parse_id(self::field($prefix.'width')) ?? 0):0,'height'=>$motion?(self::parse_id(self::field($prefix.'height')) ?? 0):0);
+        }
+        if($total>self::MAX_VARIANT_TOTAL_BYTES) self::fail('Combined private previews exceed the 640,000-byte record limit.');
+        return $rows;
+    }
+    private static function render_variants($data) {
+        if(empty($data['variants']) || !is_array($data['variants'])) return;
+        echo '<div class="ss-creatives ss-creative-options">';
+        foreach($data['variants'] as $i=>$v) {
+            if(!is_array($v)) continue;
+            printf('<article class="ss-creative-option" data-ss-variant="%d"><h4>Option %d: %s</h4><p class="ss-creative-format">%s</p>',$i,$i,esc_html($v['title'] ?? ''),esc_html(self::formats()[$v['format'] ?? ''] ?? 'Unknown'));
+            printf('<p>Organic placement: %s.</p>',esc_html(self::supported_surface($data['platform'] ?? '',$v['format'] ?? '') ?: 'Not supported'));
+            if(($data['customer_decision']['variant'] ?? 0)===$i) echo '<p class="ss-creative-selected">Selected option</p>';
+            echo '<div class="ss-creative-previews ss-creative-preview">';
+            foreach($v['previews'] ?? array() as $j=>$p) {
+                printf('<figure><figcaption>%s %d</figcaption>',esc_html(($v['format'] ?? '')==='carousel'?'Slide':'Preview'),$j);
+                self::render_artwork($p);
+                $verified=self::verified_artwork($p);
+                if($verified) {
+                    $dimensions=@getimagesizefromstring(base64_decode($verified['data'],true));
+                    if($dimensions) printf('<p>%d × %d pixels; SHA-256: <code class="ss-creative-fingerprint">%s</code></p>',$dimensions[0],$dimensions[1],esc_html($verified['sha256']));
+                }
+                echo '</figure>';
+            }
+            echo '</div><p>Caption:</p><pre style="white-space:pre-wrap">'.esc_html($v['caption'] ?? '').'</pre>';
+            if(self::motion_variant($v)) {
+                printf('<p>Storyboard only, not playable. Full file review is required separately. Recorded production format: %d × %d pixels, %d seconds.</p><p>%s</p><p>Production SHA-256: <code class="ss-creative-fingerprint">%s</code></p>',
+                    $v['width'] ?? 0,$v['height'] ?? 0,$v['duration_seconds'] ?? 0,esc_html($v['production_notes'] ?? ''),esc_html($v['production_sha256'] ?? ''));
+            }
+            $fp=self::variant_fingerprint($data,(int)$i);
+            if($fp!=='') printf('<p>Option fingerprint: <code class="ss-creative-fingerprint">%s</code></p>',esc_html($fp));
+            echo '</article>';
+        }
+        echo '</div>';
+    }
+    private static function variant_fields($data) {
+        echo '<h3>Three customer creative options</h3><p>Provide three distinct options. Upload private raster previews; single image = one, carousel = two to four ordered actual slides, video/animation = one to three storyboard stills. Each preview ≤96,000 bytes, total ≤640,000 bytes. For motion, enter the exact production file SHA-256 and metadata (do not paste private links or credentials). A storyboard is not approval of the final file. YouTube Studio accepts motion options only in this workflow; Pinterest accepts single image or motion only; other listed platforms use simple feed, photo or video placements. No Google Business Profile, paid ads, Stories or external posting transport.</p>';
+        for($i=1;$i<=3;$i++) {
+            $v=$data['variants'][$i] ?? array();$prefix='variant_'.$i.'_';
+            printf('<fieldset><legend>Option %d</legend>',$i);
+            self::select_field('Format',$prefix.'format',$v['format'] ?? 'image',self::formats());
+            self::input('Creative title',$prefix.'title',$v['title'] ?? '');
+            self::textarea('Exact caption',$prefix.'caption',$v['caption'] ?? '');
+            for($j=1;$j<=4;$j++) {
+                $p=$v['previews'][$j] ?? null; $key=$prefix.'preview_'.$j;
+                if($p) self::render_artwork($p);
+                printf('<p><label>Preview / slide %d <input type="file" name="%s" accept="image/png,image/jpeg,image/webp"></label>', $j,esc_attr($key));
+                if($p) printf(' <label><input type="checkbox" name="%s" value="1"> Remove</label>',esc_attr('remove_'.$key));
+                echo '</p>';
+            }
+            self::input('Motion production SHA-256',$prefix.'production_sha256',$v['production_sha256'] ?? '');
+            self::input('Motion width (px)',$prefix.'width',$v['width'] ?? 0,'number');
+            self::input('Motion height (px)',$prefix.'height',$v['height'] ?? 0,'number');
+            self::input('Motion duration (seconds)',$prefix.'duration_seconds',$v['duration_seconds'] ?? 0,'number');
+            self::textarea('Motion production notes (rendered video format, audio and review context; no private URL)',$prefix.'production_notes',$v['production_notes'] ?? '');
+            echo '</fieldset>';
+        }
+    }
+
     public static function private_response() {
         if (is_user_logged_in()) {
             if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE',true);
@@ -273,19 +570,32 @@ final class SparkSprint_Content {
             ++$count;
             printf('<article><h3>%s</h3><p>Planned date: %s UTC. Platform: %s. Status: %s.</p>',
                 esc_html($record[0]->post_title),esc_html($data['planned_date']),esc_html(self::platforms()[$data['platform'] ?? ''] ?? 'Not set'),esc_html(self::status_label($data['status'])));
-            self::render_artwork($data['artwork'] ?? null);
-            printf('<p>Caption:</p><pre style="white-space:pre-wrap">%s</pre>',esc_html($data['body'] ?? ''));
+            self::render_brand_context($data);
+            $brand_current=self::brand_review_current($data);
+            if(!empty($data['variants'])) self::render_variants($data);
+            else { self::render_artwork($data['artwork'] ?? null); printf('<p>Legacy caption:</p><pre style="white-space:pre-wrap">%s</pre><p>Legacy record: request three new options before approval.</p>',esc_html($data['body'] ?? '')); }
             if (!empty($data['customer_decision']['note'])) printf('<p>Your feedback: %s</p>',esc_html($data['customer_decision']['note']));
             if (!empty($data['schedule']['at_utc'])) printf('<p>Scheduled slot: %s UTC (internal queue only).</p>',esc_html($data['schedule']['at_utc']));
-            if ($data['status']==='scheduled' && !self::schedule_connection_current($data)) echo '<p>Hold: customer approval, active service or exact platform access needs review before manual publishing.</p>';
+            if ($data['status']==='scheduled' && !self::schedule_connection_current($data)) echo '<p>Hold: current brand, customer approval, active service or exact platform access needs review before manual publishing.</p>';
             if ($data['status']==='review' || in_array($data['status'],array('customer_approved','approved','scheduled'),true)) {
                 printf('<form method="post" action="%s">',esc_url(admin_url('admin-post.php')));
                 wp_nonce_field(self::CUSTOMER_ACTION.'_'.$record[0]->ID);
                 printf('<input type="hidden" name="action" value="%s"><input type="hidden" name="id" value="%d"><input type="hidden" name="version" value="%d">',esc_attr(self::CUSTOMER_ACTION),$record[0]->ID,$data['version']);
                 echo '<p><label>Feedback (required for revision requests)<br><textarea maxlength="1000" name="feedback"></textarea></label></p>';
-                if($data['status']==='review') {
-                    echo '<p><label><input type="checkbox" name="confirm" value="1"> I have reviewed the displayed artwork, caption, platform and planned date and authorize their planned organic publication.</label></p>';
-                    echo '<button type="submit" name="verb" value="customer_approved">Approve artwork</button> ';
+                if($data['status']==='review' && !self::options_supported($data)) echo '<p>Approval is on hold until the agency supplies three valid options for the intended platform.</p>';
+                if($data['status']==='review' && $brand_current && self::options_supported($data)) {
+                    echo '<fieldset class="ss-creative-selection"><legend>Select exactly one artwork option</legend>';
+                    foreach($data['variants'] as $i=>$v) printf('<p><label><input type="radio" name="variant" value="%d"> Option %d: %s</label></p>',$i,$i,esc_html($v['title']));
+                    echo '</fieldset><p><label><input type="checkbox" name="confirm" value="1"> I reviewed the selected artwork, caption, platform and planned date. I authorize the exact displayed image/slides for planned organic publication; motion storyboards are selected for direction only and do not authorize the final file.</label></p>';
+                    echo '<button type="submit" name="verb" value="customer_approved">Approve selected option</button> ';
+                }
+                if($data['status']==='customer_approved' && $brand_current && isset($data['variants'][$data['customer_decision']['variant'] ?? 0])
+                    && self::motion_variant($data['variants'][$data['customer_decision']['variant']]) && !self::selected_variant_current($data)) {
+                    echo '<fieldset><legend>Separate final video / animation review</legend><p>Only complete after you independently received and reviewed the exact final file through a secure channel. The portal only shows storyboard stills.</p>';
+                    echo '<p><label>Exact production SHA-256 <input type="text" name="full_sha256" maxlength="64"></label></p>';
+                    echo '<p><label>Actual review reference (no private URL or credentials) <input type="text" name="full_reference" maxlength="1000"></label></p>';
+                    echo '<p><label><input type="checkbox" name="full_confirm" value="1"> I independently reviewed the complete exact file, including its audio, and authorize this version with its selected caption, platform and planned date.</label></p>';
+                    echo '<button type="submit" name="verb" value="full_media_review">Confirm final file review</button></fieldset>';
                 }
                 echo '<button type="submit" name="verb" value="changes_requested">Request changes / withdraw approval</button></form>';
             }
@@ -320,18 +630,41 @@ final class SparkSprint_Content {
         $data=$record[1];
         if ((string)$data['version']!==self::field('version')) self::fail('This artwork changed; reload before deciding.');
         $verb=self::field('verb');
-        if (($verb==='customer_approved' && $data['status']!=='review')
+        if(in_array($verb,array('customer_approved','full_media_review'),true) && !self::brand_review_current($data))
+            self::fail('Brand profile changed or is awaiting approval. Ask the agency to revise and request a new decision.');
+        if (($verb==='full_media_review' && $data['status']!=='customer_approved') || ($verb==='customer_approved' && $data['status']!=='review')
             || ($verb==='changes_requested' && !in_array($data['status'],array('review','customer_approved','approved','scheduled'),true))) self::fail('This artwork changed; reload before deciding.');
         $feedback=self::limit(sanitize_textarea_field(self::field('feedback')),1000);
-        if ($verb==='customer_approved' && (self::field('confirm')!=='1' || !self::verified_artwork($data['artwork'] ?? null))) self::fail('Confirm review and authorization of the available artwork.');
         if ($verb==='changes_requested' && $feedback==='') self::fail('Revision feedback is required.');
-        if (!in_array($verb,array('customer_approved','changes_requested'),true)) self::fail('Invalid decision.');
-        $data['status']=$verb; $data['version']++;
-        $data['customer_decision']=array('actor'=>get_current_user_id(),'time_utc'=>current_time('mysql',true),'decision'=>$verb,
-            'reviewed_version'=>$record[1]['version'],'note'=>$feedback);
+        if (!in_array($verb,array('customer_approved','changes_requested','full_media_review'),true)) self::fail('Invalid decision.');
+        if($verb==='full_media_review') {
+            $option=$data['customer_decision']['variant'] ?? 0;
+            $fp=self::variant_fingerprint($data,$option);
+            $variant=$data['variants'][$option] ?? null;
+            $sha=strtolower(trim(self::field('full_sha256')));
+            $reference=self::limit(sanitize_textarea_field(self::field('full_reference')),1000);
+            if($fp==='' || ($data['customer_decision']['fingerprint'] ?? '')!==$fp || ($data['customer_decision']['actor'] ?? 0)!==get_current_user_id()
+                || ($data['customer_decision']['decision'] ?? '')!=='customer_approved' || ($data['customer_decision']['creative_revision'] ?? null)!==($data['creative_revision'] ?? 0) || !self::motion_variant($variant)
+                || self::selected_variant_current($data) || self::field('full_confirm')!=='1' || $reference==='' || !self::safe_review_reference($reference) || $sha!==($variant['production_sha256'] ?? ''))
+                self::fail('Exact final file and completed independent review are required.');
+            $data['customer_decision']['full_media_review']=array('actor'=>get_current_user_id(),'time_utc'=>current_time('mysql',true),
+                'reference'=>$reference,'sha256'=>$sha,'fingerprint'=>$fp,'reviewed_version'=>$data['version']);
+        } else {
+            $decision=array('actor'=>get_current_user_id(),'time_utc'=>current_time('mysql',true),'decision'=>$verb,
+                'reviewed_version'=>$record[1]['version'],'note'=>$feedback);
+            if($verb==='customer_approved') {
+                $option=self::parse_id(self::field('variant'));
+                $fp=self::variant_fingerprint($data,$option);
+                if(self::field('confirm')!=='1' || $fp==='') self::fail('Confirm and select exactly one available artwork option.');
+                $decision['variant']=$option;$decision['creative_revision']=$data['creative_revision'];$decision['fingerprint']=$fp;
+            }
+            $data['status']=$verb;$data['customer_decision']=$decision;
+        }
+        $data['version']++;
         $data['approval']=null; $data['schedule']=null;
-        $data['history'][]=array('actor'=>get_current_user_id(),'time_utc'=>current_time('mysql',true),'event'=>$verb,
+        $data['history'][]=array('actor'=>get_current_user_id(),'time_utc'=>current_time('mysql',true),'event'=>$verb,'brand_fingerprint'=>$data['brand_context']['fingerprint'] ?? '',
             'feedback'=>$feedback,'reviewed_version'=>$record[1]['version'],'previous_status'=>$record[1]['status'],
+            'variant'=>$data['customer_decision']['variant'] ?? 0,'fingerprint'=>$data['customer_decision']['fingerprint'] ?? '',
             'previous_schedule'=>$record[1]['schedule']['at_utc'] ?? '');
         self::store($id,$record[0]->post_title,$data,$record[1]['version']);
         $fallback=class_exists('SparkSprint_Portal') ? SparkSprint_Portal::url() : home_url('/');
@@ -374,7 +707,7 @@ final class SparkSprint_Content {
             $data['version']++;
         }
         if ($record && (string)$record[1]['version'] !== self::field('version')) self::fail('This record changed; reload before saving.');
-        $data['history'][] = array('actor' => $actor, 'time_utc' => $time, 'event' => $verb);
+        $data['history'][] = array('actor' => $actor, 'time_utc' => $time, 'event' => $verb,'brand_fingerprint'=>$data['brand_context']['fingerprint'] ?? '');
         $result=self::store($id,$title,$data,$record ? $record[1]['version'] : 0);
         wp_safe_redirect(self::url(array('ss_id' => $result, 'ss_saved' => '1')), 303);
         exit;
@@ -494,7 +827,7 @@ final class SparkSprint_Content {
         foreach($calendar['rows'] as $record) {
             $d=$record[1];
             $label=self::status_label($d['status']);
-            if ($d['status']==='scheduled' && !self::schedule_connection_current($d)) $label.=' (hold: verify connection)';
+            if ($d['status']==='scheduled' && !self::schedule_connection_current($d)) $label.=' (hold: verify brand / approval / connection)';
             printf('<tr><td>%s</td><td><a href="%s">%s</a></td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 esc_html($d['planned_date']),esc_url(self::url(array('ss_id'=>$record[0]->ID))),esc_html($record[0]->post_title),
                 esc_html(self::platforms()[$d['platform'] ?? ''] ?? 'None'),esc_html($label),esc_html($d['schedule']['at_utc'] ?? ''));
@@ -513,7 +846,7 @@ final class SparkSprint_Content {
         $sector = self::field('sector');
         $channel = self::limit(sanitize_text_field(self::field('channel')), 80);
         $body = self::limit(sanitize_textarea_field(self::field('body')), 20000);
-        if (!isset(self::sectors()[$sector]) || $channel === '' || $body === '') self::fail('Sector, channel and draft content are required.');
+        if (!isset(self::sectors()[$sector]) || $channel === '') self::fail('Sector and channel are required.');
         $customer_raw=self::field('customer_id');
         $customer_id=self::parse_id($customer_raw === '' ? '0' : $customer_raw);
         if ($customer_id === null || ($customer_id && !self::customer_profile($customer_id))) self::fail('Choose an available customer business.');
@@ -522,22 +855,38 @@ final class SparkSprint_Content {
         if ($date!=='' && !self::valid_date($date)) self::fail('Enter a valid planned date.');
         if ($customer_id && ($date==='' || !isset(self::platforms()[$platform]))) self::fail('Customer artwork requires a planned date and supported organic platform.');
         if ($platform!=='' && !isset(self::platforms()[$platform])) self::fail('Unsupported platform.');
-        $artwork=self::read_artwork($previous['artwork'] ?? null);
+        if(!$customer_id && $body==='') self::fail('Agency draft content is required.');
+        $artwork=$customer_id?null:self::read_artwork($previous['artwork'] ?? null);
+        $variants=$customer_id?self::read_variants($previous['variants'] ?? array()):array();
+        $brand=self::current_brand_context($customer_id);
+        if($brand['state']==='approved') {
+            $posted_digest=self::field('brand_review_fingerprint');
+            $confirmed=self::field('brand_review')==='1' && is_string($posted_digest) && hash_equals($brand['fingerprint'],$posted_digest);
+            // New record is saved as a draft first because its customer is selected on this form;
+            // do not silently attest to a brand stamp the editor could not yet see.
+            if(!$confirmed && $previous===null) $brand=array('state'=>'needs_review','fingerprint'=>'');
+            elseif(!$confirmed) self::fail('Review every option against the exact current approved customer brand profile. Reload if the brand changed, then confirm and save.');
+        }
         return array('sector'=>$sector, 'channel'=>$channel, 'body'=>$body,
             'source'=>self::limit(sanitize_textarea_field(self::field('source')), 2000),'customer_id'=>$customer_id,
-            'planned_date'=>$date,'platform'=>$platform,'artwork'=>$artwork,
+            'planned_date'=>$date,'platform'=>$platform,'artwork'=>$artwork,'variants'=>$variants,
+            'creative_revision'=>$customer_id ? (($previous['creative_revision'] ?? 0)+1) : 0,
+            'brand_context'=>$brand,
             'customer_decision'=>null,'approval'=>null,'schedule'=>null,'publication'=>null);
     }
     private static function validate_transition($verb, &$data) {
         $owner=$data['customer_id'] ?? 0;
+        if($owner && in_array($verb,array('review','approved','scheduled','published'),true) && !self::brand_review_current($data))
+            self::fail('Brand profile changed, is awaiting approval, or is unverifiable. Return to draft, review the current approved brand, save and obtain a fresh customer decision.');
         if ($verb === 'review' || $verb === 'draft') {
             $data['approval'] = null; $data['customer_decision']=null; $data['schedule']=null; $data['publication']=null;
         }
-        if ($verb === 'review' && $owner && (!self::assigned_user($owner) || !self::verified_artwork($data['artwork'] ?? null))) self::fail('Assign the customer account and attach an artwork preview before requesting review.');
+        if ($verb === 'review' && $owner && (!self::assigned_user($owner) || !self::options_supported($data))) self::fail('Assign the customer account and prepare exactly three complete, distinct creative options for supported organic placements before requesting review.');
         if ($verb === 'approved') {
             if ($owner && (($data['customer_decision']['decision'] ?? '')!=='customer_approved'
                 || ($data['customer_decision']['actor'] ?? 0)!==self::assigned_user($owner)
-                || !self::assigned_user($owner))) self::fail('Current assigned customer approval is required.');
+                || !self::assigned_user($owner) || !self::selected_variant_current($data))) self::fail('Current exact selected customer approval is required, including separate final motion-file review where applicable.');
+            if($owner && self::field('format_review')!=='1') self::fail('Confirm exact selected production format and placement requirements manually.');
             if (self::field('factual') !== '1') self::fail('Confirm accuracy and permissions.');
             $note = self::limit(sanitize_textarea_field(self::field('note')), 1000);
             if ($note === '') self::fail('Approval evidence/reference is required.');
@@ -546,17 +895,17 @@ final class SparkSprint_Content {
                 if ($clinician === '' || self::field('clinical') !== '1') self::fail('Document approval by the responsible authorized clinician and profession-specific review.');
                 if ($data['sector'] === 'rmt' && self::field('rmt_review') !== '1') self::fail('Ontario RMT advertising review must be confirmed.');
             }
-            $data['approval'] = array('recorded_by'=>get_current_user_id(), 'time_utc'=>current_time('mysql', true), 'reference'=>$note,'clinician'=>$clinician);
+            $data['approval'] = array('recorded_by'=>get_current_user_id(), 'time_utc'=>current_time('mysql', true), 'reference'=>$note,'clinician'=>$clinician,'fingerprint'=>$owner?($data['customer_decision']['fingerprint'] ?? ''):'','format_review'=>(bool)$owner);
         }
         if ($verb==='scheduled') {
             $connection=self::integration_record($owner,$data['platform'] ?? '');
             if (!$owner || !self::assigned_user($owner) || ($data['customer_decision']['actor'] ?? 0)!==self::assigned_user($owner)
                 || ($data['customer_decision']['decision'] ?? '')!=='customer_approved' || empty($data['approval'])
-                || !$connection) self::fail('Customer and admin approval, active service and current verified content permission are required.');
+                || !$connection || empty($data['approval']['format_review']) || !self::selected_variant_current($data) || ($data['approval']['fingerprint'] ?? '')!==($data['customer_decision']['fingerprint'] ?? null)) self::fail('Customer and admin approval, active service and current verified content permission are required.');
             $timestamp=self::schedule_timestamp(self::field('scheduled_at'));
             if ($timestamp===null || $timestamp<=time() || gmdate('Y-m-d',$timestamp)!==($data['planned_date'] ?? '')) self::fail('Choose a future UTC time on the approved planned date.');
             $data['schedule']=array('at_utc'=>gmdate('Y-m-d H:i:s',$timestamp),'actor'=>get_current_user_id(),'created_utc'=>current_time('mysql',true),
-                'asset_id'=>$connection['asset_id'],'connection_checked_utc'=>$connection['checked_utc']);
+                'asset_id'=>$connection['asset_id'],'connection_checked_utc'=>$connection['checked_utc'],'fingerprint'=>$data['customer_decision']['fingerprint']);
         }
         if ($verb==='published') {
             $due=isset($data['schedule']['at_utc']) ? strtotime($data['schedule']['at_utc'].' UTC') : false;
@@ -564,7 +913,7 @@ final class SparkSprint_Content {
             if (!$owner || !self::assigned_user($owner) || ($data['customer_decision']['actor'] ?? 0)!==self::assigned_user($owner)
                 || !self::schedule_connection_current($data) || !$due || $due>time()
                 || self::field('published_confirm')!=='1' || $evidence==='') self::fail('Record actual authorized publication only after the scheduled time with current permission and evidence.');
-            $data['publication']=array('recorded_by'=>get_current_user_id(),'recorded_utc'=>current_time('mysql',true),'reference'=>$evidence);
+            $data['publication']=array('recorded_by'=>get_current_user_id(),'recorded_utc'=>current_time('mysql',true),'reference'=>$evidence,'fingerprint'=>$data['customer_decision']['fingerprint']);
         }
     }
     private static function form_fields($data) {
@@ -580,23 +929,44 @@ final class SparkSprint_Content {
         self::input('Planned artwork date (UTC)','planned_date',$data['planned_date'] ?? '','date');
         self::select_field('Organic platform (required for customer artwork)','platform',$data['platform'] ?? '',array(''=>'None')+self::platforms());
         self::render_artwork($data['artwork'] ?? null);
-        echo '<p><label>Private artwork preview (PNG/JPG/WebP, up to 500 KiB) <input type="file" name="artwork" accept="image/png,image/jpeg,image/webp"></label></p>';
+        if(!empty($data['customer_id'])) {
+            self::render_brand_context($data);
+            $current_brand=self::current_brand_context($data['customer_id']);
+            if(class_exists('SparkSprint_Customer_Brand')) {
+                $brand_url=add_query_arg(array('post_type'=>SparkSprint_Customers::POST_TYPE,'page'=>'ss-customer-brand','business'=>$data['customer_id']),admin_url('edit.php'));
+                printf('<p><a href="%s" target="_blank" rel="noopener noreferrer">Review customer logo, brand palette, font, tone and creative preferences</a></p>',esc_url($brand_url));
+            }
+            if($current_brand['state']==='approved') {
+                printf('<p>Review against current exact brand SHA-256: <code>%s</code>.</p><input type="hidden" name="brand_review_fingerprint" value="%s">',esc_html($current_brand['fingerprint']),esc_attr($current_brand['fingerprint']));
+                echo '<p><label><input type="checkbox" name="brand_review" value="1"> I reviewed all options against this exact approved customer brand revision.</label></p>';
+            }
+        } else echo '<p>For a new customer with a configured brand, save a draft first, then reopen it to review the exact approved brand revision before customer review.</p>';
+        echo '<p>A pending, changed or invalid configured brand prevents review and scheduling until resolved. No approval is inferred for missing legacy profiles.</p>';
+        self::render_design_guidance();
+        self::variant_fields($data);
+        echo '<p><label>Agency-only private artwork preview (PNG/JPG/WebP, up to 500 KiB) <input type="file" name="artwork" accept="image/png,image/jpeg,image/webp"></label></p>';
         if (!empty($data['artwork'])) echo '<p><label><input type="checkbox" name="remove_artwork" value="1"> Remove current artwork</label></p>';
         self::select_field('Industry / profession', 'sector', $data['sector'] ?? 'general', self::sectors());
         self::input('Channel (e.g. blog, social)', 'channel', $data['channel'] ?? '');
-        self::textarea('Draft content (no patient-identifiable information)', 'body', $data['body'] ?? '');
+        self::textarea('Agency draft content or internal customer brief (no patient-identifiable information)', 'body', $data['body'] ?? '');
         self::textarea('Claim sources and permission references', 'source', $data['source'] ?? '');
     }
     private static function summary_fields($data) {
         $owner=self::customer_profile($data['customer_id'] ?? 0);
         printf('<p>Customer: %s. Planned date: %s UTC. Platform: %s.</p>',esc_html($owner ? $owner->post_title : 'Agency / unassigned'),esc_html($data['planned_date'] ?? 'Not planned'),esc_html(self::platforms()[$data['platform'] ?? ''] ?? 'None'));
+        self::render_brand_context($data);
         self::render_artwork($data['artwork'] ?? null);
+        self::render_variants($data);
         if(!empty($data['customer_decision'])) printf('<p>Customer decision: %s, user #%d, %s UTC. Feedback: %s.</p>',
             esc_html($data['customer_decision']['decision']), (int)$data['customer_decision']['actor'],esc_html($data['customer_decision']['time_utc']),esc_html($data['customer_decision']['note']));
+        if(!empty($data['customer_decision']['variant'])) {
+            printf('<p>Selected option %d, authorization fingerprint: <code>%s</code>.</p>',$data['customer_decision']['variant'],esc_html($data['customer_decision']['fingerprint'] ?? ''));
+            if(!self::selected_variant_current($data)) echo '<p>Hold: exact selected variant or final motion-file approval is incomplete.</p>';
+        }
         if(!empty($data['schedule']['at_utc'])) printf('<p>Internal scheduled slot: %s UTC. No publishing transport.</p>',esc_html($data['schedule']['at_utc']));
-        if(($data['status'] ?? '')==='scheduled' && !self::schedule_connection_current($data)) echo '<p>Hold: verify customer approval, active service and the exact platform before manually publishing.</p>';
+        if(($data['status'] ?? '')==='scheduled' && !self::schedule_connection_current($data)) echo '<p>Hold: verify current brand, customer approval, active service and the exact platform before manually publishing.</p>';
         if(!empty($data['publication'])) printf('<p>Manually recorded publication evidence: %s.</p>',esc_html($data['publication']['reference']));
-        printf('<p>Sector: %s; channel: %s</p><pre style="white-space:pre-wrap">%s</pre><p>Sources: %s</p>', esc_html(self::sectors()[$data['sector']] ?? ''), esc_html($data['channel'] ?? ''), esc_html($data['body'] ?? ''), esc_html($data['source'] ?? ''));
+        printf('<p>Sector: %s; channel: %s. Internal brief (not selected caption):</p><pre style="white-space:pre-wrap">%s</pre><p>Sources: %s</p>', esc_html(self::sectors()[$data['sector']] ?? ''), esc_html($data['channel'] ?? ''), esc_html($data['body'] ?? ''), esc_html($data['source'] ?? ''));
         if (!empty($data['approval'])) {
             $a=$data['approval'];
             printf('<p>Approval recorded by user #%d at %s UTC. Evidence: %s. Clinician: %s.</p>', (int)$a['recorded_by'], esc_html($a['time_utc']), esc_html($a['reference']), esc_html($a['clinician']));
@@ -612,7 +982,13 @@ final class SparkSprint_Content {
             self::textarea('Publication evidence/reference (no credentials)','publish_reference',''); return;
         }
         if ($verb !== 'approved') return;
-        echo '<p><label><input name="factual" type="checkbox" value="1" required> Claims checked for accuracy, permission, and applicable advertising standards.</label></p>';
+        echo '<p><label><input name="factual" type="checkbox" value="1" required> Claims checked for accuracy, permission, exact selected creative bytes/final-file hash, applicable platform format and advertising standards.</label></p>';
+        if(!empty($data['customer_id'])) {
+            echo '<p><label><input name="format_review" type="checkbox" value="1" required> I manually verified the exact selected production creative: dimensions/aspect ratio, media count, encoding and duration (if motion), crop/safe areas, caption and intended organic placement in the platform&#39;s current official instructions. Preview bounds are internal storage limits, not accepted platform specifications.</label></p>';
+            self::render_design_guidance($data['platform'] ?? '');
+            $guides=self::platform_guides();
+            if(isset($guides[$data['platform']])) printf('<p><a href="%s" target="_blank" rel="noopener noreferrer">Official platform publishing guidance</a></p>',esc_url($guides[$data['platform']]));
+        }
         self::textarea('Actual approval evidence/reference (not patient details)', 'note', '');
         if ($data['sector'] !== 'general') {
             self::input('Responsible authorized clinician name as verified', 'clinician', '');

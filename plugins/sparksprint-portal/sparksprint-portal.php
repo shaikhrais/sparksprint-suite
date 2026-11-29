@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.3.4
+ * Version: 0.3.6
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ require_once __DIR__.'/feedback.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.3.4';
+    const VERSION = '0.3.6';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -194,6 +194,12 @@ final class SparkSprint_Portal {
     }
 
     /** A mapped customer is required; an administrator's preview is not a customer session. */
+    private static function customer_brand_available() {
+        return is_user_logged_in() && self::role(wp_get_current_user()) === 'customer'
+            && is_callable(array('SparkSprint_Customers','current_business_id'))
+            && SparkSprint_Customers::current_business_id()>0 && shortcode_exists('sparksprint_customer_brand');
+    }
+
     private static function customer_content_available() {
         return is_user_logged_in() && self::role(wp_get_current_user()) === 'customer'
             && is_callable(array('SparkSprint_Customers', 'current_business_id'))
@@ -287,6 +293,7 @@ final class SparkSprint_Portal {
             $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();
             return array('Overview'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards'))),'My business'=>array(
                 self::anchor_item('Business profile and service status','ss-portal-customer',shortcode_exists('sparksprint_customer')),
+                self::anchor_item('Your brand preferences','ss-portal-brand',self::customer_brand_available()),
                 self::anchor_item('Monthly artwork and approvals','ss-portal-content-approval',self::customer_content_available(),'No linked business or content approval module'),
                 self::anchor_item('Invoices and subscriptions','ssrd-billing',$linked && class_exists('SparkSprint_Customer_Billing'),'No linked business or billing module'),
                 self::anchor_item('Project updates','ssrd-projects',$linked && class_exists('SparkSprint_Customer_Projects') && class_exists('SparkSprint_Delivery_Projects'),'No linked business or project module'),
@@ -424,6 +431,9 @@ final class SparkSprint_Portal {
             }
         } elseif ($role === 'customer' && shortcode_exists('sparksprint_customer')) {
             echo '<section id="ss-portal-customer" class="ss-portal__card ss-portal__workspace-card" aria-label="Customer workspace">' . do_shortcode('[sparksprint_customer]') . '</section>';
+            if (self::customer_brand_available()) {
+                echo '<section id="ss-portal-brand" class="ss-portal__card ss-portal__workspace-card" aria-label="Customer brand preferences">' . do_shortcode('[sparksprint_customer_brand]') . '</section>';
+            }
             if (self::customer_content_available()) {
                 echo '<section id="ss-portal-content-approval" class="ss-portal__card ss-portal__workspace-card" aria-label="Monthly artwork and approvals">' . do_shortcode('[sparksprint_customer_content]') . '</section>';
             }

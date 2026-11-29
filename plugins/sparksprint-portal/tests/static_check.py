@@ -5,6 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / 'sparksprint-portal.php').read_text()
 PORTAL_CSS = (ROOT / 'assets/portal.css').read_text()
 APP_CSS = (ROOT / 'assets/app.css').read_text()
+PORTAL_JS = (ROOT / 'assets/portal-ui.js').read_text()
 TEMPLATE = (ROOT / 'templates/portal.php').read_text()
 LOGIN_CSS = (ROOT / 'assets/native-login.css').read_text()
 class PortalChecks(unittest.TestCase):
@@ -29,6 +30,16 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("do_shortcode('[sparksprint_customer_content]')", SOURCE)
         self.assertIn("No linked business or content approval module", SOURCE)
         self.assertIn("Customer onboarding checklist", SOURCE)
+    def test_customer_creative_cards(self):
+        for selector in ('.ss-creatives', '.ss-creative-option', '.ss-creative-previews', '.ss-creative-format',
+                         '.ss-creative-fingerprint', '.ss-creative-selection', '.ss-creative-option--choosing'):
+            self.assertIn('#ss-portal-content-approval '+selector, APP_CSS)
+        self.assertIn('grid-template-columns:minmax(0,1fr)', APP_CSS)
+        self.assertIn('input[type=radio]:focus-visible', APP_CSS)
+        self.assertIn('prefers-reduced-motion:reduce', APP_CSS)
+        self.assertIn("const artwork = workspace.querySelector('#ss-portal-content-approval')", PORTAL_JS)
+        self.assertIn("action?.value !== 'ss_customer_artwork_decision'", PORTAL_JS)
+        self.assertIn("if (confirmation) confirmation.checked = false", PORTAL_JS)
     def test_private_route(self):
         self.assertIn('nocache_headers()', SOURCE)
         self.assertIn('noindex, nofollow', SOURCE)

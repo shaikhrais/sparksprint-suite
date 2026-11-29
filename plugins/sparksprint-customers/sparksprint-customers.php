@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Customers
  * Description: Private business profiles and service status linked to existing WordPress accounts.
- * Version: 0.1.1
+ * Version: 0.2.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: SparkSprint Media Inc.
@@ -10,15 +10,17 @@
  */
 
 defined('ABSPATH') || exit;
+require_once __DIR__.'/brand.php';
 
 final class SparkSprint_Customers {
-    const VERSION = '0.1.1';
+    const VERSION = '0.2.0';
     const POST_TYPE = 'ss_customer_business';
     const USER_META = '_ss_customer_user_id';
     const STATUS_META = '_ss_customer_service_status';
     const SERVICE_META = '_ss_customer_current_service';
 
     public static function boot() {
+        SparkSprint_Customer_Brand::boot();
         add_action('init', array(__CLASS__, 'register_post_type'));
         add_action('add_meta_boxes', array(__CLASS__, 'add_box'));
         add_action('save_post_' . self::POST_TYPE, array(__CLASS__, 'save'), 10, 2);
@@ -116,6 +118,7 @@ final class SparkSprint_Customers {
         $user_id = self::parse_user_id(get_post_meta($post->ID, self::USER_META, true));
         $status = get_post_meta($post->ID, self::STATUS_META, true);
         $service = self::normalize_service(get_post_meta($post->ID, self::SERVICE_META, true));
+        if($post->ID) printf('<p><a href="%s">Review private brand preferences</a></p>',esc_url(admin_url('admin.php?page=ss-customer-brand&business='.(int)$post->ID)));
         wp_nonce_field('ss_customer_save_' . $post->ID, 'ss_customer_nonce');
         ?>
         <p><?php esc_html_e('Use the title as the business name. Enter only a short business service label and overall status. Do not enter contact, health, identity, or billing information.', 'sparksprint-customers'); ?></p>
@@ -292,6 +295,9 @@ final class SparkSprint_Customers {
         $post = self::current_business_post();
         return $post ? (int) $post->ID : 0;
     }
+
+    public static function brand_state($business_id) {return SparkSprint_Customer_Brand::state($business_id);}
+    public static function approved_brand_fingerprint($business_id) {return SparkSprint_Customer_Brand::approved_fingerprint($business_id);}
 
     public static function current_business() {
         $post = self::current_business_post();
