@@ -15,7 +15,7 @@ jobs:
       - name: Install PHP test extensions
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-zip php-mbstring php-xml
+          sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd
       - name: Build verified Manager bundle
         run: |
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
@@ -53,7 +53,7 @@ jobs:
       - name: Prepare standalone WordPress on disposable runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-curl
+          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-gd php-curl
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
@@ -83,6 +83,10 @@ jobs:
           export SS_ARTWORK_FIXTURES="$RUNNER_TEMP/ss-artwork-fixtures.json"
           php "$SS_CI_WP_ROOT/monthly-artwork-fixtures.php" >"$SS_ARTWORK_FIXTURES"
           rm "$SS_CI_WP_ROOT/monthly-artwork-fixtures.php"
+          cp tools/creative-delivery-fixtures.php "$SS_CI_WP_ROOT/"
+          export SS_DELIVERY_FIXTURES="$RUNNER_TEMP/ss-delivery-fixtures.json"
+          php "$SS_CI_WP_ROOT/creative-delivery-fixtures.php" >"$SS_DELIVERY_FIXTURES"
+          rm "$SS_CI_WP_ROOT/creative-delivery-fixtures.php"
           cp tools/public-funnel-fixtures.php "$SS_CI_WP_ROOT/"
           export SS_PUBLIC_FIXTURES="$RUNNER_TEMP/ss-public-fixtures.json"
           php "$SS_CI_WP_ROOT/public-funnel-fixtures.php" >"$SS_PUBLIC_FIXTURES"
@@ -101,6 +105,7 @@ jobs:
           for i in $(seq 1 30); do if curl -fsS 'http://127.0.0.1:8088/?ss_portal=1' >/dev/null; then break; fi; sleep 1; done
           node tools/dashboard-screenshots.cjs
           node tools/portal-feedback-browser.cjs
+          node tools/creative-delivery-browser.cjs
           node tools/monthly-artwork-browser.cjs
           node tools/customer-conversations-browser.cjs
           node tools/customer-onboarding-browser.cjs

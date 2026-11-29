@@ -88,3 +88,5 @@ Adds optional native links for verified Creative Studio, assigned Handoffs, priv
 
 ## 0.4.0
 Adds optional native admin and mapped customer links for onboarding briefs, project delivery reviews and monthly evidence reports. Each module retains its own authentication and exact-record visibility gates.
+
+0.5.0: role-scoped native links to private service interests, subscription renewal preferences, and exact approved raster delivery. The modules continue to enforce their own access and review gates.

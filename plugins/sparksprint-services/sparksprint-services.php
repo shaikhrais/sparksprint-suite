@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Services
  * Description: Independent service-package catalog with administrator-managed pricing, public listing, and consultation links.
- * Version: 0.1.1
+ * Version: 0.2.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: SparkSprint Media Inc.
@@ -12,7 +12,7 @@
 defined('ABSPATH') || exit;
 
 final class SparkSprint_Services {
-    const VERSION = '0.1.1';
+    const VERSION = '0.2.0';
     const POST_TYPE = 'ss_service_package';
     const PRICE_META = '_ss_services_price_cents';
     const CADENCE_META = '_ss_services_billing_cadence';
@@ -395,3 +395,5 @@ final class SparkSprint_Services {
 }
 
 SparkSprint_Services::boot();
+require_once __DIR__.'/service-requests.php';
+SparkSprint_Service_Requests::boot();

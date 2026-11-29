@@ -33,3 +33,6 @@ Current environment lacks a PHP executable and WordPress runtime, so no PHP lint
 
 ## Version 0.1.1
 `[sparksprint_social_landing]` renders a responsive industry-filterable original concept portfolio, proposal plan selector and optional consent-aware Leads form. Requires Leads 0.1.1 for storing selected plan notes. No automatic page creation, publication, pricing claim, checkout, email or social publishing. Use in an approved WordPress page; check full-width theme setting and actual mobile browser before publication. Images are synthetic concepts, not customer work.
+
+### Private customer service request (0.2.0)
+Published service offers can be requested by a currently mapped customer from the portal. Requests capture exact title, scope, amount in cents and billing cadence, and require acknowledgement of the current offer. A private manager review records customer-safe notes with version checks; it does not create a contract, invoice, charge, subscription or outbound message.

@@ -1,6 +1,6 @@
 {
-  "as_of_utc": "2026-11-29 17:33 UTC",
-  "current_step": "Step 07 and 10 implementation batch written: onboarding, exact project milestone acceptance, monthly customer reports, and tender evidence refinements. Exact CI pending.",
+  "as_of_utc": "2026-11-29 17:39 UTC",
+  "current_step": "Step 07\u201310 lifecycle integration: exact report runtime corrected; service request, subscription renewal, partner onboarding and private creative delivery source implemented; next exact CI pending.",
   "build": {
     "number": 85,
     "commit": "9753de0b97bb2cb77c69ac24c7d366aaf9dc9aac",
@@ -21,7 +21,7 @@
     "17": {
       "state": "Refined, CI pending",
       "completed": "2026-11-29",
-      "evidence": "Native quote itemization, immutable versions, milestones, ongoing fee separation and printable view. Standalone proposal demo static and simulated checks passed. Build #81 isolated WP runtime passed. Build #85 passed native browser acceptance and exact runtime. Improved A4 print layout; short and multi-page browser PDF acceptance planned."
+      "evidence": "Native quote itemization, immutable versions, milestones, ongoing fee separation and printable view. Standalone proposal demo static and simulated checks passed. Build #81 isolated WP runtime passed. Build #85 passed native browser acceptance and exact runtime. Improved A4 print layout; short and multi-page browser PDF acceptance planned. Build #87 passed the isolated WordPress runtime stage; browser acceptance is running."
     },
     "23": {
       "state": "Verified candidate",
@@ -36,7 +36,7 @@
     "14": {
       "state": "Refined, CI pending",
       "completed": "2026-11-29",
-      "evidence": "Private tender tracker: deadline/zone, official budget vs internal estimate, source, qualifications and go/no-go. Build #81 isolated WP runtime passed. Build #85 full isolated runtime passed; individual interactive browser flows are not all separately covered. Added question deadline, addenda, bid access fee, insurance and submission evidence."
+      "evidence": "Private tender tracker: deadline/zone, official budget vs internal estimate, source, qualifications and go/no-go. Build #81 isolated WP runtime passed. Build #85 full isolated runtime passed; individual interactive browser flows are not all separately covered. Added question deadline, addenda, bid access fee, insurance and submission evidence. Build #87 passed the isolated WordPress runtime stage; browser acceptance is running."
     },
     "18": {
       "state": "Verified candidate (runtime)",
@@ -54,24 +54,35 @@
       "evidence": "Private internal reviewed knowledge articles, immutable review fingerprint. Build #81 isolated WP runtime passed. Build #85 full isolated runtime passed; individual interactive browser flows are not all separately covered."
     },
     "24": {
-      "state": "Partial verified candidate",
-      "completed": "2026-11-29",
-      "evidence": "Private handoff metadata, assigned staff, exact approved asset verification receipt; actual render worker/storage not implemented. Build #82 native WP runtime verified; true render worker/storage pending. Build #85: 36 creative handoff WordPress runtime assertions. Actual server render/storage remains pending."
+      "state": "Refined, CI pending",
+      "evidence": "Private exact approved PNG/JPEG/WebP byte delivery; GD decode, owner and reviewer checks, revocable download; source written, CI pending. External isolated motion rendering is still outstanding."
     },
     "21": {
       "state": "Implemented, CI pending",
       "completed": "2026-11-29",
-      "evidence": "Native onboarding brief: mapped client submits versioned goals, scope, audience, accessibility and dependencies; admin requests changes or approves exact fingerprint."
+      "evidence": "Native onboarding brief: mapped client submits versioned goals, scope, audience, accessibility and dependencies; admin requests changes or approves exact fingerprint. Build #87 passed the isolated WordPress runtime stage; browser acceptance is running."
     },
     "28": {
       "state": "Implemented, CI pending",
       "completed": "2026-11-29",
-      "evidence": "Native customer-safe project onboarding checklist and delivery milestone reviews, exact owner/version fingerprint, acceptance/change request with immutable history."
+      "evidence": "Native customer-safe project onboarding checklist and delivery milestone reviews, exact owner/version fingerprint, acceptance/change request with immutable history. Build #87 passed the isolated WordPress runtime stage; browser acceptance is running."
     },
     "41": {
       "state": "Implemented, CI pending",
       "completed": "2026-11-29",
-      "evidence": "Private monthly report snapshots, canonical workflow/support/project evidence and labeled optional source values; admin shares exact version, customer HTML/CSV/print PDF and withdrawal."
+      "evidence": "Private monthly report snapshots, canonical workflow/support/project evidence and labeled optional source values; admin shares exact version, customer HTML/CSV/print PDF and withdrawal. Build #87 passed the isolated WordPress runtime stage; browser acceptance is running."
+    },
+    "19": {
+      "state": "Refined, CI pending",
+      "evidence": "Native private non-binding service interest; exact immutable price/scope snapshot, manager review, stale and duplicate prevention; source written, CI pending."
+    },
+    "20": {
+      "state": "Refined, CI pending",
+      "evidence": "Canonical subscription additive review fields; customer preference and separate admin recording; no charging or cancellation. Source written, CI pending."
+    },
+    "43": {
+      "state": "Refined, CI pending",
+      "evidence": "Private partner onboarding, referral evidence, assigned follow-up and migration; no automatic communications or payments. Source written, CI pending."
     }
   },
   "steps": [
