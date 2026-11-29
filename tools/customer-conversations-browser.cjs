@@ -22,7 +22,7 @@ try{
  await a.goto(portal);await support(a).waitFor();
  const subject='Fictional browser support ticket '+Date.now(),msg='Fictional initial private service question',reply='Fictional actual support response';
  const create=support(a).locator('form:has(input[name="action"][value="ss_support_create_customer"])');
- await create.getByLabel('Subject',{exact:true}).fill(subject);await create.getByLabel('Priority',{exact:true}).selectOption('high');
+ await create.getByLabel('Subject',{exact:true}).fill(subject);await create.locator('select[name=severity]').selectOption('high');
  await create.getByLabel('Message (plain text)',{exact:true}).fill(msg);
  await Promise.all([a.waitForURL(u=>u.searchParams.has('ss_support_ticket'),{timeout:20000}),create.getByRole('button',{name:'Create private ticket',exact:true}).click()]);
  const id=Number(new URL(a.url()).searchParams.get('ss_support_ticket'));assert.ok(Number.isSafeInteger(id)&&id>0);
@@ -30,14 +30,14 @@ try{
  assert.match(await thread.innerText(),/Ticket status: New · Priority: High/);assert.ok((await thread.innerText()).includes(msg));assert.match(await thread.innerText(),/No reply yet/);
  await b.goto(portal+'&ss_support_ticket='+id);assert.equal(await support(b).getByText(subject,{exact:true}).count(),0);assert.equal(await support(b).locator('.ss-support-thread').count(),0);
  await admin.goto(queue(id));const staff=admin.locator('.ss-support-thread');await staff.getByRole('heading',{name:subject,exact:true}).waitFor();
- await staff.getByLabel('Status',{exact:true}).selectOption('waiting');await staff.getByRole('button',{name:'Record support response',exact:true}).click();
+ await staff.locator('select[name=status]').selectOption('waiting');await staff.getByRole('button',{name:'Record support response',exact:true}).click();
  await staff.getByText('Status or priority updated (no reply text).',{exact:true}).waitFor();assert.match(await staff.innerText(),/No reply yet/);
- await staff.getByLabel('Message (plain text)',{exact:true}).fill(reply);await staff.getByLabel('Priority',{exact:true}).selectOption('normal');await staff.getByRole('button',{name:'Record support response',exact:true}).click();
+ await staff.getByLabel('Message (plain text)',{exact:true}).fill(reply);await staff.locator('select[name=severity]').selectOption('normal');await staff.getByRole('button',{name:'Record support response',exact:true}).click();
  await staff.getByText(reply,{exact:true}).waitFor();assert.ok(!(await staff.innerText()).includes('No reply yet'));assert.match(await staff.innerText(),/Support replies\s+1/);
  await a.reload();await thread.getByText(reply,{exact:true}).waitFor();assert.match(await thread.innerText(),/Ticket status: Waiting · Priority: Normal/);
  await thread.getByLabel('Message (plain text)',{exact:true}).fill('Fictional customer follow-up');await thread.getByRole('button',{name:'Add private reply',exact:true}).click();
  await thread.getByText('Fictional customer follow-up',{exact:true}).waitFor();assert.match(await thread.innerText(),/Ticket status: Open/);
- await admin.goto(queue(id));await staff.getByLabel('Status',{exact:true}).selectOption('closed');await staff.getByRole('button',{name:'Record support response',exact:true}).click();
+ await admin.goto(queue(id));await staff.locator('select[name=status]').selectOption('closed');await staff.getByRole('button',{name:'Record support response',exact:true}).click();
  await staff.getByText('Ticket status: Closed · Priority: Normal',{exact:true}).waitFor();
  await a.reload();await thread.getByText('This ticket is closed. Open a new ticket for further help.',{exact:true}).waitFor();assert.equal(await thread.getByRole('button',{name:'Add private reply',exact:true}).count(),0);
  await admin.goto(origin+'/?ss_portal=admin&ss_view=customer');assert.equal(await support(admin).count(),0);
