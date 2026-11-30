@@ -24,6 +24,19 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $html=$render();$check(strpos($html,'id="ss-founder-tracker"')!==false&&strpos($html,'Save plan first')!==false&&strpos($html,'26-week execution checklist')!==false,'Actual Reporting screen renders existing tracker entry');
         $check($invoke($c::SAVE_START,array('start_month'=>'2026-12'),wp_create_nonce($c::SAVE_START))==='saved','Nonce-protected start save');
         $check(get_option($c::PLAN_OPTION)['start']==='2026-12','Plan persisted');
+        if(class_exists('SparkSprint_Portal')){
+            $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder','edit_month'=>'2026-12');
+            ob_start();try{SparkSprint_Reporting::render_founder_workspace();$front=ob_get_contents();}finally{ob_end_clean();}
+            $check(strpos($front,'id="ss-founder-workspace"')!==false&&strpos($front,'Record actual monthly business performance')!==false&&strpos($front,'name="ss_reporting_surface" value="portal"')!==false&&strpos($front,'name="kpi[mrr]"')!==false&&strpos($front,'ss_workspace=founder')!==false,'Owner front-end form uses existing KPI entry and fixed route');
+            $_GET=array('ss_portal'=>'admin','ss_view'=>'customer','ss_workspace'=>'founder');
+            ob_start();try{SparkSprint_Reporting::render_founder_workspace();$preview=ob_get_contents();}finally{ob_end_clean();}
+            $check($preview==='','Admin preview never renders actual founder records');
+            $_GET=array();
+            $_POST=array('ss_reporting_surface'=>'portal');
+            $check(SparkSprint_Reporting::portal_return_requested()&&strpos(SparkSprint_Reporting::founder_url(array('edit_month'=>'2026-12'),'ss-monthly-kpi-entry'),'ss_workspace=founder')!==false,'Fixed portal return destination');
+            $_POST=array();
+        }
+
         $dec=array('period'=>'2026-12','source'=>'Synthetic owner monthly KPI','values'=>SparkSprint_Reporting::numbers(array('retained'=>'0','wins'=>'0','mrr'=>'0')),'saved_at'=>'2027-01-01 00:00:00');
         update_option(SparkSprint_Reporting::MONTH_PREFIX.'2026-12',$dec,false);
         $html=$render();$check(strpos($html,'CAD $0.00')!==false&&strpos($html,'Unknown')!==false&&strpos($html,'CAD $10,000.00')!==false&&strpos($html,'opening clients retained + new paying customers')!==false&&strpos($html,'ss-monthly-kpi-entry')!==false,'Saved zero, unknown and target values render with explicit client derivation');

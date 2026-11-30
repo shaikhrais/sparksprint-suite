@@ -12,7 +12,7 @@
         function active() {
             const hash = location.hash;
             links.forEach(a => {
-                const selected = hash && a.getAttribute('href') === hash;
+                const selected = (hash && a.getAttribute('href') === hash) || a.dataset.ssWorkspaceCurrent === '1';
                 if (selected) a.setAttribute('aria-current', 'page');
                 else a.removeAttribute('aria-current');
             });
@@ -22,6 +22,26 @@
         }));
         window.addEventListener('hashchange', active);
         active();
+        const searchBox = menu.querySelector('.ss-portal__nav-search');
+        const search = searchBox?.querySelector('input[type="search"]');
+        if (searchBox && search) {
+            searchBox.hidden = false;
+            const groups = [...menu.querySelectorAll('.ss-portal__nav-group')];
+            search.addEventListener('input', () => {
+                const term = search.value.trim().toLocaleLowerCase();
+                groups.forEach(group => {
+                    const groupText = group.querySelector('h2')?.textContent.toLocaleLowerCase() || '';
+                    const items = [...group.querySelectorAll('[data-ss-nav-item]')];
+                    let visible = 0;
+                    items.forEach(item => {
+                        const show = !term || groupText.includes(term) || item.textContent.toLocaleLowerCase().includes(term);
+                        item.hidden = !show;
+                        if (show) visible++;
+                    });
+                    group.hidden = visible === 0;
+                });
+            });
+        }
     }
 
     // A changed choice is a fresh review: clear the confirmation so the

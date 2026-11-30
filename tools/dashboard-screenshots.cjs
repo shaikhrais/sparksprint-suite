@@ -25,7 +25,9 @@ async function verifyNavigation(page,key) {
       const studio=url.pathname==='/'&&url.search==='?ss_creative_studio=1';
       const handoff=url.pathname==='/'&&url.search==='?ss_creative_handoff=1';
       const assetDelivery=url.pathname==='/'&&url.search==='?ss_creative_delivery=1';
-      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery),'unexpected sidebar destination '+item.url);
+      const founder=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='founder';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder),'unexpected sidebar destination '+item.url);
+      if(founder)assert(key==='administrator','Founder workspace exposed to wrong role');
       if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
       if(handoff)assert(key==='delivery','Creative handoff exposed to wrong role');
       if(assetDelivery)assert(key==='delivery','Private asset delivery exposed to wrong role');
@@ -33,6 +35,7 @@ async function verifyNavigation(page,key) {
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
         assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
+        if(founder){assert(await tab.locator('#ss-founder-workspace').count()===1&&await tab.locator('#ss-founder-tracker').count()===1&&await tab.locator('#ss-monthly-kpi-entry').count()===1,'Native founder destination missing or duplicate');assert(await tab.locator('#ssrd-overview').count()===0,'Founder route must not duplicate overview');modules++;continue;}
         if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
         if(handoff){assert(new URL(tab.url()).search==='?ss_creative_handoff=1'&&await tab.getByRole('heading',{name:'Assigned creative handoffs'}).count()===1,'Creative handoff destination missing');modules++;continue;}
         if(assetDelivery){assert(new URL(tab.url()).search==='?ss_creative_delivery=1'&&await tab.getByRole('heading',{name:'Assigned private raster delivery requests'}).count()===1,'Private raster delivery destination missing');modules++;continue;}
@@ -61,6 +64,19 @@ async function verifyWrites(page,key) {
     const row=page.locator('#ssrd-users tr').filter({hasText:'ss-demo-browser-customer'});
     assert(await row.count()===1&&/Customer/.test(await row.innerText()),'account not persisted with expected role');
     console.log('Verified administrator browser account creation and fresh readback');
+  } else if(key==='account-manager') {
+    const panel=page.locator('#ss-account-management');
+    assert((await panel.innerText()).includes('DEMO – Cedar Studio')&&!(await panel.innerText()).includes('DEMO – Other tenant hidden'),'Account manager assigned tenant only');
+    assert(await panel.locator('input[name=action][value=ss_account_assign]').count()===0,'Account manager cannot reassign clients');
+    await panel.locator('[name=health]').selectOption('healthy');
+    await panel.locator('[name=note]').fill('Synthetic account manager follow-up');
+    await submit(page,panel.getByRole('button',{name:'Record follow-up',exact:true}));
+    assert(page.url().includes('ss_account_result=saved'),'Account follow-up save missing');
+    await page.goto(origin+'/?ss_portal=1',{waitUntil:'domcontentloaded'});
+    await panel.locator('details summary').click();
+    assert((await panel.innerText()).includes('Synthetic account manager follow-up'),'Account manager follow-up did not persist');
+    assert(!(await page.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Cross-customer data exposed');
+    console.log('Verified actual assigned account manager follow-up and isolated tenant visibility');
   } else if(key==='manager') {
     const assign=page.locator('#ss-portal-sales form').filter({has:page.locator('input[name=action][value=ss_sales_assign]')});
     await assign.locator('[name=lead_reference]').fill(marker);
@@ -115,7 +131,7 @@ async function verifyWrites(page,key) {
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
- const roles=[['administrator','Administrator','admin'],['manager','Sales Manager','1'],['caller','Sales Staff','1'],['delivery','Service Delivery Staff','1'],['customer','Customer','1']];
+ const roles=[['administrator','Administrator','admin'],['manager','Sales Manager','1'],['account-manager','Account Manager','1'],['caller','Sales Staff','1'],['delivery','Service Delivery Staff','1'],['customer','Customer','1']];
  for(const [key,label,route] of roles){
   for(const [device,width,height] of [['desktop',1440,1000],['mobile',390,844]]){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
@@ -132,10 +148,26 @@ async function verifyWrites(page,key) {
     assert(await page.locator('.ss-portal__workspace-layout').count()===1,'workspace missing');
     await page.waitForLoadState('load');
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+    assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device==='desktop'),'Responsive navigation default state');
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
+    if(key==='administrator') {
+      assert(await page.locator('#ss-portal-workflow-directory .ss-portal__workflow-card').count()>=5,'Owner workflow directory missing');
+      await page.goto(origin+'/?ss_portal=admin&ss_workspace=founder',{waitUntil:'domcontentloaded'});
+      assert(await page.locator('#ss-founder-workspace').count()===1&&await page.locator('#ss-monthly-kpi-entry').count()===1,'Native founder workspace absent');
+      assert(await page.locator('#ssrd-overview').count()===0,'Native founder route is not separate');
+      await page.waitForLoadState('load');
+      const founderGeometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+      assert(founderGeometry.page<=founderGeometry.viewport+1,'Founder viewport overflow: '+JSON.stringify(founderGeometry));
+      await page.screenshot({path:path.join(output,'founder-'+device+'.png'),fullPage:true,animations:'disabled'});
+    } else {
+      if(key==='account-manager') assert((await page.locator('#ss-account-management').innerText()).includes('DEMO – Cedar Studio')&&!(await page.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Account manager tenant isolation');
+      await page.goto(origin+'/?ss_portal=admin&ss_workspace=founder',{waitUntil:'domcontentloaded'});
+      assert(await page.locator('#ss-founder-workspace').count()===0&&await page.getByRole('heading',{name:'Administrator access required'}).count()===1,'Non-owner accessed founder workspace');
+    }
+
    }finally{await context.close()}
   }
  }
@@ -152,6 +184,12 @@ async function verifyWrites(page,key) {
      // The workspace header can stream before later portal hook sections. Wait for the
      // complete actual response before asserting each declared navigation anchor.
      await page.waitForLoadState('load');
+     if(key==='administrator') {
+       await page.locator('#ss-portal-nav-search').fill('founder');
+       assert(await page.locator('.ss-portal__side-nav a[href*="ss_workspace=founder"]').isVisible(),'Workflow search finds founder');
+       assert(!(await page.locator('.ss-portal__side-nav a[href*="page=sparksprint-leads"]').isVisible()),'Workflow search hides unmatched lead page');
+       await page.locator('#ss-portal-nav-search').fill('');
+     }
      await verifyNavigation(page,key);
      await verifyWrites(page,key);
    }finally{await context.close()}

@@ -117,6 +117,7 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fsS 'http://127.0.0.1:8088/?ss_portal=1' >/dev/null; then break; fi; sleep 1; done
           node tools/dashboard-screenshots.cjs
+          node plugins/sparksprint-portal/tests/backend-menu-browser.cjs
           node tools/portal-feedback-browser.cjs
           node tools/creative-delivery-browser.cjs
           node tools/monthly-artwork-browser.cjs

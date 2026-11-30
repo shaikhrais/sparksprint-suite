@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Reporting
  * Description: Private business KPI snapshots and calculations.
- * Version: 0.3.1
+ * Version: 0.3.2
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -219,7 +219,47 @@ final class SparkSprint_Reporting {
         }
         if (!self::store_month($row)) wp_die('Could not save monthly snapshot.', '', array('response'=>500));
         update_option(self::OPTION,$row,false); // legacy compatibility; history is canonical
-        wp_safe_redirect(add_query_arg(array('page'=>self::PAGE,'saved'=>1,'edit_month'=>$period), admin_url('admin.php'))); exit;
+        $destination=self::portal_return_requested() ? self::founder_url(array('saved'=>'1','edit_month'=>$period),'ss-monthly-kpi-entry') : add_query_arg(array('page'=>self::PAGE,'saved'=>1,'edit_month'=>$period),admin_url('admin.php'));
+        wp_safe_redirect($destination); exit;
+    }
+    // A fixed, same-origin owner portal return route; never accept request URLs.
+    public static function founder_url($args=array(),$anchor='ss-founder-workspace') {
+        $base=class_exists('SparkSprint_Portal') ? SparkSprint_Portal::admin_entrance() : home_url('/');
+        $params=array_merge(array('ss_portal'=>'admin','ss_workspace'=>'founder'),$args);
+        return add_query_arg($params,$base).'#'.$anchor;
+    }
+    public static function portal_return_requested() {
+        return class_exists('SparkSprint_Portal') && isset($_POST['ss_reporting_surface']) && is_string($_POST['ss_reporting_surface']) && $_POST['ss_reporting_surface']==='portal';
+    }
+    public static function render_founder_workspace() {
+        self::require_admin();
+        // Render only for an authenticated owner on the canonical portal. No shortcode or public route.
+        if (!class_exists('SparkSprint_Portal') || !is_user_logged_in() || !SparkSprint_Portal::is_portal_request() || SparkSprint_Portal::admin_view()!=='admin' || !isset($_GET['ss_workspace']) || $_GET['ss_workspace']!=='founder') return;
+        $month=self::request_month($_GET,'edit_month');
+        if ($month==='') $month=SparkSprint_Founder_Tracker::selected_start();
+        $record=self::month_record($month);$value=self::value_map($record);
+        echo '<div class="ss-founder-native" id="ss-founder-workspace"><header><p class="ss-founder-kicker">BUSINESS PLAN · OWNER ONLY</p><h2>Founder performance and monthly close</h2><p>Work against the six-month plan. Actual numbers come from your existing private monthly KPI records; targets are never written as actuals.</p><a href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">Return to owner overview</a> · <a href="'.esc_url(add_query_arg('page',self::PAGE,admin_url('admin.php'))).'">Advanced reporting administration</a></header>';
+        SparkSprint_Founder_Tracker::render(true);
+        echo '<section class="ss-founder-panel" id="ss-monthly-kpi-entry"><h2>Record actual monthly business performance</h2><p>Choose the reporting month and record only verified totals. Blank is unknown; zero is a confirmed zero.</p>';
+        echo '<form method="get" action="'.esc_url(home_url('/')).'" class="ss-founder-month"><input type="hidden" name="ss_portal" value="admin"><input type="hidden" name="ss_workspace" value="founder"><label>Reporting month <input type="month" name="edit_month" value="'.esc_attr($month).'" required></label><button type="submit">Open month</button></form>';
+        if (isset($record['saved_at'])) echo '<p>Last saved: '.esc_html($record['saved_at']).' UTC</p>';
+        if (isset($_GET['saved']) && $_GET['saved']==='1') echo '<p role="status">Snapshot saved.</p>';
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="sparksprint_save_kpis"><input type="hidden" name="ss_reporting_surface" value="portal">';
+        wp_nonce_field('sparksprint_save_kpis');
+        echo '<div class="ss-founder-fields"><label>Month (YYYY-MM)<input type="month" name="period" value="'.esc_attr($month).'" required readonly></label><label>Source reference<input name="source" maxlength="240" required value="'.esc_attr($record['source']??'').'" placeholder="Reviewed CRM and billing records"></label>';
+        foreach(self::fields() as $k=>$label){
+            $money=self::is_money($k);$shown=$value[$k]===null?'':self::format_value($k,$value[$k]);
+            echo '<label>'.esc_html($label).'<input type="number" min="0" max="'.($money?'99999999.99':'99999999').'" step="'.($money?'0.01':'1').'" name="kpi['.esc_attr($k).']" value="'.esc_attr($shown).'"></label>';
+        }
+        echo '</div><p><button type="submit">Save snapshot</button></p></form><h3>Calculated metrics</h3><dl class="ss-founder-metrics">';
+        foreach(self::metrics($value) as $label=>$metric){
+            $shown=$metric===null?'Not available':(strpos($label,'(CAD)')!==false?'CAD $'.number_format($metric/100,2):number_format($metric*100,1).'%');
+            echo '<div><dt>'.esc_html($label).'</dt><dd>'.esc_html($shown).'</dd></div>';
+        }
+        echo '</dl><h3>Existing module evidence</h3><p>Internal counts are read-only, not automatic verified revenue.</p><dl class="ss-founder-metrics">';
+        foreach(self::module_metrics($month) as $label=>$count) echo '<div><dt>'.esc_html($label).'</dt><dd>'.esc_html($count===null?'Module unavailable':(string)$count).'</dd></div>';
+        echo '</dl><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="sparksprint_export_kpis"><input type="hidden" name="from" value="'.esc_attr($month).'"><input type="hidden" name="to" value="'.esc_attr($month).'">';
+        wp_nonce_field('sparksprint_export_kpis');echo '<button type="submit">Export selected month CSV</button></form></section></div>';
     }
     public static function screen() {
         self::require_admin();

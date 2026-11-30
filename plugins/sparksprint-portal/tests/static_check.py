@@ -112,5 +112,18 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('.ss-portal__workspace-layout', PORTAL_CSS)
         self.assertIn('@media(max-width:800px)', PORTAL_CSS)
         self.assertIn('summary:focus-visible', PORTAL_CSS)
+    def test_native_founder_and_workflow_directory(self):
+        for expected in ("function founder_url()", "function owner_workspace()", "self::admin_request()", "current_user_can('manage_options')",
+                         "is_callable(array('SparkSprint_Reporting','render_founder_workspace'))",
+                         "SparkSprint_Reporting::render_founder_workspace()", "self::workflow_directory()",
+                         "ss-portal-workflow-directory", "WP admin", "Workspace"):
+            self.assertIn(expected, SOURCE)
+        self.assertIn("if ($role==='administrator' && self::owner_workspace()==='founder')", SOURCE)
+        self.assertNotIn('<iframe', SOURCE)
+        for expected in ('.ss-portal__workflow-grid','.ss-founder-native','.ss-founder-fields','.ss-portal__hero','.ss-portal__nav-search'):
+            self.assertIn(expected, APP_CSS)
+        self.assertIn("search.addEventListener('input'", PORTAL_JS)
+        self.assertIn("item.hidden = !show", PORTAL_JS)
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
