@@ -26,3 +26,8 @@ body:has(#ss-contract-designer) #wpfooter{position:static!important;inset:auto!i
 .ss-cd-template-menu [data-cd-template-load]{width:100%;margin:4px 0 8px}
 .ss-cd-template-menu span{display:block;font-size:11px;color:#64748b;line-height:1.4}
 @media(min-width:1001px){.ss-cd-grid{grid-template-columns:minmax(180px,230px) minmax(220px,1fr) minmax(170px,220px)}}
+
+.ss-cd-preset-group{grid-column:1/-1;margin:4px 0;border:1px solid #e2e8f0;border-radius:6px;padding:6px}
+.ss-cd-preset-group summary{font-size:12px;font-weight:600;cursor:pointer}
+.ss-cd-preset-list{display:grid;gap:4px;margin-top:8px}
+.ss-cd-preset-list button{text-align:left;min-width:0}

@@ -142,26 +142,39 @@ function init(){
    choose(null);status.textContent='Fresh blank template loaded; choose a mapped customer. Not saved, issued or signed.';
   }catch(e){status.textContent='Unable to load template: '+String(e.message||e).slice(0,140);}finally{loading=false;tplLoad.disabled=false;draw();}
  };
- function addField(type,pos=null){
+ function addField(type,pos=null,preset=null){
   if(canonical||loading||!types.includes(type))return;
   if(!doc){status.textContent='Choose a PDF first.';return;}if(fields.length>=200){status.textContent='Maximum 200 fields.';return;}
   const possible=allowedRoles(type),role=possible.includes(q('role').value)?q('role').value:possible[0],f={id:crypto.randomUUID(),type,name:label(type),role,page,x:pos?clamp(pos.x,0,.72):.12,y:pos?clamp(pos.y,0,.95):.12,width:.28,height:.05,required:true};
-  if(['radio','dropdown'].includes(type))f.options=['Yes','No'];if(['signing-date','signing-time'].includes(type))f.signer='client';
+  if(preset){f.name=preset.name;if(possible.includes(preset.role))f.role=preset.role;f.required=preset.required!==false;}
+  if(['radio','dropdown'].includes(type))f.options=preset?.options?[...preset.options]:['Yes','No'];if(['signing-date','signing-time'].includes(type))f.signer=preset?.signer||'client';
   if(['signature','initials','name'].includes(type)&&['client','agency'].includes(role)&&fields.some(old=>old.type===type&&old.role===role))f.confirm_placement=true;
+  if(preset&&['signature','initials'].includes(type)){f.allow_script=true;f.allow_drawn=true;f.confirm_placement=true;}
+  if(preset&&type==='name'&&['client','agency'].includes(f.role))f.confirm_placement=true;
   fields.push(f);choose(f);
  }
- for(const type of types){
-  const b=document.createElement('button');b.type='button';b.className='button ss-cd-palette-field';b.textContent=label(type);b.dataset.cdPaletteType=type;b.title='Click to add or drag onto the active PDF page';
+ function paletteButton(type,host,preset=null){
+  const b=document.createElement('button');b.type='button';b.className='button ss-cd-palette-field';b.textContent=preset?.name||label(type);if(preset)b.dataset.cdPreset=preset.id;else b.dataset.cdPaletteType=type;b.title='Click to add or drag onto the active PDF page';
   let suppress=false,drag=null;
-  b.onclick=()=>{if(!suppress)addField(type);suppress=false;};
+  b.onclick=()=>{if(!suppress)addField(type,null,preset);suppress=false;};
   b.onpointerdown=e=>{if(e.button!==0||canonical||loading||!doc)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};b.setPointerCapture(e.pointerId);};
   b.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.moved=true;b.classList.add('ss-cd-palette-dragging');}};
   b.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const moved=drag.moved;drag=null;b.classList.remove('ss-cd-palette-dragging');if(!moved)return;suppress=true;
-   const r=overlay.getBoundingClientRect();if(r.width>0&&r.height>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)addField(type,{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height});
+   const r=overlay.getBoundingClientRect();if(r.width>0&&r.height>0&&e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)addField(type,{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height},preset);
    else status.textContent='Drop the field inside the active PDF page.';setTimeout(()=>{suppress=false;},0);
   };
-  b.onpointercancel=()=>{drag=null;b.classList.remove('ss-cd-palette-dragging');suppress=false;};q('palette').append(b);
+  b.onpointercancel=()=>{drag=null;b.classList.remove('ss-cd-palette-dragging');suppress=false;};host.append(b);
  }
+ for(const type of types)paletteButton(type,q('palette'));
+ const presets={
+  'People and companies':[['legal-name','Legal company name','company','client'],['signer-name','Recipient full name','name','client'],['position','Job title','title','client'],['recipient-email','Recipient email','email','client'],['work-phone','Business telephone','phone','client'],['billing-address','Billing address','address','client'],['shipping-address','Shipping address','address','client'],['company-reg','Company registration number','text','client'],['tax-reg','Tax registration number','text','client'],['contact-name','Authorized contact full name','name','client']],
+  'Contract and project':[['agreement-id','Agreement reference','text','prefill'],['project-id','Project reference','text','prefill'],['po-id','Purchase order number','text','prefill'],['invoice-id','Invoice reference','text','prefill'],['version','Document version','text','prefill'],['scope','Scope of work','multiline','prefill'],['deliverables','Deliverables','multiline','prefill'],['exceptions','Exceptions and conditions','multiline','client'],['asset-link','Asset URL (text only)','text','client'],['location','Service location','address','prefill']],
+  'Commercial terms':[['unit-price','Unit price (CAD)','currency','prefill'],['quantity','Quantity','number','prefill'],['subtotal','Subtotal (CAD)','currency','prefill'],['tax','Tax (CAD)','currency','prefill'],['total','Total (CAD)','currency','prefill'],['deposit','Deposit (CAD)','currency','prefill'],['balance','Balance (CAD)','currency','prefill'],['monthly-fee','Monthly fee (CAD)','currency','prefill'],['discount','Discount (%)','percentage','prefill'],['commission','Commission (%)','percentage','prefill']],
+  'Dates and review':[['effective','Effective date','date','prefill'],['expiry','Expiry date','date','prefill'],['payment-due','Payment due date','date','prefill'],['delivery-due','Delivery deadline','date','prefill'],['renewal','Renewal date','date','prefill'],['appointment','Appointment time','time','client'],['approval','Review decision','radio','client',['Approve','Request changes','Decline']],['consent','Consent acknowledgement','checkbox','client'],['review-notes','Review comments','multiline','client'],['currency-choice','Currency','dropdown','client',['CAD','USD','EUR','GBP']]],
+  'Signing and evidence':[['recipient-sign','Recipient signature','signature','client'],['recipient-initials','Recipient initials','initials','client'],['agency-sign','Agency signature','signature','agency'],['agency-initials','Agency initials','initials','agency'],['recipient-date','Recipient signing date (UTC)','signing-date','system',null,'client'],['agency-date','Agency signing date (UTC)','signing-date','system',null,'agency'],['recipient-time','Recipient signing time (UTC)','signing-time','system',null,'client'],['agency-time','Agency signing time (UTC)','signing-time','system',null,'agency'],['record-id','System execution reference','reference','system'],['system-date','System date (UTC)','system-date','system']]
+ };
+ for(const [group,defs] of Object.entries(presets)){const section=document.createElement('details');section.className='ss-cd-preset-group';const title=document.createElement('summary');title.textContent=group;section.append(title);const host=document.createElement('div');host.className='ss-cd-preset-list';section.append(host);q('palette').append(section);for(const [id,name,type,role,options,signer] of defs)paletteButton(type,host,{id,name,role,options,signer});}
+
  q('prev').onclick=()=>{if(!loading&&page>1){page--;choose(null);render();}};q('next').onclick=()=>{if(!loading&&doc&&page<doc.numPages){page++;choose(null);render();}};
  for(const k of ['name','owner','required','width','height','x','y'])q(k).onchange=()=>{if(canonical||loading)return;const f=field();if(!f)return;if(k==='name')f.name=q(k).value.trim().slice(0,80)||label(f.type);else if(k==='owner'){f.role=allowedRoles(f.type).includes(q(k).value)?q(k).value:f.role;if(!['client','agency'].includes(f.role))delete f.confirm_placement;else if(['signature','initials','name'].includes(f.type)&&fields.some(old=>old.id!==f.id&&old.type===f.type&&old.role===f.role))f.confirm_placement=true;}else if(k==='required')f.required=q(k).checked;else{const n=Number(q(k).value)/100;if(Number.isFinite(n))f[k]=clamp(n,k==='width'||k==='height'?.01:0,k==='width'?1-f.x:k==='height'?1-f.y:k==='x'?1-f.width:1-f.height);}choose(f);};
  for(const [control,key] of [['options','options'],['calc-inputs','inputs']])q(control).onchange=()=>{if(canonical||loading)return;const f=field();if(!f)return;const v=q(control).value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(v.length===0)delete f[key];else f[key]=v;choose(f);};
