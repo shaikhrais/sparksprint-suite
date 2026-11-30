@@ -33,3 +33,5 @@ The existing role-authorized views retain their exact data queries and forms. Ow
 
 ### 0.2.8 — owner analytics widgets
 Original Fuse-inspired column chart, lead outcome donut, workflow status meters and team card. Uses existing monthly reporting records, CRM stages, workflow task records and active staff register; missing records are not fabricated. No external analytics or provider requests.
+
+Customer project and manager assigned-work tables opt into shared loaded-row filter and sort; existing record scopes and authorization remain unchanged.

@@ -175,6 +175,13 @@ async function verifyWrites(page,key) {
       await page.waitForLoadState('load');
       const founderGeometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth}));
       assert(founderGeometry.page<=founderGeometry.viewport+1,'Founder viewport overflow: '+JSON.stringify(founderGeometry));
+      const founderTable=page.locator('table[data-ss-record-table="Founder progress"]');
+      await page.locator('.ss-record-toolbar').first().waitFor();
+      const filter=page.locator('.ss-record-toolbar').first().getByRole('searchbox');
+      await filter.fill('nonmatching synthetic search');
+      assert(await founderTable.locator('tbody tr:visible').count()===0,'Actual founder table loaded-row filter');
+      await page.locator('.ss-record-toolbar').first().getByRole('button',{name:'Clear'}).click();
+      assert(await founderTable.locator('tbody tr:visible').count()===6,'Actual founder table reset retains all source rows');
       await page.screenshot({path:path.join(output,'founder-'+device+'.png'),fullPage:true,animations:'disabled'});
       await page.goto(origin+'/?ss_portal=admin&ss_workspace=components',{waitUntil:'domcontentloaded'});
       const catalogue=page.locator('#ssui-library');
@@ -248,6 +255,18 @@ async function verifyWrites(page,key) {
       assert(demoPosts===0,'Local component preview attempted a POST');
 
     } else {
+      if(key==='caller'){
+        const dialer=page.locator('[data-ss-voip-call]').first();
+        if(await dialer.count()){
+          await dialer.getByRole('button',{name:'Dialer'}).click();
+          const dialog=dialer.locator('dialog');
+          assert(await dialog.isVisible(),'Side dialer opens');
+          assert(await dialog.locator('.ss-voip-prepare button[type=submit]').isDisabled(),'No provider authorization in disposable fixture');
+          await page.screenshot({path:path.join(output,'side-dialer-'+device+'.png'),animations:'disabled'});
+          await dialog.getByRole('button',{name:'Close call preparation'}).click();
+          assert(!await dialog.isVisible(),'Side dialer closes');
+        }
+      }
       if(key==='account-manager') assert((await page.locator('#ss-account-management').innerText()).includes('DEMO – Cedar Studio')&&!(await page.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Account manager tenant isolation');
       if(key==='delivery'){
         for(const [query,name] of [['ss_creative_handoff','private-creative-handoff'],['ss_creative_delivery','private-creative-delivery']]){

@@ -12,3 +12,9 @@
 .ss-voip-call .ss-voip-confirm input { margin-top: .2rem; }
 .ss-voip-call .ss-voip-handoff span { display: block; margin-top: .7rem; }
 @media(max-width: 480px) { .ss-voip-call .ss-voip-dialog { width: calc(100vw - 1rem); max-height: 95vh; padding: .75rem; } }
+/* Right-side compact dialer; existing permission and exact-number gates remain. */
+.ss-voip-call .ss-voip-open{position:fixed;right:18px;bottom:22px;z-index:1000;display:flex;align-items:center;gap:8px;background:#4632da;color:#fff;border:0;border-radius:24px;padding:10px 18px;box-shadow:0 5px 18px #17233633}
+.ss-voip-call .ss-voip-dialog{position:fixed;inset:0 0 0 auto;margin:0;width:min(420px,100vw);max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:16px 0 0 16px;padding:22px;box-shadow:-10px 0 40px #17233622}
+.ss-voip-call .ss-voip-dialog::backdrop{background:#17233638}.ss-voip-call .ss-voip-keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ss-voip-call .ss-voip-keypad button{border:1px solid #e4e7ec;background:#f5f6f8;color:#243247;border-radius:12px;font-size:20px;min-height:54px}.ss-voip-call .ss-voip-confirm input[type=tel]{width:100%;min-width:0;border:1px solid #dbe1e8;padding:10px;border-radius:8px}.ss-voip-call .ss-voip-confirm label:has(input[type=tel]){display:grid;gap:6px}
+@media(max-width:480px){.ss-voip-call .ss-voip-dialog{border-radius:0;padding:16px}.ss-voip-call .ss-voip-open{right:12px;bottom:16px}}

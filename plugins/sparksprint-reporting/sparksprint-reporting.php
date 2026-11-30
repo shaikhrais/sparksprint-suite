@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Reporting
  * Description: Private business KPI snapshots and calculations.
- * Version: 0.3.3
+ * Version: 0.3.4
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -298,7 +298,7 @@ final class SparkSprint_Reporting {
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="sparksprint_export_kpis"><input type="hidden" name="from" value="'.esc_attr($from).'"><input type="hidden" name="to" value="'.esc_attr($to).'">';
         wp_nonce_field('sparksprint_export_kpis');
         submit_button('Export filtered history (CSV)', 'secondary');
-        echo '</form><table class="widefat striped"><thead><tr><th>Month</th><th>Source</th><th>Leads</th><th>New paying customers</th><th>MRR (CAD)</th><th>Saved UTC</th><th>Action</th></tr></thead><tbody>';
+        echo '</form><table class="widefat striped" data-ss-record-table="Monthly history" data-ss-record-columns="0,1,2,3,4,5"><thead><tr><th>Month</th><th>Source</th><th>Leads</th><th>New paying customers</th><th>MRR (CAD)</th><th>Saved UTC</th><th>Action</th></tr></thead><tbody>';
         foreach ($history as $row) {
             $v = self::value_map($row);
             $url = add_query_arg(array('page'=>self::PAGE,'edit_month'=>$row['period'],'from'=>$from,'to'=>$to),admin_url('admin.php'));

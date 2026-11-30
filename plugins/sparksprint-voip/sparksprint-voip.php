@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint VoIP
  * Description: Private manual calling preparation, provider readiness and call log. Read-only Twilio readiness; no server-side calls or recordings.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ final class SparkSprint_VoIP {
     const TYPE = 'ss_voip_log';
     const SUPPRESS = 'ss_voip_suppression';
     const OPTION = 'ss_voip_readiness';
-    const VERSION = '0.1.2';
+    const VERSION = '0.1.3';
     public static function boot() {
         add_action('init',array(__CLASS__,'register'));
         add_action('admin_menu',array(__CLASS__,'menu'));
@@ -212,13 +212,13 @@ final class SparkSprint_VoIP {
         $id=wp_unique_id('ss-voip-call-');
         echo '<section class="ss-voip-call" data-ss-voip-call data-endpoint="'.esc_url(admin_url('admin-ajax.php')).'" data-nonce="'.esc_attr(wp_create_nonce('ss_voip_call')).'">';
         echo '<h2>Call preparation</h2><p role="status">'.esc_html($status['message']).'</p><p>One approved, assigned CRM record at a time. No automatic calls or recording.</p>';
-        if (!$choices) { echo '<p>No CRM-linked assignments are available to this account.</p></section>'; return; }
-        echo '<button type="button" class="button ss-voip-open" aria-controls="'.esc_attr($id).'">Open call preparation popup</button>';
-        echo '<dialog class="ss-voip-dialog" id="'.esc_attr($id).'" aria-labelledby="'.esc_attr($id.'-title').'"><div class="ss-voip-panel"><div class="ss-voip-heading"><h3 id="'.esc_attr($id.'-title').'">Prepare one call</h3><button type="button" class="button ss-voip-close" aria-label="Close call preparation">Close</button></div>';
+        if (!$choices) echo '<p>No CRM-linked assignments are available to this account.</p>';
+        echo '<button type="button" class="button ss-voip-open" aria-controls="'.esc_attr($id).'"><span aria-hidden="true">☎</span> Dialer</button>';
+        echo '<dialog class="ss-voip-dialog" id="'.esc_attr($id).'" aria-labelledby="'.esc_attr($id.'-title').'"><div class="ss-voip-panel"><div class="ss-voip-heading"><h3 id="'.esc_attr($id.'-title').'">Dialer</h3><button type="button" class="button ss-voip-close" aria-label="Close call preparation">Close</button></div>';
         echo '<p class="ss-voip-message" role="status" aria-live="polite">'.esc_html($status['message']).'</p><form class="ss-voip-prepare"><label for="'.esc_attr($id.'-assignment').'">CRM-linked assignment</label><select name="assignment" id="'.esc_attr($id.'-assignment').'" required><option value="">Choose assignment</option>';
         foreach ($choices as $key=>$label) printf('<option value="%d">%s</option>',(int)$key,esc_html($label));
-        echo '</select><button type="submit" class="button button-primary" '.(!$status['ready']?'disabled':'').'>Check permission and prepare</button></form>';
-        echo '<form class="ss-voip-confirm" hidden><p><strong>Business:</strong> <span data-business></span><br><strong>Number:</strong> <span data-number></span></p><label><input name="permission" type="checkbox" required> I checked applicable telephone consent and internal and national do-not-call requirements for this exact number.</label><label><input name="confirm" type="checkbox" required> I authorize this one manual device handoff only.</label><button type="submit" class="button button-primary">Authorize device handoff</button></form>';
+        echo '</select><button type="submit" class="button button-primary" '.(!$status['ready']||!$choices?'disabled':'').'>Check permission and prepare</button></form>';
+        echo '<form class="ss-voip-confirm" hidden><p><strong>Business:</strong> <span data-business></span><br><strong>Approved number:</strong> <span data-number></span></p><label>Confirm exact number <input type="tel" name="dial_number" inputmode="tel" required maxlength="16" autocomplete="off" aria-label="Confirm approved telephone number"></label><div class="ss-voip-keypad" aria-label="Telephone keypad">'.implode('',array_map(static function($digit){return '<button type="button" data-dial-key="'.esc_attr($digit).'">'.esc_html($digit).'</button>';},array('1','2','3','4','5','6','7','8','9','+','0','⌫'))).'</div><button type="button" class="button" data-dial-clear>Clear number</button><label><input name="permission" type="checkbox" required> I checked applicable telephone consent and internal and national do-not-call requirements for this exact number.</label><label><input name="confirm" type="checkbox" required> I authorize this one manual device handoff only.</label><button type="submit" class="button button-primary">Authorize device handoff</button></form>';
         echo '<p class="ss-voip-handoff" hidden><a class="button button-primary" data-handoff>Open phone/softphone</a> <span>Review and initiate the call in your configured device. No call has been placed by SparkSprint.</span></p></div></dialog><noscript><p>Calling preparation requires JavaScript; no call or network request is made without it.</p></noscript></section>';
     }
     public static function screen() {

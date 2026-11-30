@@ -121,7 +121,7 @@ function sparksprint_dashboard_manager() {
     if (!$data['recent']) {
         echo '<p>No assignments recorded yet. Create an assignment using the authorized Sales workspace.</p></section>';
     } else {
-        echo '<div class="ssrd-table-wrap"><table class="ssrd-table"><caption>Recent assigned work</caption><thead><tr><th scope="col">Reference</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Follow-up</th><th scope="col">Permission check</th></tr></thead><tbody>';
+        echo '<div class="ssrd-table-wrap"><table class="ssrd-table" data-ss-record-table="Assigned work" data-ss-record-columns="0,1,2,3,4"><caption>Recent assigned work</caption><thead><tr><th scope="col">Reference</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Follow-up</th><th scope="col">Permission check</th></tr></thead><tbody>';
         foreach ($data['recent'] as $row) {
             $status_tone=$row['status']==='Closed' ? 'green' : 'neutral';
             $date=$row['next_followup'];

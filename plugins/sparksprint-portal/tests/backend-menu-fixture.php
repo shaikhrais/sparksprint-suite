@@ -8,6 +8,7 @@ function add_filter($hook,$cb,$priority=10){$GLOBALS['hooks'][]=array($hook,$cb,
 function get_current_screen(){return $GLOBALS['fixture_screen']??null;}
 function plugins_url($path,$file){return 'https://example.invalid/wp-content/plugins/sparksprint-portal/'.$path;}
 function wp_enqueue_style($handle,$url,$deps,$ver){$GLOBALS['styles'][]=array($handle,$url);}
+function wp_enqueue_script($handle,$url,$deps,$ver,$footer){$GLOBALS['scripts'][]=array($handle,$url);}
 
 function is_user_logged_in(){return $GLOBALS['logged'];}
 function current_user_can($cap){return in_array($cap,$GLOBALS['caps'],true);}

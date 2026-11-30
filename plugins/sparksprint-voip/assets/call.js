@@ -11,13 +11,28 @@
     const handoff = root.querySelector('.ss-voip-handoff');
     const link = root.querySelector('[data-handoff]');
     const originalStatus = status.textContent;
+    const dial = confirm.elements.dial_number;
+    const submit = confirm.querySelector('button[type=submit]');
+    const validateDial = () => {
+      const valid = Boolean(preview && dial.value===preview.number);
+      dial.setCustomValidity(valid || !dial.value ? '' : 'Number must match the approved CRM record.');
+      submit.disabled=!valid;
+    };
+    confirm.querySelectorAll('[data-dial-key]').forEach(key=>key.addEventListener('click',()=>{
+      const value=key.dataset.dialKey;
+      if(value==='⌫')dial.value=dial.value.slice(0,-1);
+      else if(dial.value.length<16&&(value!=='+'||dial.value===''))dial.value+=value;
+      validateDial();dial.focus();
+    }));
+    confirm.querySelector('[data-dial-clear]').addEventListener('click',()=>{dial.value='';validateDial();dial.focus();});
+    dial.addEventListener('input',validateDial);
     let preview = null;
     let sequence = 0;
     let timer;
     let handoffExpiry = 0;
     const clear = () => {
       ++sequence; preview = null; handoffExpiry = 0; clearTimeout(timer);
-      confirm.reset(); confirm.hidden = true; handoff.hidden = true;
+      confirm.reset(); submit.disabled=true; confirm.hidden = true; handoff.hidden = true;
       link.removeAttribute('href');
       root.querySelector('[data-business]').textContent = '';
       root.querySelector('[data-number]').textContent = '';
@@ -54,7 +69,8 @@
       try {
         const data = await request('ss_voip_prepare', { assignment });
         if (thisRequest !== sequence) return;
-        preview = { assignment, expires: String(data.expires), token: data.token };
+        preview = { assignment, expires: String(data.expires), token: data.token, number:data.number };
+        dial.value=data.number;validateDial();
         root.querySelector('[data-business]').textContent = data.business;
         root.querySelector('[data-number]').textContent = data.number;
         confirm.hidden = false; confirm.elements.permission.focus();
@@ -63,12 +79,12 @@
     });
     confirm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!preview || !confirm.elements.permission.checked || !confirm.elements.confirm.checked) return;
+      if (!preview || dial.value!==preview.number || !confirm.elements.permission.checked || !confirm.elements.confirm.checked) return;
       const thisRequest = ++sequence;
       status.textContent = 'Rechecking assignment and opt-outs…';
-      confirm.querySelector('button').disabled = true;
+      submit.disabled = true;
       try {
-        const data = await request('ss_voip_confirm', { ...preview, permission: '1', confirm: '1' });
+        const data = await request('ss_voip_confirm', { assignment:preview.assignment, expires:preview.expires, token:preview.token, permission: '1', confirm: '1' });
         if (thisRequest !== sequence) return;
         if (!/^tel:\+[1-9][0-9]{7,14}$/.test(data.uri)) throw new Error('Invalid handoff.');
         confirm.hidden = true;
@@ -80,7 +96,7 @@
         timer = setTimeout(() => { clear(); status.textContent = 'Handoff expired. Review the assignment again.'; }, Math.max(0, Math.min(30, data.expires - Date.now() / 1000)) * 1000);
       } catch (error) {
         if (thisRequest === sequence) { clear(); status.textContent = error.message; }
-      } finally { confirm.querySelector('button').disabled = false; }
+      } finally { validateDial(); }
     });
     link.addEventListener('click', (event) => {
       // Default activation is the only device handoff. No script clicks or automatic navigation.

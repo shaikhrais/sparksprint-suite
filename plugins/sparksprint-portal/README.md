@@ -121,3 +121,6 @@ Owner-only kitchen sink contains 53 original native family examples, nine card p
 
 ### 0.8.8 — complex local UI examples
 Search, filtering, numeric/text sorting and pagination; three-step intake preview; formatted text controls and plain-text paste; keyboard-operable Kanban movement; chart period updates; milestone checklist progress. These are original, local-only examples with no submission, persistence or provider connection.
+
+### 0.8.9
+Original record table enhancement is opt-in on existing source tables. It filters and sorts loaded rows only, without network, server-side pagination changes, or rewriting record forms.

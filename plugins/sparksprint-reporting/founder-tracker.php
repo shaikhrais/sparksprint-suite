@@ -183,7 +183,7 @@ final class SparkSprint_Founder_Tracker {
         wp_nonce_field(self::SAVE_START);
         echo '<label>First reporting month <input type="month" name="start_month" required min="1900-01" max="2199-07" value="'.esc_attr($start).'"></label> <button type="submit" class="button button-primary">Save plan start month</button></form>';
         echo '<p>'.($plan?'Changing the start month preserves the prior checklist and all actuals.':'Save your start month to activate the checklist.').'</p>';
-        echo '<div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Month-end (UTC)</th><th>Target clients</th><th>Actual clients (derived)</th><th>Client status</th><th>Target MRR</th><th>Actual MRR</th><th>MRR status</th><th>Snapshot evidence</th></tr></thead><tbody>';
+        echo '<div style="overflow-x:auto"><table class="widefat striped" data-ss-record-table="Founder progress" data-ss-record-columns="0,1,2,3,4,5,6"><thead><tr><th>Month-end (UTC)</th><th>Target clients</th><th>Actual clients (derived)</th><th>Client status</th><th>Target MRR</th><th>Actual MRR</th><th>MRR status</th><th>Snapshot evidence</th></tr></thead><tbody>';
         foreach(self::targets($start) as $row){
             $month=$row['month'];$record=SparkSprint_Reporting::month_record($month);$actual=self::actuals($record);
             $url=$portal?SparkSprint_Reporting::founder_url(array('edit_month'=>$month),'ss-monthly-kpi-entry'):add_query_arg(array('page'=>SparkSprint_Reporting::PAGE,'edit_month'=>$month),admin_url('admin.php')).'#ss-monthly-kpi-entry';
