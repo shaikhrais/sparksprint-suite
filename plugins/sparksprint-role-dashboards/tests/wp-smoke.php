@@ -7,6 +7,9 @@ try {
     $_GET=['ss_portal'=>'1'];
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'id="ssrd-overview"')!==false,'Actual admin dashboard rendered');
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'Create user account')!==false,'HTML5 administrator account creation visible');
+    $journey_html=ssrd_capture('administrator');
+    ssrd_wp_assert(strpos($journey_html,'Customer journey')!==false,'Owner has compact lead-to-delivery journey');
+    foreach(ssrd_owner_journey_routes() as [$label,$module,$route]){ssrd_wp_assert(class_exists($module) && strpos($journey_html,esc_url(admin_url($route)))!==false,'Owner journey link: '.$label);}
     ssrd_wp_assert(!class_exists('SparkSprint_Founder_Tracker') || (strpos(ssrd_capture('administrator'),'#ss-founder-tracker')!==false || strpos(ssrd_capture('administrator'),'ss_workspace=founder')!==false),'Owner dashboard links to existing Reporting founder plan');
     $_SERVER['REQUEST_METHOD']='POST';$login='ssrd-create-'.wp_generate_uuid4();
     $_POST=['account_login'=>$login,'account_email'=>$login.'@example.invalid','account_role'=>'sparksprint_customer','account_password'=>wp_generate_password(24),'_wpnonce'=>wp_create_nonce('ssrd_create_user')];$_REQUEST=$_POST;

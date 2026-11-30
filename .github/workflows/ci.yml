@@ -152,6 +152,8 @@ jobs:
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.png
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.pdf
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.csv
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Contract-Execution-Evidence.json
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Contract-Signed.txt
           if-no-files-found: error
 
       - name: Rehearse actual encrypted backup recovery in separate disposable database
@@ -169,6 +171,16 @@ jobs:
           php "$RUNNER_TEMP/ss-recovery-restored/backup-recovery-boot.php"
           rm "$SS_CI_WP_ROOT/backup-recovery-fixture.php" "$SS_CI_WP_ROOT/backup-recovery-restore.php" "$RUNNER_TEMP/ss-recovery.zip"
           cp "$RUNNER_TEMP/ss-recovery-verification.json" "$RUNNER_TEMP/sparksprint-packages/recovery-evidence.json"
+      - name: Verify reconciled orders through real WooCommerce CRUD
+        if: success()
+        env:
+          SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://downloads.wordpress.org/plugin/woocommerce.11.3.1.zip -o "$RUNNER_TEMP/woocommerce.zip"
+          unzip -q "$RUNNER_TEMP/woocommerce.zip" -d "$SS_CI_WP_ROOT/wp-content/plugins"
+          php -r 'define("SPARKSPRINT_SYNTHETIC_CI",true); define("WP_ADMIN",true); $_SERVER["HTTP_HOST"]="127.0.0.1:8088"; $_SERVER["REQUEST_URI"]="/"; $_SERVER["REQUEST_METHOD"]="GET"; require getenv("SS_CI_WP_ROOT")."/wp-load.php"; if(wp_get_environment_type()!=="local" || DB_NAME!=="sparksprint_ci" || !WP_HTTP_BLOCK_EXTERNAL)exit(2); require_once ABSPATH."wp-admin/includes/plugin.php"; wp_set_current_user(get_user_by("login","ss_ci_admin")->ID); add_filter("pre_wp_mail",static function(){return true;}); $r=activate_plugin("woocommerce/woocommerce.php","",false,false); if(is_wp_error($r)||!is_plugin_active("woocommerce/woocommerce.php"))exit(3);'
+          php plugins/sparksprint-commerce/tools/woo-runtime.php
       - name: Record tested package evidence
         if: success()
         run: |

@@ -98,7 +98,7 @@ final class SparkSprint_Account_Management {
         if (!$admin) $args['meta_query']=[['key'=>self::OWNER,'value'=>get_current_user_id(),'compare'=>'=','type'=>'NUMERIC']];
         $q=new WP_Query($args);
         $total=['count'=>0,'due'=>0,'unscheduled'=>0,'at_risk'=>0,'active'=>0];
-        $groups=[];$today=current_time('Y-m-d');
+        $groups=[];$queue=[];$today=current_time('Y-m-d');
         foreach(array_slice($q->posts,0,self::SUMMARY_LIMIT) as $post) {
             $id=(int)$post->ID;
             if (!self::owns($id)) continue;
@@ -110,18 +110,47 @@ final class SparkSprint_Account_Management {
             if (!$date||!self::valid_date($date)) $row['unscheduled']=1;
             elseif ($date<=$today) $row['due']=1;
             if (($rel['health']??'')==='at_risk') $row['at_risk']=1;
-            if (get_post_meta($id,SparkSprint_Customers::STATUS_META,true)==='active') $row['active']=1;
+            $status=get_post_meta($id,SparkSprint_Customers::STATUS_META,true);
+            if ($status==='active') $row['active']=1;
+            // Only assigned, authorized record IDs enter the queue. No project or report
+            // private content is read here; their existing APIs remain role-restricted.
+            $queue[$id]=['due'=>(bool)$row['due'],'unscheduled'=>(bool)$row['unscheduled'],
+                'at_risk'=>(bool)$row['at_risk'],'attention'=>($rel['health']??'attention')==='attention',
+                'onboarding'=>$status==='onboarding','date'=>self::valid_date($date)&&$date!==''?$date:''];
             if (!isset($groups[$owner])) $groups[$owner]=array_fill_keys(array_keys($total),0);
             foreach($row as $key=>$value){$total[$key]+=$value;$groups[$owner][$key]+=$value;}
         }
-        return ['totals'=>$total,'managers'=>$groups,'limited'=>count($q->posts)>self::SUMMARY_LIMIT];
+        return ['totals'=>$total,'managers'=>$groups,'queue'=>$queue,'limited'=>count($q->posts)>self::SUMMARY_LIMIT];
     }
-    static function render_portfolio($admin,$users,$url) {
-        $summary=self::portfolio();if($summary===null)return;
+    static function queue_modes() {
+        return [''=>'All customers','priority'=>'Priority: due or at risk','due'=>'Follow-ups due',
+            'at_risk'=>'At-risk relationships','attention'=>'Needs attention','unscheduled'=>'Contact not scheduled','onboarding'=>'Onboarding'];
+    }
+    /** Build a bounded, role-derived ID list. An empty array is never sent directly to WP_Query. */
+    static function queue_ids($mode,$summary) {
+        if (!is_string($mode)||!array_key_exists($mode,self::queue_modes())||$mode===''||!is_array($summary)) return [];
+        $rows=[];
+        foreach($summary['queue']??[] as $id=>$row){
+            if(!self::owns((int)$id))continue;
+            if($mode==='priority'?($row['due']||$row['at_risk']):!empty($row[$mode]))$rows[(int)$id]=$row;
+        }
+        // At-risk relationships first, then overdue contacts oldest first, then other records.
+        uksort($rows,static function($a,$b)use($rows){
+            $aa=$rows[$a];$bb=$rows[$b];
+            return [-((int)$aa['at_risk']),-((int)$aa['due']),$aa['date']?:'9999-12-31',$a]
+                <=>[-((int)$bb['at_risk']),-((int)$bb['due']),$bb['date']?:'9999-12-31',$b];
+        });
+        return array_keys($rows);
+    }
+    static function render_portfolio($admin,$users,$url,$summary=null) {
+        if($summary===null)$summary=self::portfolio();if($summary===null)return;
         $total=$summary['totals'];
         echo '<section class="ss-portal__card ss-portal__account-summary" aria-label="Account portfolio summary"><h3>'.($admin?'Portfolio overview':'My portfolio overview').'</h3>';
         if($summary['limited'])echo '<p role="status">Summary limited to the first '.self::SUMMARY_LIMIT.' eligible records. Refine the customer list for individual records.</p>';
-        echo '<dl><dt>Managed customer records</dt><dd>'.(int)$total['count'].'</dd><dt>Active services</dt><dd>'.(int)$total['active'].'</dd><dt>Follow-ups due</dt><dd>'.(int)$total['due'].'</dd><dt>Unscheduled</dt><dd>'.(int)$total['unscheduled'].'</dd><dt>At risk</dt><dd>'.(int)$total['at_risk'].'</dd></dl>';
+        echo '<dl><dt>Managed customer records</dt><dd>'.(int)$total['count'].'</dd><dt>Active services</dt><dd>'.(int)$total['active'].'</dd>';
+        foreach(['due'=>'Follow-ups due','unscheduled'=>'Unscheduled','at_risk'=>'At risk'] as $key=>$label)
+            echo '<dt>'.esc_html($label).'</dt><dd><a href="'.esc_url(add_query_arg('ss_account_queue',$key,$url).'#ss-account-management').'">'.(int)$total[$key].'</a></dd>';
+        echo '</dl><p><a class="btn btn-primary" href="'.esc_url(add_query_arg('ss_account_queue','priority',$url).'#ss-account-management').'">Open priority customer queue</a></p>';
         if($admin) {
             $groups=$summary['managers'];$people=[];
             foreach($users as $user)if(self::eligible($user->ID))$people[(int)$user->ID]=$user->display_name;
@@ -160,17 +189,26 @@ final class SparkSprint_Account_Management {
             if (!$manager || !self::eligible($manager)) $args['post__in']=[0];
             else $args['meta_query']=[['key'=>self::OWNER,'value'=>$manager,'compare'=>'=','type'=>'NUMERIC']];
         }
+        $summary=self::portfolio();
+        $mode=!isset($_GET['ss_account_queue'])?'':(is_string($_GET['ss_account_queue'])?wp_unslash($_GET['ss_account_queue']):'invalid');
+        $valid_mode=array_key_exists($mode,self::queue_modes());
+        if($mode!==''||!$valid_mode){
+            $ids=$valid_mode?self::queue_ids($mode,$summary):[];
+            if(isset($args['post__in']))$ids=array_values(array_intersect($ids,$args['post__in']));
+            $args['post__in']=$ids?:[0]; // An empty WordPress post__in would otherwise return every record.
+            $args['orderby']='post__in';
+        }
         $q=new WP_Query($args);
         $url=$admin?SparkSprint_Portal::admin_entrance():SparkSprint_Portal::url();
         $users=$admin?get_users(['role__in'=>['administrator',self::ROLE],'orderby'=>'display_name','number'=>500]):[];
-        $filters=['ss_account_search'=>$search,'ss_account_owner'=>$filter];
+        $filters=['ss_account_search'=>$search,'ss_account_owner'=>$filter,'ss_account_queue'=>$mode];
         echo '<section id="ss-account-management" class="ss-portal__card ss-portal__workspace-card"><h2>'.($admin?'Account manager oversight':'My assigned customers').'</h2><p>Manage relationships and record completed follow-ups. No automatic messages are sent.</p>';
         if(isset($_GET['ss_account_result']) && is_string($_GET['ss_account_result'])) {
             $result=sanitize_key(wp_unslash($_GET['ss_account_result']));
             if($result==='saved')echo '<p role="status">Saved.</p>';
             if($result==='invalid')echo '<p role="alert">Check assignment or follow-up details.</p>';
         }
-        self::render_portfolio($admin,$users,$url);
+        self::render_portfolio($admin,$users,$url,$summary);
         echo '<form method="get" action="'.esc_url(home_url('/')).'#ss-account-management" class="ss-portal__account-filters"><input type="hidden" name="ss_portal" value="'.($admin?'admin':'1').'">';
         echo '<label>Find customer <input type="search" name="ss_account_search" maxlength="120" value="'.esc_attr($search).'" placeholder="Business name"></label> ';
         if($admin) {
@@ -178,6 +216,11 @@ final class SparkSprint_Account_Management {
             foreach($users as $u)if(self::eligible($u->ID))echo '<option value="'.(int)$u->ID.'" '.selected($filter,(string)$u->ID,false).'>'.esc_html($u->display_name).'</option>';
             echo '</select></label> ';
         }
+        echo '<label>Work queue <select name="ss_account_queue">';
+        foreach(self::queue_modes() as $value=>$label)echo '<option value="'.esc_attr($value).'" '.selected($mode,$value,false).'>'.esc_html($label).'</option>';
+        echo '</select></label> ';
+        if(!$valid_mode)echo '<p role="alert">Unknown work queue. Select a supported queue.</p>';
+        if($mode!==''&&($summary['limited']??false))echo '<p role="status">Queue is limited to the first '.self::SUMMARY_LIMIT.' scoped customer records.</p>';
         echo '<button type="submit">Apply filters</button> <a href="'.esc_url($url.'#ss-account-management').'">Clear filters</a></form>';
         echo '<p>Customer records matching filters: '.esc_html((string)$q->found_posts).'</p>';
         $due=0;$unscheduled=0;$risk=0;
@@ -200,6 +243,13 @@ final class SparkSprint_Account_Management {
             $status=get_post_meta($id,SparkSprint_Customers::STATUS_META,true);
             $statuses=SparkSprint_Customers::statuses();
             echo '<p>Service status: '.esc_html($statuses[$status]??'Not set').'</p>';
+            $reasons=[];
+            if($health==='at_risk')$reasons[]='At risk';
+            elseif($health==='attention')$reasons[]='Needs attention';
+            if(!$next||!self::valid_date($next))$reasons[]='Contact not scheduled';
+            elseif($next<=current_time('Y-m-d'))$reasons[]='Follow-up due';
+            if($status==='onboarding')$reasons[]='Onboarding';
+            if($reasons)echo '<p><strong>Next actions:</strong> '.esc_html(implode(' · ',$reasons)).'</p>';
             if($admin) {
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_account_assign"><input type="hidden" name="business" value="'.$id.'">';
                 wp_nonce_field('ss_account_assign_'.$id);

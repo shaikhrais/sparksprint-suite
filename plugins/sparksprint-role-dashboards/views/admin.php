@@ -97,7 +97,7 @@ function sparksprint_dashboard_admin(): string {
     echo $kpi('Scheduled consultations',$bookings,'edit.php?post_type=ss_consultation',false,'Current status','doc');
     echo $kpi('Active projects',$projects,'edit.php?post_type=ss_delivery_project',false,'','folder');
     echo $kpi('Unresolved support tickets',$support,'edit.php?post_type=spark_support_ticket',false,'','mail');
-    echo '</div><div class="ssrd-chart-grid">'; ssrd_owner_widget_trend($history); ssrd_owner_widget_pipeline($pipeline); ssrd_owner_widget_operations($task_counts,$active_staff); echo '</div><div class="ssrd-overview-grid"><section class="ssrd-card"><h2>CRM pipeline</h2>';
+    echo '</div><div class="ssrd-chart-grid">'; ssrd_owner_widget_trend($history); ssrd_owner_widget_pipeline($pipeline); ssrd_owner_widget_operations($task_counts,$active_staff); ssrd_owner_widget_journey(); echo '</div><div class="ssrd-overview-grid"><section class="ssrd-card"><h2>CRM pipeline</h2>';
     if ($pipeline===null) { echo '<p>Lead source unavailable.</p>'; }
     else {
         $max=max(1,max($pipeline)); echo '<div class="ssrd-table-wrap"><table class="ssrd-table ssrd-pipeline-table"><caption>Current stage counts, all time</caption><thead><tr><th>Stage</th><th>Count</th><th>Relative volume</th></tr></thead><tbody>';

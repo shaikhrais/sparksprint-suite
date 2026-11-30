@@ -6,12 +6,36 @@ const roles=['client','agency','prefill','system'];
 function init(){
  const root=document.getElementById('ss-contract-designer');if(!root||root.dataset.ready)return;root.dataset.ready='1';
  const q=k=>root.querySelector('[data-cd-'+k+']'),canvas=q('canvas'),overlay=q('overlay'),status=q('status');
- let doc=null,page=1,hash='',fields=[],selected=null,renderSequence=0,pending=null,loading=false,sourceFile=null,revision=0;
+ let doc=null,page=1,hash='',fields=[],selected=null,renderSequence=0,pending=null,loading=false,sourceFile=null,revision=0,savedLayout='',savedBusiness='',savedPrefill=null,panelRevision=0;
  const storage=q('storage'),storageReady=storage?.dataset.cdEnabled==='1';
  const allowedRoles=t=>/^(system-|signing-|calculated$|reference$)/.test(t)?['system']:['signature','initials'].includes(t)?['client','agency']:['client','agency','prefill'];
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),label=t=>t.replaceAll('-',' ');
  const field=()=>fields.find(f=>f.id===selected);
- function buttons(){q('prev').disabled=!doc||page<=1;q('next').disabled=!doc||page>=doc.numPages;q('export').disabled=!doc||!fields.length;q('page').textContent=doc?'Page '+page+' of '+doc.numPages:'Page 0 of 0';if(storageReady){q('save').disabled=loading||!doc||!fields.length||!sourceFile||sourceFile.size>5*1024*1024||!q('consent').checked||!/^\d+$/.test(q('business').value)||Number(q('business').value)<=0;q('load').disabled=loading||!q('reopen').value;q('revision').textContent=revision?'Based on revision #'+revision:'New revision';}}
+
+ const prefillTypes=['text','multiline','number','currency','percentage','date','time','name','company','title','email','phone','address','checkbox'];
+ function refreshPrefill(){
+  if(!storageReady)return;
+  const panel=q('prefill-panel'),assigned=fields.filter(f=>f.role==='prefill');
+  const available=!!(doc&&revision&&savedLayout===JSON.stringify(layout())&&savedBusiness===q('business').value&&assigned.length);
+  panel.hidden=!available;
+  if(!available){panelRevision=0;q('prefill-fields').replaceChildren();q('prefill-confirm').checked=false;q('saveprefill').disabled=true;return;}
+  if(panelRevision!==revision){
+   panelRevision=revision;q('prefill-fields').replaceChildren();q('prefill-confirm').checked=false;
+   for(const f of assigned){
+    const wrap=document.createElement('label');wrap.textContent=f.name+' ('+label(f.type)+(f.required?', required':'')+')';
+    if(!prefillTypes.includes(f.type)){const msg=document.createElement('span');msg.textContent=' — value type not supported yet';wrap.append(msg);q('prefill-fields').append(wrap);continue;}
+    let input;
+    if(f.type==='checkbox'){input=document.createElement('select');for(const [v,t] of [['','Choose'],['true','Yes'],['false','No']])input.add(new Option(t,v));}
+    else if(['multiline','address'].includes(f.type)){input=document.createElement('textarea');input.maxLength=f.type==='multiline'?5000:500;}
+    else {input=document.createElement('input');input.type=['date','time','email','tel'].includes(f.type)?f.type:f.type==='phone'?'tel':'text';input.maxLength=f.type==='text'?1000:180;}
+    input.dataset.cdPrefillId=f.id;input.dataset.cdPrefillType=f.type;input.required=f.required;
+    if(savedPrefill&&Object.prototype.hasOwnProperty.call(savedPrefill,f.id))input.value=String(savedPrefill[f.id]);
+    wrap.append(input);q('prefill-fields').append(wrap);
+   }
+  }
+  q('saveprefill').disabled=loading||!q('prefill-confirm').checked||assigned.some(f=>f.required&&!prefillTypes.includes(f.type));
+ }
+ function buttons(){q('prev').disabled=!doc||page<=1;q('next').disabled=!doc||page>=doc.numPages;q('export').disabled=!doc||!fields.length;q('page').textContent=doc?'Page '+page+' of '+doc.numPages:'Page 0 of 0';if(storageReady){q('save').disabled=loading||!doc||!fields.length||!sourceFile||sourceFile.size>5*1024*1024||!q('consent').checked||!/^\d+$/.test(q('business').value)||Number(q('business').value)<=0;q('load').disabled=loading||!q('reopen').value;q('revision').textContent=revision?'Based on revision #'+revision:'New revision';refreshPrefill();}}
  function choose(f){selected=f?.id||null;q('properties').hidden=!f;q('empty').hidden=!!f;if(f){q('name').value=f.name;for(const o of q('owner').options)o.disabled=!allowedRoles(f.type).includes(o.value);q('owner').value=f.role;q('required').checked=f.required;for(const k of ['x','y','width','height'])q(k).value=Math.round(f[k]*1000)/10;}draw();}
  function draw(){
   overlay.replaceChildren();q('list').replaceChildren();
@@ -41,7 +65,7 @@ function init(){
   if(layout&&!next){await opened.candidate.destroy();throw Error('Private layout does not match exact PDF');}
   doc?.destroy();doc=opened.candidate;hash=opened.newHash;sourceFile=file;page=1;fields=next;choose(null);await render();
  }
- q('file').onchange=async()=>{const file=q('file').files[0];if(!file||loading)return;loading=true;if(storageReady)q('consent').checked=false;buttons();try{status.textContent='Opening local PDF…';await adopt(file,await openPdf(file));revision=0;if(storageReady)q('consent').checked=false;status.textContent='Local PDF loaded; no upload.';}catch(e){status.textContent='Unable to open PDF: '+String(e.message||e).slice(0,100)+(doc?'; previous document retained.':'');}finally{loading=false;buttons();}};
+ q('file').onchange=async()=>{const file=q('file').files[0];if(!file||loading)return;loading=true;if(storageReady)q('consent').checked=false;buttons();try{status.textContent='Opening local PDF…';await adopt(file,await openPdf(file));revision=0;savedLayout='';savedBusiness='';savedPrefill=null;if(storageReady)q('consent').checked=false;status.textContent='Local PDF loaded; no upload.';}catch(e){status.textContent='Unable to open PDF: '+String(e.message||e).slice(0,100)+(doc?'; previous document retained.':'');}finally{loading=false;buttons();}};
  for(const type of types){const b=document.createElement('button');b.type='button';b.className='button';b.textContent=label(type);b.onclick=()=>{if(!doc){status.textContent='Choose a PDF first.';return;}if(fields.length>=200){status.textContent='Maximum 200 fields.';return;}const possible=allowedRoles(type),role=possible.includes(q('role').value)?q('role').value:possible[0];const f={id:crypto.randomUUID(),type,name:label(type),role,page,x:.12,y:.12,width:.28,height:.05,required:true};fields.push(f);choose(f);};q('palette').append(b);}
  q('prev').onclick=()=>{if(page>1){page--;choose(null);render();}};q('next').onclick=()=>{if(doc&&page<doc.numPages){page++;choose(null);render();}};
  for(const k of ['name','owner','required','width','height','x','y'])q(k).onchange=()=>{const f=field();if(!f)return;if(k==='name')f.name=q(k).value.trim().slice(0,80)||label(f.type);else if(k==='owner')f.role=allowedRoles(f.type).includes(q(k).value)?q(k).value:f.role;else if(k==='required')f.required=q(k).checked;else{const n=Number(q(k).value)/100;if(Number.isFinite(n))f[k]=clamp(n,k==='width'||k==='height'?.01:0,k==='width'?1-f.x:k==='height'?1-f.y:k==='x'?1-f.width:1-f.height);}choose(f);};
@@ -56,7 +80,11 @@ function init(){
  }
  q('import').onchange=async()=>{try{const file=q('import').files[0];if(!doc||!file||file.size>256000)throw Error('Load exact PDF and valid draft first');const next=validate(JSON.parse(await file.text()),hash,doc.numPages);if(!next)throw Error('Layout does not match this PDF or contains invalid fields');fields=next;choose(null);status.textContent='Matching draft layout loaded.';}catch(e){status.textContent=String(e.message||e);}};
  if(storageReady){
-  for(const k of ['business','consent','reopen'])q(k).addEventListener('change',buttons);
+  for(const k of ['business','consent','reopen','prefill-confirm'])q(k).addEventListener('change',buttons);
+  const syncBusinessPicker=()=>{q('business-picker').value=[...q('business-picker').options].some(o=>o.value===q('business').value)?q('business').value:'';};
+  q('business-picker').onchange=()=>{q('business').value=q('business-picker').value;buttons();};
+  q('business').addEventListener('change',syncBusinessPicker);
+
   async function request(action,nonce,entries){
    const form=new FormData();form.set('action','ss_contract_pdf_'+action);form.set('_wpnonce',nonce);for(const [k,v] of Object.entries(entries))form.set(k,v);
    const res=await fetch(storage.dataset.cdEndpoint,{method:'POST',body:form,credentials:'same-origin',cache:'no-store',redirect:'error'});
@@ -64,8 +92,19 @@ function init(){
    if(!res.ok||!json.success)throw Error(json.data?.message||'Private draft request failed.');
    return json.data;
   }
-  q('save').onclick=async()=>{if(q('save').disabled)return;loading=true;buttons();try{status.textContent='Saving encrypted private draft…';const response=await request('save',storage.dataset.cdSaveNonce,{pdf:sourceFile,business:q('business').value,parent:String(revision),confirm:'1',layout:JSON.stringify(layout())});revision=response.id;const option=new Option('#'+revision+' · newly saved',String(revision));q('reopen').add(option,1);q('reopen').value=String(revision);q('consent').checked=false;status.textContent=response.message;}catch(e){status.textContent=String(e.message||e);}finally{loading=false;buttons();}};
-  q('load').onclick=async()=>{if(q('load').disabled)return;loading=true;q('consent').checked=false;buttons();try{status.textContent='Opening private draft…';const response=await request('load',storage.dataset.cdLoadNonce,{draft:q('reopen').value});const bytes=Uint8Array.from(atob(response.source),c=>c.charCodeAt(0)),file=new File([bytes],'private-draft.pdf',{type:'application/pdf'});await adopt(file,await openPdf(file),response.layout);revision=response.id;q('business').value=response.business;q('consent').checked=false;q('file').value='';status.textContent='Matching encrypted private draft reopened.';}catch(e){status.textContent=String(e.message||e);}finally{loading=false;buttons();}};
+  function addRevision(id,caption){revision=id;q('reopen').add(new Option('#'+revision+' · '+caption,String(revision)),1);q('reopen').value=String(revision);}
+  q('save').onclick=async()=>{if(q('save').disabled)return;const sentLayout=JSON.stringify(layout()),sentBusiness=q('business').value;loading=true;buttons();try{status.textContent='Saving encrypted private draft…';const response=await request('save',storage.dataset.cdSaveNonce,{pdf:sourceFile,business:sentBusiness,parent:String(revision),confirm:'1',layout:sentLayout});addRevision(response.id,'newly saved');savedLayout=sentLayout;savedBusiness=sentBusiness;savedPrefill=null;q('consent').checked=false;status.textContent=response.message;}catch(e){status.textContent=String(e.message||e);}finally{loading=false;buttons();}};
+  q('saveprefill').onclick=async()=>{
+   if(q('saveprefill').disabled)return;const values=Object.create(null);
+   for(const input of q('prefill-fields').querySelectorAll('[data-cd-prefill-id]')){
+    if(input.value===''){if(input.required){status.textContent='Complete all required prefill fields.';return;}continue;}
+    values[input.dataset.cdPrefillId]=input.dataset.cdPrefillType==='checkbox'?input.value==='true':input.value;
+   }
+   loading=true;buttons();try{status.textContent='Validating owner prefill…';const response=await request('prefill',storage.dataset.cdPrefillNonce,{draft:String(revision),confirm:'1',values:JSON.stringify(values)});
+    addRevision(response.id,'validated prefill');savedPrefill=values;q('prefill-confirm').checked=false;status.textContent=response.message;
+   }catch(e){status.textContent=String(e.message||e);}finally{loading=false;buttons();}
+  };
+  q('load').onclick=async()=>{if(q('load').disabled)return;loading=true;q('consent').checked=false;buttons();try{status.textContent='Opening private draft…';const response=await request('load',storage.dataset.cdLoadNonce,{draft:q('reopen').value});const bytes=Uint8Array.from(atob(response.source),c=>c.charCodeAt(0)),file=new File([bytes],'private-draft.pdf',{type:'application/pdf'});await adopt(file,await openPdf(file),response.layout);revision=response.id;savedLayout=JSON.stringify(layout());savedBusiness=String(response.business);savedPrefill=response.prefill;q('business').value=response.business;syncBusinessPicker();q('consent').checked=false;q('file').value='';status.textContent='Matching encrypted private draft reopened.';}catch(e){status.textContent=String(e.message||e);}finally{loading=false;buttons();}};
  }
  buttons();
 }

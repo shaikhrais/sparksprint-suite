@@ -46,6 +46,11 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $assert($r['state']==='executed'&&$r['document']===$document&&$r['digest']===$d&&count($r['events'])===4,'Original text and two signatures retained');
     $assert($invoke($base+['operation'=>'revoke'])==='die','Executed agreement cannot be revoked as unsigned');
     $assert(\SparkSprint\Contracts\Plugin::sales_agreement($id,$posts[0])===['state'=>'executed','kind'=>'agreement','digest'=>$d],'Sales gets exact executed agreement state');
+    $ownerCopy=\SparkSprint\Contracts\Plugin::execution_copy($id);
+    $assert($ownerCopy&&$ownerCopy['document_sha256']===$d&&str_contains($ownerCopy['text'],$document['body']),'Owner can download retained exact executed text evidence');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\Plugin::execution_copy($id)===$ownerCopy,'Exact mapped client sees same deterministic copy');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\Plugin::execution_copy($id)===null,'Unrelated client cannot obtain execution copy');wp_set_current_user($admin);
+
     $assert(\SparkSprint\Contracts\Plugin::sales_agreement($id,$posts[1])===null,'Sales cannot associate agreement to unrelated business');
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\Plugin::sales_agreement($id,$posts[0])===null,'Customer cannot access owner-only sales agreement summary');wp_set_current_user($admin);
     // PDF drafts are private, encrypted, and deliberately not executable agreements.
@@ -76,6 +81,20 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $assert(\SparkSprint\Contracts\PdfDrafts::load($draft)===null,'Cross-record ciphertext substitution fails authentication');
     update_post_meta($draft,'_ss_pdf_chunk_0',$cipher);
     $assert(\SparkSprint\Contracts\PdfDrafts::load($draft)['source']===$pdf,'Original ciphertext restores exact record');
+    $layout['fields'][]=['id'=>'owner-prefill','type'=>'text','role'=>'prefill','name'=>'Fictional reference','page'=>1,'required'=>true,'x'=>.1,'y'=>.4,'width'=>.3,'height'=>.05];
+    $prefillBase=\SparkSprint\Contracts\PdfDrafts::save($posts[0],$rev,$pdf,wp_json_encode($layout));$assert($prefillBase>0,'Design revision with owner prefill assignment');$posts[]=$prefillBase;
+    $assert(\SparkSprint\Contracts\PdfDrafts::save_prefill($prefillBase,[])===null,'Required prefill cannot be omitted');
+    $assert(\SparkSprint\Contracts\PdfDrafts::save_prefill($prefillBase,['owner-prefill'=>'Valid','fixture'=>'Not my signature'])===null,'Owner prefill cannot write client signature fields');
+    $prefill=\SparkSprint\Contracts\PdfDrafts::save_prefill($prefillBase,['owner-prefill'=>'  Fictional customer reference  ']);
+    $assert($prefill>0&&$prefill!==$prefillBase,'Validated values create new immutable revision');$posts[]=$prefill;
+    $baseRecord=\SparkSprint\Contracts\PdfDrafts::load($prefillBase);$preRecord=\SparkSprint\Contracts\PdfDrafts::load($prefill);
+    $assert($baseRecord['prefill']===null&&$preRecord['prefill']===['owner-prefill'=>'Fictional customer reference'],'Stored prefill normalized; prior design remains unchanged');
+    $assert($preRecord['manifest']['parent']===$prefillBase&&$preRecord['manifest']['source_sha256']===$baseRecord['manifest']['source_sha256']&&$preRecord['manifest']['layout_sha256']===$baseRecord['manifest']['layout_sha256'],'Prefill is bound to exact stored source and layout');
+    $cipher=get_post_meta($prefill,'_ss_pdf_prefill',true);$assert(is_string($cipher)&&!str_contains($cipher,'Fictional customer reference'),'Prefill stored encrypted, not plaintext');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfDrafts::save_prefill($prefill,['owner-prefill'=>'Changed'])===null&&\SparkSprint\Contracts\PdfDrafts::load($prefill)===null,'Customer cannot prefill or access owner draft');wp_set_current_user($admin);
+    $redesign=\SparkSprint\Contracts\PdfDrafts::save($posts[0],$prefill,$pdf,wp_json_encode($layout));$posts[]=$redesign;
+    $assert($redesign>0&&\SparkSprint\Contracts\PdfDrafts::load($redesign)['prefill']===null,'Ordinary design revision clears stale prefill');
+
 
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

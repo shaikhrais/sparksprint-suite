@@ -15,6 +15,7 @@ final class PdfDrafts {
         add_action('init',[self::class,'register']);
         add_action('admin_post_ss_contract_pdf_save',[self::class,'save_action']);
         add_action('admin_post_ss_contract_pdf_load',[self::class,'load_action']);
+        add_action('admin_post_ss_contract_pdf_prefill',[self::class,'prefill_action']);
     }
     public static function register(): void {
         $caps=array_fill_keys(['edit_post','read_post','delete_post','edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','delete_private_posts','delete_published_posts','delete_others_posts','edit_private_posts','edit_published_posts','create_posts','read'],'manage_options');
@@ -70,29 +71,49 @@ final class PdfDrafts {
         // This is merely format screening; it is NOT a parser, malware scan, nor verification of page count.
         $n=strlen($source);return $n>=32&&$n<=self::MAX_BYTES&&preg_match('/^%PDF-[12]\.[0-9](?:\r|\n)/D',$source)===1&&preg_match('/%%EOF\s*$/D',substr($source,-1024))===1;
     }
-    public static function save(int $business,int $parent,string $source,string $layout): ?int {
+    private static function save_record(int $business,int $parent,string $source,string $layout,?array $prefill=null): ?int {
         if(!self::permitted()||!self::ready()||!self::plausible_pdf($source))return null;
         $owner=Plugin::mapping($business);if(!$owner)return null;
         if($parent){$p=self::manifest($parent);if(!$p||$p['owner']!==$owner)return null;}
         $sha=hash('sha256',$source);$clean=self::validate_layout($layout,$sha);if(!$clean)return null;
         $normalized=wp_json_encode($clean);if(!is_string($normalized))return null;
+        $prefillJson=null;
+        if($prefill!==null){$values=FieldValues::validate($clean['fields'],'prefill',$prefill);$prefillJson=$values===null?null:wp_json_encode($values);if(!is_string($prefillJson)||strlen($prefillJson)>self::MAX_LAYOUT)return null;}
         $id=wp_insert_post(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>'Private PDF design draft'],true);
         if(is_wp_error($id)||!$id)return null;$id=(int)$id;
-        $manifest=['version'=>1,'owner'=>$owner,'parent'=>$parent,'actor'=>get_current_user_id(),'created_utc'=>gmdate('c'),'state'=>'draft','source_sha256'=>$sha,'layout_sha256'=>hash('sha256',$normalized),'source_bytes'=>strlen($source),'chunks'=>(int)ceil(strlen($source)/self::CHUNK),'declared_pages'=>$clean['pages'],'fields'=>count($clean['fields'])];
+        $manifest=['version'=>2,'owner'=>$owner,'parent'=>$parent,'actor'=>get_current_user_id(),'created_utc'=>gmdate('c'),'state'=>'draft','source_sha256'=>$sha,'layout_sha256'=>hash('sha256',$normalized),'source_bytes'=>strlen($source),'chunks'=>(int)ceil(strlen($source)/self::CHUNK),'declared_pages'=>$clean['pages'],'fields'=>count($clean['fields']),'prefill_state'=>$prefillJson===null?'unfilled':'validated','prefill_sha256'=>$prefillJson===null?null:hash('sha256',$prefillJson)];
         $ok=true;
         try{
             foreach(str_split($source,self::CHUNK) as $i=>$chunk){$part='chunk_'.$i;$sealed=self::seal($chunk,$id,$part);if($sealed===null||!add_post_meta($id,'_ss_pdf_'.$part,$sealed,true)){$ok=false;break;}}
             $sealed=self::seal($normalized,$id,'layout');if(!$ok||$sealed===null||!add_post_meta($id,'_ss_pdf_layout',$sealed,true))$ok=false;
+            if($prefillJson!==null){$sealed=self::seal($prefillJson,$id,'prefill');if(!$ok||$sealed===null||!add_post_meta($id,'_ss_pdf_prefill',$sealed,true))$ok=false;}
             $encoded=wp_json_encode($manifest);$sealed=is_string($encoded)?self::seal($encoded,$id,'manifest'):null;
             if(!$ok||$sealed===null||!add_post_meta($id,self::META,$sealed,true))$ok=false;
         }catch(\Throwable $e){$ok=false;}
         if(!$ok){wp_delete_post($id,true);return null;}
         return $id;
     }
+
+    public static function save(int $business,int $parent,string $source,string $layout): ?int {
+        // Ordinary design revisions deliberately do not carry forward prefill values.
+        return self::save_record($business,$parent,$source,$layout);
+    }
+    public static function save_prefill(int $draft,array $submitted): ?int {
+        // Only an owner-confirmed immutable revision may be prefilled; existing source and layout
+        // are loaded and revalidated server-side, never accepted as new caller-supplied bytes.
+        $r=self::load($draft);if(!$r)return null;
+        if(!array_filter($r['layout']['fields'],static fn($f)=>$f['role']==='prefill'))return null;
+        $values=FieldValues::validate($r['layout']['fields'],'prefill',$submitted);
+        if($values===null)return null;
+        $layout=wp_json_encode($r['layout']);if(!is_string($layout))return null;
+        return self::save_record($r['manifest']['owner']['business'],$draft,$r['source'],$layout,$values);
+    }
     public static function manifest(int $id): ?array {
         if(!self::permitted()||!self::ready()||!self::own($id))return null;
         $sealed=self::one($id,self::META);$raw=$sealed===null?null:self::open($sealed,$id,'manifest',4096);$m=$raw===null?null:self::json($raw);
-        if(!$m||($m['version']??null)!==1||($m['state']??null)!=='draft'||!is_array($m['owner']??null)||!is_int($m['owner']['business']??null)||!is_int($m['owner']['user']??null)||Plugin::mapping($m['owner']['business'])!==$m['owner']||!is_int($m['source_bytes']??null)||$m['source_bytes']<32||$m['source_bytes']>self::MAX_BYTES||!is_int($m['chunks']??null)||$m['chunks']!==(int)ceil($m['source_bytes']/self::CHUNK)||!is_string($m['source_sha256']??null)||!is_string($m['layout_sha256']??null)||!is_int($m['declared_pages']??null)||!is_int($m['fields']??null)||!is_string($m['created_utc']??null))return null;
+        if(!$m||!in_array($m['version']??null,[1,2],true)||($m['state']??null)!=='draft'||!is_array($m['owner']??null)||!is_int($m['owner']['business']??null)||!is_int($m['owner']['user']??null)||Plugin::mapping($m['owner']['business'])!==$m['owner']||!is_int($m['source_bytes']??null)||$m['source_bytes']<32||$m['source_bytes']>self::MAX_BYTES||!is_int($m['chunks']??null)||$m['chunks']!==(int)ceil($m['source_bytes']/self::CHUNK)||!is_string($m['source_sha256']??null)||!is_string($m['layout_sha256']??null)||!is_int($m['declared_pages']??null)||!is_int($m['fields']??null)||!is_string($m['created_utc']??null))return null;
+        if($m['version']===1){$m['prefill_state']='unfilled';$m['prefill_sha256']=null;}
+        elseif(!in_array($m['prefill_state']??null,['unfilled','validated'],true)||!array_key_exists('prefill_sha256',$m)||($m['prefill_state']==='validated'&&(!is_string($m['prefill_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$m['prefill_sha256'])))||($m['prefill_state']==='unfilled'&&$m['prefill_sha256']!==null))return null;
         return $m;
     }
     public static function load(int $id): ?array {
@@ -102,7 +123,14 @@ final class PdfDrafts {
         $sealed=self::one($id,'_ss_pdf_layout');$layout=$sealed===null?null:self::open($sealed,$id,'layout',self::MAX_LAYOUT);
         if($layout===null||!hash_equals($m['layout_sha256'],hash('sha256',$layout)))return null;
         $clean=self::validate_layout($layout,$m['source_sha256']);if(!$clean||$clean['pages']!==$m['declared_pages']||count($clean['fields'])!==$m['fields'])return null;
-        return ['manifest'=>$m,'source'=>$source,'layout'=>$clean];
+        $prefill=null;
+        if($m['prefill_state']==='validated'){
+            $sealed=self::one($id,'_ss_pdf_prefill');$raw=$sealed===null?null:self::open($sealed,$id,'prefill',self::MAX_LAYOUT);
+            if($raw===null||!hash_equals($m['prefill_sha256'],hash('sha256',$raw)))return null;
+            $values=self::json($raw);$prefill=$values===null?null:FieldValues::validate($clean['fields'],'prefill',$values);
+            if($prefill===null||$prefill!==$values)return null;
+        }elseif(get_post_meta($id,'_ss_pdf_prefill',false))return null;
+        return ['manifest'=>$m,'source'=>$source,'layout'=>$clean,'prefill'=>$prefill];
     }
     private static function request(string $nonce): void {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::permitted())wp_send_json_error(['message'=>'Access denied.'],403);
@@ -114,7 +142,7 @@ final class PdfDrafts {
     private static function number(string $key): int {$raw=self::scalar($key);return preg_match('/^[1-9][0-9]{0,9}$/D',$raw)?(int)$raw:0;}
     public static function save_action(): void {
         self::request('ss_contract_pdf_save');$f=$_FILES['pdf']??null;
-        if(!is_array($f)||($f['error']??null)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||!is_int($f['size']??null)||$f['size']>self::MAX_BYTES||self::scalar('confirm')!=='1')wp_send_json_error(['message'=>'Select a PDF up to 5 MB and confirm private draft storage.'],400);
+        if(!is_array($f)||($f['error']??null)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||!is_int($f['size']??null)||$f['size']>self::MAX_BYTES||self::scalar('confirm')!=='1')wp_send_json_error(['message'=>'Select a PDF up to 5 MiB and confirm private draft storage.'],400);
         $bytes=file_get_contents($f['tmp_name'],false,null,0,self::MAX_BYTES+1);
         $id=is_string($bytes)?self::save(self::number('business'),self::number('parent'),$bytes,self::scalar('layout')):null;
         if(!$id)wp_send_json_error(['message'=>'Draft rejected. Check the mapped customer, exact PDF, size and field roles.'],400);
@@ -123,15 +151,31 @@ final class PdfDrafts {
     public static function load_action(): void {
         self::request('ss_contract_pdf_load');$id=self::number('draft');$draft=$id?self::load($id):null;
         if(!$draft)wp_send_json_error(['message'=>'Draft unavailable.'],404);
-        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout']]);
+        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout'],'prefill'=>$draft['prefill']]);
+    }
+
+    public static function prefill_action(): void {
+        self::request('ss_contract_pdf_prefill');$id=self::number('draft');$raw=self::scalar('values');
+        $values=strlen($raw)<=self::MAX_LAYOUT?self::json($raw):null;
+        if(!$id||$values===null||self::scalar('confirm')!=='1')wp_send_json_error(['message'=>'Confirm and provide valid prefill values.'],400);
+        $revision=self::save_prefill($id,$values);
+        if(!$revision)wp_send_json_error(['message'=>'Prefill rejected. Required, role and field-type validation must pass.'],400);
+        wp_send_json_success(['id'=>$revision,'message'=>'Validated prefill saved as a new private draft revision. Not issued or signed.']);
     }
     public static function render(): void {
         if(!self::permitted())return;
-        echo '<div class="ss-cd-toolbar" data-cd-storage data-cd-endpoint="'.esc_url(admin_url('admin-post.php')).'" data-cd-save-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_save')).'" data-cd-load-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_load')).'" data-cd-enabled="'.(self::ready()?'1':'0').'">';
+        echo '<div class="ss-cd-toolbar" data-cd-storage data-cd-endpoint="'.esc_url(admin_url('admin-post.php')).'" data-cd-save-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_save')).'" data-cd-load-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_load')).'" data-cd-prefill-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_prefill')).'" data-cd-enabled="'.(self::ready()?'1':'0').'">';
         if(!self::ready()){echo '<p>Encrypted private draft storage is not configured. Local layout export remains available.</p></div>';return;}
-        echo '<label>Mapped customer business ID <input data-cd-business type="number" min="1" step="1"></label><label><input data-cd-consent type="checkbox"> Save this source PDF and layout as an encrypted private draft</label><button data-cd-save type="button" class="button" disabled>Save private revision</button><span data-cd-revision>New revision</span><label>Reopen private revision <select data-cd-reopen><option value="">Choose a revision</option>';
+        echo '<label>Choose mapped customer <select data-cd-business-picker><option value="">Select a customer</option>';
+        if(class_exists('SparkSprint_Customers')){
+            foreach(get_posts(['post_type'=>\SparkSprint_Customers::POST_TYPE,'post_status'=>['private','publish'],'numberposts'=>100,'fields'=>'ids','orderby'=>'ID','order'=>'DESC'])as $business){
+                $business=(int)$business;if(!Plugin::mapping($business))continue;
+                echo '<option value="'.esc_attr((string)$business).'">'.esc_html(get_the_title($business).' · #'.$business).'</option>';
+            }
+        }
+        echo '</select></label><label>Mapped business ID (or enter older customer ID) <input data-cd-business type="number" min="1" step="1"></label><label><input data-cd-consent type="checkbox"> Save this source PDF and layout as an encrypted private draft</label><button data-cd-save type="button" class="button" disabled>Save private revision</button><span data-cd-revision>New revision</span><label>Reopen private revision <select data-cd-reopen><option value="">Choose a revision</option>';
         foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','update_post_meta_cache'=>false])as $id){$m=self::manifest((int)$id);wp_cache_delete((int)$id,'post_meta');if(!$m)continue;echo '<option value="'.esc_attr((string)$id).'">'.esc_html('#'.$id.' · business '.$m['owner']['business'].' · '.$m['created_utc']).'</option>';}
-        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Maximum 5 MB for private storage. Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div>';
+        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Local viewer: 20 MiB. Server private storage: 5 MiB per source (hosting upload limits may be lower). Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div><div class="ss-cd-panel" data-cd-prefill-panel hidden><h3>Owner prefill values (private draft)</h3><p>Save a new immutable revision of the exact stored layout. These are draft values, not signatures.</p><div data-cd-prefill-fields></div><label><input type="checkbox" data-cd-prefill-confirm> I confirm these values for the saved layout.</label><button type="button" class="button" data-cd-saveprefill disabled>Save validated prefill revision</button></div>';
     }
 }
 PdfDrafts::boot();

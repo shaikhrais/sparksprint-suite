@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Contracts
  * Description: Private agency offer and contract drafts, authenticated signature workflow and communication evidence.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -16,6 +16,7 @@ require_once __DIR__.'/includes/compliance.php';
 require_once __DIR__.'/includes/designer.php';
 require_once __DIR__.'/includes/pdf-drafts.php';
 require_once __DIR__.'/includes/field-values.php';
+require_once __DIR__.'/includes/execution-copy.php';
 
 final class Plugin {
     const TYPE='ss_contract_record';
@@ -25,6 +26,7 @@ final class Plugin {
         add_action('init',[self::class,'register']);
         add_action('admin_menu',[self::class,'menu'],40);
         add_action('admin_post_ss_contract_action',[self::class,'action']);
+        add_action('admin_post_ss_contract_export',[self::class,'export_action']);
         add_action('sparksprint_portal_dashboard',[self::class,'portal']);
     }
     public static function register(): void {
@@ -75,6 +77,27 @@ final class Plugin {
             if(count($signatures)!==2||$signatures[0]['event']!=='client_signed'||$signatures[0]['actor']!==$owner['user']||$signatures[1]['event']!=='owner_signed'||$signatures[1]['actor']===$owner['user'])return null;
         }
         return ['state'=>$r['state'],'kind'=>$kind,'digest'=>$r['digest']];
+    }
+
+    public static function execution_copy(int $id): ?array {
+        if(!is_user_logged_in())return null;
+        $r=self::record($id);if(!$r||!is_array($r['owner']??null)||!is_int($r['owner']['business']??null))return null;
+        $owner=self::mapping($r['owner']['business']);
+        if(!$owner||$owner!==$r['owner']||(!current_user_can('manage_options')&&get_current_user_id()!==$owner['user']))return null;
+        return ExecutionCopy::build($id,$r);
+    }
+    public static function export_action(): void {
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!is_user_logged_in())self::deny('Authenticated POST required.',403);
+        if(!is_ssl()&&wp_get_environment_type()!=='local')self::deny('HTTPS required.',403);
+        $id=self::id('contract');check_admin_referer('ss_contract_export_'.$id);
+        $copy=$id?self::execution_copy($id):null;
+        if(!$copy)self::deny('Executed record unavailable.',404);
+        if(!hash_equals($copy['document_sha256'],self::scalar('digest')))self::deny('Document changed; reload.',409);
+        $format=self::scalar('format');if(!in_array($format,['text','json'],true))self::deny('Unknown copy format.');
+        nocache_headers();header('Cache-Control: private, no-store, max-age=0');header('X-Content-Type-Options: nosniff');
+        header('Content-Type: '.($format==='json'?'application/json':'text/plain').'; charset=UTF-8');
+        header('Content-Disposition: attachment; filename="sparksprint-contract-'.$id.($format==='json'?'-evidence.json':'-signed.txt').'"');
+        echo $copy[$format];exit;
     }
     private static function digest(array $document): string {return hash('sha256',serialize($document));}
     private static function evidence(string $event,array $extra=[]): array {
@@ -179,7 +202,17 @@ final class Plugin {
             foreach($r['events'] as $e)if($e['event']==='communication_reported')echo '<p>'.esc_html($e['timestamp_utc'].' · '.wp_json_encode($e['communication'])).'</p>';
             echo '</details>';
         }
-        if($r['state']==='executed')echo '<p>Both signatures recorded. Print or save this exact record using your browser print dialog.</p>';
+        if($r['state']==='executed'){
+            echo '<p>Both signatures recorded. Print or save this record using your browser print dialog.</p>';
+            $copy=self::execution_copy($id);
+            if($copy){
+                echo '<p>Execution evidence SHA-256: <code>'.esc_html($copy['evidence_sha256']).'</code></p>';
+                foreach(['text'=>'Download signed text copy','json'=>'Download execution evidence JSON']as $format=>$label){
+                    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_contract_export"><input type="hidden" name="contract" value="'.esc_attr((string)$id).'"><input type="hidden" name="format" value="'.esc_attr($format).'"><input type="hidden" name="digest" value="'.esc_attr($r['digest']).'">';
+                    wp_nonce_field('ss_contract_export_'.$id);echo '<button>'.esc_html($label).'</button></form>';
+                }
+            }
+        }
         echo '</article>';
     }
     public static function admin(): void {

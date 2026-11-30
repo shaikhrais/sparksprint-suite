@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {chromium}=require(process.env.SS_PLAYWRIGHT_MODULE),origin='http://127.0.0.1:8088',portal=origin+'/?ss_portal=1';
 if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='disposable')throw Error('Disposable CI only');
 const f=JSON.parse(fs.readFileSync(process.env.SS_ARTWORK_FIXTURES,'utf8')),out=process.env.SS_SCREENSHOT_DIR;
@@ -40,7 +40,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const [layout]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-export]').click()]);const layoutPath=path.join(out,'contract-layout-draft.json');await layout.saveAs(layoutPath);
  const parsed=JSON.parse(fs.readFileSync(layoutPath,'utf8'));assert.equal(parsed.fields.length,2);assert.equal(parsed.fields[0].name,'Client signature');assert.equal(parsed.fields[1].role,'agency');assert.match(parsed.pdfSha256,/^[a-f0-9]{64}$/);
  await designer.locator('[data-cd-import]').setInputFiles(layoutPath);await designer.getByText('Matching draft layout loaded.',{exact:true}).waitFor();assert.equal(await designer.locator('.ss-cd-field').count(),2);
- await designer.locator('[data-cd-business]').fill(String(f.alpha_business));await designer.locator('[data-cd-business]').blur();
+ await designer.locator('[data-cd-business-picker]').selectOption(String(f.alpha_business));assert.equal(await designer.locator('[data-cd-business]').inputValue(),String(f.alpha_business));
  await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
  await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
  const firstRevision=await designer.locator('[data-cd-reopen]').inputValue();assert.match(firstRevision,/^[1-9][0-9]*$/);
@@ -63,6 +63,25 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
  assert.notEqual(await designer.locator('[data-cd-reopen]').inputValue(),firstRevision,'Revision was overwritten');
  await designer.screenshot({path:path.join(out,'contract-private-pdf-draft.png'),animations:'disabled'});
+ await designer.locator('[data-cd-role]').selectOption('prefill');
+ await designer.locator('[data-cd-palette]').getByRole('button',{name:'text',exact:true}).click();
+ await designer.locator('[data-cd-name]').fill('Fictional sender reference');await designer.locator('[data-cd-name]').blur();
+ assert.equal(await designer.locator('[data-cd-prefill-panel]').isVisible(),false,'Prefill not available for unsaved layout');
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-prefill-panel]').waitFor();
+ const prefillBase=await designer.locator('[data-cd-reopen]').inputValue();
+ await designer.locator('[data-cd-prefill-id]').fill('  Fictional sender reference value  ');
+ await designer.locator('[data-cd-prefill-confirm]').check();await designer.locator('[data-cd-saveprefill]').click();
+ await designer.getByText('Validated prefill saved as a new private draft revision. Not issued or signed.',{exact:true}).waitFor();
+ const prefillRevision=await designer.locator('[data-cd-reopen]').inputValue();assert.notEqual(prefillRevision,prefillBase);
+ await owner.reload();designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await designer.locator('[data-cd-reopen]').selectOption(prefillRevision);await designer.locator('[data-cd-load]').click();
+ await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
+ assert.equal(await designer.locator('[data-cd-prefill-id]').inputValue(),'Fictional sender reference value');
+ assert.equal(await designer.locator('.ss-cd-field').count(),3);
+ await designer.locator('[data-cd-prefill-panel]').screenshot({path:path.join(out,'contract-owner-prefill.png'),animations:'disabled'});
+ 
  await designer.locator('summary').click();
  console.log('PASS: local PDF design, exact hash draft round trip, encrypted mapped owner-only draft persistence, cross-customer denial, digest validation, reopened layout and immutable revision; no PDF issue/signing.');
  const create=owner.locator('form').filter({has:owner.locator('input[name=operation][value=create]')});
@@ -83,8 +102,22 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const sign=c.locator('form').filter({has:client.locator('[name=operation][value=sign]')});await sign.locator('[name=name]').fill('Fictional Client Signer');for(const name of ['confirm','authority','econsent'])await sign.locator('[name='+name+']').check();
  await sign.scrollIntoViewIfNeeded();await snap(client,'contract-workflow-04-client-sign');await submit(client,sign.getByRole('button',{name:'Sign exact agreement'}));await find(client).getByText(/Record #.*client_signed/).waitFor();
  await owner.goto(url);a=find(owner);const counter=a.locator('form').filter({has:owner.locator('[name=operation][value=counter]')});await counter.locator('[name=name]').fill('Fictional Agency Signer');for(const name of ['confirm','authority','econsent'])await counter.locator('[name='+name+']').check();await counter.scrollIntoViewIfNeeded();await snap(owner,'contract-workflow-05-owner-sign');await submit(owner,counter.getByRole('button',{name:'Countersign as authorized owner'}));
- await client.reload();c=find(client);await c.getByText(/Record #.*executed/).waitFor();assert.equal(await c.locator('code').first().innerText(),hash);await c.getByText(/client_signed.*Fictional Client Signer/).waitFor();await c.getByText(/owner_signed.*Fictional Agency Signer/).waitFor();assert.equal(await c.locator('form').count(),0);
+ await client.reload();c=find(client);await c.getByText(/Record #.*executed/).waitFor();assert.equal(await c.locator('code').first().innerText(),hash);await c.getByText(/client_signed.*Fictional Client Signer/).waitFor();await c.getByText(/owner_signed.*Fictional Agency Signer/).waitFor();assert.equal(await c.locator('input[name=operation]').count(),0,'Executed record cannot be signed again');assert.equal(await c.locator('input[name=action][value=ss_contract_export]').count(),2);
  await c.scrollIntoViewIfNeeded();await snap(client,'contract-workflow-06-signed-account');
+ const [clientAudit]=await Promise.all([client.waitForEvent('download'),c.getByRole('button',{name:'Download execution evidence JSON'}).click()]);
+ const auditPath=path.join(out,'Fictional-Contract-Execution-Evidence.json');await clientAudit.saveAs(auditPath);
+ const auditBytes=fs.readFileSync(auditPath),audit=JSON.parse(auditBytes.toString('utf8'));
+ assert.equal(audit.evidence.document.body,body);assert.equal(audit.evidence.document_sha256,hash);
+ assert.equal(audit.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(audit.evidence)).digest('hex'));
+ assert.deepEqual(audit.evidence.execution_events.map(x=>x.event),['created','issued','client_signed','owner_signed']);
+ const [signedText]=await Promise.all([client.waitForEvent('download'),c.getByRole('button',{name:'Download signed text copy'}).click()]);
+ const textPath=path.join(out,'Fictional-Contract-Signed.txt');await signedText.saveAs(textPath);
+ assert.ok(fs.readFileSync(textPath,'utf8').includes(body));
+ await owner.goto(url);a=find(owner);
+ const [ownerAudit]=await Promise.all([owner.waitForEvent('download'),a.getByRole('button',{name:'Download execution evidence JSON'}).click()]);
+ const ownerAuditPath=path.join(out,'Fictional-Owner-Execution-Evidence.json');await ownerAudit.saveAs(ownerAuditPath);
+ assert.deepEqual(fs.readFileSync(ownerAuditPath),auditBytes,'Owner and client audit downloads differ');
+ 
  const stored=await c.evaluate(el=>({title:el.querySelector('h3').textContent,body:el.querySelector('div').textContent,lines:[...el.querySelectorAll(':scope > p')].map(x=>x.textContent)}));assert.equal(stored.body,body);
  const pdf=await client.context().newPage();const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  await pdf.setContent('<html><head><style>@page{size:A4;margin:18mm}body{font:14px Arial;line-height:1.55;color:#172336}h1{color:#4632da}pre{white-space:pre-wrap;font:inherit}section{break-inside:avoid;border-top:1px solid #ddd;padding-top:10px}small{font-weight:bold;color:#b23434}</style></head><body><small>FICTIONAL TEST RECORD — NOT A LEGALLY EXECUTED REAL CONTRACT</small><h1>'+esc(stored.title)+'</h1><pre>'+esc(stored.body)+'</pre><section><h2>Signing evidence</h2>'+stored.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+'</section></body></html>');

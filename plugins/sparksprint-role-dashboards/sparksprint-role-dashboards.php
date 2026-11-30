@@ -2,14 +2,14 @@
 /**
  * Plugin Name: SparkSprint Role Dashboards
  * Description: Native HTML5 role-specific overview widgets for the SparkSprint Portal. Uses actual scoped module data.
- * Version: 0.2.10
+ * Version: 0.2.11
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  */
 defined('ABSPATH') || exit;
 final class SparkSprint_Role_Dashboards {
-    const VERSION='0.2.10';
+    const VERSION='0.2.11';
     static function install() {
         add_role('sparksprint_delivery_staff','SparkSprint Service Delivery Staff',['read'=>true,'sparksprint_delivery_work'=>true]);
     }

@@ -116,10 +116,16 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
             $manager=$make_user();(new WP_User($manager))->set_role(SparkSprint_Account_Management::ROLE);
             $managers[]=$manager;
         }
+        $portfolio_businesses=[];
         for($i=0;$i<26;$i++){
             $business=$create('Synthetic-Portfolio-'.$suffix.'-'.$i);
             $assert(SparkSprint_Account_Management::save_assignment($business,$managers[2]),'Assign synthetic portfolio customer');
+            $portfolio_businesses[]=$business;
         }
+        $assert(SparkSprint_Account_Management::save_followup($portfolio_businesses[25],'2099-01-01','at_risk','Synthetic escalation') &&
+            SparkSprint_Account_Management::save_followup($portfolio_businesses[24],'2000-01-01','healthy','Synthetic overdue') &&
+            SparkSprint_Account_Management::save_followup($portfolio_businesses[23],'2001-01-01','healthy','Synthetic overdue later'),'Seed priority queue records outside first created records');
+        update_post_meta($portfolio_businesses[0],SparkSprint_Customers::STATUS_META,'onboarding');
         for($i=3;$i<10;$i++){
             $business=$create('Synthetic-Portfolio-'.$suffix.'-manager-'.$i);
             $assert(SparkSprint_Account_Management::save_assignment($business,$managers[$i]),'Assign synthetic customer to additional manager');
@@ -130,6 +136,19 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         wp_set_current_user($managers[2]);
         $mine=SparkSprint_Account_Management::portfolio();
         $assert($mine['totals']['count']===26 && count($mine['managers'])===1,'Scaled assigned portfolio does not include other managers');
+        $assert(SparkSprint_Account_Management::queue_ids('priority',$mine)===[$portfolio_businesses[25],$portfolio_businesses[24],$portfolio_businesses[23]],
+            'Priority queue includes every assigned page, risk first then oldest due');
+        $assert(SparkSprint_Account_Management::queue_ids('onboarding',$mine)===[$portfolio_businesses[0]],'Onboarding queue is derived from actual business status');
+        $assert(count(SparkSprint_Account_Management::queue_ids('unscheduled',$mine))===23,'Unscheduled queue excludes recorded follow-up dates');
+        $_GET=['ss_account_queue'=>'priority','ss_account_owner'=>(string)$m2,'ss_account_search'=>$suffix];
+        ob_start();SparkSprint_Account_Management::render();$queue_html=ob_get_clean();
+        $assert(strpos($queue_html,'Open priority customer queue')!==false && strpos($queue_html,'<h3>Synthetic-Portfolio-'.$suffix.'-25</h3>')!==false &&
+            strpos($queue_html,'<h3>Synthetic-Portfolio-'.$suffix.'-0</h3>')===false && strpos($queue_html,$titleA)===false && strpos($queue_html,$titleB)===false,
+            'Priority queue renders only scoped matching records despite foreign owner filter');
+        $_GET=['ss_account_queue'=>'unknown'];
+        ob_start();SparkSprint_Account_Management::render();$queue_html=ob_get_clean();
+        $assert(strpos($queue_html,'Unknown work queue')!==false && strpos($queue_html,'<h3>Synthetic-Portfolio-'.$suffix.'-25</h3>')===false,'Invalid queue filter fails closed');
+        $_GET=$original_get;
         wp_set_current_user($admin);
         $assert(SparkSprint_Account_Management::save_assignment($pa,0) && SparkSprint_Account_Management::save_assignment($pb,0),'Owner clears test assignments');
         // Dedicated brand editing is separate from ordinary subscriber profile access.

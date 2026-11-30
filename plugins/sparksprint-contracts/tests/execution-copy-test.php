@@ -1,0 +1,22 @@
+<?php
+define('ABSPATH',__DIR__);
+require dirname(__DIR__).'/includes/execution-copy.php';
+use SparkSprint\Contracts\ExecutionCopy;
+$assert=static function($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS: $label\n";};
+$document=['title'=>'Fictional agreement','body'=>"Exact terms\nLine 2",'kind'=>'agreement','template'=>'website-agreement','created_utc'=>'2026-11-30T00:00:00+00:00','business'=>44,'customer_user'=>55,'legal_references'=>[['Ontario example','https://example.invalid','Reference overview']]];
+$digest=hash('sha256',serialize($document));
+$event=fn($type,$actor,$time,$extra=[])=>['event'=>$type,'actor'=>$actor,'timestamp_utc'=>$time]+$extra;
+$record=['document'=>$document,'digest'=>$digest,'owner'=>['business'=>44,'user'=>55],'state'=>'executed','events'=>[$event('created',9,'2026-11-30T00:00:00+00:00'),$event('issued',9,'2026-11-30T00:01:00+00:00',['digest'=>$digest]),$event('client_signed',55,'2026-11-30T00:01:20+00:00',['digest'=>$digest,'typed_name'=>'Fictional Client','electronic_consent'=>true,'authority_attested'=>true]),$event('owner_signed',9,'2026-11-30T00:02:00+00:00',['digest'=>$digest,'typed_name'=>'Fictional Owner','electronic_consent'=>true,'authority_attested'=>true])]];
+$copy=ExecutionCopy::build(77,$record);
+$assert($copy!==null&&$copy===ExecutionCopy::build(77,$record),'Deterministic executed evidence copies');
+$decoded=json_decode($copy['json'],true);$e=$decoded['evidence'];
+$assert($e['document']===$document&&$e['document_sha256']===$digest&&count($e['execution_events'])===4,'Exact original document and actual execution history retained');
+$assert(hash('sha256',json_encode($e,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))===$copy['evidence_sha256'],'Independent audit hash reproduces');
+$assert(str_contains($copy['text'],$document['body'])&&str_contains($copy['text'],'Fictional Owner')&&str_contains($copy['text'],'not certificate-based'),'Readable signed text copy and explicit evidence limitations');
+$changed=$record;$changed['events'][]=['event'=>'communication_reported','communication'=>['private'=>'not exported']];$assert(ExecutionCopy::build(77,$changed)===$copy,'Later unrelated communication does not change executed copy');
+$changed=$record;$changed['document']['body']='Changed';$assert(ExecutionCopy::build(77,$changed)===null,'Tampered document hash rejected');
+$changed=$record;$changed['state']='client_signed';$assert(ExecutionCopy::build(77,$changed)===null,'Unexecuted agreement has no copy');
+$changed=$record;$changed['events'][2]['actor']=56;$assert(ExecutionCopy::build(77,$changed)===null,'Wrong account signature evidence denied');
+$changed=$record;$changed['events'][3]['authority_attested']=false;$assert(ExecutionCopy::build(77,$changed)===null,'Missing owner authority evidence denied');
+$changed=$record;$changed['events'][3]['timestamp_utc']='2026-11-30T00:00:00+00:00';$assert(ExecutionCopy::build(77,$changed)===null,'Reordered timestamp denied');
+$changed=$record;$changed['events'][]=$record['events'][3];$assert(ExecutionCopy::build(77,$changed)===null,'Duplicate signature event denied');

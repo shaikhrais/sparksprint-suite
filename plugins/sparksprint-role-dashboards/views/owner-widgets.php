@@ -62,3 +62,25 @@ function ssrd_owner_widget_operations($tasks,$staff): void {
     }
     echo '</section><section class="ssrd-card ssrd-chart-card"><div class="ssrd-panel-heading"><h2>Team</h2><a href="'.esc_url(admin_url('admin.php?page=sparksprint-team')).'">Team register</a></div><div class="ssrd-team-stat"><span class="ssrd-kpi-symbol">'.(class_exists('SparkSprint_Portal_UI')?SparkSprint_Portal_UI::icon('users',24):'').'</span><div><strong>'.esc_html(ssrd_admin_value($staff)).'</strong><p class="ssrd-note">Active staff register entries</p></div></div><p class="ssrd-note">Staff register status is separate from availability and payroll.</p></section>';
 }
+
+/** Links to the existing authoritative records; no extra workflows or payment assertions. */
+function ssrd_owner_journey_routes(): array {
+    return [
+        ['1. Leads and follow-up','SparkSprint_Sales','admin.php?page=sparksprint-sales'],
+        ['2. Website audit','SparkSprint_Website_Manager','tools.php?page=sparksprint-website-manager'],
+        ['3. Consultation','SparkSprint_Booking','edit.php?post_type=ss_consultation'],
+        ['4. Offer review','SparkSprint\\Proposals\\CustomerReview','admin.php?page=sparksprint-proposal-review'],
+        ['5. Contracts','SparkSprint\\Contracts\\Plugin','admin.php?page=sparksprint-contracts'],
+        ['6. Payment evidence','SparkSprint\\Commerce\\Plugin','admin.php?page=sparksprint-commerce'],
+        ['7. Delivery and approvals','SparkSprint_Project_Acceptance','admin.php?page=ss-project-acceptance'],
+        ['8. Monthly reports','SparkSprint_Reporting','admin.php?page=sparksprint-customer-reports'],
+    ];
+}
+function ssrd_owner_widget_journey(): void {
+    if(!current_user_can('manage_options'))return;
+    echo '<section class="ssrd-card" aria-label="Customer journey"><div class="ssrd-panel-heading"><h2>Customer journey</h2></div><div class="ssrd-table-wrap"><table class="ssrd-table"><tbody>';
+    foreach(ssrd_owner_journey_routes() as [$label,$module,$route]){
+        echo '<tr><th scope="row">'.esc_html($label).'</th><td>'.(class_exists($module)?'<a href="'.esc_url(admin_url($route)).'">Open records</a>':'Not available').'</td></tr>';
+    }
+    echo '</tbody></table></div></section>';
+}

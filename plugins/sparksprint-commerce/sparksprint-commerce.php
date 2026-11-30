@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SparkSprint Commerce
- * Description: Private administrative order and invoice ledger; no payments, external calls or WooCommerce imports.
- * Version: 0.1.1
+ * Description: Private order and invoice ledger; optional owner-confirmed local WooCommerce reconciliation, no payment collection or external calls.
+ * Version: 0.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -15,11 +15,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 require_once __DIR__ . '/includes/class-ledger.php';
+require_once __DIR__ . '/includes/class-woo-reconciliation.php';
 
 final class Plugin {
     private const TYPE = 'ss_ledger_version';
     private const DATA = '_ss_ledger_data';
     private const REF = '_ss_ledger_reference';
+    private const WC_TX = '_ss_ledger_wc_transaction_hash';
     private const CAP = 'manage_options';
     private const PAGE = 'sparksprint-commerce';
 
@@ -27,6 +29,7 @@ final class Plugin {
         add_action('init', [self::class, 'register_type']);
         add_action('admin_menu', [self::class, 'menu']);
         add_action('admin_post_ss_ledger_save', [self::class, 'save']);
+        add_action('admin_post_ss_wc_reconcile', [self::class, 'reconcile_woo']);
     }
 
     public static function register_type(): void {
@@ -143,9 +146,104 @@ final class Plugin {
         if ($totals['total_cents'] !== $d['total_cents'] || $totals['balance_cents'] !== $d['balance_cents']) return null;
         $business = self::customer_business($d['customer_ref']);
         if (!$business) return null;
+        if (self::woo_reference($d['reference']) || isset($d['woo_evidence'])) {
+            if ((int)$r['post']->ID!==$root || !is_array($d['woo_evidence']??null)
+                || ($d['source']??null)!=='woocommerce_owner_reconciled'
+                || $d['reference']!=='WC-ORDER-'.($d['woo_evidence']['order_id']??0)
+                || ($d['woo_evidence']['subtotal_cents']??null)!==$d['subtotal_cents']
+                || ($d['woo_evidence']['tax_bps']??null)!==$d['tax_bps']
+                || !is_string($d['woo_evidence']['transaction']??null)
+                || count(get_post_meta($root,self::WC_TX,false))!==1
+                || get_post_meta($root,self::WC_TX,true)!==hash('sha256','stripe:'.$d['woo_evidence']['transaction'])
+                || !WooReconciliation::still_matches($d['woo_evidence'],$business,$d['total_cents'])) return null;
+        }
         return ['root'=>$root,'version_id'=>(int)$r['post']->ID,'business_id'=>$business,
             'reference'=>$d['reference'],'description'=>$d['description'],'paid_cents'=>$d['paid_cents'],
             'total_cents'=>$d['total_cents'],'status'=>$d['status']];
+    }
+
+    private static function woo_reference(string $reference): bool {
+        return strpos($reference,'WC-ORDER-')===0;
+    }
+
+    private static function positive_id($value): int {
+        return is_string($value)&&preg_match('/^[1-9][0-9]{0,9}$/D',$value)?(int)$value:0;
+    }
+
+    /** Import one already reconciled native order as a private ledger root. Owner must compare
+     * exact live Stripe transaction outside this plugin; local Woo state alone is not settlement. */
+    public static function reconcile_woo(): void {
+        self::require_admin();
+        if (($_SERVER['REQUEST_METHOD']??'')!=='POST') wp_die('POST required.','',['response'=>405]);
+        check_admin_referer('ss_wc_reconcile');
+        $locks=[];$new_id=0;$error='';
+        try {
+            $order=self::positive_id($_POST['ss_wc_order']??null);
+            $business=self::positive_id($_POST['ss_wc_business']??null);
+            $digest=self::field('ss_wc_digest');
+            $transaction=self::field('ss_wc_transaction');
+            $scope=self::bounded(self::field('ss_wc_description',true),1,8000,'Reviewed scope');
+            if (!$order||!$business||self::field('ss_wc_confirm')!=='1')
+                throw new \InvalidArgumentException('Owner live-provider reconciliation confirmation is required.');
+            $source=WooReconciliation::preview($order,$business);
+            if (!$source||!hash_equals($source['digest'],$digest)||!hash_equals($source['transaction'],$transaction))
+                throw new \InvalidArgumentException('Source order is not eligible or changed. Reopen and independently compare the exact transaction.');
+            $reference='WC-ORDER-'.$order;
+            $transaction_hash=hash('sha256','stripe:'.$source['transaction']);
+            foreach (['ss_ledger_lock_'.hash('sha256',$reference),'ss_wc_transaction_lock_'.$transaction_hash] as $lock) {
+                if (!add_option($lock,time(),'',false)) throw new \InvalidArgumentException('An order reconciliation is already in progress.');
+                $locks[]=$lock;
+            }
+            $lookup=['post_type'=>self::TYPE,'post_status'=>array_values(get_post_stati()),'numberposts'=>1,'fields'=>'ids','suppress_filters'=>true];
+            if (get_posts($lookup+['meta_key'=>self::REF,'meta_value'=>$reference])
+                ||get_posts($lookup+['meta_key'=>self::WC_TX,'meta_value'=>$transaction_hash]))
+                throw new \InvalidArgumentException('The source order or provider transaction is already linked to a ledger record.');
+            // Re-read under locks. The provider reference, exact amount and mapping must still agree.
+            $fresh=WooReconciliation::preview($order,$business);
+            if (!$fresh||!hash_equals($source['digest'],$fresh['digest']))
+                throw new \InvalidArgumentException('Source changed while reviewing. Reload.');
+            $data=['reference'=>$reference,'kind'=>'order','customer_ref'=>'CUSTOMER-'.$business,'description'=>$scope,
+                'status'=>'closed','tax_bps'=>$fresh['tax_bps'],'source'=>'woocommerce_owner_reconciled','woo_evidence'=>$fresh,
+                'version'=>1,'saved_by'=>get_current_user_id(),'saved_at_gmt'=>current_time('mysql',true),
+                'confirmed_by'=>get_current_user_id(),'confirmed_at_gmt'=>current_time('mysql',true),
+                'confirmation_reason'=>'reconciled']+Ledger::totals($fresh['subtotal_cents'],$fresh['tax_bps'],$fresh['total_cents'],'closed');
+            $new_id=wp_insert_post(wp_slash(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>$reference,'post_parent'=>0,
+                'post_author'=>get_current_user_id(),'meta_input'=>[self::DATA=>$data,self::REF=>$reference,self::WC_TX=>$transaction_hash]]),true);
+            if (is_wp_error($new_id)||!$new_id)throw new \RuntimeException('Private reconciliation record was not saved.');
+            if (!self::record((int)$new_id)||get_post_meta($new_id,self::WC_TX,true)!==$transaction_hash||!self::delivery_order((int)$new_id)) {
+                wp_delete_post((int)$new_id,true);
+                throw new \RuntimeException('Private reconciliation could not be verified. No linked record retained.');
+            }
+        }catch(\InvalidArgumentException|\RuntimeException $e){$error=$e->getMessage();}
+        finally{foreach(array_reverse($locks) as $lock)delete_option($lock);}
+        if($error!=='')wp_die(esc_html($error),'Order reconciliation not saved',['response'=>400,'back_link'=>true]);
+        wp_safe_redirect(self::page(['saved'=>1,'base'=>(int)$new_id]),303);exit;
+    }
+
+    private static function render_woo(): void {
+        if (!WooReconciliation::available()) {
+            echo '<p>WooCommerce unavailable; standalone private ledger remains available.</p>';
+            return;
+        }
+        echo '<details><summary>Reconcile existing WooCommerce Stripe order</summary><p>Local order data is not independent Stripe settlement evidence. Review the successful matching live transaction in the Stripe dashboard yourself (not test mode), including exact reference and CAD amount, before saving.</p>';
+        printf('<form method="get" action="%s"><input type="hidden" name="page" value="%s">',esc_url(admin_url('admin.php')),esc_attr(self::PAGE));
+        $order=self::positive_id($_GET['ss_wc_order']??null);$business=self::positive_id($_GET['ss_wc_business']??null);
+        printf('<label>Native Woo order ID <input type="number" min="1" name="ss_wc_order" value="%s" required></label><label>Mapped business ID <input type="number" min="1" name="ss_wc_business" value="%s" required></label>',
+            $order?esc_attr((string)$order):'',$business?esc_attr((string)$business):'');
+        echo '<button class="button">Preview local order evidence</button></form>';
+        if($order&&$business){
+            $p=WooReconciliation::preview($order,$business);
+            if(!$p){echo '<p role="status">Order not eligible: verify current mapped customer, paid status, CAD, stored paid date, unreversed amount and Stripe transaction reference.</p></details>';return;}
+            printf('<p>Woo order #%d · %s · CAD %s · Stripe reference <code>%s</code> · paid UTC %s.</p>',
+                $order,esc_html($p['status']),esc_html(Ledger::decimal($p['total_cents'])),esc_html($p['transaction']),esc_html(gmdate('Y-m-d H:i:s',$p['paid_at'])));
+            printf('<form method="post" action="%s"><input type="hidden" name="action" value="ss_wc_reconcile"><input type="hidden" name="ss_wc_order" value="%d"><input type="hidden" name="ss_wc_business" value="%d"><input type="hidden" name="ss_wc_digest" value="%s">',
+                esc_url(admin_url('admin-post.php')),$order,$business,esc_attr($p['digest']));
+            wp_nonce_field('ss_wc_reconcile');
+            echo '<label>Confirm independently reviewed transaction reference <input name="ss_wc_transaction" maxlength="103" required></label><label>Reviewed business scope (not payment or card details)<textarea name="ss_wc_description" rows="3" maxlength="8000" required></textarea></label>';
+            echo '<p><label><input type="checkbox" name="ss_wc_confirm" value="1" required> I checked the matching successful live, non-test Stripe transaction for this order and amount, reconciled it against accounting, ruled out refunds and duplicate accounting, and confirm the order matches this business and scope.</label></p>';
+            echo '<button class="button button-primary">Save private owner-reconciled ledger record</button></form>';
+        }
+        echo '</details>';
     }
 
     private static function field(string $name, bool $long = false): string {
@@ -170,6 +268,7 @@ final class Plugin {
 
     private static function validate(): array {
         $reference = Ledger::reference(self::field('ss_reference'));
+        if (self::woo_reference($reference)) throw new \InvalidArgumentException('WC-ORDER references are reserved for owner reconciliation through the native order preview.');
         $kind = self::field('ss_kind');
         if (!isset(Ledger::KINDS[$kind])) {
             throw new \InvalidArgumentException('Choose a valid document type.');
@@ -221,6 +320,7 @@ final class Plugin {
                     $base['data']['customer_ref'] !== $data['customer_ref']) {
                     throw new \InvalidArgumentException('Cannot change the document reference, type or customer reference of an existing record.');
                 }
+                if (isset($base['data']['woo_evidence'])) throw new \InvalidArgumentException('Imported Woo evidence is retained as an immutable reconciliation record.');
                 $previous = self::latest($root);
                 if (!$previous || (int) $previous['post']->ID !== $base_id) {
                     throw new \InvalidArgumentException('A newer version exists. Open the latest version.');
@@ -281,7 +381,8 @@ final class Plugin {
         $base_id = self::id($_GET['base'] ?? 0);
         $base = $base_id ? self::record($base_id) : null;
         $latest = $base ? self::latest($base['root']) : null;
-        $editable = !$base_id || ($latest && (int) $latest['post']->ID === $base_id);
+        $editable = !$base_id || ($latest && (int) $latest['post']->ID === $base_id
+            && !self::woo_reference((string)($base['data']['reference']??'')) && !isset($base['data']['woo_evidence']));
         $defaults = [
             'reference' => '', 'kind' => 'invoice', 'customer_ref' => '', 'description' => '',
             'subtotal_cents' => 0, 'tax_bps' => 0, 'paid_cents' => 0, 'status' => 'draft',
@@ -289,7 +390,7 @@ final class Plugin {
         $d = $base ? array_merge($defaults, $base['data']) : $defaults;
         echo '<div class="wrap"><h1>SparkSprint Order / Invoice Ledger</h1><p>Private administrative ledger; no payment is collected, refunded, or sent by this plugin. Use only business references and non-sensitive notes. Do not enter card numbers, credentials or bank details.</p>';
         echo '<p>For a customer-linked order, use CUSTOMER-&lt;numeric business record ID&gt; as the immutable customer reference. Only a current closed order with a positive manually reconciled full payment is eligible for the delivery handoff.</p>';
-        echo '<p>WooCommerce integration: ' . esc_html(class_exists('WooCommerce') ? 'WooCommerce detected; no records read or imported.' : 'WooCommerce not detected; standalone ledger is available.') . '</p>';
+        self::render_woo();
         echo '<p><a href="' . esc_url(self::page()) . '">Create a new record</a></p>';
         if (!empty($_GET['saved']) && $base) {
             echo '<div class="notice notice-success"><p>Private ledger version saved.</p></div>';
@@ -297,6 +398,9 @@ final class Plugin {
         if ($base) {
             echo '<h2>Stored version summary</h2><p>' . esc_html($d['reference'] . ' / version ' . $d['version']) . '</p><p>Subtotal: CAD ' . esc_html(Ledger::decimal((int) $d['subtotal_cents'])) . ' | Tax: CAD ' . esc_html(Ledger::decimal((int) $d['tax_cents'])) . ' | Total: CAD ' . esc_html(Ledger::decimal((int) $d['total_cents'])) . ' | Confirmed amount: CAD ' . esc_html(Ledger::decimal((int) $d['paid_cents'])) . ' | Recorded balance: CAD ' . esc_html(Ledger::decimal((int) $d['balance_cents'])) . '</p>';
             echo '<p>Payment state: ' . esc_html($d['payment_state']) . '</p>';
+            if(isset($d['woo_evidence'])&&is_array($d['woo_evidence'])) {
+                echo '<p>Imported record: WooCommerce local evidence plus owner live-provider attestation. Source recheck: '.(self::delivery_order($base['root'])?'current valid local evidence':'unavailable or no longer eligible; review external reconciliation').'.</p>';
+            }
             echo '<p>Order root ID: ' . esc_html((string)$base['root']) . '; delivery eligibility: ' . (self::delivery_order($base['root']) ? 'current order reconciled' : 'not eligible / unlinked') . '.</p>';
             if (self::delivery_order($base['root'])) echo '<p><a class="button" href="' . esc_url(add_query_arg(['page'=>'ss-project-acceptance','ss_delivery_order'=>$base['root']],admin_url('admin.php'))) . '">Review delivery handoff</a></p>';
             if (!empty($d['confirmed_at_gmt'])) {
@@ -336,6 +440,8 @@ final class Plugin {
             echo '</select></p>';
             submit_button($base ? 'Save as next private version' : 'Save private record');
             echo '</form>';
+        } elseif ($base && (self::woo_reference((string)($d['reference']??''))||isset($d['woo_evidence']))) {
+            echo '<p>Imported Woo reconciliation evidence is immutable. Corrections/refunds are performed and reviewed in the native accounting system; changed or unavailable Woo evidence blocks handoff.</p>';
         } elseif ($latest) {
             echo '<p>Historical version. <a href="' . esc_url(self::page(['base' => $latest['post']->ID])) . '">Open latest version</a>.</p>';
         } else {
