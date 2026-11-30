@@ -24,6 +24,16 @@ async function topSlugs(page) {
         const u = new URL(a.href); return u.searchParams.has('page') ? u.searchParams.get('page') : u.pathname.split('/').pop() + u.search;
     }));
 }
+async function assertCleanAdmin(page, label, expectedTitle=null) {
+    const title=(await page.title()).trim();
+    // Core appends the site name after “‹”; a missing original page title can otherwise
+    // look nonempty despite triggering the PHP 8.x strip_tags(null) deprecation.
+    assert(title.length>0 && title.split('‹')[0].trim().length>0,'missing canonical admin page title '+label+': '+title);
+    if(expectedTitle) assert(title.startsWith(expectedTitle),'wrong original registered title '+label+': '+title);
+    const doc=await page.locator('html').innerText();
+    assert(!/strip_tags\(\):\s*Passing null/i.test(doc),'WordPress title deprecation on '+label);
+    assert(!/(?:Deprecated|Warning|Notice|Fatal error|Parse error)\s*:\s*[\s\S]{0,320}?(?:\.php\s+on\s+line\s+\d+|\/wp-admin\/admin-header\.php)/i.test(doc),'visible PHP debug warning on '+label);
+}
 (async()=>{
     const browser = await chromium.launch({headless:true});
     try {
@@ -33,6 +43,7 @@ async function topSlugs(page) {
             let r=await p.goto(origin+root,{waitUntil:'domcontentloaded'});
             assert(r && r.ok(),'root directory HTTP status');
             await p.locator('#ss-backend-directory').waitFor({state:'visible'});
+            await assertCleanAdmin(p,'consolidated directory');
             assert.equal(await p.locator('body.ss-backend-ui').count(),1,'registered directory body marker');
             assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),1,'scoped local stylesheet loaded');
             assert.equal(await p.locator('#sparksprint-ui-tokens-css').count(),1,'shared original design tokens loaded');
@@ -73,6 +84,7 @@ async function topSlugs(page) {
                 const result=await p.goto(groupURL,{waitUntil:'domcontentloaded'});
                 assert(result&&result.ok(),'category screen '+key);
                 await p.locator('#ss-backend-directory').waitFor();
+                await assertCleanAdmin(p,'directory group '+key);
                 await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-group-'+key+'.png'),fullPage:false,animations:'disabled'});
             }
             // In the disposable fixture only, open blank native create forms as well; no form submits or production records.
@@ -89,6 +101,7 @@ async function topSlugs(page) {
                     assert(response && response.ok(),'canonical route failed '+item.label);
                     assert(new URL(tab.url()).pathname.startsWith('/wp-admin/'),'route unexpectedly redirected '+item.label);
                     const body=await tab.locator('#wpbody-content').innerText();
+                    await assertCleanAdmin(tab,item.label,u.searchParams.get('page')==='sparksprint-leads'?'SparkSprint Leads':null);
                     assert.equal(await tab.locator('body.ss-backend-ui').count(),1,'registered native module scope missing '+item.label);
                     assert.equal(await tab.locator('#sparksprint-backend-ui-css').count(),1,'native module styles missing '+item.label);
                     if(u.searchParams.get('page')==='sparksprint-leads')

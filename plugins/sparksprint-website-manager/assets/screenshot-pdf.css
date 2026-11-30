@@ -1,0 +1,25 @@
+.ss-shot{max-width:1500px;color:var(--ssui-ink,#1d2a3e)}
+.ss-shot h1{font-size:clamp(24px,2.4vw,33px);font-weight:720;letter-spacing:-.02em}
+.ss-shot>p{font-size:14px;max-width:100ch;line-height:1.6}
+.ss-shot-notice,.ss-shot-ack,.ss-shot-controls{display:block;border:1px solid var(--ssui-line,#d8e0eb);border-radius:10px;padding:16px;margin:12px 0;background:var(--ssui-surface,#fff);line-height:1.6}
+.ss-shot-notice{border-left:4px solid #a97813;background:var(--ssui-warning-soft,#fff2d7);color:var(--ssui-warning,#835100)}
+.ss-shot-ack{font-size:14px;font-weight:650}
+.ss-shot-ack input{vertical-align:middle}
+.ss-shot-controls{position:sticky;top:32px;z-index:3;box-shadow:0 3px 16px #1723360f}
+.ss-shot-controls .button{margin:4px 5px 4px 0}
+.ss-shot-controls progress{width:min(100%,620px);height:12px;accent-color:var(--ssui-brand,#4632da)}
+.ss-shot-controls p{margin:8px 0}.ss-shot-controls #ss-shot-status{font-weight:650}
+.ss-shot-group{margin:22px 0}
+.ss-shot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px;align-items:start}
+.ss-shot-route{min-width:0;display:grid;gap:8px;background:var(--ssui-surface,#fff);border:1px solid var(--ssui-line,#d8e0eb);border-radius:12px;padding:16px;box-shadow:0 2px 12px #17233608}
+.ss-shot-route p{margin:0}.ss-shot-select{display:flex;align-items:flex-start;gap:8px;font-size:15px;line-height:1.5}
+.ss-shot-select input{flex:none;margin-top:4px}
+.ss-shot-title{overflow-wrap:anywhere}.ss-shot-url{display:block;color:#53657b;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:11px}
+.ss-shot-caption,.ss-shot-import{display:grid;gap:5px;font-weight:650;color:#1d2a3e;font-size:12px;min-width:0}
+.ss-shot-caption input,.ss-shot-import input{width:100%;max-width:100%;box-sizing:border-box}
+.ss-shot-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ss-shot-import{flex:1 0 100%}
+.ss-shot-row-status{color:#53657b;font-size:12px}
+.ss-shot-preview{width:100%;max-height:300px;object-fit:contain;border:1px solid #d8e0eb;border-radius:8px;background:#f1f4f8}
+.ss-shot [hidden]{display:none!important}.ss-shot :focus-visible{outline:3px solid #1479a7;outline-offset:2px}
+@media(max-width:782px){.ss-shot-controls{position:relative;top:auto}.ss-shot-grid{grid-template-columns:minmax(0,1fr)}.ss-shot-route{padding:12px}.ss-shot-actions .button{min-height:40px}}

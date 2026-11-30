@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.3
+ * Version: 0.8.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ require_once __DIR__.'/design-system.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.3';
+    const VERSION = '0.8.4';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -327,6 +327,7 @@ final class SparkSprint_Portal {
                     self::admin_module('Accessibility maintenance evidence','SparkSprint_Accessibility_Evidence','tools.php',array('page'=>'sparksprint-accessibility-evidence')),
                     self::admin_module('Hosting and privacy evidence','SparkSprint_Hosting_Privacy_Evidence','tools.php',array('page'=>'sparksprint-hosting-evidence')),
                     self::admin_module('Website SEO audit','SparkSprint_Website_Manager','tools.php',array('page'=>'sparksprint-website-manager')),
+                    self::admin_module('Screenshot & PDF','SparkSprint_Screenshot_PDF','tools.php',array('page'=>'sparksprint-screenshot-pdf')),
                     self::anchor_item('Website performance report','ss-website-performance',is_callable(array('SparkSprint_Website_Manager','render_performance_report')),'Updated Website Manager required'),
                     self::admin_module('Visitors and tracking','SparkSprint_Visitors','tools.php',array('page'=>'sparksprint-visitors')),
                     is_callable(array('SparkSprint_SEO','render_bulk_page')) ? self::admin_module('Page metadata editor','SparkSprint_SEO','options-general.php',array('page'=>'sparksprint-seo-pages')) : self::anchor_item('Page metadata editor','',false,'Updated SEO module required'),

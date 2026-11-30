@@ -89,6 +89,7 @@ final class SparkSprint_Backend_Menu {
             'website' => array('Website, SEO & analytics', array(
                 array('Website manager', 'tools.php', 'sparksprint-website-manager'),
                 array('Website performance', 'tools.php', 'sparksprint-website-performance'),
+                array('Screenshot & PDF', 'tools.php', 'sparksprint-screenshot-pdf'),
                 array('Visitors and tracking', 'tools.php', 'sparksprint-visitors'),
                 array('Accessibility evidence', 'tools.php', 'sparksprint-accessibility-evidence'),
                 array('Hosting and privacy evidence', 'tools.php', 'sparksprint-hosting-evidence'),
@@ -140,20 +141,20 @@ final class SparkSprint_Backend_Menu {
             $type = get_post_type_object($m[2]);
             $cap = $m[1] === 'post-new' ? ($type->cap->create_posts ?? null) : ($type->cap->edit_posts ?? null);
             if (!$type || empty($type->show_ui) || !is_string($cap) || !current_user_can($cap)) return null;
-            return array('label'=>$label, 'url'=>admin_url($slug), 'parent'=>$parent, 'slug'=>$slug, 'cap'=>$row[1], 'post_type'=>$m[2]);
+            return array('label'=>$label, 'url'=>admin_url($slug), 'parent'=>$parent, 'slug'=>$slug, 'cap'=>$row[1], 'post_type'=>$m[2], 'route'=>$slug);
         }
         // Validate known slug/parent against WordPress's actual registration, not guessed URLs.
         if (!preg_match('/^[a-z0-9_-]+$/D', $slug) || !function_exists('get_plugin_page_hookname')) return null;
         $hook = get_plugin_page_hookname($slug, $parent);
         if (!is_string($hook) || empty($_registered_pages[$hook])) return null;
         if ($parent === 'tools.php' || $parent === 'options-general.php') {
-            $url = admin_url($parent . '?page=' . rawurlencode($slug));
+            $route = $parent . '?page=' . rawurlencode($slug);
         } elseif (preg_match('/^edit\.php\?post_type=[a-z0-9_]+$/D', $parent)) {
-            $url = admin_url($parent . '&page=' . rawurlencode($slug));
+            $route = $parent . '&page=' . rawurlencode($slug);
         } else {
-            $url = admin_url('admin.php?page=' . rawurlencode($slug));
+            $route = 'admin.php?page=' . rawurlencode($slug);
         }
-        return array('label'=>$label, 'url'=>$url, 'parent'=>$parent, 'slug'=>$slug, 'cap'=>$row[1], 'hook'=>$hook);
+        return array('label'=>$label, 'url'=>admin_url($route), 'parent'=>$parent, 'slug'=>$slug, 'cap'=>$row[1], 'hook'=>$hook, 'route'=>$route, 'page_title'=>is_string($row[3] ?? null) ? $row[3] : '');
     }
 
     /** Capture the exact native registrations before any presentation-only menu hiding. */
@@ -229,6 +230,7 @@ final class SparkSprint_Backend_Menu {
         self::$style_hooks = array();
         self::$style_post_types = array();
         self::$style_active = false;
+        self::$directory = array();
         if (!is_user_logged_in()) return;
         foreach (self::catalog() as $group) {
             foreach ($group[1] as $entry) {
@@ -240,7 +242,6 @@ final class SparkSprint_Backend_Menu {
         // Protect a pre-existing unrelated registration rather than hijack its slug.
         if (self::occupied_slug(self::ROOT) || !empty($_registered_pages[get_plugin_page_hookname(self::ROOT, '')])) return;
         foreach (array_keys(self::catalog()) as $key) if (self::occupied_slug(self::ROOT . '-' . $key)) return;
-        self::$directory = array();
         $tops = array(); $linked = array();
         foreach (self::catalog() as $key=>$group) {
             $links = array();
@@ -248,7 +249,7 @@ final class SparkSprint_Backend_Menu {
                 $target = self::target($entry);
                 if (!$target) continue;
                 $links[] = $target;
-                $linked[$target['parent']][$target['slug']] = true;
+                $linked[$target['parent']][$target['slug']] = $target;
                 if ($target['parent'] === '') $tops[] = $target['slug'];
             }
             if ($links) self::$directory[$key] = array('label'=>$group[0], 'links'=>$links);
@@ -268,8 +269,84 @@ final class SparkSprint_Backend_Menu {
         // Hide only known first-party top-level duplicates. Do not unset submenus,
         // registered page hooks, capabilities, core recovery menus or unrelated plugins.
         foreach ($tops as $slug) {
-            if (self::all_children_linked($slug, $linked)) remove_menu_page($slug);
+            if (!self::all_children_linked($slug, $linked)) continue;
+            $targets = array_merge(array($linked[''][$slug]), array_values($linked[$slug] ?? array()));
+            // A missing original plugin page title is a reason to keep the native parent visible.
+            foreach ($targets as $target) if (isset($target['hook']) && trim($target['page_title'] ?? '') === '') continue 2;
+            if (remove_menu_page($slug)) {
+                foreach ($targets as $target) if (isset($target['hook'])) self::preserve_page_title($target);
+            }
         }
+    }
+
+    /**
+     * WordPress derives a top-level plugin's page title from the menu row. Once
+     * its duplicate presentation is hidden, that row is absent from
+     * get_admin_page_title(). Supply only its original registered title, on
+     * the exact already-authorized native load hook before admin-header.php.
+     */
+    private static function preserve_page_title($target) {
+        $hook = $target['hook']; $slug = $target['slug']; $cap = $target['cap']; $original = $target['page_title'];
+        add_action('load-' . $hook, static function() use ($hook, $slug, $cap, $original) {
+            global $title, $plugin_page, $hook_suffix;
+            if (($plugin_page ?? null) !== $slug || ($hook_suffix ?? null) !== $hook || !self::owner() || !current_user_can($cap)) return;
+            if (!is_string($title ?? null) || trim($title) === '') $title = $original;
+        }, PHP_INT_MAX);
+    }
+
+    /** Only exact, registered read-only business destinations are eligible for a screenshot inventory. */
+    public static function screenshot_routes() {
+        global $_registered_pages;
+        if (!self::owner()) return array();
+        $allow = array(
+            '|sparksprint-leads', '|sparksprint-kanban', '|sparksprint-sales',
+            '|edit.php?post_type=ss_consultation', '|sparksprint-proposals',
+            '|edit.php?post_type=ss_customer_business', '|edit.php?post_type=ss_service_package',
+            '|edit.php?post_type=ss_delivery_project', 'edit.php?post_type=ss_delivery_project|edit.php?post_type=ss_delivery_task',
+            '|edit.php?post_type=ss_workflow_task', '|edit.php?post_type=spark_support_ticket',
+            '|sparksprint-team', '|sparksprint-reporting', '|sparksprint-campaigns',
+            'sparksprint-content|sparksprint-editorial-planning',
+        );
+        $result = array();
+        foreach (self::$directory as $group) {
+            foreach ($group['links'] as $target) {
+                if (!in_array($target['parent'].'|'.$target['slug'], $allow, true) || !current_user_can($target['cap'])) continue;
+                if (isset($target['hook'])) {
+                    if (empty($_registered_pages[$target['hook']])) continue;
+                } elseif (isset($target['post_type'])) {
+                    $type = get_post_type_object($target['post_type']);
+                    if (!$type || empty($type->show_ui) || !is_string($type->cap->edit_posts ?? null) || !current_user_can($type->cap->edit_posts)) continue;
+                } else continue;
+                if (!self::safe_screenshot_route($target['url'], $target['route'])) continue;
+                $result[] = array('label'=>$target['label'],'url'=>$target['url'],'slug'=>$target['slug'],'parent'=>$target['parent'],'route'=>$target['route']);
+            }
+        }
+        // Include only actual registered consolidated group routes, with no query or action substitution.
+        foreach (self::$style_hooks as $hook=>$row) {
+            if (empty($row['owner_only']) || !current_user_can($row['cap']) || empty($_registered_pages[$hook])) continue;
+            $slug = $row['slug'];
+            $key = strpos($slug, self::ROOT . '-') === 0 ? substr($slug, strlen(self::ROOT)+1) : '';
+            if ($slug === self::ROOT) $label = 'All modules';
+            elseif (isset(self::$directory[$key]) && $slug === self::ROOT . '-' . $key) $label = self::$directory[$key]['label'];
+            else continue;
+            $route = 'admin.php?page=' . $slug; $url = admin_url($route);
+            if (self::safe_screenshot_route($url, $route)) $result[] = array('label'=>$label,'url'=>$url,'slug'=>$slug,'parent'=>self::ROOT,'route'=>$route);
+        }
+        return $result;
+    }
+
+    /** Reject filtered/external destinations and any query beyond the precise static route. */
+    private static function safe_screenshot_route($url, $route) {
+        if (!is_string($url) || !is_string($route) || !preg_match('/^(?:admin\.php\?page=[a-z0-9_-]+|edit\.php\?post_type=[a-z0-9_]+)$/D', $route)) return false;
+        $base = wp_parse_url(site_url('wp-admin/', 'admin'));
+        $parts = wp_parse_url($url); $relative = wp_parse_url($route);
+        if (!is_array($base) || !is_array($parts) || !is_array($relative)) return false;
+        if (!in_array($parts['scheme'] ?? '', array('http','https'), true) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])) return false;
+        foreach (array('scheme','host','port') as $component) {
+            if (($parts[$component] ?? null) !== ($base[$component] ?? null)) return false;
+        }
+        return ($parts['path'] ?? '') === rtrim((string)($base['path'] ?? ''), '/') . '/' . ($relative['path'] ?? '')
+            && ($parts['query'] ?? '') === ($relative['query'] ?? '');
     }
 
     public static function render_home() { self::render_group(null); }
