@@ -127,3 +127,9 @@ Original record table enhancement is opt-in on existing source tables. It filter
 
 ### 0.8.11 — partial workspace navigation
 Owner overview, founder reporting and component library use authenticated same-origin GET navigation that replaces content, preserves the sidebar and browser history, and reinitializes local controls. Native POST forms, WP admin module routes, staff/customer access, role preview and login remain unchanged; invalid or changed session responses fall back to full navigation. Unsaved form input triggers a leave confirmation.
+
+## ERP directory and modern partial navigation (candidate 0.8.13)
+
+The first-party administrative directory is named **ERP**; existing registered capabilities and native destinations remain authoritative. Contracts and offers, mailbox administration and email follow-up tasks are part of their respective ERP categories. Actual authorized staff have their own mailbox/follow-up anchors in their front-end workspace. Core WordPress and recovery entries remain separate.
+
+Progressive modern browser Fetch is opt-in for exact owner-authorized, read-only workspace and registered ERP GET routes. A fresh response must preserve the current session marker, destination and required assets. Only the content panel is swapped, never newly received scripts; incompatible plugin pages, forms/mutations, upload/download, authentication, checkout and signature workflows retain ordinary navigation. This is not a claim that every plugin is a single-page app. Test the documented scope and fallback before any production activation.
