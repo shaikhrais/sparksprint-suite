@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.11
+ * Version: 0.8.12
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ require_once __DIR__.'/design-system.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.11';
+    const VERSION = '0.8.12';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -397,6 +397,10 @@ final class SparkSprint_Portal {
         if ($logo) echo '<img src="'.esc_url($logo).'" alt="SparkSprint">';
         else echo '<strong>SparkSprint</strong>';
         echo '</div><div class="ss-portal__app-account"><span class="ssui-user-mark">'.SparkSprint_Portal_UI::icon('users',24).'</span><strong>'.esc_html($user->display_name).'</strong><span class="ss-portal__role-badge">Signed in as: '.esc_html(self::role_label($user)).'</span><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(wp_logout_url(self::url())).'">Sign out</a></div>';
+        if(is_callable(['SparkSprint_VoIP_Extensions','own_extension'])) {
+            $extension=SparkSprint_VoIP_Extensions::own_extension();
+            if($extension!=='')echo '<p class="ss-portal__extension">Extension '.esc_html($extension).' <small>Not connected</small></p>';
+        }
         echo '<a class="ss-portal__skip" href="#ss-portal-content">Skip to workspace content</a>';
         $view = self::admin_view();
         if ($view !== null) self::admin_navigation($view);

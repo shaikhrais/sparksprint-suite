@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint VoIP
  * Description: Private manual calling preparation, provider readiness and call log. Read-only Twilio readiness; no server-side calls or recordings.
- * Version: 0.1.4
+ * Version: 0.1.6
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -10,11 +10,12 @@
 defined('ABSPATH') || exit;
 require_once __DIR__ . '/class-call-provider.php';
 require_once __DIR__ . '/twilio-readiness.php';
+require_once __DIR__ . '/extensions.php';
 final class SparkSprint_VoIP {
     const TYPE = 'ss_voip_log';
     const SUPPRESS = 'ss_voip_suppression';
     const OPTION = 'ss_voip_readiness';
-    const VERSION = '0.1.4';
+    const VERSION = '0.1.6';
     public static function boot() {
         add_action('init',array(__CLASS__,'register'));
         add_action('admin_menu',array(__CLASS__,'menu'));
@@ -235,6 +236,7 @@ final class SparkSprint_VoIP {
         $labels = array('account'=>'Provider account exists','number'=>'Business number provisioned','policy'=>'Applicable telemarketing and privacy requirements reviewed','consent_process'=>'Consent and opt-out process documented','test_plan'=>'Isolated integration test plan prepared');
         echo '<div class="wrap"><h1>VoIP readiness and manual call log</h1><p>Call preparation is scoped to approved CRM-linked Sales assignments. No server-side calls, automatic dialing or recording. A configured device handoff needs a separate human confirmation. Manually record completed calls using business references only; never enter patient information or provider secrets.</p>';
         SparkSprint_Twilio_Readiness::render();
+        SparkSprint_VoIP_Extensions::render();
         self::render_call_preparation();
         $result = isset($_GET['result']) && is_string($_GET['result']) ? sanitize_key(wp_unslash($_GET['result'])) : '';
         $messages = array('saved'=>'Call log saved; no call placed.','invalid'=>'Invalid fields.','error'=>'Unable to save record.','suppressed'=>'Do-not-call entry saved.','settings'=>'Readiness saved. Provider changes reset checklist.');

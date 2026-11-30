@@ -50,6 +50,22 @@ try {
         $check=SparkSprint_Twilio_Readiness::check();
         ss_smoke_voip_assert($check===['state'=>'verified_number','voice'=>true,'sms'=>true,'mms'=>false],'Read-only number readiness with synthetic provider receipt');
         ss_smoke_voip_assert(!SparkSprint_VoIP::provider_adapter()->status()['ready'],'Readiness does not enable calling');
+        $previous_designated=get_option(SparkSprint_Twilio_Readiness::DESIGNATED,false);
+        try {
+            ss_smoke_voip_assert(ss_smoke_voip_action('ss_twilio_designate',['number'=>$fixture_number,'confirm'=>'1'])==='redirect','Owner may designate existing number');
+            ss_smoke_voip_assert(SparkSprint_Twilio_Readiness::designated()===$fixture_number,'Designated number saved');
+            ss_smoke_voip_assert(ss_smoke_voip_action('ss_twilio_designate',['number'=>'+15005550009','confirm'=>'1'])==='redirect','Change protected designation');
+            ss_smoke_voip_assert(SparkSprint_Twilio_Readiness::check()===['state'=>'designated_mismatch'],'Different configured number fails closed');
+            wp_set_current_user($subscriber);
+            ss_smoke_voip_assert(ss_smoke_voip_action('ss_twilio_designate',['number'=>$fixture_number,'confirm'=>'1'])==='denied','Subscriber cannot designate number');
+            ss_smoke_voip_assert(SparkSprint_VoIP_Extensions::own_extension()==='','Subscriber has no extension');
+            wp_set_current_user($original_user);
+        } finally {
+            wp_set_current_user($original_user);
+            if($previous_designated===false)delete_option(SparkSprint_Twilio_Readiness::DESIGNATED);
+            else update_option(SparkSprint_Twilio_Readiness::DESIGNATED,$previous_designated,false);
+        }
+
     } finally {
         remove_filter('pre_http_request',$mock,10);foreach($vars as $name=>$value)putenv($name);
     }
