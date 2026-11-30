@@ -14,6 +14,7 @@ final class SparkSprint_Backend_Menu {
         add_action('admin_menu', array(__CLASS__, 'register'), PHP_INT_MAX);
         add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_ui'), PHP_INT_MAX);
         add_filter('admin_body_class', array(__CLASS__, 'body_class'));
+        add_action('admin_head', array(__CLASS__, 'partial_marker'));
     }
 
     private static function owner() {
@@ -33,6 +34,7 @@ final class SparkSprint_Backend_Menu {
                 array('Consultations', '', 'edit.php?post_type=ss_consultation'),
                 array('Add consultation', 'edit.php?post_type=ss_consultation', 'post-new.php?post_type=ss_consultation'),
                 array('Proposals', '', 'sparksprint-proposals'),
+                array('Contracts and offers', 'sparksprint-proposals', 'sparksprint-contracts'),
                 array('Customer proposal review', 'sparksprint-proposals', 'sparksprint-proposal-review'),
                 array('Sample showroom', 'sparksprint-proposals', 'ss-agency-showcase'),
                 array('Tender readiness', 'sparksprint-proposals', 'sparksprint-tenders'),
@@ -82,6 +84,8 @@ final class SparkSprint_Backend_Menu {
             'communications' => array('Communications', array(
                 array('VoIP / calling setup', '', 'ss-voip'),
                 array('Mail', '', 'ss-mail'),
+                array('Mailbox administration', 'ss-mail', 'ss-mailboxes'),
+                array('Email follow-up tasks', 'ss-mail', 'ss-mail-tasks'),
                 array('Messaging', '', 'ss-messaging'),
                 array('Notifications', '', 'ss-notifications'),
                 array('Email automation', '', 'ss-email-automation'),
@@ -206,6 +210,33 @@ final class SparkSprint_Backend_Menu {
         wp_enqueue_style('sparksprint-ui-tokens', plugins_url('assets/ui-tokens.css', __FILE__), array(), $version);
         wp_enqueue_style('sparksprint-backend-ui', plugins_url('assets/backend-ui.css', __FILE__), array('sparksprint-ui-tokens'), $version);
         wp_enqueue_script('sparksprint-record-table', plugins_url('assets/record-table.js', __FILE__),array(),$version,true);
+        if (self::partial_context()) wp_enqueue_script('sparksprint-admin-partial-nav',plugins_url('assets/admin-partial-nav.js',__FILE__),array('sparksprint-record-table'),$version,true);
+    }
+
+    /** Canonical owner-only GET destinations. No arbitrary request URL or action parameters. */
+    private static function partial_context() {
+        if (!self::owner() || ($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') return null;
+        $uri=$_SERVER['REQUEST_URI'] ?? '';
+        if (!is_string($uri) || !preg_match('~^/[^?#]*\?page=[a-z0-9_-]+$~D',$uri)) return null;
+        $routes=array();
+        foreach (self::screenshot_routes() as $row) {
+            if (strpos($row['route'],'admin.php?page=')===0) $routes[]=$row['url'];
+        }
+        // These two pages are read-only GET surfaces; mutations remain explicit native POSTs.
+        foreach (self::$directory as $group) foreach ($group['links'] as $target) {
+            if ($target['parent']==='ss-mail' && in_array($target['slug'],array('ss-mailboxes','ss-mail-tasks'),true) && current_user_can($target['cap']) && self::safe_screenshot_route($target['url'],$target['route'])) $routes[]=$target['url'];
+        }
+        $routes=array_values(array_unique($routes));sort($routes,SORT_STRING);
+        foreach ($routes as $url) {
+            $parts=wp_parse_url($url);
+            if (($parts['path']??'').'?'.($parts['query']??'')===$uri) return array('route'=>$uri,'routes'=>$routes);
+        }
+        return null;
+    }
+    public static function partial_marker() {
+        $context=self::partial_context();
+        if (!$context) return;
+        printf('<meta name="ss-admin-partial" content="%s" data-ss-route="%s" data-ss-routes="%s">',esc_attr(wp_create_nonce('ss_admin_partial_session')),esc_attr($context['route']),esc_attr(wp_json_encode($context['routes'])));
     }
 
     public static function body_class($classes) {
@@ -255,7 +286,7 @@ final class SparkSprint_Backend_Menu {
             }
             if ($links) self::$directory[$key] = array('label'=>$group[0], 'links'=>$links);
         }
-        $registered = add_menu_page('SparkSprint administration', 'SparkSprint', 'manage_options', self::ROOT, array(__CLASS__, 'render_home'), 'dashicons-screenoptions', 57);
+        $registered = add_menu_page('SparkSprint ERP administration', 'ERP', 'manage_options', self::ROOT, array(__CLASS__, 'render_home'), 'dashicons-screenoptions', 57);
         if (!$registered) return;
         self::$style_hooks[$registered] = array('slug'=>self::ROOT,'cap'=>'manage_options','owner_only'=>true);
         add_submenu_page(self::ROOT, 'All modules', 'All modules', 'manage_options', self::ROOT, array(__CLASS__, 'render_home'));
