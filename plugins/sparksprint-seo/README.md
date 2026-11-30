@@ -58,3 +58,7 @@ Official references:
 - [W3C alternative text decision tree](https://www.w3.org/WAI/tutorials/images/decision-tree/)
 
 Verification: run `python tests/static_checks.py`, `php -l benchmarks.php`, `php tests/benchmarks-fixture.php` and the repository disposable WordPress smoke suite. Verify that benchmark options, form submissions, data scope and export remain restricted to authorized administrators.
+
+## Version 0.4.3 — AI search visibility guidance
+
+The existing SEO settings, WordPress editor checklist, and read-only Elementor Page Settings section explain search discovery separately from training and user-directed fetchers. They link to official ChatGPT, Claude, Perplexity, Google Search/Gemini and Brave documentation and existing Website Audit. No new public metadata, API request, crawl trigger, robots rule, or persisted setting is added. Saved Website Manager sitemap status is shown only to authorized administrators with its timestamp, not claimed as current or proof of indexing; per-page metadata and eligibility remain the existing editorial checks. Brave does not advertise a separate crawler token, and Google-Extended controls non-Search grounding and specified training, not Google Search ranking. Nothing predicts AI citation, crawl, indexing or rank.
