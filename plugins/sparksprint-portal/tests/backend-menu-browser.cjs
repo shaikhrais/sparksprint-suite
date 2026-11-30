@@ -154,7 +154,7 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                 assert.equal(await p.locator('body.ss-backend-ui').count(),0,'core page body marker must remain absent '+native);
                 assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),0,'core page stylesheet must remain absent '+native);
                 assert.equal(await p.locator('#ss-erp-admin-sidebar').count(),0,'native recovery has no ERP shell');
-                assert(await p.locator('#adminmenumain').isVisible(),'native menu restored');
+                assert(await p.locator('#adminmenu > li > a').first().isVisible(),'native menu link restored '+native);
             }
             await p.setViewportSize({width:390,height:844});
             await p.goto(origin+root,{waitUntil:'domcontentloaded'});
