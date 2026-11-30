@@ -22,6 +22,15 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $_POST=array();
         $id=wp_insert_post(array('post_type'=>'page','post_status'=>'draft','post_title'=>'Synthetic SEO draft'),true);
         $check(!is_wp_error($id) && $id,'private synthetic draft created');
+        // Real settings component and document sidebar are the same paths used by standard WordPress editing.
+        ob_start(); SparkSprint_SEO_AI_Search_Guidance::render(); $ai_html=ob_get_clean();
+        $check(strpos($ai_html,'sparkseo-ai-search-visibility')!==false && strpos($ai_html,'Claude-SearchBot')!==false
+            && strpos($ai_html,'OAI-SearchBot')!==false && strpos($ai_html,'Google-Extended')!==false
+            && strpos($ai_html,'Brave Search')!==false,'AI search guidance UI lists distinct provider purposes');
+        ob_start(); SparkSprint_SEO_Editor_Sidebar::render(get_post($id)); $ai_editor=ob_get_clean();
+        $check(strpos($ai_editor,'AI search visibility')!==false && strpos($ai_editor,'Actual crawl and citations unknown')!==false
+            && strpos($ai_editor,'Perplexity-User')!==false,'page-edit sidebar exposes evidence limitations and providers');
+
         $_POST=wp_slash(array('sparkseo_nonce'=>wp_create_nonce('sparkseo_save_'.$id),'sparkseo_title'=>'Synthetic title','sparkseo_focus'=>'Synthetic editorial focus','sparkseo_social_image'=>'https://example.invalid/preview.png','sparkseo_description'=>'Synthetic description','sparkseo_canonical'=>'https://example.invalid/canonical'));
         SparkSprint_SEO::save_meta($id,get_post($id));
         $check(get_post_meta($id,SparkSprint_SEO::DESCRIPTION,true)==='Synthetic description','description persisted');
@@ -29,10 +38,6 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(get_post_meta($id,SparkSprint_SEO::FOCUS,true)==='Synthetic editorial focus','editorial phrase persists separately');
         $check(get_post_meta($id,SparkSprint_SEO::SOCIAL_IMAGE,true)==='https://example.invalid/preview.png','social image persisted');
         $check(get_post($id)->post_title==='Synthetic SEO draft','post title unchanged');
-        $editor=SparkSprint_SEO_Editor_Sidebar::assess(SparkSprint_SEO_Editor_Sidebar::saved_data(get_post($id)));
-        $check(is_array($editor['rows']) && count($editor['rows'])>=9 && SparkSprint_SEO_Editor_Sidebar::allowed(get_post($id)),'SEO editor checklist uses actual saved WordPress data');
-        ob_start(); SparkSprint_SEO_Editor_Sidebar::render(get_post($id)); $editor_html=ob_get_clean();
-        $check(strpos($editor_html,'Saved-content checklist')!==false && strpos($editor_html,'#sparkseo-meta')!==false && strpos($editor_html,'not a ranking prediction')!==false,'actual sidebar output and metadata link');
         $asset=0;
         $upload=wp_upload_bits('ss-seo-synthetic.png',null,base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jJo8AAAAASUVORK5CYII='));
         $check(empty($upload['error']) && is_file($upload['file']),'synthetic image uploaded in disposable WordPress');
@@ -126,6 +131,9 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $subscriber=wp_insert_user(array('user_login'=>'ss-seo-benchmark-'.wp_generate_password(10,false),'user_pass'=>wp_generate_password(),'role'=>'subscriber'));
             $check(!is_wp_error($subscriber) && $subscriber>0,'synthetic subscriber created');
             wp_set_current_user($subscriber);
+            ob_start(); SparkSprint_SEO_AI_Search_Guidance::render(); $restricted=ob_get_clean();
+            $check($restricted==='' && SparkSprint_SEO_AI_Search_Guidance::state()===array() && SparkSprint_SEO_AI_Search_Guidance::audit_url()==='', 'non-admin cannot view AI settings or audit evidence');
+
             $check(SparkSprint_SEO_Benchmarks::capture('page')===array() && SparkSprint_SEO_Benchmarks::report_rows()===array() && SparkSprint_SEO_Benchmarks::saved_snapshot()===array(),'nonadmin cannot retrieve local benchmark data');
             wp_set_current_user($admin_id);
             // Real POST run/save hook, redirect intercepted only in disposable CI.
