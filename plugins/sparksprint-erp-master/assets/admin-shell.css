@@ -41,3 +41,9 @@ body.ss-erp-shell-ready.ss-erp-shell-closed #wpcontent,body.ss-erp-shell-ready.s
  body.ss-erp-shell-ready #ss-erp-admin-header{margin:0 -12px 12px;padding:10px 12px;flex-wrap:wrap}
 }
 @media print{body.ss-erp-shell-ready #ss-erp-admin-sidebar,body.ss-erp-shell-ready #ss-erp-admin-header{display:none}body.ss-erp-shell-ready #wpcontent{margin-left:0}}
+
+/* Keep the menu toggle clear of the native mobile admin toolbar. */
+@media(max-width:782px){
+ body.ss-erp-shell-ready #wpcontent{padding-top:46px}
+ #ss-erp-admin-header [data-ss-erp-toggle]{scroll-margin-top:60px}
+}
