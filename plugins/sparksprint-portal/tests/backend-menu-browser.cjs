@@ -131,11 +131,13 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                     assert.equal(await tab.locator('#sparksprint-backend-ui-css').count(),1,'native module styles missing '+item.label);
                     await tab.locator('#ss-erp-admin-sidebar').waitFor({state:'visible'});
                     await tab.locator('#wpbody-content.ss-tabler-scope').waitFor();
-                    const legacy=await tab.locator('#wpbody-content .wrap').first().evaluate(scope=>{
+                    const audit=await tab.locator('#wpbody-content .wrap').first().evaluate(scope=>{
                         const controls=scope.querySelectorAll('input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=password],input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week],textarea,select');
-                        return [...controls].filter(c=>!c.closest('.wp-editor-wrap,.block-editor,.mce-container,.quicktags-toolbar,[contenteditable=true],.select2-container')&&!c.matches('.select2-hidden-accessible')&&!c.classList.contains('ss-tabler-field')).map(c=>c.name||c.id||c.tagName);
+                        const fields=[...controls].filter(c=>!c.closest('.wp-editor-wrap,.block-editor,.mce-container,.quicktags-toolbar,[contenteditable=true],.select2-container')&&!c.matches('.select2-hidden-accessible'));
+                        return {total:fields.length,legacy:fields.filter(c=>!c.classList.contains('ss-tabler-field')).map(c=>c.name||c.id||c.tagName)};
                     });
-                    assert.equal(legacy.length,0,'legacy fields on '+item.label+': '+legacy.join(', '));
+                    assert.equal(audit.legacy.length,0,'legacy fields on '+item.label+': '+audit.legacy.join(', '));
+                    console.log('Tabler admin: '+item.label+' '+audit.total+' supported fields normalized');
                     if(u.searchParams.get('page')==='sparksprint-contracts'){
                         const draft=tab.locator('form').filter({has:tab.locator('input[name=operation][value=create]')});
                         const title=draft.locator('input[name=title]');
