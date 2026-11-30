@@ -7,7 +7,7 @@ try {
     $_GET=['ss_portal'=>'1'];
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'id="ssrd-overview"')!==false,'Actual admin dashboard rendered');
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'Create user account')!==false,'HTML5 administrator account creation visible');
-    ssrd_wp_assert(!class_exists('SparkSprint_Founder_Tracker') || strpos(ssrd_capture('administrator'),'#ss-founder-tracker')!==false,'Owner dashboard links to existing Reporting founder plan');
+    ssrd_wp_assert(!class_exists('SparkSprint_Founder_Tracker') || (strpos(ssrd_capture('administrator'),'#ss-founder-tracker')!==false || strpos(ssrd_capture('administrator'),'ss_workspace=founder')!==false),'Owner dashboard links to existing Reporting founder plan');
     $_SERVER['REQUEST_METHOD']='POST';$login='ssrd-create-'.wp_generate_uuid4();
     $_POST=['account_login'=>$login,'account_email'=>$login.'@example.invalid','account_role'=>'sparksprint_customer','account_password'=>wp_generate_password(24),'_wpnonce'=>wp_create_nonce('ssrd_create_user')];$_REQUEST=$_POST;
     $create_redirect=static function($location){if(strpos($location,'ssrd_user_result=created')===false)throw new RuntimeException('Account creation failed');throw new RuntimeException('ssrd-account-created');};

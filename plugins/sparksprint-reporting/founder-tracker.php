@@ -30,6 +30,7 @@ final class SparkSprint_Founder_Tracker {
         $saved=get_option(self::PLAN_OPTION,array());
         return is_array($saved)&&self::valid_start($saved['start']??null)?$saved:array();
     }
+    public static function selected_start(){return self::plan()['start']??self::default_start();}
     public static function targets($start) {
         if(!self::valid_start($start))return array();
         $clients=array(2,4,6,8,10,12);
@@ -132,7 +133,7 @@ final class SparkSprint_Founder_Tracker {
         return is_string($value)&&preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\+00:00$/D',$value)?$value:'';
     }
     private static function redirect($saved) {
-        $url=add_query_arg(array('page'=>SparkSprint_Reporting::PAGE,'founder_saved'=>$saved),admin_url('admin.php')).'#'.self::ANCHOR;
+        $url=SparkSprint_Reporting::portal_return_requested()?SparkSprint_Reporting::founder_url(array('founder_saved'=>$saved),self::ANCHOR):add_query_arg(array('page'=>SparkSprint_Reporting::PAGE,'founder_saved'=>$saved),admin_url('admin.php')).'#'.self::ANCHOR;
         wp_safe_redirect($url);exit;
     }
     public static function save_start(){
@@ -172,19 +173,20 @@ final class SparkSprint_Founder_Tracker {
     private static function display($value,$money=false){
         return $value===null?'Unknown':($money?'CAD $'.number_format($value/100,2):number_format($value));
     }
-    public static function render(){
+    public static function render($portal=false){
         self::admin();
         $plan=self::plan();$start=$plan['start']??self::default_start();$current=gmdate('Y-m');
         echo '<section id="'.self::ANCHOR.'"><h2>Six-month founder tracker</h2><p>Targets are planning goals, not forecasts. Actuals are read only from saved monthly KPI snapshots; no customer profile count or draft order is treated as paying-client evidence. Reporting months and checklist dates use UTC.</p>';
         if(isset($_GET['founder_saved'])&&in_array($_GET['founder_saved'],array('plan','week'),true))echo '<p role="status">Founder tracker saved.</p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="'.self::SAVE_START.'">';
+        if($portal)echo '<input type="hidden" name="ss_reporting_surface" value="portal">';
         wp_nonce_field(self::SAVE_START);
         echo '<label>First reporting month <input type="month" name="start_month" required min="1900-01" max="2199-07" value="'.esc_attr($start).'"></label> <button type="submit" class="button button-primary">Save plan start month</button></form>';
         echo '<p>'.($plan?'Changing the start month selects its separate checklist; previous completion records and KPI snapshots remain unchanged.':'Suggested first full reporting month; save to activate checklist completion. You can choose a different month.').'</p>';
         echo '<div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Month-end (UTC)</th><th>Target clients</th><th>Actual clients (derived)</th><th>Client status</th><th>Target MRR</th><th>Actual MRR</th><th>MRR status</th><th>Snapshot evidence</th></tr></thead><tbody>';
         foreach(self::targets($start) as $row){
             $month=$row['month'];$record=SparkSprint_Reporting::month_record($month);$actual=self::actuals($record);
-            $url=add_query_arg(array('page'=>SparkSprint_Reporting::PAGE,'edit_month'=>$month),admin_url('admin.php')).'#ss-monthly-kpi-entry';
+            $url=$portal?SparkSprint_Reporting::founder_url(array('edit_month'=>$month),'ss-monthly-kpi-entry'):add_query_arg(array('page'=>SparkSprint_Reporting::PAGE,'edit_month'=>$month),admin_url('admin.php')).'#ss-monthly-kpi-entry';
             $saved=isset($record['saved_at'])?'Saved '.$record['saved_at'].' UTC':'No saved snapshot';
             echo '<tr><th scope="row">'.esc_html('M'.$row['number'].' · '.$row['month_end']).'</th><td>'.esc_html(self::display($row['clients'])).'</td><td>'.esc_html(self::display($actual['clients'])).'</td><td>'.esc_html(self::status($month,$actual['clients'],$row['clients'],$current,$record['saved_at']??null)).'</td><td>'.esc_html(self::display($row['mrr'],true)).'</td><td>'.esc_html(self::display($actual['mrr'],true)).'</td><td>'.esc_html(self::status($month,$actual['mrr'],$row['mrr'],$current,$record['saved_at']??null)).'</td><td>'.esc_html($saved).' <a href="'.esc_url($url).'">Open month</a></td></tr>';
         }
@@ -199,6 +201,7 @@ final class SparkSprint_Founder_Tracker {
             else {
                 echo $done?'<strong>Completed</strong><br>'.esc_html($done):'Not completed';
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="'.self::SAVE_WEEK.'"><input type="hidden" name="start_month" value="'.esc_attr($start).'"><input type="hidden" name="week" value="'.(int)$n.'">';
+                if($portal)echo '<input type="hidden" name="ss_reporting_surface" value="portal">';
                 wp_nonce_field(self::SAVE_WEEK.'_'.$start.'_'.$n);
                 echo '<button type="submit" class="button button-small" name="completed" value="'.($done?'0':'1').'" aria-label="'.esc_attr(($done?'Reopen':'Complete').' week '.$n).'">'.($done?'Reopen':'Mark complete').'</button></form>';
             }

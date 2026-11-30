@@ -94,7 +94,8 @@ function sparksprint_dashboard_admin(): string {
     }
     echo '</div>';
     if (class_exists('SparkSprint_Founder_Tracker')) {
-        echo '<div class="ssrd-card"><h3>Six-month founder plan</h3><p>Review the monthly client and recurring revenue targets, actual KPI snapshots and weekly execution checklist. Goals remain separate from recorded business results.</p><p><a href="'.$url('admin.php?page=sparksprint-reporting').'#ss-founder-tracker">Open founder plan</a></p></div>';
+        $founder_url=is_callable(array('SparkSprint_Portal','founder_url')) && is_callable(array('SparkSprint_Reporting','render_founder_workspace')) ? esc_url(SparkSprint_Portal::founder_url()) : $url('admin.php?page=sparksprint-reporting').'#ss-founder-tracker';
+        echo '<div class="ssrd-card"><h3>Six-month founder plan</h3><p>Review the monthly client and recurring revenue targets, actual KPI snapshots and weekly execution checklist. Goals remain separate from recorded business results.</p><p><a href="'.$founder_url.'">Open founder plan</a></p></div>';
     }
     echo '<div class="ssrd-card"><h3>Monthly financial reporting</h3>';
     $snapshot = class_exists('SparkSprint_Reporting') ? get_option('sparksprint_kpi_snapshot_v1',[]) : [];

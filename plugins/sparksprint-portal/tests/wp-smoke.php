@@ -63,6 +63,19 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,'post_type=ss_customer_business')!==false,'Customers administration uses existing permitted route');
             $check(strpos($html,'Customer onboarding checklist')!==false && strpos($html,'post-new.php?post_type=ss_customer_business')!==false,'Administrator onboarding links use native permitted routes');
         }
+        $check(strpos($html,'ss-portal-workflow-directory')!==false && strpos($html,'WP admin')!==false,'Owner workflow directory labels real native and legacy destinations');
+        if(is_callable(array('SparkSprint_Reporting','render_founder_workspace'))){
+            $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder');
+            $check(SparkSprint_Portal::owner_workspace()==='founder','Canonical owner-selected native workspace');
+            ob_start();SparkSprint_Portal::render_view();$founder=ob_get_clean();
+            $check(substr_count($founder,'id="ss-founder-workspace"')===1 && strpos($founder,'id="ss-monthly-kpi-entry"')!==false && strpos($founder,'id="ss-founder-tracker"')!==false,'Existing Reporting native forms rendered once');
+            $check(strpos($founder,'id="ssrd-overview"')===false && strpos($founder,'id="ss-portal-workflow-directory"')===false,'Selected founder page does not duplicate owner overview');
+            $_GET=array('ss_portal'=>'admin','ss_workspace'=>array('founder'));
+            $check(SparkSprint_Portal::owner_workspace()==='overview','Malformed workspace query does not route');
+            $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder','ss_view'=>'staff');
+            $check(SparkSprint_Portal::owner_workspace()==='overview','Administrator preview never opens real founder data');
+            $_GET=array('ss_portal'=>'admin');
+        }
         $admin_roles=wp_get_current_user()->roles;
         $admin_caps=wp_get_current_user()->allcaps;
         foreach (array('staff'=>'Staff workspace preview','customer'=>'Customer workspace preview') as $view=>$heading) {
@@ -95,6 +108,10 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         wp_set_current_user($customer);
         $_GET=array('ss_portal'=>'admin');ob_start();SparkSprint_Portal::render_view();$denied=ob_get_clean();
         $check(strpos($denied,'Administrator access required')!==false && strpos($denied,'ssrd-overview')===false,'customer denied dedicated administrator route');
+        $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder');
+        ob_start();SparkSprint_Portal::render_view();$founder_denied=ob_get_clean();
+        $check(SparkSprint_Portal::owner_workspace()==='overview' && strpos($founder_denied,'ss-founder-workspace')===false && strpos($founder_denied,'Administrator access required')!==false,'Real customer cannot request owner founder data');
+
         $_GET=array('ss_portal'=>'1');
         $check(SparkSprint_Portal::restricted(wp_get_current_user()) && !SparkSprint_Portal::admin_bar(true),'Customer backend and admin toolbar always restricted');
         $check(SparkSprint_Portal::login_redirect(admin_url(),'',wp_get_current_user())===SparkSprint_Portal::url(),'Customer login redirects to dedicated portal');
@@ -166,6 +183,19 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(strpos($html,'user-new.php')===false,'Unassigned account cannot view user creation');
         $check(strpos($html,'No workspace is assigned')!==false && strpos($html,'WordPress administration and recovery')===false,'unassigned account does not see administrative workspace');
         wp_set_current_user($admin_id);
+        if (class_exists('SparkSprint_Account_Management') && count($fixture_posts)>=2) {
+            SparkSprint_Account_Management::install();
+            $manager=wp_insert_user(array('user_login'=>'ss-portal-am-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>'ss-portal-am-'.$suffix.'@example.invalid','role'=>SparkSprint_Account_Management::ROLE));
+            $check(!is_wp_error($manager)&&$manager,'synthetic actual account manager');$ids[]=$manager;
+            update_post_meta($fixture_posts[0],SparkSprint_Account_Management::OWNER,$manager);
+            update_post_meta($fixture_posts[1],SparkSprint_Account_Management::OWNER,$admin_id);
+            wp_set_current_user($manager);$_GET=array('ss_portal'=>'1','business_id'=>(string)$fixture_posts[1]);
+            $check(SparkSprint_Portal::role(wp_get_current_user())==='account_manager' && SparkSprint_Portal::restricted(wp_get_current_user()),'Actual account manager role and portal restriction');
+            ob_start();SparkSprint_Portal::render_view();$account_manager_html=ob_get_clean();
+            $check(strpos($account_manager_html,'Signed in as: Account Manager')!==false && strpos($account_manager_html,$business_names[0])!==false && strpos($account_manager_html,$business_names[1])===false,'Account manager sees only assigned tenant despite query');
+            $check(strpos($account_manager_html,'ss_account_assign')===false && strpos($account_manager_html,'ss_account_followup')!==false && strpos($account_manager_html,'Founder plan and KPI reporting')===false,'Account manager can follow up, not reassign or read owner reporting');
+            wp_set_current_user($admin_id);
+        }
         if (class_exists('SparkSprint_Sales')) {
             foreach (array('sparksprint_sales_manager'=>'Sales Manager','sparksprint_sales_agent'=>'Sales Staff') as $role=>$label) {
                 $uid=wp_insert_user(array('user_login'=>$role.'-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>$role.'-'.$suffix.'@example.invalid','role'=>$role));

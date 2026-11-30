@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.3.0
+# SparkSprint Portal 0.8.2
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -90,3 +90,11 @@ Adds optional native links for verified Creative Studio, assigned Handoffs, priv
 Adds optional native admin and mapped customer links for onboarding briefs, project delivery reviews and monthly evidence reports. Each module retains its own authentication and exact-record visibility gates.
 
 0.5.0: role-scoped native links to private service interests, subscription renewal preferences, and exact approved raster delivery. The modules continue to enforce their own access and review gates.
+
+## Organized native workspace (v0.8.2)
+
+Every actual signed-in role keeps its existing private workspace and permissions. The owner overview now presents a branded HTML5 role landing panel, searchable grouped sidebar and responsive workflow directory. Native workspace destinations and existing protected WP admin screens are visibly distinct; unavailable modules remain clearly unavailable. Long workflow lists expand without JavaScript. No legacy administrator screen is embedded or bypassed.
+
+The owner-only Founder plan & KPI reporting route is `?ss_portal=admin&ss_workspace=founder`. It renders the installed Reporting plugin's single native workflow and stored KPI/checklist source, not copied records or an iframe. Existing Reporting administration remains available. The founder route is gated by the actual authenticated owner capability, canonical admin entrance and callable Reporting renderer; preview parameters and malformed routes do not grant access. It does not render the owner overview again. All other roles retain their existing signed-in record scoping and same protected form handlers.
+
+The disposable dashboard browser fixture now captures administrator, sales manager, account manager, telecaller, delivery staff and customer desktop/mobile workspaces, plus founder reporting desktop/mobile. Account-manager fixtures cover assigned-only data and a persisted manual follow-up; the second private tenant is not visible. Each real non-owner is also denied the founder route. These are fictional CI records and screenshots, not production verification.
