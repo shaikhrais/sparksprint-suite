@@ -1,6 +1,6 @@
-# SparkSprint Mail Suite 0.1.0
+# SparkSprint Mail Suite 0.2.0
 
-Independent administrator-only WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin.
+WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
 
 ## Built interface
 - Inbox and Sent: explicit user clicks initiate a read-only TLS IMAP query, showing the latest 20 messages. Sent is discovered only if exactly one conventional Sent folder is recognized.
@@ -28,3 +28,15 @@ IMAP requires the supported PHP IMAP extension (may require separate installatio
 `php -l sparksprint-mail.php` and `php tests/synthetic.php` passed with the isolated PHP CLI. Tests simulate WordPress administration, validation, escaped content, private pending previews, per-user access, nonce/role rejection, opt-out enforcement and disabled send path. There are no live mailbox calls, credentials or transport tests.
 
 Before any live activation, restore an isolated WordPress staging copy and test all roles and direct POST authorization, fixed TLS endpoints using a dedicated synthetic mailbox, Inbox/Sent listing and read-only behavior, reply/forward preview, replay prevention and SMTP with only an owner-approved recipient. Verify provider's Sent behavior, no unintended WordPress mail filter changes, and deletion of expired/discarded drafts. Production mailbox setup and transport verification are pending.
+
+## Assigned mailbox registry and staff workspace
+
+Open **Mail → Mailboxes** to record a proposed `@sparksprint.ca` address for a specific eligible WordPress staff user. New local parts support 1–50 letters, digits and dots, without leading/trailing or consecutive dots. An existing member of this site with Sales Manager, Sales Agent, Account Manager, or Delivery Staff access may also submit one pending request for that same account in the staff portal. Customers, unrelated roles, and users outside the site are not eligible. Administrators cannot assign the owner SMTP/IMAP address to staff. Request records do **not** create, claim or reserve a mailbox at Hostinger.
+
+1. The administrator opens [Hostinger mailbox management](https://hpanel.hostinger.com/email/sparksprint.ca/accounts?location=list). Create or identify the exact dedicated mailbox in hPanel yourself. A request is never shown as provider-confirmed unless the administrator manually attests the exact dedicated mailbox exists there, not an alias, forwarder or shared owner mailbox. No automatic provisioning or provider API calls are made by the registry.
+2. Record confirmation, then separately assign an eligible staff user. The inventory of local request/confirmation records is available regardless of any configured secrets. Assignments may be removed or revoked locally; neither operation deletes anything at Hostinger. Revocation also clears the confirmation record and must not be mistaken for deletion or password rotation at Hostinger.
+3. The staff portal displays only that user's own mailbox assignment and pending request status. Access is checked against the current site role and exact registry assignment before any IMAP connection and before rendering a response. No staff compose/SMTP action is added; the existing owner workspace remains separate.
+4. For a dedicated **read-only** staging mailbox, configure `SPARKSPRINT_MAIL_ENABLE_ASSIGNED_INBOX` true and set `SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS` to a server-side array mapping lowercase exact assigned addresses to their respective mailbox passwords. Keep the mapping outside version control using protected hosting secrets, never in WP options, UI, logs or public artifacts. This setting is independent of the owner's mailbox and the existing owner sending flag. No password or API token is collected by these screens. The readiness label means only that configuration and the PHP IMAP extension are present, not provider verification.
+5. Clicking Inbox or Sent explicitly performs the existing fixed-host TLS IMAP read-only operation. Sent is used only when precisely one supported conventional folder is found. Message fetch is bounded plain-text and uses peek; no attachments, remote images, read/unread changes, or new dispatch. If provider or access fails, no detailed error/secret is displayed.
+
+Run `php tests/mailboxes-synthetic.php` for isolated synthetic registry/role/nonce/assignment checks and mocked per-address IMAP selection (the mock is skipped safely on PHP builds with the native IMAP extension). The connected WordPress `tests/wp-smoke.php` also exercises actual private option CAS, roles and portal isolation with network disabled. These tests must pass in GitHub Actions before staging. No live mailbox creation, assignment, connection, or email was performed by this development change.
