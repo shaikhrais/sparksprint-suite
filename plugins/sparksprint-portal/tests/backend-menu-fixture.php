@@ -18,6 +18,7 @@ function admin_url($route){return ($GLOBALS['external_route']??'')===$route ? 'h
 function site_url($route,$scheme=''){return 'https://example.invalid/'.ltrim($route,'/');}
 function wp_parse_url($url){return parse_url($url);}
 function esc_html($s){return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
+function esc_attr($s){return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
 function esc_url($s){return htmlspecialchars((string)$s,ENT_QUOTES,'UTF-8');}
 function wp_die($message,$title='',$args=array()){throw new RuntimeException((string)($args['response']??0));}
 function get_plugin_page_hookname($slug,$parent){return ($parent?:'toplevel').':'.$slug;}
@@ -102,6 +103,10 @@ foreach($original_submenus as $p=>$rows)$assert($submenu[$p]===$rows,'canonical 
 foreach($original_registration as $hook=>$status)$assert(($_registered_pages[$hook]??null)===$status,'original registered hook preserved '.$hook);
 ob_start();call_user_func($GLOBALS['callbacks'][get_plugin_page_hookname('sparksprint-backend','')]);$html=ob_get_clean();
 $assert(strpos($html,'admin.php?page=sparksprint-proposal-review')!==false,'plugin child canonical URL');
+$assert(substr_count($html,'<h1>Administration</h1>')===1 && strpos($html,'ss-backend-toolbar')!==false,'one compact administration title and toolbar');
+$assert(strpos($html,'Open the original module pages')===false && strpos($html,'SparkSprint Media Inc. / Administration')===false && strpos($html,'ss-backend-help')===false,'redundant directory introductions removed');
+$assert(strpos($html,'class="ss-backend-count" aria-label="')!==false,'compact count badge keeps accessible meaning');
+
 $assert(strpos($html,'edit.php?post_type=ss_delivery_task')!==false && strpos($html,'post-new.php?post_type=ss_delivery_task')!==false,'nested CPT list and create paths retained');
 $assert(strpos($html,'edit.php?post_type=ss_customer_business&amp;page=ss-customer-onboarding')!==false,'CPT admin page canonical URL with post_type');
 $assert(strpos($html,'options-general.php?page=sparksprint-seo')!==false && strpos($html,'tools.php?page=sparksprint-audit')!==false,'native Settings and Tools canonical routes');

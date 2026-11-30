@@ -54,6 +54,14 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             }));
             assert.deepEqual(colors,{navy:'#172336',accent:'#4632da',grid:'grid'},'original navy/light directory components applied');
             assert.equal(await p.locator('.ss-backend-nav a[aria-current="page"]').textContent(),'All modules');
+            const toolbar=p.locator('#ss-backend-directory .ss-backend-toolbar');
+            assert.equal(await toolbar.getByRole('heading',{level:1,name:'Administration',exact:true}).count(),1,'one compact page title');
+            assert.equal(await p.locator('#ss-backend-directory h1').count(),1,'no repeated directory title');
+            assert.equal(await toolbar.getByRole('link',{name:'Agency dashboard',exact:true}).count(),1,'original dashboard entry retained');
+            assert.equal(await toolbar.evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(255, 255, 255)','light toolbar instead of oversized dark hero');
+            assert.equal(await p.locator('#ss-backend-directory .ss-backend-eyebrow,#ss-backend-directory .ss-backend-help').count(),0,'redundant visual title and footer removed');
+            assert.equal(await p.getByText('Open the original module pages from one directory.',{exact:false}).count(),0,'redundant directory prose absent');
+
             const firstDirectoryLink=p.locator('.ss-backend-group a').first();
             await p.keyboard.press('Tab');
             await firstDirectoryLink.focus();
@@ -104,8 +112,13 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                     await assertCleanAdmin(tab,item.label,u.searchParams.get('page')==='sparksprint-leads'?'SparkSprint Leads':null);
                     assert.equal(await tab.locator('body.ss-backend-ui').count(),1,'registered native module scope missing '+item.label);
                     assert.equal(await tab.locator('#sparksprint-backend-ui-css').count(),1,'native module styles missing '+item.label);
-                    if(u.searchParams.get('page')==='sparksprint-leads')
+                    if(u.searchParams.get('page')==='sparksprint-leads'){
+                        const form=tab.locator('form').filter({has:tab.locator('input[name=action][value=sparksprint_lead_create]')});
+                        assert.equal(await form.count(),1,'original native lead form preserved');
+                        assert(await form.getByRole('button',{name:'Add lead',exact:true}).isVisible(),'native lead submit action visible');
+                        assert(await tab.getByText('Permission is unknown until separately verified',{exact:false}).isVisible(),'essential permission guidance remains visible');
                         await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-module-leads-desktop.png'),fullPage:true,animations:'disabled'});
+                    }
                     if(u.pathname.endsWith('/edit.php') && u.searchParams.get('post_type')==='ss_customer_business' && !u.searchParams.has('page'))
                         await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-cpt-customers-desktop.png'),fullPage:true,animations:'disabled'});
 

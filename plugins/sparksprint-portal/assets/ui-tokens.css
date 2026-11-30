@@ -6,12 +6,12 @@
   --ssui-brand:#4632da;
   --ssui-brand-hover:#3523b9;
   --ssui-brand-soft:#efedff;
-  --ssui-bg:#f1f4f8;
+  --ssui-bg:#f5f6f8;
   --ssui-surface:#ffffff;
-  --ssui-surface-alt:#f7f9fc;
-  --ssui-ink:#1d2a3e;
-  --ssui-muted:#53657b;
-  --ssui-line:#d8e0eb;
+  --ssui-surface-alt:#f8f9fb;
+  --ssui-ink:#243247;
+  --ssui-muted:#5c6b7e;
+  --ssui-line:#e4e7ec;
   --ssui-success:#136644;
   --ssui-success-soft:#e5f5eb;
   --ssui-warning:#835100;
@@ -22,13 +22,13 @@
   --ssui-info-soft:#e8f1ff;
   --ssui-focus:#1479a7;
   --ssui-radius-sm:6px;
-  --ssui-radius:10px;
-  --ssui-radius-lg:14px;
+  --ssui-radius:12px;
+  --ssui-radius-lg:18px;
   --ssui-space-1:4px;
   --ssui-space-2:8px;
   --ssui-space-3:12px;
   --ssui-space-4:16px;
   --ssui-space-6:24px;
-  --ssui-shadow:0 1px 3px #1723360b,0 3px 14px #17233608;
+  --ssui-shadow:0 1px 2px #17233609,0 4px 18px #17233605;
   --ssui-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
 }

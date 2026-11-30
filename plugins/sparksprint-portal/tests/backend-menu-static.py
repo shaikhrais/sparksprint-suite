@@ -36,3 +36,10 @@ for blocked in ('post-new.php','sparksprint-seo','ss-voip','sparksprint-commerce
     assert blocked not in allow, blocked
 assert 'error_reporting(' not in s and 'set_error_handler(' not in s and 'ini_set(' not in s
 print('PASS: Preserve original canonical title and narrow owner-only screenshot inventory without suppressing warnings')
+
+assert '<h1>Administration</h1>' in s and 'ss-backend-toolbar' in s
+assert 'Open the original module pages' not in s and 'ss-backend-eyebrow' not in s and 'ss-backend-help' not in s
+assert '.ss-backend-toolbar' in css and '--ssb-brand-soft' in css and '.widefat:not(.wp-list-table)' in css
+assert 'min-height: 36px' in css and 'padding: 10px 12px' in css
+assert 'display: none' not in css and 'visibility: hidden' not in css
+print('PASS: Soft compact toolbar, lighter category navigation and readable native controls without hiding notices')

@@ -59,11 +59,16 @@ final class SparkSprint_Portal_UI {
     }
     static function toolbar($role,$workspace) {
         $label=SparkSprint_Portal::role_label(wp_get_current_user());
-        $home=$role==='administrator'?SparkSprint_Portal::admin_entrance():SparkSprint_Portal::url();
-        $current=array('founder'=>'Founder reporting','components'=>'UI component library')[$workspace]??'Overview';
-        echo '<div class="ssui-toolbar"><div class="ssui-toolbar-main"><button type="button" class="ssui-icon-button" data-ssui-menu-toggle aria-label="Toggle workspace menu" aria-controls="ss-portal-nav-details" aria-expanded="true">'.self::icon('menu').'</button><div class="ssui-toolbar-title"><nav aria-label="Workspace breadcrumb"><a href="'.esc_url($home).'">Workspace</a><span aria-hidden="true">/</span><span aria-current="page">'.esc_html($current).'</span></nav><h1 class="ss-app-title">'.esc_html($label).' dashboard</h1></div></div><div class="ssui-toolbar-actions">'.self::badge('Private session','neutral','shield');
-        if($role==='administrator'&&SparkSprint_Portal::admin_view()==='admin'&&current_user_can('manage_options'))echo '<a class="ssui-toolbar-link" href="'.esc_url(SparkSprint_Portal::components_url()).'">'.self::icon('library',20).'<span>UI library</span></a>';
-        echo '<span class="ssui-toolbar-account" title="'.esc_attr($label).'">'.self::icon('users',20).'<span>'.esc_html($label).'</span></span></div></div>';
+        $view=SparkSprint_Portal::admin_view();
+        $title=array('founder'=>'Founder reporting','components'=>'Component library')[$workspace]??($label.' dashboard');
+        if($view==='staff')$title='Staff preview';
+        elseif($view==='customer')$title='Customer preview';
+        echo '<div class="ssui-toolbar"><div class="ssui-toolbar-main"><button type="button" class="ssui-icon-button" data-ssui-menu-toggle aria-label="Toggle workspace menu" aria-controls="ss-portal-nav-details" aria-expanded="true">'.self::icon('menu').'</button><h1 class="ss-app-title">'.esc_html($title).'</h1></div><div class="ssui-toolbar-actions">';
+        if($role==='administrator'&&$view==='admin'&&current_user_can('manage_options')) {
+            if($workspace!=='overview')echo '<a class="ssui-toolbar-link" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'" title="Overview" aria-label="Overview">'.self::icon('home',20).'</a>';
+            if($workspace!=='components')echo '<a class="ssui-toolbar-link" href="'.esc_url(SparkSprint_Portal::components_url()).'" title="UI component library" aria-label="UI component library">'.self::icon('library',20).'</a>';
+        }
+        echo '</div></div>';
     }
 
     /** Small original registry, deliberately separate from the reference source inventory. */
@@ -91,7 +96,7 @@ final class SparkSprint_Portal_UI {
     /** Component catalogue is a presentation-only owner view, never a record endpoint. */
     static function render_catalog() {
         if(!is_user_logged_in()||!current_user_can('manage_options')||SparkSprint_Portal::admin_view()!=='admin'||SparkSprint_Portal::owner_workspace()!=='components')return;
-        echo '<section id="ssui-library" class="ssui-catalog" aria-labelledby="ssui-catalog-title"><header class="ssui-catalog-intro"><div><p class="ssui-kicker">SPARKSPRINT UI SYSTEM · '.esc_html(self::VERSION).'</p><h2 id="ssui-catalog-title">Component library</h2><p>Reusable HTML5 components for the private business workspace. Interaction examples are local previews only; they do not write records, send messages or trigger provider actions.</p></div><a class="ssui-btn ssui-btn--secondary" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">'.self::icon('home',20).'Back to overview</a></header>';
+        echo '<section id="ssui-library" class="ssui-catalog" aria-labelledby="ssui-catalog-title"><header class="ssui-catalog-intro"><div><h2 id="ssui-catalog-title" class="ssui-sr-only">Component library</h2><p>Local component previews only. No record changes or external actions.</p></div><a class="ssui-btn ssui-btn--secondary" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">'.self::icon('home',20).'Overview</a></header>';
         echo '<div class="ssui-catalog-grid">';
         echo '<article class="ssui-panel"><h3>01 · Design tokens</h3><p>Consistent neutral surfaces and accessible accents.</p><div class="ssui-palette">';
         foreach(array('navy'=>'Navigation','brand'=>'Primary','surface'=>'Surface','muted'=>'Secondary text','success'=>'Success','warning'=>'Warning','danger'=>'Error','info'=>'Information') as $key=>$label)echo '<div><span class="ssui-swatch ssui-swatch--'.esc_attr($key).'"></span><small>'.esc_html($label).'</small></div>';

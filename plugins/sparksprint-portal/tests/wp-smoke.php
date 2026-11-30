@@ -47,7 +47,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
 
         $check(strpos($html,'Signed in as: Administrator')!==false,'administrator actual role badge visible');
         $check(strpos($html,'<header class="ss-portal__workspace-header"')===false && strpos($html,'ss-portal__sidebar')<strpos($html,'ss-portal__app-account'),'no top bar; identity and logout reside in sidebar');
-        $check(strpos($html,'Viewing: Admin')!==false,'separate Admin view label');
+        $check(substr_count($html,'class="ss-app-title"')===1 && strpos($html,'Agency operations')===false && strpos($html,'Viewing: Admin')===false,'single concise actual-role heading; redundant hero and view label removed');
         $check(strpos($html,'<details class="ss-portal__menu" id="ss-portal-nav-details" open>')!==false && strpos($html,'Skip to workspace content')!==false,'native accessible responsive menu renders');
         $admin_sections=SparkSprint_Portal::sidebar_sections();
         $check(isset($admin_sections['Growth and sales'],$admin_sections['Clients and operations'],$admin_sections['Marketing and communications'],$admin_sections['System']),'administrator role navigation groups');
@@ -63,7 +63,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,'post_type=ss_customer_business')!==false,'Customers administration uses existing permitted route');
             $check(strpos($html,'Customer onboarding checklist')!==false && strpos($html,'post-new.php?post_type=ss_customer_business')!==false,'Administrator onboarding links use native permitted routes');
         }
-        $check(strpos($html,'ss-portal-workflow-directory')!==false && strpos($html,'WP admin')!==false,'Owner workflow directory labels real native and legacy destinations');
+        $check(strpos($html,'ss-portal-workflow-directory')!==false && strpos($html,'WordPress admin')!==false,'Owner workflow directory labels real native and legacy destinations');
         if(is_callable(array('SparkSprint_Reporting','render_founder_workspace'))){
             $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder');
             $check(SparkSprint_Portal::owner_workspace()==='founder','Canonical owner-selected native workspace');

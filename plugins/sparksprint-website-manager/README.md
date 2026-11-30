@@ -50,3 +50,5 @@ Each selected route accepts one replaceable image and an optional caption. The i
 Verification: standalone source, public-inventory and PDF binary/xref fixtures; actual disposable WordPress owner UI/protected-route/guest checks included in the existing runtime smoke. `tests/screenshot-browser.cjs` can be run in the disposable browser stage after the standard dashboard fixture setup: it imports a synthetic local PNG, verifies Blob preview, downloads and checks a real PDF, tests desktop/mobile geometry and customer denial. Browser display permission is deliberately not automated. No production screenshots or external data transfers occur during tests.
 
 When the current Portal is active, the owner-only consolidated directory also contributes its separately allowlisted registered read-only business screens. Configuration, credentials, create/edit actions, payment details and private conversations are excluded; screenshots remain human-selected and local.
+
+Version 0.5.5: concise Screenshot & PDF header, detailed capture instructions in a native disclosure, visible private-data warning retained; no capture or authorization changes.

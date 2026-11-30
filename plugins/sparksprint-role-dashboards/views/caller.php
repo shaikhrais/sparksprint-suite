@@ -66,7 +66,7 @@ function sparksprint_dashboard_caller() {
     $recent_ok=is_array($recent) && !$wpdb->last_error;
 
     ob_start();
-    echo '<section class="ssrd-card" aria-label="Caller workspace"><h2>Caller workspace</h2><p>Only work assigned to your own account, plus your manually logged activity. Nothing is sent or dialed from this dashboard.</p>';
+    echo '<section aria-label="Caller summary"><p class="ssrd-note">Assigned records only. No calls or messages are sent from this dashboard.</p>';
     echo '<div class="ssrd-grid">';
     foreach(array(
         'Assigned records'=>(string)(int)$summary->total,
@@ -77,7 +77,7 @@ function sparksprint_dashboard_caller() {
     ) as $label=>$value) {
         echo '<article class="ssrd-kpi"><h3>'.esc_html($label).'</h3><strong>'.esc_html($value).'</strong></article>';
     }
-    echo '</div></section><section class="ssrd-card"><h2>My call outcomes · latest 7 calendar days (UTC)</h2>';
+    echo '</div></section><section class="ssrd-card"><h2>Call outcomes · 7 UTC days</h2>';
     if(!$breakdown_ok) echo '<p role="status">Outcome data unavailable.</p>';
     elseif(!$breakdown) echo '<p>No activity logged in this period.</p>';
     else {
@@ -89,7 +89,7 @@ function sparksprint_dashboard_caller() {
         }
         echo '</ul>';
     }
-    echo '</section><section class="ssrd-card"><h2>My assigned work</h2><p>Up to 20 assigned records, open and dated follow-ups first. A reviewed record still requires separate consent and provider checks.</p>';
+    echo '</section><section class="ssrd-card"><div class="ssrd-panel-heading"><h2>My assigned work</h2><a href="#ss-portal-sales">Update assignments</a></div><p class="ssrd-note">Up to 20. Reviewed records still require consent and provider checks.</p>';
     if(!$rows_ok) echo '<p role="status">Assignment data unavailable.</p>';
     else {
         // Defensive ownership check even though the query filters the current assignee.
@@ -98,19 +98,19 @@ function sparksprint_dashboard_caller() {
         }));
         if(!$own) echo '<p>No assignments are currently available.</p>';
         else {
-            echo '<div class="ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th scope="col">Business / assignment</th><th scope="col">Work status</th><th scope="col">Follow-up</th><th scope="col">Calling permission</th><th scope="col">Update or log</th></tr></thead><tbody>';
+            echo '<div class="ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th scope="col">Business / assignment</th><th scope="col">Work status</th><th scope="col">Follow-up</th><th scope="col">Calling permission</th></tr></thead><tbody>';
             foreach($own as $row) {
                 $id=(int)$row->id;
                 $lead=SparkSprint_Sales::linked_lead($row->source,$row->lead_reference);
                 $label=$lead ? $lead->business : ($row->source==='leads'?'Linked CRM record unavailable':'Manual reference: '.$row->lead_reference);
                 $permission=sparksprint_dashboard_caller_permission($row);
                 $due=$row->status!=='Closed' && !empty($row->next_followup) && $row->next_followup<=$today;
-                echo '<tr><th scope="row">'.esc_html($label).'<br><small>Assignment #'.$id.'</small></th><td>'.esc_html($row->status).'</td><td>'.esc_html($row->next_followup??'Not scheduled').($due?'<br>'.sparksprint_dashboard_caller_badge('Due',false):'').'</td><td>'.sparksprint_dashboard_caller_badge($permission['label'],$permission['good']).'</td><td><a href="#ss-portal-sales">Open assigned work form</a></td></tr>';
+                echo '<tr><th scope="row">'.esc_html($label).'<br><small>Assignment #'.$id.'</small></th><td>'.esc_html($row->status).'</td><td>'.esc_html($row->next_followup??'Not scheduled').($due?'<br>'.sparksprint_dashboard_caller_badge('Due',false):'').'</td><td>'.sparksprint_dashboard_caller_badge($permission['label'],$permission['good']).'</td></tr>';
             }
             echo '</tbody></table></div>';
         }
     }
-    echo '</section><section class="ssrd-card"><h2>My latest call history</h2><p>Up to 20 records that you logged on assignments still owned by your account. Times in UTC.</p>';
+    echo '</section><section class="ssrd-card"><h2>Recent call history</h2><p class="ssrd-note">Up to 20 assigned records · UTC.</p>';
     if(!$recent_ok) echo '<p role="status">Call history unavailable.</p>';
     else {
         $own_logs=array_values(array_filter($recent,static function($row) use ($actor) {
@@ -125,9 +125,9 @@ function sparksprint_dashboard_caller() {
     }
     echo '</section>';
     if(class_exists('SparkSprint_VoIP') && is_callable(array('SparkSprint_VoIP','render_call_preparation'))) {
-        echo '<section class="ssrd-card"><h2>Call preparation and manual activity</h2><p><a href="#ss-portal-calling">Open the existing call preparation popup</a> · <a href="#ss-portal-sales">Open scoped assignment and call-log forms</a></p><p>Provider setup and explicit authorization are required before any manual handoff.</p></section>';
+        echo '<div class="ssrd-summary-actions"><p class="ssrd-note">Provider setup and authorization required before handoff.</p><a href="#ss-portal-calling">Call preparation</a></div>';
     } else {
-        echo '<section class="ssrd-card"><h2>Call preparation</h2><p>VoIP module unavailable. No calling integration is active.</p><p><a href="#ss-portal-sales">Open scoped assignment and call-log forms</a></p></section>';
+        echo '<p class="ssrd-note">VoIP unavailable. No calling integration is active.</p>';
     }
     return ob_get_clean();
 }

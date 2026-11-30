@@ -83,8 +83,10 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("self::role(wp_get_current_user()) !== 'administrator') return null", SOURCE)
         self.assertIn("array('admin', 'staff', 'customer'), true", SOURCE)
         self.assertIn('Read-only administrator preview', SOURCE)
-        self.assertIn('Open Sales administration', SOURCE)
-        self.assertIn('Open Customers administration', SOURCE)
+        self.assertIn("self::admin_module('Sales assignments','SparkSprint_Sales'", SOURCE)
+        self.assertIn("self::admin_post_type('Customer businesses','SparkSprint_Customers'", SOURCE)
+        self.assertNotIn('Open Sales administration', SOURCE)
+        self.assertNotIn('Open Customers administration', SOURCE)
         self.assertNotIn('wp_set_current_user(', SOURCE)
         self.assertNotIn('wp_set_auth_cookie(', SOURCE)
         self.assertIn('aria-current="page"', SOURCE)
@@ -116,7 +118,7 @@ class PortalChecks(unittest.TestCase):
         for expected in ("function founder_url()", "function owner_workspace()", "self::admin_request()", "current_user_can('manage_options')",
                          "is_callable(array('SparkSprint_Reporting','render_founder_workspace'))",
                          "SparkSprint_Reporting::render_founder_workspace()", "self::workflow_directory()",
-                         "ss-portal-workflow-directory", "WP admin", "Workspace"):
+                         "ss-portal-workflow-directory", "WordPress admin", "Workspace"):
             self.assertIn(expected, SOURCE)
         self.assertIn("if ($role==='administrator' && self::owner_workspace()==='founder')", SOURCE)
         self.assertNotIn('<iframe', SOURCE)
@@ -124,6 +126,21 @@ class PortalChecks(unittest.TestCase):
             self.assertIn(expected, APP_CSS)
         self.assertIn("search.addEventListener('input'", PORTAL_JS)
         self.assertIn("item.hidden = !show", PORTAL_JS)
+
+    def test_soft_workspace_no_duplicate_hero(self):
+        ui=(ROOT/'design-system.php').read_text()
+        css=(ROOT/'assets/design-system.css').read_text()
+        self.assertNotIn('Agency operations', SOURCE)
+        self.assertNotIn('Run your agency from a single role-aware workspace', SOURCE)
+        self.assertIn('ssui-page-anchor', SOURCE)
+        self.assertIn('Role previews', SOURCE)
+        self.assertIn('WordPress administration and recovery', SOURCE)
+        self.assertIn('Screenshot & PDF', SOURCE)
+        self.assertIn('All workflows', SOURCE)
+        self.assertIn('class="ss-app-title"', ui)
+        self.assertNotIn("self::badge('Private session'", ui)
+        self.assertIn('.ss-founder-actions', css)
+        self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))', css)
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

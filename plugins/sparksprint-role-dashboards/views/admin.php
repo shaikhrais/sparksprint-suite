@@ -69,43 +69,45 @@ function sparksprint_dashboard_admin(): string {
         $bookings = $post_count('ss_consultation','_ss_book_status',['scheduled']);
     } finally { $wpdb->suppress_errors($previous); }
     $url = static function($page) { return esc_url(admin_url($page)); };
-    $kpi = static function($label,$value,$path,$money=false) use ($url) {
-        $status = $value === null ? 'red' : 'green';
-        return '<article class="ssrd-card ssrd-kpi"><h3>'.esc_html($label).'</h3><strong>'.esc_html(ssrd_admin_value($value,$money)).'</strong><p class="ssrd-badge ssrd-badge--'.$status.'">'.($value === null?'Source unavailable':'Recorded data').'</p><a href="'.$url($path).'">Open records</a></article>';
+    $kpi = static function($label,$value,$path,$money=false,$note='',$icon='doc') use ($url) {
+        $unavailable=$value===null;
+        $symbol=class_exists('SparkSprint_Portal_UI')?SparkSprint_Portal_UI::icon($icon,20):'';
+        $arrow=class_exists('SparkSprint_Portal_UI')?SparkSprint_Portal_UI::icon('external',16):'↗';
+        return '<article class="ssrd-kpi ssrd-kpi--overview'.($unavailable?' ssrd-kpi--unknown':'').'"><div class="ssrd-kpi-head"><span class="ssrd-kpi-symbol">'.$symbol.'</span><h3>'.esc_html($label).'</h3><a class="ssrd-kpi-action" href="'.$url($path).'" aria-label="'.esc_attr('Open '.$label.' records').'" title="'.esc_attr('Open '.$label.' records').'">'.$arrow.'</a></div><strong>'.esc_html(ssrd_admin_value($value,$money)).'</strong>'.($note!==''?'<small class="ssrd-kpi-note">'.esc_html($note).'</small>':'').'</article>';
     };
     ob_start();
-    echo '<section><h2>Business overview</h2><p>Read-only totals from active SparkSprint modules. Missing records and unavailable sources are not treated as the same thing.</p><div class="ssrd-grid">';
-    echo $kpi('CRM leads (all time)', $pipeline===null?null:array_sum($pipeline),'admin.php?page=sparksprint-leads');
-    echo $kpi('Won leads (not verified payments)', $pipeline['Won']??null,'admin.php?page=sparksprint-leads');
-    echo $kpi('Active customer profiles',$customers,'edit.php?post_type=ss_customer_business');
-    echo $kpi('Recorded subscription monthly equivalent (not collected cash)',$mrr,'admin.php?page=sparksprint-subscriptions',true);
-    echo $kpi('Calls logged today',$calls,'admin.php?page=sparksprint-sales');
-    echo $kpi('Due CRM follow-ups',$followups,'admin.php?page=sparksprint-leads');
-    echo $kpi('Scheduled consultations (current status)',$bookings,'edit.php?post_type=ss_consultation');
-    echo $kpi('Active projects',$projects,'edit.php?post_type=ss_delivery_project');
-    echo $kpi('Unresolved support tickets',$support,'edit.php?post_type=spark_support_ticket');
-    echo '</div><div class="ssrd-card"><h3>Current CRM pipeline</h3>';
+    echo '<section class="ssrd-admin-overview" aria-label="Business overview"><div class="ssrd-grid ssrd-kpi-grid">';
+    echo $kpi('CRM leads',$pipeline===null?null:array_sum($pipeline),'admin.php?page=sparksprint-leads',false,'All time','growth');
+    echo $kpi('Won leads',$pipeline['Won']??null,'admin.php?page=sparksprint-leads',false,'Not verified payments','check');
+    echo $kpi('Active customer profiles',$customers,'edit.php?post_type=ss_customer_business',false,'','users');
+    echo $kpi('Recurring subscriptions',$mrr,'admin.php?page=sparksprint-subscriptions',true,'Monthly equivalent · not collected cash','money');
+    echo $kpi('Calls logged today',$calls,'admin.php?page=sparksprint-sales',false,'','phone');
+    echo $kpi('Due CRM follow-ups',$followups,'admin.php?page=sparksprint-leads',false,'','clock');
+    echo $kpi('Scheduled consultations',$bookings,'edit.php?post_type=ss_consultation',false,'Current status','doc');
+    echo $kpi('Active projects',$projects,'edit.php?post_type=ss_delivery_project',false,'','folder');
+    echo $kpi('Unresolved support tickets',$support,'edit.php?post_type=spark_support_ticket',false,'','mail');
+    echo '</div><div class="ssrd-overview-grid"><section class="ssrd-card"><h2>CRM pipeline</h2>';
     if ($pipeline===null) { echo '<p>Lead source unavailable.</p>'; }
     else {
-        $max=max(1,max($pipeline)); echo '<table class="ssrd-table ssrd-bars"><caption>Current stage counts, all time</caption><thead><tr><th>Stage</th><th>Count</th><th>Relative volume</th></tr></thead><tbody>';
+        $max=max(1,max($pipeline)); echo '<div class="ssrd-table-wrap"><table class="ssrd-table ssrd-pipeline-table"><caption>Current stage counts, all time</caption><thead><tr><th>Stage</th><th>Count</th><th>Relative volume</th></tr></thead><tbody>';
         foreach ($pipeline as $stage=>$count) {
             printf('<tr><th scope="row">%s</th><td>%d</td><td><meter min="0" max="%d" value="%d" aria-label="%s"></meter></td></tr>',esc_html($stage),$count,$max,$count,esc_attr($stage.' '.$count));
-        } echo '</tbody></table>';
+        } echo '</tbody></table></div>';
     }
-    echo '</div>';
+    echo '</section><section class="ssrd-card"><div class="ssrd-panel-heading"><h2>Monthly financials</h2>';
     if (class_exists('SparkSprint_Founder_Tracker')) {
         $founder_url=is_callable(array('SparkSprint_Portal','founder_url')) && is_callable(array('SparkSprint_Reporting','render_founder_workspace')) ? esc_url(SparkSprint_Portal::founder_url()) : $url('admin.php?page=sparksprint-reporting').'#ss-founder-tracker';
-        echo '<div class="ssrd-card"><h3>Six-month founder plan</h3><p>Review the monthly client and recurring revenue targets, actual KPI snapshots and weekly execution checklist. Goals remain separate from recorded business results.</p><p><a href="'.$founder_url.'">Open founder plan</a></p></div>';
+        echo '<a href="'.$founder_url.'">Founder plan</a>';
     }
-    echo '<div class="ssrd-card"><h3>Monthly financial reporting</h3>';
+    echo '</div>';
     $snapshot = class_exists('SparkSprint_Reporting') ? get_option('sparksprint_kpi_snapshot_v1',[]) : [];
     $values = isset($snapshot['values']) && is_array($snapshot['values']) ? $snapshot['values'] : [];
-    echo '<p>Manually recorded snapshot, not live bank or payment-provider data. Reporting month: '.esc_html(isset($snapshot['period'])&&is_string($snapshot['period'])?$snapshot['period']:'Not available').'</p><table class="ssrd-table"><tbody>';
+    echo '<p>Manual snapshot · not live bank/payment data. Month: '.esc_html(isset($snapshot['period'])&&is_string($snapshot['period'])?$snapshot['period']:'Not available').'</p><table class="ssrd-table"><tbody>';
     foreach (['mrr'=>'Month-end recurring revenue','receipts'=>'Collected revenue (before tax)','expenses'=>'Operating expenses','commissions'=>'Sales commissions','acquisition'=>'Acquisition spend'] as $key=>$label) {
         echo '<tr><th scope="row">'.esc_html($label).'</th><td>'.esc_html(ssrd_admin_value($values[$key]??null,true)).'</td></tr>';
     }
     $profit = null;
     if (isset($values['receipts'],$values['expenses'],$values['commissions'],$values['acquisition']) && is_numeric($values['receipts']) && is_numeric($values['expenses']) && is_numeric($values['commissions']) && is_numeric($values['acquisition'])) $profit=$values['receipts']-$values['expenses']-$values['commissions']-$values['acquisition'];
-    echo '<tr><th scope="row">Net cash contribution before tax</th><td>'.esc_html(ssrd_admin_value($profit,true)).'</td></tr></tbody></table><p><a href="'.$url('admin.php?page=sparksprint-reporting').'">Open reporting</a></p></div></section>';
+    echo '<tr><th scope="row">Net cash contribution before tax</th><td>'.esc_html(ssrd_admin_value($profit,true)).'</td></tr></tbody></table><p><a href="'.$url('admin.php?page=sparksprint-reporting').'">Reporting</a></p></section></div></section>';
     return (string)ob_get_clean();
 }

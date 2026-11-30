@@ -41,3 +41,5 @@ The standalone fixture checks targets, exact cents, year/month boundaries, unkno
 ## Native owner workspace (v0.3.2)
 
 The Portal can render the existing six-month tracker and monthly actual entry at `?ss_portal=admin&ss_workspace=founder`. The authenticated administrator capability and actual admin view are rechecked, including rejection of staff/customer preview. Forms use the existing admin-post actions, nonce, validation and private KPI snapshots. Fixed same-origin portal redirects preserve the selected month; the WordPress Reporting page remains available. Target plans and actual records are never duplicated. The runtime fixture checks the actual front-end form, route and preview isolation. No production deployment or external provider action is implied.
+
+Version 0.3.3: native founder presentation removes repeated headings, shows a compact monthly-entry action, collapses detailed calculation help and the weekly checklist on portal entry. All actual-value source rules, definitions, permissions and persisted data are unchanged.

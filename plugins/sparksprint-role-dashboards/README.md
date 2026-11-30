@@ -1,4 +1,4 @@
-# SparkSprint Role Dashboards v0.1.0
+# SparkSprint Role Dashboards v0.2.7
 
 Optional companion to Portal v0.1.5. Native responsive HTML5, scoped CSS, local SVG illustrations, semantic tables and charts, KPI/status widgets. No external network calls or tracking. Portal still provides its own login, header/footer, sidebar and existing native workflows; this module adds a role-based overview via a fixed hook. Administrator previews remain demonstrative only and never impersonate staff or customers.
 
@@ -26,3 +26,7 @@ Homepage gradient, three KPI columns on desktop, two on tablets and one on narro
 
 ## 0.2.1
 Compact KPI grids retain three columns on mobile as requested. Data forms and tables use their own responsive layouts.
+
+## 0.2.7 — concise role presentation
+
+The existing role-authorized views retain their exact data queries and forms. Owner KPI cards show actual values with compact contextual links; unknown values remain distinct from zero, and subscription/revenue evidence caveats remain visible. The CRM pipeline and financial summary use quieter parallel surfaces, with the existing founder-reporting link. Sales manager/caller views remove redundant introductory cards while retaining call-permission checks, current assignment scope and manual activity labels. Customer summary cards remove duplicated profile details while preserving a collapsed explicit unshared-record disclosure; delivery cards and existing progress/log forms preserve assigned-only scope and approval/privacy warnings. Shared SparkSprint UI tokens and original soft card styling apply consistently.

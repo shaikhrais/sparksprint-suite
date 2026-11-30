@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Reporting
  * Description: Private business KPI snapshots and calculations.
- * Version: 0.3.2
+ * Version: 0.3.3
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -238,9 +238,9 @@ final class SparkSprint_Reporting {
         $month=self::request_month($_GET,'edit_month');
         if ($month==='') $month=SparkSprint_Founder_Tracker::selected_start();
         $record=self::month_record($month);$value=self::value_map($record);
-        echo '<div class="ss-founder-native" id="ss-founder-workspace"><header><p class="ss-founder-kicker">BUSINESS PLAN · OWNER ONLY</p><h2>Founder performance and monthly close</h2><p>Work against the six-month plan. Actual numbers come from your existing private monthly KPI records; targets are never written as actuals.</p><a href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">Return to owner overview</a> · <a href="'.esc_url(add_query_arg('page',self::PAGE,admin_url('admin.php'))).'">Advanced reporting administration</a></header>';
+        echo '<div class="ss-founder-native" id="ss-founder-workspace"><nav class="ss-founder-actions" aria-label="Reporting actions"><a class="button" href="#ss-monthly-kpi-entry">Enter monthly actuals</a> <a href="'.esc_url(add_query_arg('page',self::PAGE,admin_url('admin.php'))).'">Advanced reporting</a></nav>';
         SparkSprint_Founder_Tracker::render(true);
-        echo '<section class="ss-founder-panel" id="ss-monthly-kpi-entry"><h2>Record actual monthly business performance</h2><p>Choose the reporting month and record only verified totals. Blank is unknown; zero is a confirmed zero.</p>';
+        echo '<section class="ss-founder-panel" id="ss-monthly-kpi-entry"><h2>Monthly actuals</h2><p>Verified totals only. Blank = unknown; zero = confirmed zero.</p>';
         echo '<form method="get" action="'.esc_url(home_url('/')).'" class="ss-founder-month"><input type="hidden" name="ss_portal" value="admin"><input type="hidden" name="ss_workspace" value="founder"><label>Reporting month <input type="month" name="edit_month" value="'.esc_attr($month).'" required></label><button type="submit">Open month</button></form>';
         if (isset($record['saved_at'])) echo '<p>Last saved: '.esc_html($record['saved_at']).' UTC</p>';
         if (isset($_GET['saved']) && $_GET['saved']==='1') echo '<p role="status">Snapshot saved.</p>';
@@ -256,9 +256,9 @@ final class SparkSprint_Reporting {
             $shown=$metric===null?'Not available':(strpos($label,'(CAD)')!==false?'CAD $'.number_format($metric/100,2):number_format($metric*100,1).'%');
             echo '<div><dt>'.esc_html($label).'</dt><dd>'.esc_html($shown).'</dd></div>';
         }
-        echo '</dl><h3>Existing module evidence</h3><p>Internal counts are read-only, not automatic verified revenue.</p><dl class="ss-founder-metrics">';
+        echo '</dl><details><summary>Existing module evidence</summary><p>Read-only counts, not verified revenue.</p><dl class="ss-founder-metrics">';
         foreach(self::module_metrics($month) as $label=>$count) echo '<div><dt>'.esc_html($label).'</dt><dd>'.esc_html($count===null?'Module unavailable':(string)$count).'</dd></div>';
-        echo '</dl><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="sparksprint_export_kpis"><input type="hidden" name="from" value="'.esc_attr($month).'"><input type="hidden" name="to" value="'.esc_attr($month).'">';
+        echo '</dl></details><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="sparksprint_export_kpis"><input type="hidden" name="from" value="'.esc_attr($month).'"><input type="hidden" name="to" value="'.esc_attr($month).'">';
         wp_nonce_field('sparksprint_export_kpis');echo '<button type="submit">Export selected month CSV</button></form></section></div>';
     }
     public static function screen() {

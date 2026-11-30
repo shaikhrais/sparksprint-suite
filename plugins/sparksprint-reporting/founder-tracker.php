@@ -176,13 +176,13 @@ final class SparkSprint_Founder_Tracker {
     public static function render($portal=false){
         self::admin();
         $plan=self::plan();$start=$plan['start']??self::default_start();$current=gmdate('Y-m');
-        echo '<section id="'.self::ANCHOR.'"><h2>Six-month founder tracker</h2><p>Targets are planning goals, not forecasts. Actuals are read only from saved monthly KPI snapshots; no customer profile count or draft order is treated as paying-client evidence. Reporting months and checklist dates use UTC.</p>';
+        echo '<section id="'.self::ANCHOR.'"><h2>Six-month founder tracker</h2><p>Targets are goals, not forecasts. Actuals use saved KPI snapshots only. Dates in UTC.</p>';
         if(isset($_GET['founder_saved'])&&in_array($_GET['founder_saved'],array('plan','week'),true))echo '<p role="status">Founder tracker saved.</p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="'.self::SAVE_START.'">';
         if($portal)echo '<input type="hidden" name="ss_reporting_surface" value="portal">';
         wp_nonce_field(self::SAVE_START);
         echo '<label>First reporting month <input type="month" name="start_month" required min="1900-01" max="2199-07" value="'.esc_attr($start).'"></label> <button type="submit" class="button button-primary">Save plan start month</button></form>';
-        echo '<p>'.($plan?'Changing the start month selects its separate checklist; previous completion records and KPI snapshots remain unchanged.':'Suggested first full reporting month; save to activate checklist completion. You can choose a different month.').'</p>';
+        echo '<p>'.($plan?'Changing the start month preserves the prior checklist and all actuals.':'Save your start month to activate the checklist.').'</p>';
         echo '<div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Month-end (UTC)</th><th>Target clients</th><th>Actual clients (derived)</th><th>Client status</th><th>Target MRR</th><th>Actual MRR</th><th>MRR status</th><th>Snapshot evidence</th></tr></thead><tbody>';
         foreach(self::targets($start) as $row){
             $month=$row['month'];$record=SparkSprint_Reporting::month_record($month);$actual=self::actuals($record);
@@ -190,10 +190,10 @@ final class SparkSprint_Founder_Tracker {
             $saved=isset($record['saved_at'])?'Saved '.$record['saved_at'].' UTC':'No saved snapshot';
             echo '<tr><th scope="row">'.esc_html('M'.$row['number'].' · '.$row['month_end']).'</th><td>'.esc_html(self::display($row['clients'])).'</td><td>'.esc_html(self::display($actual['clients'])).'</td><td>'.esc_html(self::status($month,$actual['clients'],$row['clients'],$current,$record['saved_at']??null)).'</td><td>'.esc_html(self::display($row['mrr'],true)).'</td><td>'.esc_html(self::display($actual['mrr'],true)).'</td><td>'.esc_html(self::status($month,$actual['mrr'],$row['mrr'],$current,$record['saved_at']??null)).'</td><td>'.esc_html($saved).' <a href="'.esc_url($url).'">Open month</a></td></tr>';
         }
-        echo '</tbody></table></div><p>Actual clients = opening clients retained + new paying customers (derived from the same month; only when both counts are known). This is a proxy assuming new paying customers remain active at month end. Actual MRR is the owner-recorded month-end recurring revenue, in CAD. Blank or missing fields are Unknown; explicit zero is zero. Current/future snapshots or records saved before the month closed are not final month-end evidence.</p>';
+        echo '</tbody></table></div><details><summary>How targets and actuals are calculated</summary><p>Actual clients = opening clients retained + new paying customers (derived from the same month; only when both counts are known). This is a proxy assuming new paying customers remain active at month end. Actual MRR is the owner-recorded month-end recurring revenue, in CAD. Blank or missing fields are Unknown; explicit zero is zero. Current/future snapshots or records saved before the month closed are not final month-end evidence.</p></details>';
         $weeks=self::weeks($start);$completed=0;
         foreach($weeks as $week)if($plan&&self::week_done($start,$week['week']))$completed++;
-        echo '<details open><summary><strong>26-week execution checklist: '.(int)$completed.'/26 completed</strong></summary><p>Check a week only after personally reviewing the work. Completion is a manual owner checklist record, not proof of a sale, outreach, billing or publication. Weekly dates follow a 26-week cadence and may not align with calendar month-ends.</p><div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Week</th><th>Dates (UTC)</th><th>Action</th><th>Existing workspace</th><th>Completion</th></tr></thead><tbody>';
+        echo '<details'.($portal?'':' open').'><summary><strong>26-week execution checklist: '.(int)$completed.'/26 completed</strong></summary><p>Complete a week after reviewing the work. A tick is not proof of sales or publication. Weekly dates may not align with month-end.</p><div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Week</th><th>Dates (UTC)</th><th>Action</th><th>Existing workspace</th><th>Completion</th></tr></thead><tbody>';
         foreach($weeks as $week){
             $n=$week['week'];$done=$plan?self::week_done($start,$n):'';
             echo '<tr><th scope="row">'.(int)$n.'</th><td>'.esc_html($week['start'].' to '.$week['end']).'</td><td>'.esc_html($week['task']).'</td><td>'.self::link($week['module']).'</td><td>';

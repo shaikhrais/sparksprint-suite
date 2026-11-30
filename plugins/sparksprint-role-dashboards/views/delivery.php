@@ -108,7 +108,7 @@ function sparksprint_dashboard_delivery(): string {
     $rows=get_posts(['post_type'=>'ss_delivery_task','post_status'=>'private','numberposts'=>101,'meta_key'=>'_ss_delivery_assignee','meta_value'=>(string)$uid,'orderby'=>'ID','order'=>'DESC']);
     $rows=array_values(array_filter($rows,static function($r) use($uid){return ssrd_delivery_owned($r->ID,$uid);}));
     $counts=['todo'=>0,'in_progress'=>0,'blocked'=>0,'review'=>0,'completed'=>0,'cancelled'=>0];
-    $html='<section class="ssrd-card" id="ssrd-delivery"><h2>My delivery tasks</h2><p>Only tasks assigned to your account are displayed. Submit progress and work logs for review; administrators approve completion. Do not include customer credentials, payment card or health information in notes.</p>';
+    $html='<section class="ssrd-delivery" id="ssrd-delivery"><h2>My delivery tasks</h2><p class="ssrd-note">Assigned tasks only. Admins approve completion. No credentials, payment card or health information in notes.</p>';
     $result=isset($_GET['ssrd_delivery_result'])&&is_string($_GET['ssrd_delivery_result'])?sanitize_key(wp_unslash($_GET['ssrd_delivery_result'])):'';
     $messages=['status-saved'=>'Task status saved.','saved'=>'Work log saved.','duplicate'=>'This work log was already processed.','invalid'=>'Enter 1–720 minutes and work notes.','unavailable'=>'The task is no longer available for logging.','failed'=>'The work log could not be saved. Refresh and retry.','limit'=>'Work log limit reached; ask an administrator for assistance.'];
     if(isset($messages[$result]))$html.='<p role="status">'.esc_html($messages[$result]).'</p>';
@@ -116,8 +116,8 @@ function sparksprint_dashboard_delivery(): string {
     $rows=array_slice($rows,0,100);
     foreach($rows as $r){$s=get_post_meta($r->ID,'_ss_delivery_status',true);if(is_string($s)&&isset($counts[$s]))$counts[$s]++;}
     $html.='<div class="ssrd-grid">';
-    foreach($counts as $status=>$n)$html.='<article class="ssrd-kpi"><h3>'.esc_html(ucwords(str_replace('_',' ',$status))).'</h3><p>'.(int)$n.'</p><progress max="'.max(1,count($rows)).'" value="'.(int)$n.'"></progress></article>';
-    $html.='</div><div class="ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Update</th><th>Work log</th></tr></thead><tbody>';
+    foreach($counts as $status=>$n)$html.='<article class="ssrd-kpi"><h3>'.esc_html(ucwords(str_replace('_',' ',$status))).'</h3><strong>'.(int)$n.'</strong><progress max="'.max(1,count($rows)).'" value="'.(int)$n.'"></progress></article>';
+    $html.='</div><div class="ssrd-card ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Update</th><th>Work log</th></tr></thead><tbody>';
     $allowed=['todo'=>['in_progress','blocked'],'in_progress'=>['blocked','review'],'blocked'=>['in_progress']];
     foreach($rows as $r){
         $status_values=get_post_meta($r->ID,'_ss_delivery_status',false);
