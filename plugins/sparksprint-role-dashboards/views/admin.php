@@ -92,7 +92,11 @@ function sparksprint_dashboard_admin(): string {
             printf('<tr><th scope="row">%s</th><td>%d</td><td><meter min="0" max="%d" value="%d" aria-label="%s"></meter></td></tr>',esc_html($stage),$count,$max,$count,esc_attr($stage.' '.$count));
         } echo '</tbody></table>';
     }
-    echo '</div><div class="ssrd-card"><h3>Monthly financial reporting</h3>';
+    echo '</div>';
+    if (class_exists('SparkSprint_Founder_Tracker')) {
+        echo '<div class="ssrd-card"><h3>Six-month founder plan</h3><p>Review the monthly client and recurring revenue targets, actual KPI snapshots and weekly execution checklist. Goals remain separate from recorded business results.</p><p><a href="'.$url('admin.php?page=sparksprint-reporting').'#ss-founder-tracker">Open founder plan</a></p></div>';
+    }
+    echo '<div class="ssrd-card"><h3>Monthly financial reporting</h3>';
     $snapshot = class_exists('SparkSprint_Reporting') ? get_option('sparksprint_kpi_snapshot_v1',[]) : [];
     $values = isset($snapshot['values']) && is_array($snapshot['values']) ? $snapshot['values'] : [];
     echo '<p>Manually recorded snapshot, not live bank or payment-provider data. Reporting month: '.esc_html(isset($snapshot['period'])&&is_string($snapshot['period'])?$snapshot['period']:'Not available').'</p><table class="ssrd-table"><tbody>';
