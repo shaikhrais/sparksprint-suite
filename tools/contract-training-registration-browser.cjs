@@ -33,7 +33,7 @@ const html='<!doctype html><html><head><style>@page{size:A4;margin:0}*{box-sizin
  try{
   const owner=await open(f.admin),client=await open(f.alpha),other=await open(f.beta),url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
   const src=await owner.context().newPage();await src.setContent(html);const sourcePath=path.join(out,'Fictional-SparkSprint-Training-Registration-Original.pdf');await src.pdf({path:sourcePath,format:'A4',printBackground:true,preferCSSPageSize:true});await src.close();
-  await owner.goto(url);let designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();await designer.locator('[data-cd-file]').setInputFiles(sourcePath);await designer.getByText('Local PDF loaded; no upload.',{exact:true}).waitFor();
+  await owner.goto(url);let designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();await designer.locator('[data-cd-file]').setInputFiles(sourcePath);await designer.getByText('Local PDF loaded; no upload.',{exact:true}).waitFor();
   const layout={version:1,pdfSha256:sha(fs.readFileSync(sourcePath)),pages:1,fields};const layoutPath=path.join(out,'Fictional-SparkSprint-Training-Registration-Layout.json');fs.writeFileSync(layoutPath,JSON.stringify(layout));
   await designer.locator('[data-cd-import]').setInputFiles(layoutPath);await designer.getByText('Matching draft layout loaded.',{exact:true}).waitFor();
   await designer.locator('[data-cd-business-picker]').selectOption(String(f.alpha_business));await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();

@@ -39,7 +39,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
  await owner.goto(url);
  const sample=await owner.context().newPage();await sample.setContent('<html><head><style>@page{size:A4;margin:18mm}body{font:18px Arial;background:#dcefcf;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sample-swatch{width:280px;height:180px;margin:24px 0}.second{break-before:page}</style></head><body><h1>Fictional contract field layout</h1><p>Provider and recipient</p><p>Signature area</p><div class="sample-swatch" style="background:#e00000"></div><section class="second"><h1>Fictional second page</h1><p>Raster verification only</p><div class="sample-swatch" style="background:#0000e0"></div></section></body></html>');const samplePath=path.join(out,'Fictional-Field-Designer-Source.pdf');await sample.pdf({path:samplePath,format:'A4',printBackground:true});await sample.close();
- let designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ let designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();
  await designer.locator('[data-cd-file]').setInputFiles(samplePath);
  await designer.getByText('Local PDF loaded; no upload.',{exact:true}).waitFor({timeout:30000});
  await designer.locator('[data-cd-palette]').getByRole('button',{name:'signature',exact:true}).click();
@@ -66,7 +66,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  }
  const invalid=await owner.request.post(origin+'/wp-admin/admin-post.php',{multipart:{action:'ss_contract_pdf_save',business:String(f.alpha_business),confirm:'1',layout:JSON.stringify({...parsed,pdfSha256:'0'.repeat(64)}),_wpnonce:saveNonce,pdf:{name:'synthetic.pdf',mimeType:'application/pdf',buffer:fs.readFileSync(samplePath)}}});
  assert.equal(invalid.status(),400,'Source digest mismatch not rejected');
- await owner.reload();designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await owner.reload();designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();
  await designer.locator('[data-cd-reopen]').selectOption(firstRevision);await designer.locator('[data-cd-load]').click();
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  assert.equal(await designer.locator('.ss-cd-field').count(),2);
@@ -88,7 +88,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-prefill-confirm]').check();await designer.locator('[data-cd-saveprefill]').click();
  await designer.getByText('Validated prefill saved as a new private draft revision. Not issued or signed.',{exact:true}).waitFor();
  const prefillRevision=await designer.locator('[data-cd-reopen]').inputValue();assert.notEqual(prefillRevision,prefillBase);
- await owner.reload();designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await owner.reload();designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();
  await designer.locator('[data-cd-reopen]').selectOption(prefillRevision);await designer.locator('[data-cd-load]').click();
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  assert.equal(await designer.locator('[data-cd-prefill-id]').inputValue(),'Fictional sender reference value');
@@ -182,7 +182,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await other.reload();assert.equal(await testFind(other).count(),0);
  console.log('PASS: disposable canonical PDF test issue, mapped customer review/sign, separate owner countersign, exact immutable flattened test PDF and audit download.');
  // Separate scalar fixture; do not change or reopen the prior executed two-signature record.
- await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();
  await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
@@ -287,7 +287,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  assert.equal(await testFind(client).getByText(/State: executed/).count(),1,'Original two-signature fixture preserved');
  console.log('PASS: separate browser scalar form workflow, exact role values, explicit false checkbox, dropdown/radio choices, bounded integer sum, server UTC system values and flattened audit copy.');
  // Decorative image and stamp use separate authenticated staging, exact server preview and explicit approval.
- await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();
  await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
@@ -363,7 +363,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await other.reload();assert.equal(await decorativeFind(other).count(),0);await snap(client,'contract-decorative-executed');
  console.log('PASS: separate fictional decorative image and stamp staging, exact labelled preview hashes, role-specific approvals and signed PDF evidence.');
  // Admin-only palette drag, duplicate, and multiple locked signing fields.
- await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator(':scope > summary').click();
  await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
