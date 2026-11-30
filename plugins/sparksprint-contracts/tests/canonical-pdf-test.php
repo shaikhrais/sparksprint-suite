@@ -310,3 +310,35 @@ $nameOut=CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$n
 $assert($nameOut!==null&&$nameOut===CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$nameLayout,$names,[],null,null,null,[],[],['client'=>$nv,'agency'=>$an]),'Repeated full name marks render deterministically across pages');
 $legacyNames=$nameLayout;unset($legacyNames['fields'][11]['confirm_placement']);$legacyNameFields=CanonicalPdf::signing_fields($legacyNames,$multiBase['geometry']);
 $assert($legacyNameFields!==null&&!isset($legacyNameFields['placements'])&&count($legacyNameFields['scalars'])===10,'Legacy repeated names remain independent scalar fields until explicit new opt-in');
+
+// Fictional normalized strokes: no actual signature, imported image or arbitrary code.
+require_once dirname(__DIR__).'/includes/drawn-value.php';
+$drawLayout=$layout;
+$drawLayout['fields'][0]['allow_drawn']=true;
+$drawLayout['fields'][]=['id'=>'draw-init','type'=>'initials','role'=>'client','name'=>'Fictional initials','required'=>true,'page'=>1,'x'=>.1,'y'=>.2,'width'=>.4,'height'=>.12,'allow_drawn'=>true];
+$drawFields=CanonicalPdf::signing_fields($drawLayout,$colored['geometry']);
+$assert($drawFields!==null&&$drawFields['drawn_types']===['client'=>['signature'=>true,'initials'=>true]]&&isset($drawFields['placements']),'Owner opted exact human role and kind into drawing adoption');
+$strokes=[[[100,100],[200,250],[400,60],[600,230],[900,90]]];
+$initialStrokes=[[[100,240],[250,40],[400,240]],[[500,50],[800,50],[650,250]]];
+$mark=\SparkSprint\Contracts\DrawnValue::normalize($strokes);
+$assert($mark!==null&&$mark['sha256']===hash('sha256',json_encode($strokes)),'Exact normalized finite integer stroke/hash evidence');
+foreach([[],[[[1,1]]],[[[1,1],[2,2]]],[[[1,1],[1001,100]]],[[[1.5,1],[200,200]]],array_fill(0,13,[[100,100],[200,200]]),[array_fill(0,257,[100,100])]]as $bad)
+    $assert(\SparkSprint\Contracts\DrawnValue::normalize($bad)===null,'Malformed, tiny or over-limit strokes rejected');
+$cp=CanonicalPdf::placement_values($drawFields,'client',$names['client'],'FC',['client-sign','draw-init']);
+$ap=CanonicalPdf::placement_values($drawFields,'agency',$names['agency'],null,['agency-sign']);
+$draws=CanonicalPdf::drawing_adoptions($drawFields,'client',$cp,['signature'=>$strokes,'initials'=>$initialStrokes]);
+$assert($draws!==null&&count($draws)===2&&CanonicalPdf::validate_drawings($drawFields,'client',$cp,$draws),'Own authorized drawing adoption maps only selected signature/initial kinds');
+$assert(CanonicalPdf::drawing_adoptions($drawFields,'agency',$ap,['signature'=>$strokes])===null,'Other role cannot adopt drawing without owner permission');
+$assert(CanonicalPdf::drawing_adoptions($drawFields,'client',[],['signature'=>$strokes])===null,'Drawing cannot be adopted without explicit selected mark placements');
+$bad=$draws;$bad['signature']['sha256']=str_repeat('0',64);$assert(!CanonicalPdf::validate_drawings($drawFields,'client',$cp,$bad),'Drawn stroke hash mismatch rejected');
+$drawOut=CanonicalPdf::render_signed($colored['pdf'],$colored['geometry'],$drawLayout,$names,[],null,null,null,[],[],['client'=>$cp,'agency'=>$ap],['client'=>$draws,'agency'=>[]]);
+$assert($drawOut!==null&&$drawOut===CanonicalPdf::render_signed($colored['pdf'],$colored['geometry'],$drawLayout,$names,[],null,null,null,[],[],['client'=>$cp,'agency'=>$ap],['client'=>$draws,'agency'=>[]]),'Deterministic ink-only fictional drawn output');
+$drawPages=CanonicalPdf::recognize($drawOut['pdf'],$drawOut['geometry']);$im=imagecreatefromstring($drawPages[0]['jpeg']);
+$r=$drawFields['client']['rect'];$pixel=imagecolorat($im,$r['x']+2,$r['y']+2);
+$assert(abs((($pixel>>16)&255)-200)<32&&abs((($pixel>>8)&255)-180)<32&&abs(($pixel&255)-120)<32,'Drawn mark leaves source raster background outside strokes');
+$navy=0;for($y=$r['y'];$y<$r['y']+$r['height'];$y++)for($x=$r['x'];$x<$r['x']+$r['width'];$x++){
+    $rgb=imagecolorat($im,$x,$y);$red=($rgb>>16)&255;$green=($rgb>>8)&255;$blue=$rgb&255;
+    if($red<100&&$green<130&&$blue>$red+15)$navy++;
+}
+$assert($navy>30,'Drawn fictional signature visible inside approved rectangle');
+$assert(!isset($nameFields['drawn_types']),'Prior v5 placement records do not gain drawing permission silently');

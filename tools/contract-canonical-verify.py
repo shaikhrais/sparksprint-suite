@@ -366,12 +366,20 @@ multi_signed = root / "Fictional-Multi-Flattened-Signed-Test.pdf"
 multi_audit = json.loads((root / "Fictional-Multi-Flattened-Signed-Test-Audit.json").read_text())
 me = multi_audit["evidence"]
 ms = me["snapshot"]
-assert me["schema"] == "sparksprint-disposable-explicit-placement-v5"
+assert me["schema"] == "sparksprint-disposable-drawn-placement-v6"
 assert sha(compact(me)) == multi_audit["evidence_sha256"]
 assert sha(compact(ms)) == me["snapshot_sha256"]
 assert sha(multi_frozen.read_bytes()) == ms["canonical_sha256"]
 assert sha(multi_signed.read_bytes()) == me["final_pdf_sha256"]
 assert [e["event"] for e in me["events"]] == ["issued", "client_signed", "agency_signed"]
+assert set(me["events"][1]["drawing_adoption"]) == {"signature","initials"}
+assert "drawing_adoption" not in me["events"][2]
+for kind, adoption in me["events"][1]["drawing_adoption"].items():
+    assert sha(compact(adoption["strokes"])) == adoption["sha256"]
+    assert 1 <= len(adoption["strokes"]) <= 12
+    assert sum(map(len,adoption["strokes"])) <= 256
+    assert all(0 <= pt[0] <= 1000 and 0 <= pt[1] <= 320 for st in adoption["strokes"] for pt in st)
+
 for role, index, count in (("client", 1, 15), ("agency", 2, 4)):
     fields = ms["fields"]["placements"][role]
     assert len(fields) == count and all(f["role"] == role and f["required"] for f in fields)

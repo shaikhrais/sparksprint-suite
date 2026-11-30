@@ -45,3 +45,7 @@ $bad=$explicit;$bad['fields'][0]['confirm_placement']=false;$assert(!$validate($
 $bad=$explicit;$bad['fields'][0]['type']='text';$assert(!$validate($bad),'Non-mark field cannot opt into placement confirmation');
 $namePlacement=$explicit;$namePlacement['fields'][0]['type']='name';$assert($validate($namePlacement)===$namePlacement,'Name opt-in persisted on new human placement');
 $bad=$namePlacement;$bad['fields'][0]['role']='prefill';$assert(!$validate($bad),'Prefill cannot opt into own-name signing placement');
+$draw=$explicit;$draw['fields'][0]['allow_drawn']=true;
+$assert($validate($draw)===$draw,'Exact drawing permission and explicit confirmation independently persist');
+$bad=$draw;$bad['fields'][0]['type']='name';$assert(!$validate($bad),'Name cannot be drawn');
+$bad=$draw;$bad['fields'][0]['allow_drawn']=false;$assert(!$validate($bad),'False drawing opt-in flag denied');

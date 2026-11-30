@@ -20,6 +20,24 @@ function geometry(value){
  }
  return g;
 }
+const MAX_STROKES=12,MAX_POINTS=256,DRAW_W=1000,DRAW_H=320;
+function drawBounds(strokes){
+ let count=0,minX=DRAW_W,minY=DRAW_H,maxX=0,maxY=0;
+ if(!Array.isArray(strokes)||!strokes.length||strokes.length>MAX_STROKES)return null;
+ for(const stroke of strokes){
+  if(!Array.isArray(stroke)||stroke.length<2||(count+=stroke.length)>MAX_POINTS)return null;
+  let moved=false,last=null;
+  for(const p of stroke){if(!Array.isArray(p)||p.length!==2||!Number.isInteger(p[0])||!Number.isInteger(p[1])||p[0]<0||p[0]>DRAW_W||p[1]<0||p[1]>DRAW_H)return null;if(last&&(last[0]!==p[0]||last[1]!==p[1]))moved=true;last=p;minX=Math.min(minX,p[0]);minY=Math.min(minY,p[1]);maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,p[1]);}
+  if(!moved)return null;
+ }
+ return maxX-minX>=30&&maxY-minY>=10?{minX,minY,maxX,maxY}:null;
+}
+function paint(canvas,strokes,fit=false){
+ const c=canvas.getContext('2d');if(!c)return;c.clearRect(0,0,canvas.width,canvas.height);c.strokeStyle='#0c235f';c.lineWidth=3;c.lineCap='round';c.lineJoin='round';
+ let sx=canvas.width/DRAW_W,sy=canvas.height/DRAW_H,ox=0,oy=0,mx=0,my=0;
+ if(fit){const b=drawBounds(strokes);if(!b)return;const w=b.maxX-b.minX,h=b.maxY-b.minY;sx=sy=Math.min((canvas.width-12)/w,(canvas.height-12)/h);if(sx<=0)return;ox=(canvas.width-w*sx)/2;oy=(canvas.height-h*sy)/2;mx=b.minX;my=b.minY;}
+ for(const stroke of strokes){if(!stroke.length)continue;c.beginPath();c.moveTo(ox+(stroke[0][0]-mx)*sx,oy+(stroke[0][1]-my)*sy);for(const p of stroke.slice(1))c.lineTo(ox+(p[0]-mx)*sx,oy+(p[1]-my)*sy);c.stroke();}
+}
 function init(){
  document.querySelectorAll('[data-ss-placement-group]').forEach(group=>{
   if(group.dataset.ready)return;group.dataset.ready='1';
@@ -27,7 +45,7 @@ function init(){
   const viewer=group.querySelector('[data-ss-viewer]'),q=k=>viewer?.querySelector('[data-ss-viewer-'+k+']'),load=q('load'),viewStatus=q('status'),canvas=q('canvas'),overlay=q('overlay'),source=article?.querySelector('[data-ss-canonical-download]');
   if(!next||!status||!form)return;
   const typed=form.elements.namedItem('name'),initials=form.elements.namedItem('initials_once');
-  let doc=null,g=null,page=1,sequence=0,pending=null,loading=false,failed=false;
+  let doc=null,g=null,page=1,sequence=0,pending=null,loading=false,failed=false;const adopted=new Map();
   function value(input){return (input.dataset.ssMarkType==='initials'?initials?.value:typed?.value)?.trim()||'';}
   function valueValid(input){
    const v=value(input);return input.dataset.ssMarkType!=='initials'?v.length>=2&&v.length<=80&&/^[A-Za-z0-9 .,'-]+$/.test(v)&&/[A-Za-z]/.test(v):v.length>=1&&v.length<=20&&/^[A-Za-z0-9 .'-]+$/.test(v)&&/[A-Za-z]/.test(v);
@@ -42,6 +60,9 @@ function init(){
    if(overlay)for(const button of overlay.querySelectorAll('[data-ss-viewer-field]')){
     const input=inputs.find(i=>i.value===button.dataset.ssViewerField);if(!input)continue;
     button.setAttribute('aria-pressed',String(input.checked));button.textContent=input.checked?(input.dataset.ssMarkType==='signature'?'/s/ ':'')+value(input):'Place '+input.dataset.ssMarkType;
+    const strokes=adopted.get(input.dataset.ssMarkType);
+    if(input.checked&&strokes){const preview=document.createElement('canvas');preview.width=Math.max(100,Number(input.dataset.ssMarkWidth));preview.height=Math.max(38,Number(input.dataset.ssMarkHeight));preview.className='ss-sign-drawn-preview';preview.setAttribute('aria-hidden','true');button.replaceChildren(preview);button.setAttribute('aria-label','Selected own drawn '+input.dataset.ssMarkType+': '+input.dataset.ssMarkName);paint(preview,strokes,true);}
+    else button.setAttribute('aria-label',(input.required?'Required ':'Optional ')+input.dataset.ssMarkType+': '+input.dataset.ssMarkName);
    }
   }
   function fail(message){
@@ -93,6 +114,28 @@ function init(){
     for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i),v=p.getViewport({scale:2});if(Math.abs(v.width-g[i-1].width_px)>.001||Math.abs(v.height-g[i-1].height_px)>.001)throw Error('Frozen page geometry mismatch.');}
     loading=false;if(await render(1))viewStatus.textContent='Exact frozen PDF SHA-256 verified. Click only your assigned locked placements.';
    }catch(e){fail(String(e.message||e));}
+  }
+  for(const pad of group.querySelectorAll('[data-ss-draw-kind]')){
+   const kind=pad.dataset.ssDrawKind,drawCanvas=pad.querySelector('[data-ss-draw-canvas]'),hidden=pad.querySelector('[data-ss-draw-value]'),adopt=pad.querySelector('[data-ss-draw-adopt]'),reset=pad.querySelector('[data-ss-draw-reset]'),drawStatus=pad.querySelector('[data-ss-draw-status]');
+   if(!['signature','initials'].includes(kind)||!drawCanvas||!hidden||!adopt||!reset||!drawStatus)continue;
+   let strokes=[],active=null;
+   const clearConfirmations=()=>{for(const input of inputs)if(input.dataset.ssMarkType===kind)input.checked=false;refresh();};
+   const clearAdoption=()=>{adopted.delete(kind);hidden.value='';clearConfirmations();};
+   const point=e=>{const r=drawCanvas.getBoundingClientRect();return [Math.max(0,Math.min(DRAW_W,Math.round((e.clientX-r.left)/r.width*DRAW_W))),Math.max(0,Math.min(DRAW_H,Math.round((e.clientY-r.top)/r.height*DRAW_H)))];};
+   const total=()=>strokes.reduce((n,s)=>n+s.length,0);
+   drawCanvas.addEventListener('pointerdown',e=>{
+    if(failed||e.button!==0||active!==null)return;e.preventDefault();
+    if(strokes.length>=MAX_STROKES||total()>=MAX_POINTS-1){drawStatus.textContent='Stroke limit reached. Clear and redraw if needed.';return;}
+    if(adopted.has(kind)){clearAdoption();drawStatus.textContent='Drawing changed; adopt it again and reconfirm each field.';}
+    active=e.pointerId;drawCanvas.setPointerCapture(e.pointerId);strokes.push([point(e)]);paint(drawCanvas,strokes);
+   });
+   drawCanvas.addEventListener('pointermove',e=>{if(active!==e.pointerId)return;e.preventDefault();if(total()>=MAX_POINTS)return;const p=point(e),stroke=strokes[strokes.length-1],old=stroke[stroke.length-1];if(p[0]!==old[0]||p[1]!==old[1]){stroke.push(p);paint(drawCanvas,strokes);}});
+   const done=e=>{if(active!==e.pointerId)return;active=null;if(strokes[strokes.length-1]?.length<2)strokes.pop();paint(drawCanvas,strokes);};
+   drawCanvas.addEventListener('pointerup',done);drawCanvas.addEventListener('pointercancel',done);
+   adopt.addEventListener('click',()=>{if(failed||active!==null)return;if(!drawBounds(strokes)){drawStatus.textContent='Draw a bounded nonempty fictional mark before adopting.';return;}
+    const copy=JSON.parse(JSON.stringify(strokes));adopted.set(kind,copy);hidden.value=JSON.stringify(copy);clearConfirmations();drawStatus.textContent='Own fictional drawn '+kind+' adopted for this record. Explicitly confirm every assigned field again.';
+   });
+   reset.addEventListener('click',()=>{if(failed)return;active=null;strokes=[];clearAdoption();paint(drawCanvas,strokes);drawStatus.textContent='Cleared. Typed mark selected; confirm each field again.';});
   }
   if(load&&viewStatus&&canvas&&overlay){load.onclick=open;q('prev').onclick=()=>render(page-1);q('next').onclick=()=>render(page+1);}
   next.addEventListener('click',async()=>{

@@ -294,5 +294,26 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $nameCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($nameExecution);$ne=json_decode($nameCopy['json'],true)['evidence'];
     $assert($ne['events'][1]['placement_values']===['client-sign'=>'Fictional Client','name-first'=>'Fictional Client','name-second'=>'Fictional Client'],'Repeated own name exact immutable audit field values');
 
+    // Fictional drawn adoption, bound to own exact role and frozen explicit placements.
+    $drawLayout=$sigLayout;$drawLayout['fields'][0]['allow_drawn']=true;
+    $drawLayout['fields'][]=['id'=>'draw-init','type'=>'initials','name'=>'Fictional initials','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.2,'width'=>.4,'height'=>.12,'allow_drawn'=>true];
+    $drawSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($drawLayout));$assert($drawSource>0,'Drawn adoption source draft');$posts[]=$drawSource;
+    $drawDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($drawSource,[$sigJpeg]);$assert($drawDerived>0,'Drawn adoption canonical derivative');$posts[]=$drawDerived;
+    $dd=\SparkSprint\Contracts\PdfDrafts::load($drawDerived);$drawExecution=\SparkSprint\Contracts\PdfSigner::create($drawDerived,$dd['manifest']['source_sha256'],$dd['manifest']['layout_sha256'],true);$assert($drawExecution>0,'Owner issues exact drawing-permitted test');$posts[]=$drawExecution;
+    $dh=\SparkSprint\Contracts\PdfSigner::access_descriptor($drawExecution)['snapshot_sha256'];
+    $strokes=[[[100,100],[200,250],[400,60],[600,230],[900,90]]];$adoptions=['signature'=>$strokes,'initials'=>[[[100,240],[250,40],[400,240]],[[500,50],[800,50],[650,250]]]];
+    wp_set_current_user($users[0]);ob_start();\SparkSprint\Contracts\PdfSigner::portal('customer');$drawPortal=ob_get_clean();
+    $assert(str_contains($drawPortal,'data-ss-draw-kind="signature"')&&str_contains($drawPortal,'data-ss-draw-kind="initials"'),'Only owner-authorized own drawn pads displayed to mapped customer');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($drawExecution,'client',$dh,'Fictional Client',true,true,true,[],null,null,null,$adoptions),'Drawn adoption cannot automatically place signature');
+    $dp=['selected'=>['client-sign','draw-init'],'initials'=>'FC'];
+    $bad=$adoptions;$bad['signature']=[[[1,1],[2000,200]]];$assert(!\SparkSprint\Contracts\PdfSigner::advance($drawExecution,'client',$dh,'Fictional Client',true,true,true,[],null,null,$dp,$bad),'Out-of-bound stroke denied');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($drawExecution,'client',$dh,'Fictional Client',true,true,true,[],null,null,$dp,$adoptions),'Typed identity plus own drawn adoption and explicit locked field confirmations');
+    wp_set_current_user($admin);ob_start();\SparkSprint\Contracts\PdfSigner::admin();$drawAgency=ob_get_clean();
+    $assert(!str_contains($drawAgency,'data-ss-draw-kind="signature"')&&!str_contains($drawAgency,'data-ss-draw-kind="initials"'),'Agency without drawing permission has no adoption pad');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($drawExecution,'agency',$dh,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null],['signature'=>$strokes]),'Agency cannot reuse client drawing');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($drawExecution,'agency',$dh,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null]),'Agency independently uses own typed mark');
+    $dc=\SparkSprint\Contracts\PdfSigner::signed_copy($drawExecution);$de=json_decode($dc['json'],true)['evidence'];
+    $assert($de['schema']==='sparksprint-disposable-drawn-placement-v6'&&$de['events'][1]['drawing_adoption']['signature']['strokes']===$strokes&&$de['events'][1]['drawing_adoption']['signature']['sha256']===hash('sha256',json_encode($strokes))&&$de['events'][1]['typed_name']==='Fictional Client'&&!isset($de['events'][2]['drawing_adoption']),'Exact own drawn points, hash, typed identity and role event retained');
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

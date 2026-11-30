@@ -376,6 +376,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const draggedId=await designer.locator('[data-cd-field-id]').inputValue();assert(draggedId);
  assert(Math.abs(Number(await designer.locator('[data-cd-x]').inputValue())-10)<2);assert(Math.abs(Number(await designer.locator('[data-cd-y]').inputValue())-12)<2);
  await designer.locator('[data-cd-name]').fill('Client signature second');await designer.locator('[data-cd-name]').blur();
+ await designer.locator('[data-cd-allow-drawn]').check();
  await designer.locator('[data-cd-width]').fill('40');await designer.locator('[data-cd-width]').blur();
  await designer.locator('[data-cd-height]').fill('7');await designer.locator('[data-cd-height]').blur();
  await designer.locator('[data-cd-duplicate]').click();const duplicateId=await designer.locator('[data-cd-field-id]').inputValue();assert.notEqual(duplicateId,draggedId);
@@ -383,6 +384,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  for(const [key,value] of [['x','8'],['y','25']]){await designer.locator('[data-cd-'+key+']').fill(value);await designer.locator('[data-cd-'+key+']').blur();}
  await addScalar('signature','agency','Agency signature second',53,12);
  await addScalar('initials','client','Client initials one',8,42);
+ await designer.locator('[data-cd-allow-drawn]').check();
  await addScalar('initials','client','Client initials two',8,55);
  await addScalar('initials','agency','Agency initials one',53,42);
  await addScalar('initials','agency','Agency initials two',53,55);
@@ -429,6 +431,20 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
   const fields=multiDraft.layout.fields.filter(x=>x.role===role&&['signature','initials','name'].includes(x.type));
   const name=role==='client'?'Fictional Client One':'Fictional Agency One',initials=role==='client'?'FC':'FA';multiExpected[role]={};
   await form.locator('[name=name]').fill(name);await form.locator('[name=initials_once]').fill(initials);
+  if(role==='client'){
+   for(const kind of ['signature','initials']){
+    const pad=group.locator('[data-ss-draw-kind='+kind+']'),canvas=pad.locator('[data-ss-draw-canvas]');
+    await canvas.scrollIntoViewIfNeeded();const c=await canvas.boundingBox();assert(c);
+    // Deliberately fictional geometric mark, not anyone's real signature.
+    await p.mouse.move(c.x+c.width*.12,c.y+c.height*.68);await p.mouse.down();
+    await p.mouse.move(c.x+c.width*.34,c.y+c.height*.25,{steps:4});
+    await p.mouse.move(c.x+c.width*.55,c.y+c.height*.72,{steps:4});
+    await p.mouse.move(c.x+c.width*.83,c.y+c.height*.36,{steps:4});await p.mouse.up();
+    await pad.locator('[data-ss-draw-adopt]').click();
+    assert((await pad.locator('[data-ss-draw-value]').inputValue()).length>10);
+   }
+  }else assert.equal(await group.locator('[data-ss-draw-kind]').count(),0);
+
   assert.equal(await group.locator('input[name="placement_ids[]"]').count(),fields.length);
   assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
   await group.locator('[data-ss-viewer-load]').click();
@@ -462,8 +478,11 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const [multiSigned]=await Promise.all([client.waitForEvent('download'),multiClient.getByRole('button',{name:'Download flattened signed test PDF'}).click()]);const multiSignedPath=path.join(out,'Fictional-Multi-Flattened-Signed-Test.pdf');await multiSigned.saveAs(multiSignedPath);
  const [multiAudit]=await Promise.all([client.waitForEvent('download'),multiClient.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);const multiAuditPath=path.join(out,'Fictional-Multi-Flattened-Signed-Test-Audit.json');await multiAudit.saveAs(multiAuditPath);
  const multiEnvelope=JSON.parse(fs.readFileSync(multiAuditPath,'utf8')),me=multiEnvelope.evidence;
- assert.equal(me.schema,'sparksprint-disposable-explicit-placement-v5');assert.equal(multiEnvelope.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(me)).digest('hex'));
+ assert.equal(me.schema,'sparksprint-disposable-drawn-placement-v6');assert.equal(multiEnvelope.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(me)).digest('hex'));
  assert.deepEqual(me.events[1].placement_values,multiExpected.client);assert.deepEqual(me.events[2].placement_values,multiExpected.agency);
+ assert.deepEqual(Object.keys(me.events[1].drawing_adoption),['signature','initials']);assert.equal(me.events[2].drawing_adoption,undefined);
+ for(const mark of Object.values(me.events[1].drawing_adoption))assert.equal(mark.sha256,crypto.createHash('sha256').update(JSON.stringify(mark.strokes)).digest('hex'));
+
  assert.equal(me.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(multiSignedPath)).digest('hex'));
  await other.reload();assert.equal(await multiFind(other).count(),0);
  console.log('PASS: owner pointer drag onto PDF page, new-ID duplication and explicit locked signer-specific multiple signature/initial placements, exact audit and output.');
