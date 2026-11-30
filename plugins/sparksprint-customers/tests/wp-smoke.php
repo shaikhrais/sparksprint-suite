@@ -155,6 +155,56 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         if(!get_role('sparksprint_customer')) add_role('sparksprint_customer','SparkSprint Customer',array('read'=>true));
         (new WP_User($a))->set_role('sparksprint_customer');
         (new WP_User($b))->set_role('sparksprint_customer');
+        // A count-only projection must not make native project/report content available to managers.
+        $assert(SparkSprint_Account_Management::save_assignment($pa,$m1) && SparkSprint_Account_Management::save_assignment($pb,$m2),'Assign mapped dedicated customers for delivery status checks');
+        $has_projects=is_callable(['SparkSprint_Project_Acceptance','account_summary']);
+        $has_reports=is_callable(['SparkSprint_Customer_Monthly_Reports','account_summary']);
+        if($has_projects){
+            $project=wp_insert_post(['post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'SyntheticPrivateProject-'.$suffix,
+                'meta_input'=>['_ss_delivery_status'=>'active']],true);
+            $assert(!is_wp_error($project)&&$project,'Create synthetic private project status source');$posts[]=(int)$project;
+            $review=SparkSprint_Project_Acceptance::create((int)$project,$pa,'delivery',[
+                'title'=>'SyntheticPrivateReview-'.$suffix,'summary'=>'Synthetic private review content','criteria'=>'Synthetic criteria','reference'=>'Synthetic evidence',
+                'due'=>'','checklist'=>array_fill_keys(array_keys(SparkSprint_Project_Acceptance::checklist()),false)
+            ]);
+            $assert($review>0,'Bind private project review to exact customer');$posts[]=(int)$review;
+        }
+        if($has_reports){
+            $payload=['business'=>$pa,'owner'=>$a,'customer'=>$titleA,'month'=>gmdate('Y-m'),'revision'=>1,
+                'captured_utc'=>current_time('mysql',true),'rows'=>[['Section','Metric','SyntheticPrivateReport-'.$suffix,'unit','basis','scope','evidence']]];
+            $r=['version'=>1,'state'=>'draft','payload'=>$payload,'digest'=>SparkSprint_Customer_Monthly_Reports::digest($payload),'review'=>null,'withdrawal'=>null];
+            $report=wp_insert_post(wp_slash(['post_type'=>SparkSprint_Customer_Monthly_Reports::TYPE,'post_status'=>'private','post_parent'=>$pa,
+                'post_title'=>'SyntheticPrivateReport-'.$suffix,'post_content'=>wp_json_encode($r),
+                'meta_input'=>[SparkSprint_Customer_Monthly_Reports::OWNER=>(string)$a,SparkSprint_Customer_Monthly_Reports::MONTH=>$payload['month'],
+                    SparkSprint_Customer_Monthly_Reports::STATE=>'draft']]),true);
+            $assert(!is_wp_error($report)&&$report,'Create synthetic private report status source');$posts[]=(int)$report;
+        }
+        wp_set_current_user($m1);
+        $delivery=SparkSprint_Account_Management::delivery_status($pa);
+        $assert(is_array($delivery) && SparkSprint_Account_Management::delivery_status($pb)===null,'Manager delivery summaries scoped to exact assigned business');
+        if($has_projects){
+            $assert($delivery['projects']['projects']['active']===1 && $delivery['projects']['reviews']['draft']===1,'Manager receives project/review counts without private payload');
+            $assert(SparkSprint_Project_Acceptance::read($review)===null,'Manager cannot read private review ledger');
+        }else $assert($delivery['projects']===null,'Project module absence is unavailable, not zero');
+        if($has_reports){
+            $assert($delivery['reports']['versions']['draft']===1 && $delivery['reports']['latest']==='draft','Manager receives current report version status without private payload');
+            $assert(SparkSprint_Customer_Monthly_Reports::read_report((int)$report)===null,'Manager cannot read private report document');
+        }else $assert($delivery['reports']===null,'Report module absence is unavailable, not zero');
+        ob_start();SparkSprint_Account_Management::render_delivery_status($pa);$delivery_html=ob_get_clean();
+        $assert(strpos($delivery_html,'Delivery and approvals')!==false && strpos($delivery_html,'Monthly service report')!==false &&
+            strpos($delivery_html,'SyntheticPrivateProject-')===false && strpos($delivery_html,'SyntheticPrivateReview-')===false &&
+            strpos($delivery_html,'SyntheticPrivateReport-')===false && strpos($delivery_html,'Synthetic private review content')===false,
+            'Account-manager status presentation never includes project/report titles or private content');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Account_Management::save_assignment($pa,$m2),'Transfer assigned business with delivery status to second manager');
+        wp_set_current_user($m1);
+        $assert(SparkSprint_Account_Management::delivery_status($pa)===null,'Former manager loses delivery status immediately');
+        wp_set_current_user($m2);
+        $assert(SparkSprint_Account_Management::delivery_status($pa)===$delivery,'Same status projection available to new manager after transfer');
+        wp_set_current_user($a);
+        $assert(SparkSprint_Account_Management::delivery_status($pa)===null,'Dedicated customer cannot access internal account-manager projection');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Account_Management::save_assignment($pa,0) && SparkSprint_Account_Management::save_assignment($pb,0),'Clear temporary delivery status assignments');
         $brand=array('primary'=>'#a12345','secondary'=>'#ffffff','accent'=>'#112233','font'=>'Fictional sans','tone'=>'Fictional friendly','creative'=>'Fictional customer creative direction','logo'=>null);
         wp_set_current_user($a);
         $assert(SparkSprint_Customers::brand_state($pa)==='missing','Mapped customer sees missing brand state');

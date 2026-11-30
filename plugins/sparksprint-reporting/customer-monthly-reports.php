@@ -271,6 +271,48 @@ final class SparkSprint_Customer_Monthly_Reports {
         }
         return $r;
     }
+    /** Exact currently assigned manager (or administrator) and unique current customer identity. */
+    private static function account_summary_owner(int $business): int {
+        if($business<1||!is_user_logged_in()||!current_user_can('read'))return 0;
+        if(!self::admin_allowed()){
+            if(!class_exists('SparkSprint_Account_Management')||
+                (array)wp_get_current_user()->roles!==[SparkSprint_Account_Management::ROLE]||
+                !current_user_can(SparkSprint_Account_Management::CAP)||
+                !SparkSprint_Account_Management::owns($business)||
+                get_post_meta($business,SparkSprint_Account_Management::OWNER,false)!==[(string)get_current_user_id()])return 0;
+        }
+        if(!class_exists('SparkSprint_Customers'))return 0;
+        $states=get_post_meta($business,SparkSprint_Customers::STATUS_META,false);
+        if(count($states)!==1||!SparkSprint_Customers::valid_status($states[0]))return 0;
+        return (int)self::owner($business);
+    }
+
+    /** Counts of exact report versions and latest state for a UTC month; no titles, IDs or report payloads. */
+    public static function account_summary(int $business,string $month=''): ?array {
+        if($month==='')$month=gmdate('Y-m');
+        if(!SparkSprint_Reporting::valid_month($month)||!($owner=self::account_summary_owner($business)))return null;
+        $out=['month'=>$month,'versions'=>['draft'=>0,'shared'=>0,'withdrawn'=>0],'latest'=>'none','partial'=>false];
+        $ids=get_posts(['post_type'=>self::TYPE,'post_status'=>'private','post_parent'=>$business,'numberposts'=>101,
+            'orderby'=>'ID','order'=>'DESC','fields'=>'ids','suppress_filters'=>true,'meta_query'=>[
+                ['key'=>self::OWNER,'value'=>(string)$owner,'compare'=>'='],
+                ['key'=>self::MONTH,'value'=>$month,'compare'=>'=']]]);
+        if(count($ids)>100)$out['partial']=true;
+        $revisions=[];$latest=0;
+        foreach(array_slice($ids,0,100) as $id) {
+            $r=self::record((int)$id);
+            if(!$r||$r['payload']['business']!==$business||$r['payload']['owner']!==$owner||$r['payload']['month']!==$month){
+                $out['partial']=true;continue;
+            }
+            $revision=$r['payload']['revision'];
+            if(isset($revisions[$revision])){$out['partial']=true;continue;}
+            $revisions[$revision]=true;
+            $out['versions'][$r['state']]++;
+            if($revision>$latest){$latest=$revision;$out['latest']=$r['state'];}
+        }
+        if($out['partial'])$out['latest']='unknown';
+        return self::account_summary_owner($business)===$owner?$out:null;
+    }
+
     /** Exact current role/assignment and immutable reviewed version, or administrator review. */
     public static function read_report($id) {
         $r=self::record($id);

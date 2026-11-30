@@ -212,6 +212,18 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
         $assert($p['ready']&&$p['payment_recorded']&&$p['payment_cents']===11300,'All six lifecycle milestones and exact paid scope ready for delivery review');
         ob_start();SparkSprint_Sales::screen();$html=ob_get_clean();
         $assert(strpos($html,'All recorded milestones ready')!==false&&strpos($html,'Review delivery handoff')!==false,'Owner Sales page displays completion and delivery bridge');
+        // Continue the exact same sales record into the Projects and Customers modules.
+        SparkSprint_Delivery_Projects::register_types();
+        $preview=SparkSprint_Project_Order_Handoff::preview($order);
+        $assert($preview&&$preview['source']['business']===$business&&$preview['source']['version']===$latest,'Same reconciled sales order appears in delivery preview');
+        $handoff=SparkSprint_Project_Order_Handoff::create($order,$latest,$preview['source']['fingerprint'],$admin,true);
+        $assert($handoff&&!$handoff['replay'],'Exact paid order creates one project and owner starter task');
+        $posts[]=$handoff['project'];$posts[]=$handoff['task'];
+        $assert((int)get_post_meta($handoff['task'],'_ss_delivery_project',true)===$handoff['project']&&(int)get_post_meta($handoff['task'],'_ss_delivery_assignee',true)===$admin,'Initial task links to exact project and founder');
+        $repeat=SparkSprint_Project_Order_Handoff::create($order,$latest,$preview['source']['fingerprint'],$admin,true);
+        $assert($repeat&&$repeat['replay']&&$repeat['project']===$handoff['project']&&$repeat['task']===$handoff['task'],'Replaying same order does not duplicate delivery work');
+        $assert(SparkSprint_Account_Management::save_assignment($business,$admin),'Founder owns the same customer relationship');
+        $assert((int)get_post_meta($business,SparkSprint_Account_Management::OWNER,true)===$admin,'Exact customer assigned to founder account manager');
         // An ordinary subsequent reconciled revision requires owner re-review, not a silently stale handoff.
         $ledger['ss_base']=(string)$latest;
         $ledger['ss_paid']='0.00';$ledger['ss_status']='void';$ledger['ss_confirmation_reason']='refund';

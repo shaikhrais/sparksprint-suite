@@ -16,6 +16,8 @@ required=[
     "Print / Save as PDF","@media print","csv_literal","fputcsv","No verified provider dataset imported","no message is sent",
     "sparksprint_customer_monthly_reports","ss_monthly_service_report",
     "monthly_summary($business,$owner,$month)","Delivery milestones accepted","Exact local review history","Partial local review history",
+    "account_summary_owner","SparkSprint_Account_Management::owns($business)","get_post_meta($business,SparkSprint_Account_Management::OWNER,false)",
+    "if($out['partial'])$out['latest']='unknown'","self::account_summary_owner($business)===$owner?$out:null",
 ]
 for v in required:assert v in s,v
 for v in ('wp_remote_','wp_mail(','admin_post_nopriv','register_rest_route(','shell_exec(','move_uploaded_file('):

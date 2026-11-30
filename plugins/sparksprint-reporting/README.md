@@ -49,3 +49,7 @@ Monthly history and founder progress tables opt into shared loaded-row filter an
 ## 0.3.5 — Monthly project approval evidence
 
 The existing monthly report captures four event counts for the selected UTC month: submitted project-review revisions, accepted onboarding milestones, accepted delivery milestones, and change requests. These are actual private acceptance-ledger events, not inferred progress or contract signatures. Only the exact current dedicated customer mapping is considered, and unsubmitted drafts and other customer records do not contribute. The report marks source unavailable or partial where appropriate and copies none of the private review body, evidence or feedback. Captured drafts still require an administrator's explicit exact-version share confirmation.
+
+## 0.3.6 — Assigned account manager report status
+
+`SparkSprint_Customer_Monthly_Reports::account_summary($business, $month)` returns only current mapped report version counts (draft/shared/withdrawn) and latest version state for the selected UTC month (defaults to current UTC month). The exact assigned dedicated manager and administrator can use this summary, but it grants no report access, no payload, IDs, metrics or export rights. Null means unavailable or denied, valid zero counts mean no matching report versions, and partial evidence sets latest state to unknown rather than guessing. Assignment transfer or ambiguity fails closed.

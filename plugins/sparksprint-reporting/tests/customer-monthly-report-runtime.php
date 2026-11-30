@@ -101,7 +101,40 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $ok($invoke($payload));$reports=get_posts(array('post_type'=>$c::TYPE,'post_status'=>'private','post_parent'=>$businesses[0],'numberposts'=>4));
         $ids=array_map(static function($p){return (int)$p->ID;},$reports);$other=array_values(array_diff($ids,array($rid)));$second=$other[0]??0;$posts[]=$second;
         $check($second>0&&$c::read_report($second)['payload']['revision']===2&&$c::read_report($rid)===$shared,'new capture creates revision without altering prior shared report');
+        SparkSprint_Account_Management::install();
+        $managers=[];
+        foreach([1,2] as $n) {
+            $login='ss-report-manager-'.wp_generate_uuid4();
+            $uid=wp_insert_user(['user_login'=>$login,'user_pass'=>wp_generate_password(),'role'=>SparkSprint_Account_Management::ROLE]);
+            $check(!is_wp_error($uid)&&$uid>0,'synthetic dedicated account manager');$managers[]=(int)$uid;$users[]=(int)$uid;
+        }
+        $check(SparkSprint_Account_Management::save_assignment($businesses[0],$managers[0])&&
+            SparkSprint_Account_Management::save_assignment($businesses[1],$managers[1]),'separate assigned portfolios');
+        $empty=['month'=>$month,'versions'=>['draft'=>0,'shared'=>0,'withdrawn'=>0],'latest'=>'none','partial'=>false];
+        $expected=$empty;$expected['versions']['draft']=1;$expected['versions']['shared']=1;$expected['latest']='draft';
+        $check($c::account_summary($businesses[0],$month)===$expected,'administrative status-only report versions and latest state');
+        wp_set_current_user($managers[0]);
+        $check($c::account_summary($businesses[0],$month)===$expected&&$c::account_summary($businesses[1],$month)===null&&$c::read_report($rid)===null,
+            'manager sees only own fixed status counts and cannot read report payload');
+        wp_set_current_user($managers[1]);
+        $check($c::account_summary($businesses[1],$month)===$empty&&$c::account_summary($businesses[0],$month)===null,
+            'second manager sees own zero counts not other portfolio');
+        wp_set_current_user($admin);
+        $check(SparkSprint_Account_Management::save_assignment($businesses[0],$managers[1]),'transfer account manager assignment');
+        wp_set_current_user($managers[0]);$check($c::account_summary($businesses[0],$month)===null,'former manager loses report status access');
+        wp_set_current_user($managers[1]);$check($c::account_summary($businesses[0],$month)===$expected&&$c::read_report($rid)===null,'new manager sees status but not report content');
+        wp_set_current_user($admin);add_post_meta($businesses[0],SparkSprint_Account_Management::OWNER,(string)$managers[0]);
+        wp_set_current_user($managers[1]);$check($c::account_summary($businesses[0],$month)===null,'ambiguous manager metadata denied');
+        wp_set_current_user($admin);delete_post_meta($businesses[0],SparkSprint_Account_Management::OWNER,(string)$managers[0]);
+        add_post_meta($businesses[0],SparkSprint_Customers::USER_META,(string)$users[0]);
+        wp_set_current_user($managers[1]);$check($c::account_summary($businesses[0],$month)===null,'ambiguous customer-owner mapping denied');
+        wp_set_current_user($admin);delete_post_meta($businesses[0],SparkSprint_Customers::USER_META);
+        add_post_meta($businesses[0],SparkSprint_Customers::USER_META,(string)$users[0],true);
+        wp_set_current_user($users[0]);$check($c::account_summary($businesses[0],$month)===null,'customer cannot access manager-only status surface');
+        wp_set_current_user($admin);
         $ok($invoke(array('verb'=>'withdraw','id'=>(string)$rid,'version'=>'2','digest'=>$shared['digest'],'confirm'=>'1')));
+        wp_set_current_user($managers[1]);$expected['versions']['shared']=0;$expected['versions']['withdrawn']=1;
+        $check($c::account_summary($businesses[0],$month)===$expected,'withdrawal is reflected as status-only without report contents');
         wp_set_current_user($users[0]);$check($c::read_report($rid)===null,'withdrawal immediately denies customer');
     }finally{
         wp_set_current_user($admin);remove_filter('wp_redirect',$redirect,PHP_INT_MAX);remove_filter('wp_die_handler',$die,PHP_INT_MAX);

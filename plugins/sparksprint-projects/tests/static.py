@@ -23,6 +23,8 @@ checks={
  'canonical order source and exact customer binding': all(x in handoff for x in ('delivery_order($root)','hash_equals','bind_order_project','current_owner','eligible_assignee','add_option($lock')),
  'staff task assigned and replay guarded': all(x in handoff for x in ("'_ss_delivery_status'=>'todo'","'_ss_delivery_project'","'_ss_delivery_assignee'","$rows!==[$source]","'replay'=>true","array_reverse($created)")),
  'review summary owner and bounded UTC evidence': all(x in review for x in ('monthly_summary',"numberposts'=>101","$r['business']!==$business","substr($e['at'],0,7)!==$month","'partial'=>count($ids)>100")),
+ 'assigned manager exact role and mapping': all(x in review for x in ('account_summary_owner','SparkSprint_Account_Management::owns($business)','get_post_meta($business,SparkSprint_Account_Management::OWNER,false)','maybe_serialize($expected)','self::mapping($id)!==$expected')),
+ 'status-only fixed counts': all(x in review for x in ("'projects'=>array_fill_keys","'reviews'=>array_fill_keys","self::account_summary_owner($business)===$owner?$out:null")),
  'no automatic actions or frontend': not re.search(r'\b(?:wp_mail|wp_remote_post|wp_remote_get|curl_exec|add_shortcode|register_rest_route)\s*\(', src+review+handoff),
 }
 for key,value in checks.items(): print(f"{'PASS' if value else 'FAIL'}: {key}")

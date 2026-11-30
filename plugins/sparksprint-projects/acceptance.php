@@ -189,6 +189,58 @@ final class SparkSprint_Project_Acceptance {
         $r['review_open']=$open;
         return $r;
     }
+    /** Narrow gate for manager status oversight; never uses the public customer identity or preview. */
+    private static function account_summary_owner(int $business): int {
+        if($business<1||!is_user_logged_in()||!current_user_can('read'))return 0;
+        if(!self::admin()) {
+            if(!class_exists('SparkSprint_Account_Management')||
+                (array)wp_get_current_user()->roles!==[SparkSprint_Account_Management::ROLE]||
+                !current_user_can(SparkSprint_Account_Management::CAP)||
+                !SparkSprint_Account_Management::owns($business)||
+                get_post_meta($business,SparkSprint_Account_Management::OWNER,false)!==[(string)get_current_user_id()])return 0;
+        }
+        if(!class_exists('SparkSprint_Customers'))return 0;
+        $states=get_post_meta($business,SparkSprint_Customers::STATUS_META,false);
+        if(count($states)!==1||!SparkSprint_Customers::valid_status($states[0]))return 0;
+        return (int)self::owner($business);
+    }
+
+    /** Account managers receive only fixed keys and numeric current-state counts, not any project/review payload. */
+    public static function account_summary(int $business): ?array {
+        if(!($owner=self::account_summary_owner($business)))return null;
+        $expected=['business'=>$business,'owner'=>$owner];
+        $out=['projects'=>array_fill_keys(['planned','active','on_hold','completed','cancelled','unknown'],0),
+            'reviews'=>array_fill_keys(['draft','review','accepted','changes'],0),'partial'=>false];
+        // Existing immutable mapping is an exact serialized meta value, not a site-wide scan.
+        $projects=get_posts(['post_type'=>self::PROJECT,'post_status'=>'private','numberposts'=>101,
+            'orderby'=>'ID','order'=>'DESC','fields'=>'ids','suppress_filters'=>true,
+            'meta_key'=>self::MAP,'meta_value'=>maybe_serialize($expected)]);
+        if(count($projects)>100)$out['partial']=true;
+        foreach(array_slice($projects,0,100) as $id) {
+            $id=(int)$id;
+            if(!self::project($id)||self::mapping($id)!==$expected){$out['partial']=true;continue;}
+            $rows=get_post_meta($id,'_ss_delivery_status',false);
+            $status=count($rows)===1&&is_string($rows[0])&&array_key_exists($rows[0],$out['projects'])?$rows[0]:'unknown';
+            $out['projects'][$status]++;
+        }
+        $reviews=get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>101,
+            'orderby'=>'ID','order'=>'DESC','fields'=>'ids','suppress_filters'=>true,'meta_query'=>[
+                ['key'=>self::BUSINESS_INDEX,'value'=>(string)$business,'compare'=>'='],
+                ['key'=>self::OWNER_INDEX,'value'=>(string)$owner,'compare'=>'=']]]);
+        if(count($reviews)>100)$out['partial']=true;
+        foreach(array_slice($reviews,0,100) as $id) {
+            $r=self::ledger((int)$id);
+            if(!$r||$r['business']!==$business||$r['owner']!==$owner||
+                get_post_meta($id,self::BUSINESS_INDEX,false)!==[(string)$business]||
+                get_post_meta($id,self::OWNER_INDEX,false)!==[(string)$owner]){$out['partial']=true;continue;}
+            $state=self::latest($r)['state'];
+            if(array_key_exists($state,$out['reviews']))$out['reviews'][$state]++;
+            else $out['partial']=true;
+        }
+        // Re-check after source reads; a change in delegation/customer binding denies the entire result.
+        return self::account_summary_owner($business)===$owner?$out:null;
+    }
+
     /** Aggregate exact submitted/decision events only, by UTC event month.
      * The customer-safe report receives counts, never any review text or staff notes.
      * A bounded source scan explicitly marks partial evidence.

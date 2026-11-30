@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Delivery Projects
  * Description: Private project/task tracker and mapped customer milestone acceptance.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.

@@ -146,6 +146,48 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(SparkSprint_Project_Acceptance::monthly_summary($businesses[1],$users[1],gmdate('Y-m'))===
             ['submitted'=>0,'onboarding_accepted'=>0,'delivery_accepted'=>0,'changes'=>0,'partial'=>false],
             'Other customer summary does not count first customer events');
+        // Status-only oversight must follow the current dedicated account manager, not customer or previous manager identity.
+        SparkSprint_Account_Management::install();
+        $managers=[];
+        foreach([1,2] as $n) {
+            $login='ss-project-manager-'.wp_generate_uuid4();
+            $uid=wp_insert_user(['user_login'=>$login,'user_email'=>$login.'@example.invalid','user_pass'=>wp_generate_password(),
+                'role'=>SparkSprint_Account_Management::ROLE]);
+            $check(!is_wp_error($uid)&&$uid,'Create dedicated synthetic account manager');
+            $managers[]=(int)$uid;$users[]=(int)$uid;
+        }
+        $check(SparkSprint_Account_Management::save_assignment($businesses[0],$managers[0])&&
+            SparkSprint_Account_Management::save_assignment($businesses[1],$managers[1]),'Assign two different customer portfolios');
+        $empty=['projects'=>array_fill_keys(['planned','active','on_hold','completed','cancelled','unknown'],0),
+            'reviews'=>array_fill_keys(['draft','review','accepted','changes'],0),'partial'=>false];
+        $expected=$empty;$expected['projects']['planned']=1;$expected['projects']['active']=1;
+        $expected['reviews']['review']=1;$expected['reviews']['accepted']=1;
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===$expected,'Administrator verified project status count, no IDs or payload');
+        wp_set_current_user($managers[0]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===$expected&&
+            SparkSprint_Project_Acceptance::account_summary($businesses[1])===null&&SparkSprint_Project_Acceptance::read($onboard)===null,
+            'First manager sees only assigned status counts, no exact review payload or other business');
+        wp_set_current_user($managers[1]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===null&&
+            SparkSprint_Project_Acceptance::account_summary($businesses[1])===$empty,'Second manager sees own empty valid counts, not first portfolio');
+        wp_set_current_user($admin);
+        $check(SparkSprint_Account_Management::save_assignment($businesses[0],$managers[1]),'Transfer first customer to second manager');
+        wp_set_current_user($managers[0]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===null,'Former manager loses status overview immediately');
+        wp_set_current_user($managers[1]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===$expected&&SparkSprint_Project_Acceptance::read($onboard)===null,
+            'New manager receives the same scoped counts without private payload');
+        $current=get_user_by('id',$managers[1]);$current->add_role('subscriber');
+        wp_set_current_user(0);wp_set_current_user($managers[1]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===null,'Mixed role cannot obtain a dedicated manager summary');
+        $current->remove_role('subscriber');wp_set_current_user(0);wp_set_current_user($managers[1]);
+        wp_set_current_user($admin);add_post_meta($businesses[0],SparkSprint_Account_Management::OWNER,(string)$managers[0]);
+        wp_set_current_user($managers[1]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===null,'Ambiguous manager assignment denies status summary');
+        wp_set_current_user($admin);delete_post_meta($businesses[0],SparkSprint_Account_Management::OWNER,(string)$managers[0]);
+        wp_set_current_user($users[0]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===null,'Customer role cannot call manager-only summary');
+        wp_set_current_user($admin);
         ob_start();SparkSprint_Project_Acceptance::portal('customer');$preview=ob_get_clean();$check($preview==='','Admin customer preview cannot impersonate a client');
         // The new customer may be mapped to the business but may not inherit any historic review.
         unset($_GET['ss_project_review']);
@@ -153,6 +195,9 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         update_post_meta($businesses[0],SparkSprint_Customers::USER_META,(string)$users[1]);
         wp_set_current_user($users[1]);$check(SparkSprint_Project_Acceptance::read($onboard)===null,'Newly assigned owner cannot inherit previous acceptance');
         wp_set_current_user($users[0]);$check(SparkSprint_Project_Acceptance::read($onboard)===null,'Old owner loses access on reassignment');
+        wp_set_current_user($managers[1]);
+        $check(SparkSprint_Project_Acceptance::account_summary($businesses[0])===$empty,
+            'Current manager cannot receive status from historical project mapping after customer-owner reassignment');
         wp_set_current_user(0);$check(SparkSprint_Project_Acceptance::read($delivery)===null,'Guest cannot view any client review');
 
     } finally {

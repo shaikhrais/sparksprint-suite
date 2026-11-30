@@ -172,6 +172,62 @@ final class SparkSprint_Account_Management {
         }
         echo '</section>';
     }
+    /** Accept only the documented count projection; never retain extra fields from source modules. */
+    private static function status_counts($source,$keys) {
+        if(!is_array($source))return null;
+        $out=[];
+        foreach($keys as $key){
+            $value=$source[$key]??null;
+            if(!is_int($value)||$value<0)return null;
+            $out[$key]=$value;
+        }
+        return $out;
+    }
+    static function delivery_status($business) {
+        if(!is_int($business)||$business<1||!self::owns($business))return null;
+        $out=['projects'=>null,'reports'=>null];
+        if(is_callable(['SparkSprint_Project_Acceptance','account_summary'])){
+            $data=SparkSprint_Project_Acceptance::account_summary($business);
+            $data=is_array($data)?$data:[];
+            $projects=self::status_counts($data['projects']??null,['planned','active','on_hold','completed','cancelled','unknown']);
+            $reviews=self::status_counts($data['reviews']??null,['draft','review','accepted','changes']);
+            if($projects!==null&&$reviews!==null&&is_bool($data['partial']??null))
+                $out['projects']=['projects'=>$projects,'reviews'=>$reviews,'partial'=>$data['partial']];
+        }
+        if(is_callable(['SparkSprint_Customer_Monthly_Reports','account_summary'])){
+            $month=gmdate('Y-m');
+            $data=SparkSprint_Customer_Monthly_Reports::account_summary($business,$month);
+            $data=is_array($data)?$data:[];
+            $versions=self::status_counts($data['versions']??null,['draft','shared','withdrawn']);
+            if($versions!==null&&($data['month']??null)===$month&&
+                in_array($data['latest']??null,['none','draft','shared','withdrawn','unknown'],true)&&is_bool($data['partial']??null))
+                $out['reports']=['month'=>$data['month'],'versions'=>$versions,'latest'=>$data['latest'],'partial'=>$data['partial']];
+        }
+        // Recheck immediately before display so an intervening assignment change fails closed.
+        return self::owns($business)?$out:null;
+    }
+    static function render_delivery_status($business) {
+        $out=self::delivery_status($business);if($out===null)return;
+        echo '<div class="border rounded p-2 mb-2" aria-label="Assigned delivery status"><h4>Delivery and approvals</h4>';
+        if($out['projects']===null)echo '<p>Project and approval status unavailable.</p>';
+        else {
+            $p=$out['projects'];$counts=$p['projects'];$reviews=$p['reviews'];
+            echo '<p><strong>Projects:</strong> '.(int)$counts['planned'].' planned · '.(int)$counts['active'].' active · '.(int)$counts['on_hold'].' on hold · '.(int)$counts['completed'].' completed';
+            if($counts['cancelled'])echo ' · '.(int)$counts['cancelled'].' cancelled';
+            if($counts['unknown'])echo ' · '.(int)$counts['unknown'].' status unknown';
+            echo '</p><p><strong>Approval status:</strong> '.(int)$reviews['draft'].' draft · '.(int)$reviews['review'].' awaiting customer review · '.(int)$reviews['accepted'].' accepted · '.(int)$reviews['changes'].' changes requested</p>';
+            if($p['partial'])echo '<p role="status">Project summary is partial; some records could not be included or verified.</p>';
+        }
+        echo '<h4>Monthly service report</h4>';
+        if($out['reports']===null)echo '<p>Current-month report status unavailable.</p>';
+        else {
+            $r=$out['reports'];$labels=['none'=>'No report yet','draft'=>'Draft','shared'=>'Shared','withdrawn'=>'Withdrawn','unknown'=>'Unknown'];
+            echo '<p>'.esc_html($r['month']).' UTC · Latest report: <strong>'.esc_html($labels[$r['latest']]).'</strong></p>';
+            echo '<p>'.(int)$r['versions']['draft'].' draft · '.(int)$r['versions']['shared'].' shared · '.(int)$r['versions']['withdrawn'].' withdrawn versions</p>';
+            if($r['partial'])echo '<p role="status">Report summary is partial; some versions could not be included or verified.</p>';
+        }
+        echo '</div>';
+    }
     static function render() {
         $admin=current_user_can('manage_options');
         if (!is_user_logged_in() || (!$admin&&!self::manager(wp_get_current_user()))) return;
@@ -250,6 +306,7 @@ final class SparkSprint_Account_Management {
             elseif($next<=current_time('Y-m-d'))$reasons[]='Follow-up due';
             if($status==='onboarding')$reasons[]='Onboarding';
             if($reasons)echo '<p><strong>Next actions:</strong> '.esc_html(implode(' · ',$reasons)).'</p>';
+            self::render_delivery_status($id);
             if($admin) {
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_account_assign"><input type="hidden" name="business" value="'.$id.'">';
                 wp_nonce_field('ss_account_assign_'.$id);
