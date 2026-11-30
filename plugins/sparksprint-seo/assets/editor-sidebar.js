@@ -21,7 +21,16 @@
                 h('br'), row.evidence,
                 row.status !== 'pass' && row.action ? h('p', null, row.action) : null
             );
-        }))
+        })),
+        report.ai_search ? h('details', null,
+            h('summary', null, h('strong', null, 'AI search visibility')),
+            h('p', null, report.ai_search.summary),
+            h('p', null, report.ai_search.sitemap),
+            report.ai_search.audit_url ? h('p', null, h('a', {href: report.ai_search.audit_url, target: '_blank', rel: 'noopener noreferrer'}, 'Review AI search crawler evidence')) : null,
+            h('ul', null, report.ai_search.providers.map(function (row) {
+                return h('li', {key: row[0]}, h('strong', null, row[0]), ' (' + row[2] + ')', row[1] ? ': ' + row[1] : '', h('br'), row[3], h('br'), row[5], ' ', h('a', {href: row[4], target: '_blank', rel: 'noopener noreferrer'}, 'Official guidance'));
+            }))
+        ) : null
     );
     wp.plugins.registerPlugin('sparkseo-editor-checklist', {
         render: function () {
