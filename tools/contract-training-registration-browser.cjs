@@ -21,8 +21,8 @@ field('training','dropdown','252 Training Session 2010','client',1,40,57,52,4.2,
 field('job','radio','Job function','client',1,40,63,52,4.2,{options:['Campaign Management','CRM Administration','Email Deployment','Partner','Employee']});
 field('dietary','text','Dietary requirements','client',1,40,69,52,4.2);
 field('expectations','multiline','Expectations','client',1,40,75,52,8);
-field('client-sign','signature','Applicant signature','client',1,8,88,40,8,{confirm_placement:true,allow_script:true});
-field('agency-sign','signature','Agency acknowledgement','agency',1,53,88,40,8,{confirm_placement:true,allow_script:true});
+field('client-sign','signature','Applicant signature','client',1,8,88,40,8,{confirm_placement:true,allow_script:true,allow_drawn:true});
+field('agency-sign','signature','Agency acknowledgement','agency',1,53,88,40,8,{confirm_placement:true,allow_script:true,allow_drawn:true});
 const inputValues={company:'Example Studio Inc.',first:'Alex',last:'Example',email:'register@example.test',title:'Marketing Coordinator',phone:'9055550100',cancel:'0',training:'2010-10-12 (DEMO)',job:'Campaign Management',dietary:'Vegetarian',expectations:'Learn campaign planning.\nImprove client communication.'};
 const html='<!doctype html><html><head><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font:14px Arial,sans-serif;color:#202c36}.page{position:relative;width:210mm;height:297mm;background:#fff;overflow:hidden;print-color-adjust:exact}header{position:absolute;left:8%;right:8%;top:2.5%;height:9%;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #b5bfc7}header img{width:106px;height:auto}header h1{font-size:26px;margin:0 0 4px}header p{margin:0;font-size:11px;color:#5b6670}.rowlabel{position:absolute;left:8%;width:29%;font-weight:600;font-size:14px;line-height:1.25}.required{color:#b62536}.guide{position:absolute;border:1px solid #b6c0c8;background:transparent;border-radius:2px}.siglabel{position:absolute;font-size:12px;font-weight:600}.sigline{position:absolute;border-bottom:1px solid #85929c}footer{position:absolute;bottom:1%;left:8%;font-size:9px;color:#65717a}</style></head><body><section class="page"><header><div><h1>Training registration form</h1><p>Spark Sprint Media Inc. • Fictional completed sample</p></div><img alt="SparkSprint logo" src="data:image/png;base64,'+logoBytes.toString('base64')+'"></header>'+fields.map(x=>x.type==='signature'?'<div class="siglabel" style="left:'+x.x*100+'%;top:'+(x.y*100-2.3)+'%">'+x.name+'</div><div class="sigline" style="left:'+x.x*100+'%;top:'+x.y*100+'%;width:'+x.width*100+'%;height:'+x.height*100+'%"></div>':'<div class="rowlabel" style="top:'+(x.y*100+.7)+'%">'+(!['cancel','dietary','expectations'].includes(x.id)?'<span class="required">*</span> ':'')+x.name+'</div><div class="guide" style="left:'+x.x*100+'%;top:'+x.y*100+'%;width:'+x.width*100+'%;height:'+x.height*100+'%"></div>').join('')+'<footer>DEMONSTRATION ONLY • NO REAL REGISTRATION OR LEGAL OBLIGATION</footer></section></body></html>';
 (async()=>{
@@ -61,6 +61,20 @@ const html='<!doctype html><html><head><style>@page{size:A4;margin:0}*{box-sizin
    assert.equal(await script.locator('[data-ss-script-sample]').innerText(),role==='client'?'Alex Example':'Taylor Example');
    await script.locator('[data-ss-script-adopt]').click();
    assert.equal(await script.locator('[data-ss-script-value]').inputValue(),'allura-v1');
+   if(role==='client'){
+    const pad=group.locator('[data-ss-draw-kind=signature]'),canvas=pad.locator('[data-ss-draw-canvas]');
+    await canvas.scrollIntoViewIfNeeded();const box=await canvas.boundingBox();assert(box&&box.width>50&&box.height>20);
+    await p.mouse.move(box.x+box.width*.15,box.y+box.height*.25);await p.mouse.down();
+    await p.mouse.move(box.x+box.width*.40,box.y+box.height*.70,{steps:5});
+    await p.mouse.move(box.x+box.width*.75,box.y+box.height*.30,{steps:5});await p.mouse.up();
+    await pad.locator('[data-ss-draw-adopt]').click();
+    assert.equal(await script.locator('[data-ss-script-value]').inputValue(),'');
+    assert((await pad.locator('[data-ss-draw-value]').inputValue()).length>10);
+    assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
+    await script.locator('[data-ss-script-adopt]').click();
+    assert.equal(await pad.locator('[data-ss-draw-value]').inputValue(),'');
+    assert.equal(await script.locator('[data-ss-script-value]').inputValue(),'allura-v1');
+   }
    assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0,'Style adoption must not select placements automatically');
    for(const field of fields.filter(x=>x.role===role&&['name','signature','initials'].includes(x.type)))await group.locator('input[name="placement_ids[]"][value="'+field.id+'"]').check();
    for(const key of ['review','econsent','authority'])await form.locator('[name='+key+']').check();

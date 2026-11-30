@@ -223,3 +223,5 @@ Standalone tests check the pinned files, role/kind permissions, explicit selecti
 
 ## Candidate 0.2.20: reusable draft templates
 23 built-in blank source PDFs and matching SHA-256 layout descriptors. Owner-only designer can load a fresh local clone rather than copying a prior customer revision; it resets the customer, revision, prefill and consent. Yellow overlays use 30% opacity. All are unapproved draft forms; no real signing enabled, 79-field master is design-only (existing disposable signing cap 30). Runtime tests must pass before release.
+
+0.2.21: explicit typed Allura versus finger/mouse/stylus drawn presentation and a browser acceptance case switching appearances without retaining previous consent. Native WordPress footer remains after contract controls. No production signing enablement.

@@ -16,3 +16,6 @@
 .ss-cd-palette-field{touch-action:none;cursor:grab}.ss-cd-palette-dragging{cursor:grabbing;outline:2px solid #6a62dc}.ss-cd-resize{position:absolute;bottom:0;right:0;width:10px;height:10px;border-bottom:2px solid currentColor;border-right:2px solid currentColor;cursor:nwse-resize;touch-action:none}.ss-cd-field:disabled .ss-cd-resize{display:none}
 
 @media(min-width:1001px){.ss-cd-grid>aside:first-child{position:sticky;top:56px;max-height:calc(100vh - 80px);overflow:auto;overscroll-behavior:contain}}
+
+/* Keep the native WordPress footer after the long designer flow, never on top of controls. */
+body:has(#ss-contract-designer) #wpfooter{position:static!important;inset:auto!important;clear:both}
