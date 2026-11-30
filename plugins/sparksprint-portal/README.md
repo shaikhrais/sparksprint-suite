@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.8.5
+# SparkSprint Portal 0.8.6
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -110,7 +110,7 @@ The SparkSprint private workspace uses an original design-system layer inspired 
 
 Local source tests and JavaScript syntax checks verify implementation boundaries. The disposable WordPress runtime and actual browser workflow exercise owner-only access, navigation toggle, navy visual token, two viewport sizes, catalogue interactions, Escape/keyboard behavior, no POST from previews and role isolation. Production publication is separate.
 
-## Soft native workspace presentation (v0.8.5)
+## Soft native workspace presentation (v0.8.6)
 
 Original HTML5 presentation refined against the licensed Fuse skeleton's visual reference metadata only (no vendor component source or assets copied). The authenticated shell has one concise actual-role/page heading, quiet icon toolbar, compact role identity, collapsed role previews, subdued navigation, soft gray surfaces and spacious white cards. The redundant marketing hero, duplicated administration cards and repeated destination badges were removed; all existing workflow links, WordPress recovery, owner Screenshot & PDF route and native Reporting/Component Library routes remain. The role cards use the same private design tokens; desktop three-column KPI layout adapts to two or one columns on smaller screens. Existing permission labels, private-data warnings, financial evidence caveats and actual form handlers remain authoritative.
 
