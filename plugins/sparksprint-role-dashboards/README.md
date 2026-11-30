@@ -30,3 +30,6 @@ Compact KPI grids retain three columns on mobile as requested. Data forms and ta
 ## 0.2.7 — concise role presentation
 
 The existing role-authorized views retain their exact data queries and forms. Owner KPI cards show actual values with compact contextual links; unknown values remain distinct from zero, and subscription/revenue evidence caveats remain visible. The CRM pipeline and financial summary use quieter parallel surfaces, with the existing founder-reporting link. Sales manager/caller views remove redundant introductory cards while retaining call-permission checks, current assignment scope and manual activity labels. Customer summary cards remove duplicated profile details while preserving a collapsed explicit unshared-record disclosure; delivery cards and existing progress/log forms preserve assigned-only scope and approval/privacy warnings. Shared SparkSprint UI tokens and original soft card styling apply consistently.
+
+### 0.2.8 — owner analytics widgets
+Original Fuse-inspired column chart, lead outcome donut, workflow status meters and team card. Uses existing monthly reporting records, CRM stages, workflow task records and active staff register; missing records are not fabricated. No external analytics or provider requests.

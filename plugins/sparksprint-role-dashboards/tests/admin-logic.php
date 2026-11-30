@@ -13,3 +13,6 @@ $counts = ssrd_admin_pipeline([(object)['status'=>'New','total'=>4],(object)['st
 assert_admin($counts['New']===4 && $counts['Won']===2 && $counts['Other']===1 && array_sum($counts)===7,'stage counts conserve totals including unknown stage');
 assert_admin(ssrd_admin_pipeline(null)===null,'missing source does not pretend zero');
 assert_admin(ssrd_admin_pipeline(array_fill(0,101,(object)['status'=>'New','total'=>1]))===null,'truncated aggregates fail closed');
+$chart=ssrd_chart_series(['2026-01'=>['mrr'=>0,'receipts'=>null],'2026-02'=>['mrr'=>5000,'receipts'=>-1]],['mrr','receipts']);
+assert_admin($chart[0]['mrr']===0.0&&$chart[0]['receipts']===null&&$chart[1]['mrr']===5000.0&&$chart[1]['receipts']===null,'chart preserves missing versus zero');
+assert_admin(ssrd_chart_months('2026-01')===['2025-08','2025-09','2025-10','2025-11','2025-12','2026-01'],'chart month window crosses year correctly');

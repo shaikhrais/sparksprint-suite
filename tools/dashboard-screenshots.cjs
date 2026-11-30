@@ -164,6 +164,10 @@ async function verifyWrites(page,key) {
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
     if(key==='administrator') {
+      assert(await page.locator('.ssrd-chart-grid .ssrd-chart-card').count()===4,'Owner chart cards missing');
+      assert(await page.locator('.ssrd-owner-chart').count()===1,'Actual monthly revenue chart missing');
+      assert(await page.locator('.ssrd-donut').count()===1,'Actual CRM outcomes chart missing');
+      await page.locator('.ssrd-chart-grid').screenshot({path:path.join(output,'owner-analytics-'+device+'.png'),animations:'disabled'});
       assert(await page.locator('#ss-portal-workflow-directory .ss-portal__workflow-card').count()>=5,'Owner workflow directory missing');
       await page.goto(origin+'/?ss_portal=admin&ss_workspace=founder',{waitUntil:'domcontentloaded'});
       assert(await page.locator('#ss-founder-workspace').count()===1&&await page.locator('#ss-monthly-kpi-entry').count()===1,'Native founder workspace absent');

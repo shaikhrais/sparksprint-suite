@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__.'/owner-widgets.php';
 
 /** Unknown is deliberately distinct from zero. */
 function ssrd_admin_value($value, $money = false): string {
@@ -67,6 +68,11 @@ function sparksprint_dashboard_admin(): string {
         $projects = $post_count('ss_delivery_project','_ss_delivery_status',['active']);
         $support = $post_count('spark_support_ticket','_spark_support_status',['new','open','waiting']);
         $bookings = $post_count('ss_consultation','_ss_book_status',['scheduled']);
+        $task_counts=[];
+        foreach(['open','in_progress','blocked','done','cancelled'] as $status)$task_counts[$status]=$post_count('ss_workflow_task','_ss_workflow_status',[$status]);
+        $team_table=class_exists('SparkSprint_Team')?$ready('sparksprint_staff'):null;
+        $active_staff=$team_table?$safe_count("SELECT COUNT(*) FROM {$team_table} WHERE status='active'"):null;
+
     } finally { $wpdb->suppress_errors($previous); }
     $url = static function($page) { return esc_url(admin_url($page)); };
     $kpi = static function($label,$value,$path,$money=false,$note='',$icon='doc') use ($url) {
@@ -75,6 +81,11 @@ function sparksprint_dashboard_admin(): string {
         $arrow=class_exists('SparkSprint_Portal_UI')?SparkSprint_Portal_UI::icon('external',16):'↗';
         return '<article class="ssrd-kpi ssrd-kpi--overview'.($unavailable?' ssrd-kpi--unknown':'').'"><div class="ssrd-kpi-head"><span class="ssrd-kpi-symbol">'.$symbol.'</span><h3>'.esc_html($label).'</h3><a class="ssrd-kpi-action" href="'.$url($path).'" aria-label="'.esc_attr('Open '.$label.' records').'" title="'.esc_attr('Open '.$label.' records').'">'.$arrow.'</a></div><strong>'.esc_html(ssrd_admin_value($value,$money)).'</strong>'.($note!==''?'<small class="ssrd-kpi-note">'.esc_html($note).'</small>':'').'</article>';
     };
+    $history=[];
+    foreach(ssrd_chart_months(wp_date('Y-m')) as $month) {
+        $record=is_callable(['SparkSprint_Reporting','month_record'])?SparkSprint_Reporting::month_record($month):[];
+        $history[$month]=is_array($record['values']??null)?$record['values']:[];
+    }
     ob_start();
     echo '<section class="ssrd-admin-overview" aria-label="Business overview"><div class="ssrd-grid ssrd-kpi-grid">';
     echo $kpi('CRM leads',$pipeline===null?null:array_sum($pipeline),'admin.php?page=sparksprint-leads',false,'All time','growth');
@@ -86,7 +97,7 @@ function sparksprint_dashboard_admin(): string {
     echo $kpi('Scheduled consultations',$bookings,'edit.php?post_type=ss_consultation',false,'Current status','doc');
     echo $kpi('Active projects',$projects,'edit.php?post_type=ss_delivery_project',false,'','folder');
     echo $kpi('Unresolved support tickets',$support,'edit.php?post_type=spark_support_ticket',false,'','mail');
-    echo '</div><div class="ssrd-overview-grid"><section class="ssrd-card"><h2>CRM pipeline</h2>';
+    echo '</div><div class="ssrd-chart-grid">'; ssrd_owner_widget_trend($history); ssrd_owner_widget_pipeline($pipeline); ssrd_owner_widget_operations($task_counts,$active_staff); echo '</div><div class="ssrd-overview-grid"><section class="ssrd-card"><h2>CRM pipeline</h2>';
     if ($pipeline===null) { echo '<p>Lead source unavailable.</p>'; }
     else {
         $max=max(1,max($pipeline)); echo '<div class="ssrd-table-wrap"><table class="ssrd-table ssrd-pipeline-table"><caption>Current stage counts, all time</caption><thead><tr><th>Stage</th><th>Count</th><th>Relative volume</th></tr></thead><tbody>';
