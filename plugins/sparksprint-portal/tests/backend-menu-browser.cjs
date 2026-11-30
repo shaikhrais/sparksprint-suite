@@ -69,7 +69,7 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
 
             const menus=await topSlugs(p);
             assert(menus.includes('sparksprint-backend'),'central top menu');
-            for (const slug of ['sparksprint-leads','sparksprint-proposals','sparksprint-sales','sparksprint-reporting','sparksprint-content','sparksprint-commerce'])
+            for (const slug of ['sparksprint-leads','sparksprint-proposals','sparksprint-sales','sparksprint-reporting','sparksprint-content','sparksprint-commerce','ss-mail'])
                 assert(!menus.includes(slug),'duplicate first-party top-level menu '+slug);
             assert(menus.includes('tools.php') && menus.includes('options-general.php') && menus.includes('index.php'),'native WordPress recovery paths retained');
             const groupTitles=await p.locator('#ss-backend-directory .ss-backend-group h2').allTextContents();
@@ -77,7 +77,7 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             const links=await p.locator('#ss-backend-directory .ss-backend-group a').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent,href:a.href})));
             assert(links.length>=40,'expected grouped registered native modules');
             const urls=links.map(l=>new URL(l.href).pathname + new URL(l.href).search);
-            for(const route of ['/wp-admin/admin.php?page=sparksprint-leads','/wp-admin/admin.php?page=sparksprint-proposal-review','/wp-admin/tools.php?page=sparksprint-website-manager','/wp-admin/options-general.php?page=sparksprint-seo','/wp-admin/edit.php?post_type=ss_customer_business','/wp-admin/edit.php?post_type=ss_customer_business&page=ss-customer-onboarding','/wp-admin/edit.php?post_type=ss_delivery_task'])
+            for(const route of ['/wp-admin/admin.php?page=sparksprint-leads','/wp-admin/admin.php?page=sparksprint-proposal-review','/wp-admin/admin.php?page=sparksprint-contracts','/wp-admin/admin.php?page=ss-mailboxes','/wp-admin/admin.php?page=ss-mail-tasks','/wp-admin/tools.php?page=sparksprint-website-manager','/wp-admin/options-general.php?page=sparksprint-seo','/wp-admin/edit.php?post_type=ss_customer_business','/wp-admin/edit.php?post_type=ss_customer_business&page=ss-customer-onboarding','/wp-admin/edit.php?post_type=ss_delivery_task'])
                 assert(urls.includes(route),'canonical directory link missing: '+route);
             await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-menu-desktop.png'),fullPage:true,animations:'disabled'});
             const first = p.locator('#adminmenu a[href]').filter({hasText:'Growth & sales'}).first();
