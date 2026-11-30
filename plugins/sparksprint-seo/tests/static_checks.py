@@ -4,7 +4,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 code = (root / "sparksprint-seo.php").read_text()
 checks = {
-    "Plugin header": all(x in code for x in ("Plugin Name: SparkSprint SEO", "Version: 0.4.2", "Requires PHP: 8.0")),
+    "Plugin header": all(x in code for x in ("Plugin Name: SparkSprint SEO", "Version: 0.4.3", "Requires PHP: 8.0")),
     "WordPress entry guard": "defined( 'ABSPATH' ) || exit;" in code,
     "Native canonical filter": "add_filter( 'get_canonical_url'" in code and code.count("rel=\"canonical\"") == 1 and "self::archive_canonical( $post_id )" in code and "self::eligible_singular() || is_paged() || ! empty( $_GET )" in code,
     "Authorization and nonce": all(x in code for x in ("current_user_can( 'edit_post', $post_id )", "wp_verify_nonce(", "current_user_can( 'manage_options' )", "settings_fields( 'sparkseo_settings' )")),
@@ -50,3 +50,10 @@ checks = {
 for label, ok in checks.items():
     print(("PASS" if ok else "FAIL") + ": " + label)
 assert all(checks.values())
+
+guidance = (root / "includes" / "ai-search-guidance.php").read_text()
+assert "SparkSprint_SEO_AI_Search_Guidance::render();" in code
+assert all(bot in guidance for bot in ("OAI-SearchBot", "ChatGPT-User", "GPTBot", "Claude-SearchBot", "Claude-User", "ClaudeBot", "PerplexityBot", "Perplexity-User", "Googlebot", "Google-Extended", "Brave"))
+assert all(term not in guidance for term in ("wp_remote_", "update_option(", "add_action(", "add_filter(", "curl_", "file_get_contents("))
+assert "current_user_can( 'manage_options' )" in guidance and "esc_html(" in guidance and "esc_url(" in guidance
+print("PASS: Read-only AI search guidance and separate crawler purposes")
