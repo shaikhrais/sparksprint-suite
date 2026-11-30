@@ -212,6 +212,7 @@ final class SparkSprint_Backend_Menu {
         wp_enqueue_style('sparksprint-ui-tokens', plugins_url('assets/ui-tokens.css', __FILE__), array(), $version);
         wp_enqueue_style('sparksprint-backend-ui', plugins_url('assets/backend-ui.css', __FILE__), array('sparksprint-ui-tokens'), $version);
         wp_enqueue_script('sparksprint-record-table', plugins_url('assets/record-table.js', __FILE__),array(),$version,true);
+        if (class_exists('SparkSprint_Tabler_UI')) SparkSprint_Tabler_UI::enqueue('sparksprint-backend-ui');
         if (self::partial_context()) wp_enqueue_script('sparksprint-admin-partial-nav',plugins_url('assets/admin-partial-nav.js',__FILE__),array('sparksprint-record-table'),$version,true);
     }
 
