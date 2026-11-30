@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Commerce
  * Description: Private administrative order and invoice ledger; no payments, external calls or WooCommerce imports.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -96,6 +96,56 @@ final class Plugin {
             'suppress_filters' => true,
         ]);
         return self::record($children ? (int) $children[0] : $root);
+    }
+
+    /** Read-only handoff for the owner. The canonical reference is an existing mapped business ID.
+     * This is manually confirmed accounting evidence, never a payment-provider verification. */
+    public static function customer_business(string $reference): int {
+        if (!current_user_can(self::CAP) || !preg_match('/^CUSTOMER-([1-9][0-9]{0,9})$/D', $reference, $match)
+            || !class_exists('SparkSprint_Customers') || !class_exists('SparkSprint_Portal')) return 0;
+        $id = (int)$match[1];
+        $p = get_post($id);
+        if (!$p || $p->post_type !== \SparkSprint_Customers::POST_TYPE || !in_array($p->post_status, ['private','publish'], true)
+            || $p->post_password !== '') return 0;
+        $user = (int)\SparkSprint_Customers::exact_assigned_user($id);
+        $u = $user ? get_user_by('id', $user) : false;
+        if (!$u || \SparkSprint_Portal::role($u) !== 'customer'
+            || array_map('intval', \SparkSprint_Customers::assigned_ids($user, ['private','publish'], 2)) !== [$id]) return 0;
+        return $id;
+    }
+
+    /** Only the current, closed, positive fully reconciled order can be handed to delivery.
+     * Historical versions, invoices, open/void orders and unmatched business references are excluded. */
+    public static function delivery_order(int $root): ?array {
+        if (!current_user_can(self::CAP) || $root < 1) return null;
+        $first = self::record($root);
+        if (!$first || $first['root'] !== $root || (int)$first['post']->post_parent !== 0 || $first['post']->post_password !== '') return null;
+        $r = self::latest($root);
+        if (!$r || $r['root'] !== $root || $r['post']->post_password !== '') return null;
+        if (count(get_post_meta($root, self::DATA, false)) !== 1 || count(get_post_meta($root, self::REF, false)) !== 1
+            || count(get_post_meta($r['post']->ID, self::DATA, false)) !== 1
+            || count(get_post_meta($r['post']->ID, self::REF, false)) !== 1) return null;
+        $d = $r['data'];
+        foreach (['reference','customer_ref','description','status','kind'] as $key) if (!isset($d[$key]) || !is_string($d[$key])) return null;
+        foreach (['subtotal_cents','tax_bps','total_cents','paid_cents','balance_cents','version'] as $key) if (!isset($d[$key]) || !is_int($d[$key])) return null;
+        if (($first['data']['kind'] ?? null) !== 'order' || $d['kind'] !== 'order' || $d['status'] !== 'closed'
+            || $d['reference'] !== ($first['data']['reference'] ?? null)
+            || $d['customer_ref'] !== ($first['data']['customer_ref'] ?? null)
+            || $d['reference'] !== get_post_meta($root, self::REF, true)
+            || $d['reference'] !== get_post_meta($r['post']->ID, self::REF, true)
+            || $d['paid_cents'] <= 0 || $d['total_cents'] !== $d['paid_cents'] || $d['balance_cents'] !== 0
+            || !is_int($d['confirmed_by'] ?? null) || $d['confirmed_by'] < 1
+            || !is_string($d['confirmed_at_gmt'] ?? null) || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/D', $d['confirmed_at_gmt'])
+            || !isset(Ledger::CONFIRMATION_REASONS[$d['confirmation_reason'] ?? ''])) return null;
+        try {
+            $totals = Ledger::totals($d['subtotal_cents'], $d['tax_bps'], $d['paid_cents'], $d['status']);
+        } catch (\InvalidArgumentException $e) { return null; }
+        if ($totals['total_cents'] !== $d['total_cents'] || $totals['balance_cents'] !== $d['balance_cents']) return null;
+        $business = self::customer_business($d['customer_ref']);
+        if (!$business) return null;
+        return ['root'=>$root,'version_id'=>(int)$r['post']->ID,'business_id'=>$business,
+            'reference'=>$d['reference'],'description'=>$d['description'],'paid_cents'=>$d['paid_cents'],
+            'total_cents'=>$d['total_cents'],'status'=>$d['status']];
     }
 
     private static function field(string $name, bool $long = false): string {
@@ -238,6 +288,7 @@ final class Plugin {
         ];
         $d = $base ? array_merge($defaults, $base['data']) : $defaults;
         echo '<div class="wrap"><h1>SparkSprint Order / Invoice Ledger</h1><p>Private administrative ledger; no payment is collected, refunded, or sent by this plugin. Use only business references and non-sensitive notes. Do not enter card numbers, credentials or bank details.</p>';
+        echo '<p>For a customer-linked order, use CUSTOMER-&lt;numeric business record ID&gt; as the immutable customer reference. Only a current closed order with a positive manually reconciled full payment is eligible for the delivery handoff.</p>';
         echo '<p>WooCommerce integration: ' . esc_html(class_exists('WooCommerce') ? 'WooCommerce detected; no records read or imported.' : 'WooCommerce not detected; standalone ledger is available.') . '</p>';
         echo '<p><a href="' . esc_url(self::page()) . '">Create a new record</a></p>';
         if (!empty($_GET['saved']) && $base) {
@@ -246,6 +297,8 @@ final class Plugin {
         if ($base) {
             echo '<h2>Stored version summary</h2><p>' . esc_html($d['reference'] . ' / version ' . $d['version']) . '</p><p>Subtotal: CAD ' . esc_html(Ledger::decimal((int) $d['subtotal_cents'])) . ' | Tax: CAD ' . esc_html(Ledger::decimal((int) $d['tax_cents'])) . ' | Total: CAD ' . esc_html(Ledger::decimal((int) $d['total_cents'])) . ' | Confirmed amount: CAD ' . esc_html(Ledger::decimal((int) $d['paid_cents'])) . ' | Recorded balance: CAD ' . esc_html(Ledger::decimal((int) $d['balance_cents'])) . '</p>';
             echo '<p>Payment state: ' . esc_html($d['payment_state']) . '</p>';
+            echo '<p>Order root ID: ' . esc_html((string)$base['root']) . '; delivery eligibility: ' . (self::delivery_order($base['root']) ? 'current order reconciled' : 'not eligible / unlinked') . '.</p>';
+            if (self::delivery_order($base['root'])) echo '<p><a class="button" href="' . esc_url(add_query_arg(['page'=>'ss-project-acceptance','ss_delivery_order'=>$base['root']],admin_url('admin.php'))) . '">Review delivery handoff</a></p>';
             if (!empty($d['confirmed_at_gmt'])) {
                 echo '<p>Manual reconciliation timestamp (UTC): ' . esc_html($d['confirmed_at_gmt']) . '; administrator ID: ' . esc_html((string) $d['confirmed_by']) . '</p><p>Last reason: ' . esc_html(Ledger::CONFIRMATION_REASONS[$d['confirmation_reason']] ?? 'Unknown') . '</p>';
             }

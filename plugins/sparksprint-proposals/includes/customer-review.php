@@ -56,6 +56,21 @@ final class CustomerReview {
         $d=self::quote($id);
         return $d&&self::current($id)&&($s['owner']??null)===$owner&&($s['digest']??null)===self::digest($d)&&($s['expires']??0)>=time();
     }
+    /** Owner-only sales milestone evidence; a reviewed proposal is still non-binding.
+     * An expired previously reviewed version remains historical evidence only while it is current and not revoked. */
+    public static function sales_review(int $id,int $business): ?array {
+        if(!current_user_can('manage_options')||!($owner=self::mapping($business)))return null;
+        $d=self::quote($id);$s=self::state($id);
+        if(!$d||!$s||!self::current($id)||($d['status']??null)!=='approved'||($s['owner']??null)!==$owner
+            ||($s['digest']??null)!==self::digest($d)||!in_array($s['decision']??null,['pending','reviewed','revision_requested','revoked'],true)
+            ||!is_int($s['expires']??null))return null;
+        $state=$s['decision'];
+        if($state==='reviewed'&&((int)($s['decided_by']??0)!==$owner['user']||!is_int($s['decided_at']??null)
+            ||$s['decided_at']<($s['shared_at']??PHP_INT_MAX)||$s['decided_at']>$s['expires']))return null;
+        if($state==='pending'&&$s['expires']<time())$state='expired';
+        if(!is_int($d['total_cents']??null)||$d['total_cents']<0)return null;
+        return ['state'=>$state,'digest'=>$s['digest'],'total_cents'=>$d['total_cents']];
+    }
     private static function fail(string $text,int $code=400): void {wp_die(esc_html($text),'Proposal review',['response'=>$code]);}
     static function menu(): void {
         add_submenu_page('sparksprint-proposals','Customer proposal review','Customer proposal review','manage_options',self::PAGE,[self::class,'admin']);

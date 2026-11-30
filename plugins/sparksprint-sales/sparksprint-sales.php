@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Sales
  * Description: Private assignment and manually logged sales activity; never places calls or sends messages.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,8 +12,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+require_once __DIR__ . '/includes/lifecycle.php';
+
 final class SparkSprint_Sales {
-    const VERSION = '0.2.0';
+    const VERSION = '0.3.0';
     const PAGE = 'sparksprint-sales';
     const MANAGE_CAP = 'sparksprint_sales_manage';
     const WORK_CAP = 'sparksprint_sales_work';
@@ -26,6 +28,7 @@ final class SparkSprint_Sales {
         add_action('admin_post_ss_sales_assign', array(__CLASS__, 'assign'));
         add_action('admin_post_ss_sales_update', array(__CLASS__, 'update'));
         add_action('admin_post_ss_sales_log', array(__CLASS__, 'log'));
+        add_action('admin_post_ss_sales_lifecycle', array(__CLASS__, 'lifecycle'));
     }
 
     public static function table() {
@@ -62,6 +65,8 @@ final class SparkSprint_Sales {
             requirements text NULL,
             appointment_status varchar(20) NOT NULL DEFAULT 'Not planned',
             appointment_at datetime NULL,
+            lifecycle longtext NULL,
+            lifecycle_revision bigint(20) unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL,
             updated_at datetime NOT NULL,
             PRIMARY KEY  (id),
@@ -102,7 +107,7 @@ final class SparkSprint_Sales {
             $agent->add_cap(self::WORK_CAP);
         }
         // Do not mark an incomplete migration ready. Existing records remain untouched.
-        foreach (array('qualification', 'requirements', 'appointment_status', 'appointment_at') as $column) {
+        foreach (array('qualification', 'requirements', 'appointment_status', 'appointment_at', 'lifecycle', 'lifecycle_revision') as $column) {
             if ($wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", $wpdb->esc_like($column))) !== $column) {
                 if ($fail_hard) wp_die('SparkSprint Sales could not complete its private storage upgrade.');
                 return false;
@@ -187,7 +192,7 @@ final class SparkSprint_Sales {
         global $wpdb;
         $table = SparkSprint_Leads::table();
         // Adapter intentionally reads only the minimum needed business label and live consent flags.
-        return $wpdb->get_row($wpdb->prepare("SELECT id, business, reply_consent, marketing_consent, opted_out FROM {$table} WHERE id = %d", (int) $reference));
+        return $wpdb->get_row($wpdb->prepare("SELECT id, business, service, reply_consent, marketing_consent, opted_out FROM {$table} WHERE id = %d", (int) $reference));
     }
 
     public static function call_permission($assignment) {
@@ -383,6 +388,12 @@ final class SparkSprint_Sales {
         self::redirect($inserted === 1 ? 'logged' : 'conflict');
     }
 
+    public static function lifecycle() {
+        self::guard('ss_sales_lifecycle', true);
+        if (!current_user_can('manage_options')) wp_die('Access denied.', '', array('response'=>403));
+        self::redirect(SparkSprint_Sales_Lifecycle::save($_POST));
+    }
+
     public static function menu() {
         add_menu_page('SparkSprint Sales', 'SparkSprint Sales', self::WORK_CAP, self::PAGE, array(__CLASS__, 'screen'), 'dashicons-clipboard', 59);
     }
@@ -475,7 +486,7 @@ final class SparkSprint_Sales {
         $actor = get_current_user_id();
         $messages = array('created' => 'Assignment created. Permission defaults to blocked.', 'duplicate' => 'Already assigned. Update the existing record.',
             'invalid' => 'Invalid request or storage error.', 'saved' => 'Assignment saved.', 'logged' => 'Manual activity log saved.',
-            'blocked' => 'Outbound activity cannot be logged while permission is blocked.', 'conflict' => 'Assignment changed; refresh and retry.');
+            'pipeline_saved' => 'Private lifecycle evidence references saved.', 'blocked' => 'Outbound activity cannot be logged while permission is blocked.', 'conflict' => 'Assignment changed; refresh and retry.');
         $result = sanitize_key(self::field($_GET, 'ss_sales_result'));
         echo '<div class="wrap ss-sales-workspace"><h1>SparkSprint Sales</h1><p>Manual sales workspace. No calls, messages, recordings or delivery integrations are made. Business references only; no patient or sensitive information.</p>';
         if (isset($messages[$result])) {
@@ -543,6 +554,7 @@ final class SparkSprint_Sales {
             if ($row->permission_reviewed_at) {
                 printf('<p>Review: %s UTC</p>', esc_html($row->permission_reviewed_at));
             }
+            SparkSprint_Sales_Lifecycle::render($row);
             printf('<form method="post" action="%s"><input type="hidden" name="action" value="ss_sales_update"><input type="hidden" name="assignment_id" value="%d">', esc_url(admin_url('admin-post.php')), (int) $row->id);
             wp_nonce_field('ss_sales_update');
             echo '<label>Work status <select name="status">';

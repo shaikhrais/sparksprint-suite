@@ -15,6 +15,7 @@ checks = {
     'manual confirmation guards': 'Ledger::check_payment_change' in s and 'confirmed_by' in s and 'CONFIRMATION_REASONS' in q,
     'WooCommerce read-only indicator': "class_exists('WooCommerce')" in s and 'wc_get_' not in s and 'WC_Order' not in s,
     'no external calls': all(x not in s for x in ['wp_mail(', 'wp_remote_post(', 'wp_remote_get(', 'stripe.com']),
+    'owner-only paid order handoff': all(k in s for k in ['function delivery_order(', 'function customer_business(', 'confirmed_at_gmt', 'current_user_can(self::CAP)', 'CUSTOMER-', 'Ledger::totals(']),
     'integer currency and validated amounts': 'intdiv(' in q and 'floatval(' not in q and '$paid > $total' in q,
 }
 for name, ok in checks.items():

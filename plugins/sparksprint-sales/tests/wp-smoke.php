@@ -110,3 +110,121 @@ try {
         wp_delete_user($id);
     }
 }
+
+if(defined('SPARKSPRINT_SYNTHETIC_CI')&&SPARKSPRINT_SYNTHETIC_CI) {
+/** Full linked private revenue journey, fictional CI records only. */
+if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETIC_CI||wp_get_environment_type()!=='local')
+    throw new RuntimeException('Disposable CI only.');
+(function(){
+    $assert=static function($pass,$label){if(!$pass)throw new RuntimeException('FAIL: '.$label);echo "PASS: $label\n";};
+    $admin=get_current_user_id();
+    $assert(current_user_can('manage_options'),'Pipeline owner available');
+    global $wpdb;
+    $posts=[];$users=[];$lead=0;$assignment=0;
+    $suffix=substr(str_replace('-','',wp_generate_uuid4()),0,12);
+    $email='pipeline-'.$suffix.'@example.invalid';
+    $invoke=static function($action,array $fields,$nonce=null){
+        $prior=[$_POST,$_REQUEST,$_SERVER['REQUEST_METHOD']??'GET'];$result=null;
+        $redirect=static function($location)use(&$result){$result=['redirect',$location];throw new UnexpectedValueException('pipeline-terminal');};
+        $die=static function()use(&$result){return static function()use(&$result){$result=['die',''];throw new UnexpectedValueException('pipeline-terminal');};};
+        add_filter('wp_redirect',$redirect,PHP_INT_MAX);add_filter('wp_die_handler',$die,PHP_INT_MAX);
+        $_SERVER['REQUEST_METHOD']='POST';$_POST=wp_slash($fields+['_wpnonce'=>wp_create_nonce($nonce??$action)]);$_REQUEST=$_POST;
+        try{do_action('admin_post_'.$action);}catch(UnexpectedValueException $e){if($e->getMessage()!=='pipeline-terminal')throw $e;}
+        finally{remove_filter('wp_redirect',$redirect,PHP_INT_MAX);remove_filter('wp_die_handler',$die,PHP_INT_MAX);[$_POST,$_REQUEST,$_SERVER['REQUEST_METHOD']]=$prior;}
+        return $result;
+    };
+    $returned=static function($result,$key){
+        if(($result[0]??null)!=='redirect')return null;
+        parse_str((string)parse_url($result[1],PHP_URL_QUERY),$q);return $q[$key]??null;
+    };
+    SparkSprint_Customers::register_post_type();
+    \SparkSprint\Proposals\Plugin::register_type();
+    \SparkSprint\Contracts\Plugin::register();
+    \SparkSprint\Commerce\Plugin::register_type();
+    try{
+        $assert(SparkSprint_Leads::create(['business'=>'Fictional pipeline customer','email'=>$email,'service'=>'Website audit','reply_consent'=>'1'],true)==='created','Free audit inquiry saved in existing Leads module');
+        $lead=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.SparkSprint_Leads::table().' WHERE email_key = %s',hash('sha256',$email)));
+        $assert($lead>0&&SparkSprint_Sales::create_assignment('leads',(string)$lead,$admin,$admin)==='created','Private lead assigned in Sales');
+        $assignment=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM ".SparkSprint_Sales::table()." WHERE source = 'leads' AND lead_reference = %s",(string)$lead));
+        $p=SparkSprint_Sales_Lifecycle::progress($assignment);
+        $assert($p&&$p['lead']&&$p['audit_requested']&&!$p['ready']&&!$p['payment_recorded'],'An inquiry is not a completed audit or payment');
+        $assert(SparkSprint_Sales::save_work(['assignment_id'=>(string)$assignment,'status'=>'In progress','next_followup'=>'','qualification'=>'Qualified',
+            'requirements'=>'Fictional website project','appointment_status'=>'Completed','appointment_at'=>wp_date('Y-m-d\\TH:i',time()-86400),
+            'assigned_user'=>(string)$admin,'permission_state'=>'blocked','permission_evidence'=>''])==='saved','Manual completed consultation recorded');
+        $fixture=['assignment_id'=>(string)$assignment,'revision'=>'0','audit_reference'=>'SYNTHETIC-AUDIT','confirm_audit'=>'1'];
+        $assert($returned($invoke('ss_sales_lifecycle',$fixture),'ss_sales_result')==='pipeline_saved','Owner saves completed audit evidence via real controller');
+        $p=SparkSprint_Sales_Lifecycle::progress($assignment);
+        $assert($p['audit_complete']&&$p['consultation_complete']&&!$p['ready'],'Consultation/audit evidence present, sales not yet ready');
+        // Create and map fictional customers. No real email or external notifications.
+        foreach([0,1] as $n){
+            $uid=wp_insert_user(['user_login'=>'pipeline-'.$suffix.'-'.$n,'user_pass'=>wp_generate_password(),
+                'user_email'=>$n===0?$email:'other-'.$email,'role'=>'sparksprint_customer']);
+            $assert(!is_wp_error($uid)&&$uid,'Create mapped fictional customer');$users[]=(int)$uid;
+            $pid=wp_insert_post(['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>'Fictional business '.$n],true);
+            $assert(!is_wp_error($pid)&&$pid,'Create private customer business');$posts[]=(int)$pid;
+            add_post_meta($pid,SparkSprint_Customers::USER_META,(string)$uid,true);
+            add_post_meta($pid,SparkSprint_Customers::STATUS_META,'active',true);
+        }
+        [$business,$other]=$posts;
+        // Use real quotation save and explicit portal sharing/review.
+        $quote=(int)$returned($invoke('ss_proposal_save',['ss_title'=>'Fictional website '.$suffix,'ss_business'=>'Fictional customer','ss_scope'=>'Synthetic website scope',
+            'ss_subtotal'=>'100.00','ss_tax'=>'13.00','ss_status'=>'approved','ss_base'=>'0']),'base');
+        $assert($quote>0,'Actual approved CAD 113.00 proposal created');$posts[]=$quote;
+        $assert($invoke('ss_quote_share',['quote'=>(string)$quote,'business'=>(string)$business,'days'=>'14','confirm'=>'1','operation'=>'share'],'ss_quote_share_'.$quote)[0]==='redirect','Owner shares approved proposal version');
+        wp_set_current_user($users[0]);
+        $assert($invoke('ss_quote_decide',['quote'=>(string)$quote,'decision'=>'reviewed','comment'=>'Fictional nonbinding review','confirm'=>'1'],'ss_quote_decide_'.$quote)[0]==='redirect','Customer records non-binding proposal review');
+        wp_set_current_user($admin);
+        $assert(\SparkSprint\Proposals\CustomerReview::sales_review($quote,$business)['state']==='reviewed','Owner reads exact review milestone');
+        // Actual private agreement and two separate signing actions, synthetic text only.
+        $title='Fictional pipeline agreement '.$suffix;
+        $assert($invoke('ss_contract_action',['operation'=>'create','contract'=>'0','business'=>(string)$business,
+            'template'=>'website-agreement','title'=>$title,'body'=>'Fictional example website scope for CAD 113.00 total. No real obligation.'],'ss_contract_0')[0]==='redirect','Actual private text agreement drafted');
+        $ids=get_posts(['post_type'=>'ss_contract_record','post_status'=>'private','numberposts'=>1,'fields'=>'ids','orderby'=>'ID','order'=>'DESC']);
+        $contract=(int)($ids[0]??0);$assert($contract>0,'Agreement persisted');$posts[]=$contract;
+        $r=get_post_meta($contract,'_ss_contract_record',true);$assert($r['document']['title']===$title,'Exact synthetic agreement selected');
+        $f=['contract'=>(string)$contract,'digest'=>$r['digest']];
+        $nonce='ss_contract_'.$contract;
+        $assert($invoke('ss_contract_action',$f+['operation'=>'issue','days'=>'14','confirm'=>'1'],$nonce)[0]==='redirect','Exact agreement issued to mapped customer');
+        wp_set_current_user($users[0]);
+        $sign=['name'=>'Fictional Customer','confirm'=>'1','authority'=>'1','econsent'=>'1'];
+        $assert($invoke('ss_contract_action',$f+$sign+['operation'=>'sign'],$nonce)[0]==='redirect','Fictional mapped client signs own agreement');
+        wp_set_current_user($admin);
+        $sign['name']='Fictional Owner';
+        $assert($invoke('ss_contract_action',$f+$sign+['operation'=>'counter'],$nonce)[0]==='redirect','Fictional owner separately countersigns');
+        $assert(\SparkSprint\Contracts\Plugin::sales_agreement($contract,$business)['state']==='executed','Exact dual-signed milestone');
+        // Actual Commerce ledger reconciliation (no payment network).
+        $ledger=['ss_reference'=>'PIPELINE-'.$suffix,'ss_kind'=>'order','ss_customer_ref'=>'CUSTOMER-'.$business,
+            'ss_description'=>'Fictional exact website order','ss_subtotal'=>'100.00','ss_tax'=>'13.00','ss_paid'=>'0.00',
+            'ss_status'=>'open','ss_base'=>'0'];
+        $order=(int)$returned($invoke('ss_ledger_save',$ledger),'base');$assert($order>0,'Actual open order ledger record');$posts[]=$order;
+        $assert(\SparkSprint\Commerce\Plugin::delivery_order($order)===null,'Unpaid order cannot be handed off');
+        $ledger['ss_paid']='113.00';$ledger['ss_status']='closed';$ledger['ss_base']=(string)$order;
+        $ledger['ss_confirm_payment']='1';$ledger['ss_confirmation_reason']='reconciled';
+        $latest=(int)$returned($invoke('ss_ledger_save',$ledger),'base');$assert($latest>0,'Synthetic confirmed ledger payment creates new version');$posts[]=$latest;
+        $payment=\SparkSprint\Commerce\Plugin::delivery_order($order);
+        $assert($payment&&$payment['version_id']===$latest&&$payment['business_id']===$business&&$payment['paid_cents']===11300,'Owner authoritative latest reconciled order read');
+        $assert(\SparkSprint\Commerce\Plugin::delivery_order($latest)===null,'Version ID is not an order root');
+        $fixture+=['business'=>(string)$business,'proposal'=>(string)$quote,'contract'=>(string)$contract,'order'=>(string)$order,
+            'confirm_business'=>'1','confirm_order_terms'=>'1'];
+        $fixture['revision']='1';
+        $assert($returned($invoke('ss_sales_lifecycle',$fixture),'ss_sales_result')==='pipeline_saved','Owner links all exact evidence through existing Sales controller');
+        $p=SparkSprint_Sales_Lifecycle::progress($assignment);
+        $assert($p['ready']&&$p['payment_recorded']&&$p['payment_cents']===11300,'All six lifecycle milestones and exact paid scope ready for delivery review');
+        ob_start();SparkSprint_Sales::screen();$html=ob_get_clean();
+        $assert(strpos($html,'All recorded milestones ready')!==false&&strpos($html,'Review delivery handoff')!==false,'Owner Sales page displays completion and delivery bridge');
+        // An ordinary subsequent reconciled revision requires owner re-review, not a silently stale handoff.
+        $ledger['ss_base']=(string)$latest;
+        $ledger['ss_paid']='0.00';$ledger['ss_status']='void';$ledger['ss_confirmation_reason']='refund';
+        $void=(int)$returned($invoke('ss_ledger_save',$ledger),'base');$assert($void>0,'Synthetic void/correction version saved');$posts[]=$void;
+        $assert(!SparkSprint_Sales_Lifecycle::progress($assignment)['ready']&&\SparkSprint\Commerce\Plugin::delivery_order($order)===null,'Current ledger void removes paid readiness');
+        wp_set_current_user($users[0]);
+        $assert(SparkSprint_Sales_Lifecycle::progress($assignment)===null&&\SparkSprint\Commerce\Plugin::delivery_order($order)===null,'Customer has no owner sales/ledger access');
+    } finally {
+        wp_set_current_user($admin);
+        foreach(array_reverse($posts) as $id)wp_delete_post($id,true);
+        foreach($users as $uid)wp_delete_user($uid);
+        if($assignment){$wpdb->delete(SparkSprint_Sales::logs(),['assignment_id'=>$assignment]);$wpdb->delete(SparkSprint_Sales::table(),['id'=>$assignment]);}
+        if($lead)$wpdb->delete(SparkSprint_Leads::table(),['id'=>$lead]);
+    }
+})();
+}

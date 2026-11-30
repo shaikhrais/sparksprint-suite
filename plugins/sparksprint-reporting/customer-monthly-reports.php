@@ -219,9 +219,23 @@ final class SparkSprint_Customer_Monthly_Reports {
             $partial?'Site-wide share records capped; matching count is partial.':'Only explicit exact customer and user shares; no private scope or project tasks exposed.'));
         return $items;
     }
+    private static function review_rows(int $business,int $owner,string $month): array {
+        $scope=$month.' UTC; recorded project review events, not private tasks or legal signatures';
+        $data=is_callable(['SparkSprint_Project_Acceptance','monthly_summary'])?
+            SparkSprint_Project_Acceptance::monthly_summary($business,$owner,$month):null;
+        $rows=[];
+        foreach(['submitted'=>'Project review revisions submitted','onboarding_accepted'=>'Onboarding milestones accepted',
+            'delivery_accepted'=>'Delivery milestones accepted','changes'=>'Project review change requests'] as $key=>$label) {
+            $rows[]=self::row('Project approvals',$label,$data===null?null:$data[$key],'events',
+                $data===null?'Source unavailable':($data['partial']?'Partial local review history':'Exact local review history'),$scope,
+                $data===null?'Mapped project review source unavailable.':($data['partial']?'Bounded or inconsistent matching source rows; counts may be incomplete.':
+                    'Current exact customer mapping and submitted revision event history verified; no draft text or feedback copied.'));
+        }
+        return $rows;
+    }
     public static function capture_rows($business,$month,$manual) {
         if(!self::admin_allowed()||!SparkSprint_Reporting::valid_month($month)||!($owner=self::owner($business))||!is_array($manual))return null;
-        $rows=array_merge(self::content_rows($business,$month),self::support_rows($business,$owner,$month),self::project_rows($business,$owner),self::external_rows($manual,$month));
+        $rows=array_merge(self::content_rows($business,$month),self::support_rows($business,$owner,$month),self::project_rows($business,$owner),self::review_rows($business,$owner,$month),self::external_rows($manual,$month));
         return count($rows)<=self::MAX_ROWS?$rows:null;
     }
     public static function digest($payload) {

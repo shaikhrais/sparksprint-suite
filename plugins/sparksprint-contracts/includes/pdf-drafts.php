@@ -1,0 +1,137 @@
+<?php
+namespace SparkSprint\Contracts;
+defined('ABSPATH') || exit;
+
+/** Owner-only, encrypted, immutable PDF design drafts. Not a PDF signing engine. */
+final class PdfDrafts {
+    const TYPE='ss_contract_pdf';
+    const META='_ss_pdf_manifest';
+    const MAX_BYTES=5242880;
+    const MAX_LAYOUT=256000;
+    const CHUNK=131072;
+    const FIELD_TYPES=['text','multiline','number','currency','percentage','date','time','name','company','title','email','phone','address','signature','initials','checkbox','radio','dropdown','image','stamp','attachment','reference','system-date','system-time','signing-date','signing-time','calculated'];
+    const ROLES=['client','agency','prefill','system'];
+    public static function boot(): void {
+        add_action('init',[self::class,'register']);
+        add_action('admin_post_ss_contract_pdf_save',[self::class,'save_action']);
+        add_action('admin_post_ss_contract_pdf_load',[self::class,'load_action']);
+    }
+    public static function register(): void {
+        $caps=array_fill_keys(['edit_post','read_post','delete_post','edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','delete_private_posts','delete_published_posts','delete_others_posts','edit_private_posts','edit_published_posts','create_posts','read'],'manage_options');
+        register_post_type(self::TYPE,['public'=>false,'publicly_queryable'=>false,'show_ui'=>false,'show_in_rest'=>false,'exclude_from_search'=>true,'has_archive'=>false,'rewrite'=>false,'query_var'=>false,'can_export'=>false,'map_meta_cap'=>false,'capabilities'=>$caps,'supports'=>['title']]);
+    }
+    private static function key(): ?string {
+        if(!defined('SPARKSPRINT_CONTRACT_STORAGE_KEY')||!is_string(SPARKSPRINT_CONTRACT_STORAGE_KEY)||!function_exists('openssl_encrypt')||!function_exists('openssl_decrypt')||!function_exists('openssl_get_cipher_methods')||!in_array('aes-256-gcm',openssl_get_cipher_methods(),true))return null;
+        $raw=base64_decode(SPARKSPRINT_CONTRACT_STORAGE_KEY,true);return is_string($raw)&&strlen($raw)===32?$raw:null;
+    }
+    public static function ready(): bool {return self::key()!==null;}
+    private static function aad(int $id,string $part): string {return 'sparksprint-contract-pdf-v1|'.get_current_blog_id().'|'.$id.'|'.$part;}
+    private static function seal(string $bytes,int $id,string $part): ?string {
+        $key=self::key();if($key===null)return null;
+        $iv=random_bytes(12);$tag='';$ct=openssl_encrypt($bytes,'aes-256-gcm',$key,OPENSSL_RAW_DATA,$iv,$tag,self::aad($id,$part),16);
+        return is_string($ct)&&strlen($tag)===16?base64_encode($iv.$tag.$ct):null;
+    }
+    private static function open(string $encoded,int $id,string $part,int $limit): ?string {
+        $key=self::key();if($key===null||strlen($encoded)>4*(int)ceil(($limit+28)/3))return null;
+        $raw=base64_decode($encoded,true);if($raw===false||strlen($raw)<28)return null;
+        $out=openssl_decrypt(substr($raw,28),'aes-256-gcm',$key,OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16),self::aad($id,$part));
+        return is_string($out)&&strlen($out)<=$limit?$out:null;
+    }
+    private static function one(int $id,string $meta): ?string {
+        $rows=get_post_meta($id,$meta,false);return count($rows)===1&&is_string($rows[0])?$rows[0]:null;
+    }
+    private static function permitted(): bool {return is_user_logged_in()&&current_user_can('manage_options');}
+    private static function own(int $id): bool {
+        $p=get_post($id);return $p&&$p->post_type===self::TYPE&&$p->post_status==='private'&&$p->post_password==='';
+    }
+    private static function json(string $json): ?array {
+        try{$data=json_decode($json,true,20,JSON_THROW_ON_ERROR);}catch(\JsonException $e){return null;}
+        return is_array($data)?$data:null;
+    }
+    private static function exact_keys(array $value,array $keys): bool {return count($value)===count($keys)&&!array_diff($keys,array_keys($value));}
+    public static function validate_layout(string $json,string $sha): ?array {
+        if(strlen($json)>self::MAX_LAYOUT||!preg_match('/^[a-f0-9]{64}$/D',$sha))return null;
+        $layout=self::json($json);
+        if(!$layout||!self::exact_keys($layout,['version','pdfSha256','pages','fields'])||$layout['version']!==1||!is_string($layout['pdfSha256'])||!hash_equals($sha,$layout['pdfSha256'])||!is_int($layout['pages'])||$layout['pages']<1||$layout['pages']>100||!is_array($layout['fields'])||array_values($layout['fields'])!==$layout['fields']||!count($layout['fields'])||count($layout['fields'])>200)return null;
+        $fields=[];$ids=[];
+        foreach($layout['fields'] as $f){
+            if(!is_array($f)||!self::exact_keys($f,['id','type','name','role','page','x','y','width','height','required']))return null;
+            if(!is_string($f['id'])||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_string($f['type'])||!in_array($f['type'],self::FIELD_TYPES,true)||!is_string($f['role'])||!in_array($f['role'],self::ROLES,true)||!is_string($f['name'])||trim($f['name'])===''||strlen($f['name'])>320||!preg_match('/^[^\p{C}]{1,80}$/uD',$f['name'])||!is_bool($f['required'])||!is_int($f['page'])||$f['page']<1||$f['page']>$layout['pages'])return null;
+            $system=in_array($f['type'],['reference','system-date','system-time','signing-date','signing-time','calculated'],true);
+            if(($system&&$f['role']!=='system')||(!$system&&$f['role']==='system')||(in_array($f['type'],['signature','initials'],true)&&!in_array($f['role'],['client','agency'],true)))return null;
+            foreach(['x','y','width','height']as $k)if((!is_int($f[$k])&&!is_float($f[$k]))||!is_finite((float)$f[$k])||$f[$k]<0||$f[$k]>1)return null;
+            if($f['width']<.01||$f['height']<.01||$f['x']+$f['width']>1.000001||$f['y']+$f['height']>1.000001)return null;
+            $ids[$f['id']]=true;
+            $fields[]=['id'=>$f['id'],'type'=>$f['type'],'name'=>$f['name'],'role'=>$f['role'],'page'=>$f['page'],'x'=>$f['x'],'y'=>$f['y'],'width'=>$f['width'],'height'=>$f['height'],'required'=>$f['required']];
+        }
+        return ['version'=>1,'pdfSha256'=>$sha,'pages'=>$layout['pages'],'fields'=>$fields];
+    }
+    public static function plausible_pdf(string $source): bool {
+        // This is merely format screening; it is NOT a parser, malware scan, nor verification of page count.
+        $n=strlen($source);return $n>=32&&$n<=self::MAX_BYTES&&preg_match('/^%PDF-[12]\.[0-9](?:\r|\n)/D',$source)===1&&preg_match('/%%EOF\s*$/D',substr($source,-1024))===1;
+    }
+    public static function save(int $business,int $parent,string $source,string $layout): ?int {
+        if(!self::permitted()||!self::ready()||!self::plausible_pdf($source))return null;
+        $owner=Plugin::mapping($business);if(!$owner)return null;
+        if($parent){$p=self::manifest($parent);if(!$p||$p['owner']!==$owner)return null;}
+        $sha=hash('sha256',$source);$clean=self::validate_layout($layout,$sha);if(!$clean)return null;
+        $normalized=wp_json_encode($clean);if(!is_string($normalized))return null;
+        $id=wp_insert_post(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>'Private PDF design draft'],true);
+        if(is_wp_error($id)||!$id)return null;$id=(int)$id;
+        $manifest=['version'=>1,'owner'=>$owner,'parent'=>$parent,'actor'=>get_current_user_id(),'created_utc'=>gmdate('c'),'state'=>'draft','source_sha256'=>$sha,'layout_sha256'=>hash('sha256',$normalized),'source_bytes'=>strlen($source),'chunks'=>(int)ceil(strlen($source)/self::CHUNK),'declared_pages'=>$clean['pages'],'fields'=>count($clean['fields'])];
+        $ok=true;
+        try{
+            foreach(str_split($source,self::CHUNK) as $i=>$chunk){$part='chunk_'.$i;$sealed=self::seal($chunk,$id,$part);if($sealed===null||!add_post_meta($id,'_ss_pdf_'.$part,$sealed,true)){$ok=false;break;}}
+            $sealed=self::seal($normalized,$id,'layout');if(!$ok||$sealed===null||!add_post_meta($id,'_ss_pdf_layout',$sealed,true))$ok=false;
+            $encoded=wp_json_encode($manifest);$sealed=is_string($encoded)?self::seal($encoded,$id,'manifest'):null;
+            if(!$ok||$sealed===null||!add_post_meta($id,self::META,$sealed,true))$ok=false;
+        }catch(\Throwable $e){$ok=false;}
+        if(!$ok){wp_delete_post($id,true);return null;}
+        return $id;
+    }
+    public static function manifest(int $id): ?array {
+        if(!self::permitted()||!self::ready()||!self::own($id))return null;
+        $sealed=self::one($id,self::META);$raw=$sealed===null?null:self::open($sealed,$id,'manifest',4096);$m=$raw===null?null:self::json($raw);
+        if(!$m||($m['version']??null)!==1||($m['state']??null)!=='draft'||!is_array($m['owner']??null)||!is_int($m['owner']['business']??null)||!is_int($m['owner']['user']??null)||Plugin::mapping($m['owner']['business'])!==$m['owner']||!is_int($m['source_bytes']??null)||$m['source_bytes']<32||$m['source_bytes']>self::MAX_BYTES||!is_int($m['chunks']??null)||$m['chunks']!==(int)ceil($m['source_bytes']/self::CHUNK)||!is_string($m['source_sha256']??null)||!is_string($m['layout_sha256']??null)||!is_int($m['declared_pages']??null)||!is_int($m['fields']??null)||!is_string($m['created_utc']??null))return null;
+        return $m;
+    }
+    public static function load(int $id): ?array {
+        $m=self::manifest($id);if(!$m)return null;$source='';
+        for($i=0;$i<$m['chunks'];$i++){$part='chunk_'.$i;$sealed=self::one($id,'_ss_pdf_'.$part);$chunk=$sealed===null?null:self::open($sealed,$id,$part,self::CHUNK);if($chunk===null)return null;$source.=$chunk;}
+        if(strlen($source)!==$m['source_bytes']||!hash_equals($m['source_sha256'],hash('sha256',$source))||!self::plausible_pdf($source))return null;
+        $sealed=self::one($id,'_ss_pdf_layout');$layout=$sealed===null?null:self::open($sealed,$id,'layout',self::MAX_LAYOUT);
+        if($layout===null||!hash_equals($m['layout_sha256'],hash('sha256',$layout)))return null;
+        $clean=self::validate_layout($layout,$m['source_sha256']);if(!$clean||$clean['pages']!==$m['declared_pages']||count($clean['fields'])!==$m['fields'])return null;
+        return ['manifest'=>$m,'source'=>$source,'layout'=>$clean];
+    }
+    private static function request(string $nonce): void {
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::permitted())wp_send_json_error(['message'=>'Access denied.'],403);
+        check_admin_referer($nonce);nocache_headers();header('Cache-Control: private, no-store, max-age=0');header('X-Content-Type-Options: nosniff');
+        if(!is_ssl()&&wp_get_environment_type()!=='local')wp_send_json_error(['message'=>'HTTPS is required for private draft storage.'],403);
+        if(!self::ready())wp_send_json_error(['message'=>'Private PDF storage is not configured.'],503);
+    }
+    private static function scalar(string $key): string {return isset($_POST[$key])&&is_string($_POST[$key])?wp_unslash($_POST[$key]):'';}
+    private static function number(string $key): int {$raw=self::scalar($key);return preg_match('/^[1-9][0-9]{0,9}$/D',$raw)?(int)$raw:0;}
+    public static function save_action(): void {
+        self::request('ss_contract_pdf_save');$f=$_FILES['pdf']??null;
+        if(!is_array($f)||($f['error']??null)!==UPLOAD_ERR_OK||!is_string($f['tmp_name']??null)||!is_uploaded_file($f['tmp_name'])||!is_int($f['size']??null)||$f['size']>self::MAX_BYTES||self::scalar('confirm')!=='1')wp_send_json_error(['message'=>'Select a PDF up to 5 MB and confirm private draft storage.'],400);
+        $bytes=file_get_contents($f['tmp_name'],false,null,0,self::MAX_BYTES+1);
+        $id=is_string($bytes)?self::save(self::number('business'),self::number('parent'),$bytes,self::scalar('layout')):null;
+        if(!$id)wp_send_json_error(['message'=>'Draft rejected. Check the mapped customer, exact PDF, size and field roles.'],400);
+        wp_send_json_success(['id'=>$id,'message'=>'Encrypted private draft revision saved. Not issued or signed.']);
+    }
+    public static function load_action(): void {
+        self::request('ss_contract_pdf_load');$id=self::number('draft');$draft=$id?self::load($id):null;
+        if(!$draft)wp_send_json_error(['message'=>'Draft unavailable.'],404);
+        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout']]);
+    }
+    public static function render(): void {
+        if(!self::permitted())return;
+        echo '<div class="ss-cd-toolbar" data-cd-storage data-cd-endpoint="'.esc_url(admin_url('admin-post.php')).'" data-cd-save-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_save')).'" data-cd-load-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_load')).'" data-cd-enabled="'.(self::ready()?'1':'0').'">';
+        if(!self::ready()){echo '<p>Encrypted private draft storage is not configured. Local layout export remains available.</p></div>';return;}
+        echo '<label>Mapped customer business ID <input data-cd-business type="number" min="1" step="1"></label><label><input data-cd-consent type="checkbox"> Save this source PDF and layout as an encrypted private draft</label><button data-cd-save type="button" class="button" disabled>Save private revision</button><span data-cd-revision>New revision</span><label>Reopen private revision <select data-cd-reopen><option value="">Choose a revision</option>';
+        foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','update_post_meta_cache'=>false])as $id){$m=self::manifest((int)$id);wp_cache_delete((int)$id,'post_meta');if(!$m)continue;echo '<option value="'.esc_attr((string)$id).'">'.esc_html('#'.$id.' · business '.$m['owner']['business'].' · '.$m['created_utc']).'</option>';}
+        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Maximum 5 MB for private storage. Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div>';
+    }
+}
+PdfDrafts::boot();

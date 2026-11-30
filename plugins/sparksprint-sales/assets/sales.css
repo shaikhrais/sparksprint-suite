@@ -13,3 +13,6 @@
 .ss-sales-workspace textarea { width:min(100%,320px); }
 .ss-sales-workspace .ss-sales-filters { border:1px solid #dbe2ef;padding:12px;border-radius:8px; }
 @media (max-width:600px) { .ss-sales-workspace form label,.ss-sales-workspace textarea,.ss-sales-workspace select,.ss-sales-workspace input:not([type="checkbox"]):not([type="hidden"]) { width:100%; } }
+.ss-sales-lifecycle { margin: 16px 0; padding: 12px; border: 1px solid #dbe2ef; border-radius: 8px; }
+.ss-sales-lifecycle > summary { cursor: pointer; font-weight: 600; }
+.ss-sales-lifecycle ol { display: grid; gap: 6px; padding-inline-start: 24px; }

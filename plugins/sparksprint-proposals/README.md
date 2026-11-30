@@ -28,3 +28,6 @@ Admin may share one current internally approved exact quote version with a singl
 
 ## 0.3.2
 Improved printable sample proposal page flow. Tender readiness adds question deadline, addenda, access fee, insurance and submission-channel evidence; no purchase or bid submission.
+
+## 0.3.3
+The owner-only sales milestone API reports a currently approved shared proposal version and its digest and integer total only for the exact mapped business/customer. A completed non-binding review must have been recorded by the mapped customer during the share window. An expired reviewed version remains historical evidence while current and not revoked; superseded or revoked versions never qualify as a reviewed milestone. This does not imply execution, signature or payment.

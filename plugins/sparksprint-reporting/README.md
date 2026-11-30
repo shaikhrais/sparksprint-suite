@@ -45,3 +45,7 @@ The Portal can render the existing six-month tracker and monthly actual entry at
 Version 0.3.3: native founder presentation removes repeated headings, shows a compact monthly-entry action, collapses detailed calculation help and the weekly checklist on portal entry. All actual-value source rules, definitions, permissions and persisted data are unchanged.
 
 Monthly history and founder progress tables opt into shared loaded-row filter and sort; saved values, targets and date-range/CSV behavior remain unchanged.
+
+## 0.3.5 — Monthly project approval evidence
+
+The existing monthly report captures four event counts for the selected UTC month: submitted project-review revisions, accepted onboarding milestones, accepted delivery milestones, and change requests. These are actual private acceptance-ledger events, not inferred progress or contract signatures. Only the exact current dedicated customer mapping is considered, and unsubmitted drafts and other customer records do not contribute. The report marks source unavailable or partial where appropriate and copies none of the private review body, evidence or feedback. Captured drafts still require an administrator's explicit exact-version share confirmation.

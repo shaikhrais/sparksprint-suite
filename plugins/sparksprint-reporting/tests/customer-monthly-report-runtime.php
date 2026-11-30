@@ -45,7 +45,17 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
             $pid=$save(array('post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'Private internal project '.$i,
                 'meta_input'=>array(SparkSprint_Customer_Projects::KEY=>array('user'=>$users[$i],'business'=>$business,
                     'title'=>$i===0?'Own shared project':'Other private project','summary'=>'Never copied internal note','status'=>'active','progress'=>35))));
+            // One actually accepted delivery review per business plus one unsubmitted draft.
+            $reviewPayload=['title'=>'Fictional private delivery review '.$i,'summary'=>'Synthetic customer-safe delivered scope',
+                'criteria'=>'Review exact fictional delivered scope','reference'=>'Synthetic evidence reference','due'=>'',
+                'checklist'=>['brief'=>false,'brand'=>false,'access'=>false,'delivery'=>false]];
+            $review=SparkSprint_Project_Acceptance::create($pid,$business,'delivery',$reviewPayload);
+            $draftReview=SparkSprint_Project_Acceptance::create($pid,$business,'delivery',$reviewPayload);
+            $check($review>0&&$draftReview>0,'Synthetic delivery and draft review created');$posts[]=$review;$posts[]=$draftReview;
+            $event=SparkSprint_Project_Acceptance::read($review)['events'][0];
+            $check(SparkSprint_Project_Acceptance::submit($review,1,$event['fingerprint']),'Actual exact review submitted');
             wp_set_current_user($users[$i]);
+            $check(SparkSprint_Project_Acceptance::decide($review,2,$event['fingerprint'],'accepted',true,''),'Actual customer acceptance recorded');
             $tid=SparkSprint_Support_Conversations::create('Synthetic report support '.$i,'Private support message not included in report','normal');
             $check($tid>0,'actual owner-linked support conversation created');$posts[]=$tid;
             wp_set_current_user($admin);
@@ -61,6 +71,10 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $rows=array();foreach($draft['payload']['rows'] as $row)$rows[$row[1]]=$row;
         $check($rows['Observed planned artwork records'][2]==='2'&&$rows['Manually recorded published'][2]==='1','own visible content records only; draft and other customer excluded');
         $check($rows['Observed shared project summaries'][2]==='1'&&$rows['Own shared project'][2]==='35'&&!isset($rows['Other private project']),'only explicitly shared own project data');
+        $check($rows['Project review revisions submitted'][2]==='1'&&$rows['Delivery milestones accepted'][2]==='1'
+            &&$rows['Onboarding milestones accepted'][2]==='0'&&$rows['Project review change requests'][2]==='0',
+            'Own exact monthly approval events only; other customer and unsent draft excluded');
+        $check(strpos(wp_json_encode($draft),'Fictional private delivery review')===false,'Monthly approval rows expose no review texts or titles');
         $check($rows['Observed conversation requests opened'][2]==='1'&&$rows['Observed conversations with a recorded support reply'][2]==='1'
             &&$rows['Median first recorded response (responded subset)'][2]!=='Not available','owner-linked support and measured timestamp evidence');
         $check($rows['Reach'][2]==='0'&&$rows['Engagements'][2]==='Not available'&&$rows['Reach'][4]==='Administrator-entered source evidence','manual actual zero and unavailable external distinct');

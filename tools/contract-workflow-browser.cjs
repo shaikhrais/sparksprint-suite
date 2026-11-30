@@ -26,7 +26,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
  await owner.goto(url);
  const sample=await owner.context().newPage();await sample.setContent('<h1>Fictional contract field layout</h1><p>Provider and recipient</p><p>Signature area</p>');const samplePath=path.join(out,'Fictional-Field-Designer-Source.pdf');await sample.pdf({path:samplePath,format:'A4'});await sample.close();
- const designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ let designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
  await designer.locator('[data-cd-file]').setInputFiles(samplePath);
  await designer.getByText('Local PDF loaded; no upload.',{exact:true}).waitFor({timeout:30000});
  await designer.locator('[data-cd-palette]').getByRole('button',{name:'signature',exact:true}).click();
@@ -40,8 +40,31 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const [layout]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-export]').click()]);const layoutPath=path.join(out,'contract-layout-draft.json');await layout.saveAs(layoutPath);
  const parsed=JSON.parse(fs.readFileSync(layoutPath,'utf8'));assert.equal(parsed.fields.length,2);assert.equal(parsed.fields[0].name,'Client signature');assert.equal(parsed.fields[1].role,'agency');assert.match(parsed.pdfSha256,/^[a-f0-9]{64}$/);
  await designer.locator('[data-cd-import]').setInputFiles(layoutPath);await designer.getByText('Matching draft layout loaded.',{exact:true}).waitFor();assert.equal(await designer.locator('.ss-cd-field').count(),2);
+ await designer.locator('[data-cd-business]').fill(String(f.alpha_business));await designer.locator('[data-cd-business]').blur();
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ const firstRevision=await designer.locator('[data-cd-reopen]').inputValue();assert.match(firstRevision,/^[1-9][0-9]*$/);
+ const saveNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-save-nonce');
+ const loadNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
+ // Access-control check with synthetic accounts only: own customer is not allowed to read owner-only drafts.
+ for(const p of [client,other]){
+  const denied=await p.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:firstRevision,_wpnonce:loadNonce}});
+  assert.equal(denied.status(),403,'Customer PDF draft access not denied');
+ }
+ const invalid=await owner.request.post(origin+'/wp-admin/admin-post.php',{multipart:{action:'ss_contract_pdf_save',business:String(f.alpha_business),confirm:'1',layout:JSON.stringify({...parsed,pdfSha256:'0'.repeat(64)}),_wpnonce:saveNonce,pdf:{name:'synthetic.pdf',mimeType:'application/pdf',buffer:fs.readFileSync(samplePath)}}});
+ assert.equal(invalid.status(),400,'Source digest mismatch not rejected');
+ await owner.reload();designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await designer.locator('[data-cd-reopen]').selectOption(firstRevision);await designer.locator('[data-cd-load]').click();
+ await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
+ assert.equal(await designer.locator('.ss-cd-field').count(),2);
+ const [restored]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-export]').click()]);const restoredPath=path.join(out,'contract-layout-restored.json');await restored.saveAs(restoredPath);
+ assert.deepEqual(JSON.parse(fs.readFileSync(restoredPath,'utf8')),parsed,'Restored layout changed');
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ assert.notEqual(await designer.locator('[data-cd-reopen]').inputValue(),firstRevision,'Revision was overwritten');
+ await designer.screenshot({path:path.join(out,'contract-private-pdf-draft.png'),animations:'disabled'});
  await designer.locator('summary').click();
- console.log('PASS: local PDF field design, two role fields, placement, exact hash draft round trip; no upload/signing.');
+ console.log('PASS: local PDF design, exact hash draft round trip, encrypted mapped owner-only draft persistence, cross-customer denial, digest validation, reopened layout and immutable revision; no PDF issue/signing.');
  const create=owner.locator('form').filter({has:owner.locator('input[name=operation][value=create]')});
  await create.locator('[name=business]').fill(String(f.alpha_business));await create.locator('[name=template]').selectOption('website-agreement');await create.locator('[name=title]').fill(title);await create.locator('[name=body]').fill(body);
  await snap(owner,'contract-workflow-01-draft');await submit(owner,create.getByRole('button',{name:'Save private immutable draft'}));

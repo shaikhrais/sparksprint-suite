@@ -23,3 +23,7 @@ Non-queryable private custom post type, public search, REST, export and admin na
 - php tests/ledger-test.php
 
 PHP and WordPress CLI are unavailable in the build workspace; Python checks are source-structure checks only. PHP lint and arithmetic/invariant tests are prepared but not executed. Before live use, verify activation, save and update, duplicate references including concurrent writes, stale rejection, forbidden statuses, payment confirmation and corrections, authorization, nonce and injection tests, private public/REST/search/feed exclusion, and deactivation/reactivation using synthetic data. No deployment performed.
+
+## 0.1.1: Read-only delivery handoff
+
+For a mapped customer business, a new order may use the immutable canonical customer reference CUSTOMER-<positive business ID>. The owner-only delivery_order(root) API checks exact customer mapping, current private ledger version, actual root, order kind, positive fully recorded payment, reconciliation evidence, and recomputed totals; historical IDs, invoices, partial/open/void orders and unknown/reassigned business mappings cannot qualify. The UI displays the root ID and links eligible orders to the existing project delivery handoff for a separate owner review. No payment gateway, checkout, invoicing, charge, refund or external verification is added. Actual provider reconciliation, if desired, must be separately implemented and authorized. The canonical API is an application read boundary, not proof of real external settlement.

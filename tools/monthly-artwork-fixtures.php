@@ -96,4 +96,19 @@ foreach ($records as $key=>$row) {
 $project=wp_insert_post(array('post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'Fictional browser delivery project'),true);
 if(!$project||is_wp_error($project)) throw new RuntimeException('Synthetic project fixture failed.');
 $fixture['project_id']=(int)$project;
+// Fictional reconciled order for native order-to-delivery workflow (no gateway traffic).
+$reference='CI-BROWSER-ORDER-DELIVERY';
+$orderData=array_merge(['reference'=>$reference,'kind'=>'order','customer_ref'=>'CUSTOMER-'.$fixture['alpha_business'],
+    'description'=>'Fictional confirmed website project scope','status'=>'closed','tax_bps'=>0,'version'=>1,
+    'confirmed_at_gmt'=>gmdate('Y-m-d H:i:s'),'confirmed_by'=>(int)$admin->ID,'confirmation_reason'=>'reconciled',
+    'saved_at_gmt'=>gmdate('Y-m-d H:i:s'),'saved_by'=>(int)$admin->ID],
+    \SparkSprint\Commerce\Ledger::totals(20000,0,20000,'closed'));
+$order=wp_insert_post(wp_slash(['post_type'=>'ss_ledger_version','post_status'=>'private','post_title'=>$reference,
+    'meta_input'=>['_ss_ledger_data'=>$orderData,'_ss_ledger_reference'=>$reference]]),true);
+$staff=get_user_by('login','ss-demo-delivery');
+if(!$order||is_wp_error($order)||!$staff||!SparkSprint_Project_Order_Handoff::preview((int)$order))
+    throw new RuntimeException('Synthetic paid-order delivery fixture failed.');
+$fixture['delivery_order']=(int)$order;$fixture['delivery_staff']=(int)$staff->ID;$fixture['delivery_login']=$staff->user_login;
+$fixture['delivery_task_title']='Prepare onboarding for '.$reference;
+
 echo json_encode($fixture,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);

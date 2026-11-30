@@ -70,6 +70,14 @@ final class SparkSprint_Project_Acceptance {
             ||user_can($user,'manage_options')||!SparkSprint_Customers::valid_status(get_post_meta($business,SparkSprint_Customers::STATUS_META,true))) return 0;
         return $owner;
     }
+    /** Read current exact dedicated customer mapping for administrative handoff. */
+    public static function current_owner(int $business): int {
+        return self::admin()?(int)self::owner($business):0;
+    }
+    /** Bind the privately created project before any review exists, with the same immutable rule. */
+    public static function bind_order_project(int $project,int $business,int $owner): bool {
+        return self::bind($project,$business,$owner);
+    }
     private static function mapping($project) {
         $rows=get_post_meta($project,self::MAP,false);
         if(!$rows) return null;
@@ -180,6 +188,33 @@ final class SparkSprint_Project_Acceptance {
         $r['events']=$visible;
         $r['review_open']=$open;
         return $r;
+    }
+    /** Aggregate exact submitted/decision events only, by UTC event month.
+     * The customer-safe report receives counts, never any review text or staff notes.
+     * A bounded source scan explicitly marks partial evidence.
+     */
+    public static function monthly_summary(int $business,int $owner,string $month): ?array {
+        if(!self::admin()||$business<1||$owner<1||self::owner($business)!==$owner||
+            !preg_match('/^([0-9]{4})-(0[1-9]|1[0-2])$/D',$month,$matches)||
+            !checkdate((int)$matches[2],1,(int)$matches[1])) return null;
+        $ids=get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>101,
+            'orderby'=>'ID','order'=>'DESC','fields'=>'ids','suppress_filters'=>true,'meta_query'=>[
+                ['key'=>self::BUSINESS_INDEX,'value'=>(string)$business,'compare'=>'='],
+                ['key'=>self::OWNER_INDEX,'value'=>(string)$owner,'compare'=>'=']]]);
+        $out=['submitted'=>0,'onboarding_accepted'=>0,'delivery_accepted'=>0,'changes'=>0,'partial'=>count($ids)>100];
+        foreach(array_slice($ids,0,100) as $id) {
+            $r=self::ledger((int)$id);
+            if(!$r||$r['business']!==$business||$r['owner']!==$owner||
+                get_post_meta($id,self::BUSINESS_INDEX,false)!==[(string)$business]||
+                get_post_meta($id,self::OWNER_INDEX,false)!==[(string)$owner]) {$out['partial']=true;continue;}
+            foreach($r['events'] as $e) {
+                if(substr($e['at'],0,7)!==$month) continue;
+                if($e['state']==='review') $out['submitted']++;
+                elseif($e['state']==='changes') $out['changes']++;
+                elseif($e['state']==='accepted') $out[$r['kind'].'_accepted']++;
+            }
+        }
+        return $out;
     }
     public static function create($project,$business,$kind,$raw) {
         if(!self::admin()||!is_int($project)||!is_int($business)||!self::project($project)) return 0;
@@ -333,6 +368,7 @@ final class SparkSprint_Project_Acceptance {
             foreach($r['events'] as $event) printf('<li>%s · revision %d · %s UTC · %s actor #%d · <code>%s</code></li>',esc_html(self::state_label($event['state'])),$event['revision'],esc_html($event['at']),esc_html($event['role']),$event['actor'],esc_html($event['fingerprint']));
             echo '</ol></article>';
         }
+        SparkSprint_Project_Order_Handoff::panel();
         self::listing(true);
         echo '<h2>Create a new customer-safe draft</h2>';self::form_start(self::ADMIN);
         echo '<label>Existing delivery project ID<input type="number" name="project" min="1" required></label><label>Mapped customer business ID<input type="number" name="business" min="1" required></label><label>Review type<select name="kind"><option value="onboarding">Client onboarding</option><option value="delivery">Delivery milestone</option></select></label>';

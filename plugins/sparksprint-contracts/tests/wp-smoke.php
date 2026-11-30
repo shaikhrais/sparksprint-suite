@@ -45,5 +45,37 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $r=get_post_meta($id,'_ss_contract_record',true);
     $assert($r['state']==='executed'&&$r['document']===$document&&$r['digest']===$d&&count($r['events'])===4,'Original text and two signatures retained');
     $assert($invoke($base+['operation'=>'revoke'])==='die','Executed agreement cannot be revoked as unsigned');
+    $assert(\SparkSprint\Contracts\Plugin::sales_agreement($id,$posts[0])===['state'=>'executed','kind'=>'agreement','digest'=>$d],'Sales gets exact executed agreement state');
+    $assert(\SparkSprint\Contracts\Plugin::sales_agreement($id,$posts[1])===null,'Sales cannot associate agreement to unrelated business');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\Plugin::sales_agreement($id,$posts[0])===null,'Customer cannot access owner-only sales agreement summary');wp_set_current_user($admin);
+    // PDF drafts are private, encrypted, and deliberately not executable agreements.
+    if(!defined('SPARKSPRINT_CONTRACT_STORAGE_KEY'))define('SPARKSPRINT_CONTRACT_STORAGE_KEY',base64_encode(random_bytes(32)));
+    \SparkSprint\Contracts\PdfDrafts::register();
+    $pdfType=get_post_type_object('ss_contract_pdf');
+    $assert($pdfType&&!$pdfType->public&&!$pdfType->show_in_rest&&$pdfType->cap->read_post==='manage_options','Private PDF record');
+    $pdf="%PDF-1.4\n".str_repeat('FICTIONAL marker ',10000)."\n%%EOF\n";
+    $sha=hash('sha256',$pdf);$layout=['version'=>1,'pdfSha256'=>$sha,'pages'=>1,'fields'=>[['id'=>'fixture','type'=>'signature','role'=>'client','name'=>'Fictional Signature','page'=>1,'required'=>true,'x'=>.1,'y'=>.2,'width'=>.3,'height'=>.05]]];
+    $draft=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($layout));
+    $assert($draft!==null,'Encrypted mapped private PDF draft saved');$posts[]=$draft;
+    $assert(\SparkSprint\Contracts\Plugin::sales_agreement($draft,$posts[0])===null,'PDF draft never appears as sales agreement');
+    $loaded=\SparkSprint\Contracts\PdfDrafts::load($draft);
+    $assert($loaded&&$loaded['source']===$pdf&&$loaded['manifest']['source_sha256']===$sha&&$loaded['layout']['fields'][0]['name']==='Fictional Signature','Exact PDF bytes and normalized layout reopen');
+    $cipher=get_post_meta($draft,'_ss_pdf_chunk_0',true);
+    $assert(is_string($cipher)&&!str_contains($cipher,'FICTIONAL marker')&&!str_contains($cipher,base64_encode(substr($pdf,0,25))),'Stored source chunk is ciphertext');
+    $rev=\SparkSprint\Contracts\PdfDrafts::save($posts[0],$draft,$pdf,wp_json_encode($layout));
+    $assert($rev&&$rev!==$draft,'New revision preserves previous record');$posts[]=$rev;
+    $assert(\SparkSprint\Contracts\PdfDrafts::manifest($rev)['parent']===$draft&&\SparkSprint\Contracts\PdfDrafts::manifest($draft)['parent']===0,'Immutable revision ancestry');
+    $assert(\SparkSprint\Contracts\PdfDrafts::save($posts[1],$draft,$pdf,wp_json_encode($layout))===null,'Cannot attach previous revision to another business');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfDrafts::load($draft)===null,'Mapped customer cannot read owner-only PDF draft');
+    $assert(\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($layout))===null,'Customer cannot save owner-only PDF draft');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfDrafts::load($draft)===null,'Unrelated customer cannot read PDF draft');
+    wp_set_current_user($admin);
+    $otherCipher=get_post_meta($rev,'_ss_pdf_chunk_0',true);
+    $assert($otherCipher!==$cipher,'Authenticated encryption uses independent nonces');
+    update_post_meta($draft,'_ss_pdf_chunk_0',$otherCipher);
+    $assert(\SparkSprint\Contracts\PdfDrafts::load($draft)===null,'Cross-record ciphertext substitution fails authentication');
+    update_post_meta($draft,'_ss_pdf_chunk_0',$cipher);
+    $assert(\SparkSprint\Contracts\PdfDrafts::load($draft)['source']===$pdf,'Original ciphertext restores exact record');
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Proposals
  * Description: Private admin-only proposal and quotation drafts with CAD calculations, immutable versions and printable internal copies.
- * Version: 0.3.2
+ * Version: 0.3.3
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.

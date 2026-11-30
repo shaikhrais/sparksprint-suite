@@ -52,6 +52,44 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             add_post_meta($bid,SparkSprint_Customers::USER_META,(string)$uid,true);
             add_post_meta($bid,SparkSprint_Customers::STATUS_META,'active',true);
         }
+        // Start delivery only from the exact current reconciled canonical order.
+        add_role('sparksprint_delivery_staff','Service Delivery Staff',['read'=>true,'sparksprint_delivery_work'=>true]);
+        $login='ss-delivery-'.wp_generate_uuid4();
+        $delivery_uid=wp_insert_user(['user_login'=>$login,'user_email'=>$login.'@example.invalid','user_pass'=>wp_generate_password(),'role'=>'sparksprint_delivery_staff']);
+        $check(!is_wp_error($delivery_uid)&&$delivery_uid,'Create dedicated synthetic delivery staff');$users[]=(int)$delivery_uid;
+        $reference='CI-DELIVERY-'.strtoupper(substr(str_replace('-','',wp_generate_uuid4()),0,12));
+        $order_data=array_merge(['reference'=>$reference,'kind'=>'order','customer_ref'=>'CUSTOMER-'.$businesses[0],
+            'description'=>'Fictional reviewed website scope','status'=>'closed','tax_bps'=>0,'confirmed_at_gmt'=>gmdate('Y-m-d H:i:s'),
+            'confirmed_by'=>$admin,'confirmation_reason'=>'reconciled','version'=>1,'saved_by'=>$admin,'saved_at_gmt'=>gmdate('Y-m-d H:i:s')],
+            \SparkSprint\Commerce\Ledger::totals(20000,0,20000,'closed'));
+        $order=(int)wp_insert_post(wp_slash(['post_type'=>'ss_ledger_version','post_status'=>'private','post_title'=>$reference,
+            'meta_input'=>['_ss_ledger_data'=>$order_data,'_ss_ledger_reference'=>$reference]]));
+        $check($order>0,'Synthetic confirmed canonical order fixture');$ids[]=$order;
+        $bridge='SparkSprint_Project_Order_Handoff';$preview=$bridge::preview($order);
+        $check($preview&&$preview['source']['business']===$businesses[0]&&$preview['source']['owner']===$users[0]&&$preview['source']['version']===$order,
+            'Verified exact canonical paid order and mapped customer');
+        $finger=$preview['source']['fingerprint'];
+        $check($bridge::create($order,$order,$finger,(int)$delivery_uid,false)===null,'Explicit internal assignment authorization required');
+        $check($bridge::create($order,$order,str_repeat('0',64),(int)$delivery_uid,true)===null,'Stale or mismatched order digest denied');
+        $check($bridge::create($order,$order,$finger,$users[1],true)===null,'Customer not eligible as staff assignee');
+        wp_set_current_user($users[1]);
+        $check($bridge::preview($order)===null&&$bridge::create($order,$order,$finger,(int)$delivery_uid,true)===null,'Other customer cannot create or preview delivery assignment');
+        wp_set_current_user($admin);
+        $handoff=$bridge::create($order,$order,$finger,(int)$delivery_uid,true);
+        $check($handoff&&!$handoff['replay'],'Owner creates one source-linked project and staff task');
+        $ids[]=$handoff['project'];$ids[]=$handoff['task'];
+        $check(get_post_meta($handoff['project'],SparkSprint_Project_Acceptance::MAP,false)===[['business'=>$businesses[0],'owner'=>$users[0]]]
+            &&get_post_meta($handoff['task'],'_ss_delivery_project',false)===[(string)$handoff['project']]
+            &&get_post_meta($handoff['task'],'_ss_delivery_assignee',false)===[(string)$delivery_uid]
+            &&get_post_meta($handoff['task'],'_ss_delivery_status',false)===['todo'],'Project ownership and starter task assignment persisted');
+        $check(strpos((string)get_post_meta($handoff['task'],'_ss_delivery_scope',true),'Fictional reviewed website scope')===false,'Private order scope not copied into staff task');
+        $again=$bridge::create($order,$order,$finger,(int)$delivery_uid,true);
+        $check($again&&$again['replay']&&$again['project']===$handoff['project']&&$again['task']===$handoff['task'],'Repeated authorized request does not duplicate project or task');
+        $new_data=array_merge($order_data,['status'=>'open','version'=>2],\SparkSprint\Commerce\Ledger::totals(20000,0,0,'open'));
+        $changed=(int)wp_insert_post(wp_slash(['post_type'=>'ss_ledger_version','post_status'=>'private','post_parent'=>$order,'post_title'=>$reference,
+            'meta_input'=>['_ss_ledger_data'=>$new_data,'_ss_ledger_reference'=>$reference]]));
+        $check($changed>0,'Synthetic later ledger correction');$ids[]=$changed;
+        $check($bridge::preview($order)===null&&$bridge::create($order,$order,$finger,(int)$delivery_uid,true)===null,'Later ledger revision invalidates old handoff preview, does not reassign or duplicate work');
         $check(!get_post_type_object(SparkSprint_Project_Acceptance::TYPE)->publicly_queryable&&!get_post_type_object(SparkSprint_Project_Acceptance::TYPE)->show_in_rest,'Private client review record no public or REST path');
         $payload=array('title'=>'Fictional onboarding brief','summary'=>'Customer-safe service scope','criteria'=>'Verify initial design and delivery checklist',
             'reference'=>'Fictional evidence reference','due'=>'2027-01-31','checklist'=>array('brief'=>true,'brand'=>true,'access'=>false,'delivery'=>true));
@@ -102,6 +140,12 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check($delivery>0,'Separate delivery milestone can be documented');$ids[]=$delivery;
         $r=SparkSprint_Project_Acceptance::read($delivery);
         $check(SparkSprint_Project_Acceptance::submit($delivery,1,$r['events'][0]['fingerprint']),'Delivery milestone has separate review without onboarding checklist claims');
+        $summary=SparkSprint_Project_Acceptance::monthly_summary($businesses[0],$users[0],gmdate('Y-m'));
+        $check($summary===['submitted'=>3,'onboarding_accepted'=>1,'delivery_accepted'=>0,'changes'=>1,'partial'=>false],
+            'Monthly approval summary aggregates only actual exact revision events (three submissions, one accepted, one change request)');
+        $check(SparkSprint_Project_Acceptance::monthly_summary($businesses[1],$users[1],gmdate('Y-m'))===
+            ['submitted'=>0,'onboarding_accepted'=>0,'delivery_accepted'=>0,'changes'=>0,'partial'=>false],
+            'Other customer summary does not count first customer events');
         ob_start();SparkSprint_Project_Acceptance::portal('customer');$preview=ob_get_clean();$check($preview==='','Admin customer preview cannot impersonate a client');
         // The new customer may be mapped to the business but may not inherit any historic review.
         unset($_GET['ss_project_review']);

@@ -59,6 +59,18 @@ class SalesSourceTests(unittest.TestCase):
         self.assertIn("qualification='Qualified'", summary)
         self.assertIn("appointment_status='Scheduled'", summary)
 
+    def test_private_revenue_pipeline(self):
+        lifecycle = (Path(__file__).resolve().parents[1] / "includes" / "lifecycle.php").read_text()
+        self.assertIn("current_user_can('manage_options')", lifecycle)
+        self.assertIn("lifecycle_revision", lifecycle)
+        self.assertIn("sales_review(", lifecycle)
+        self.assertIn("sales_agreement(", lifecycle)
+        self.assertIn("delivery_order(", lifecycle)
+        self.assertIn('order_reviewed_version', lifecycle)
+        self.assertIn('confirm_order_terms', lifecycle)
+        self.assertIn("self::guard('ss_sales_lifecycle', true)", SRC)
+        self.assertNotRegex(lifecycle, r"\b(wp_mail|wp_remote_post|wp_remote_get|curl_exec)\s*\(")
+
     def test_optional_readonly_reference(self):
         adapter = function("linked_lead", "call_permission")
         self.assertIn("class_exists('SparkSprint_Leads')", adapter)

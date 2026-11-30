@@ -22,6 +22,7 @@ define('WP_DEBUG_DISPLAY',true);
 if(!defined('ABSPATH')) define('ABSPATH',__DIR__.'/');
 require_once ABSPATH.'wp-settings.php';
 CFG;
+$cfg=str_replace("define('WP_ENVIRONMENT_TYPE','local');","define('WP_ENVIRONMENT_TYPE','local');\ndefine('SPARKSPRINT_CONTRACT_STORAGE_KEY','".base64_encode(random_bytes(32))."');",$cfg);
 if (false === file_put_contents($root.'/wp-config.php',$cfg,LOCK_EX)) { exit(4); }
 $_SERVER['HTTP_HOST']='localhost.invalid'; $_SERVER['REQUEST_URI']='/'; $_SERVER['REQUEST_METHOD']='GET'; $_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
 define('SPARKSPRINT_SYNTHETIC_CI',true);

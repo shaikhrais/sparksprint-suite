@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Contracts
  * Description: Private agency offer and contract drafts, authenticated signature workflow and communication evidence.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -14,6 +14,8 @@ require_once __DIR__.'/includes/templates.php';
 require_once __DIR__.'/includes/communications.php';
 require_once __DIR__.'/includes/compliance.php';
 require_once __DIR__.'/includes/designer.php';
+require_once __DIR__.'/includes/pdf-drafts.php';
+require_once __DIR__.'/includes/field-values.php';
 
 final class Plugin {
     const TYPE='ss_contract_record';
@@ -39,7 +41,7 @@ final class Plugin {
         $s=self::scalar($key);return preg_match('/^[1-9][0-9]{0,9}$/D',$s)?(int)$s:0;
     }
     private static function deny(string $message,int $status=400): void {wp_die(esc_html($message),'Contracts',['response'=>$status]);}
-    private static function mapping(int $business): ?array {
+    public static function mapping(int $business): ?array {
         if(!class_exists('SparkSprint_Customers')||!class_exists('SparkSprint_Portal'))return null;
         $p=get_post($business);
         if(!$p||$p->post_type!==\SparkSprint_Customers::POST_TYPE||!in_array($p->post_status,['private','publish'],true)||$p->post_password!=='')return null;
@@ -53,6 +55,26 @@ final class Plugin {
         $m=get_post_meta($id,self::META,false);
         if(count($m)!==1||!is_array($m[0])||!is_array($m[0]['document']??null)||!is_array($m[0]['events']??null)||!isset($m[0]['document'],$m[0]['digest'],$m[0]['state'],$m[0]['owner'],$m[0]['events']))return null;
         $r=$m[0];return hash_equals((string)$r['digest'],self::digest($r['document']))?$r:null;
+    }
+
+    /** Owner-only minimal verified state for the existing sales lifecycle. PDF drafts are never agreements. */
+    public static function sales_agreement(int $id,int $business): ?array {
+        if(!is_user_logged_in()||!current_user_can('manage_options'))return null;
+        $r=self::record($id);$owner=self::mapping($business);
+        if(!$r||!$owner||$r['owner']!==$owner||($r['document']['business']??null)!==$business||($r['document']['customer_user']??null)!==$owner['user'])return null;
+        $kind=$r['document']['kind']??null;
+        if(!in_array($kind,['agreement','offer'],true))return null;
+        if($r['state']==='executed'){
+            if($kind!=='agreement')return null;
+            $signatures=[];
+            foreach($r['events'] as $event){
+                if(!is_array($event)||!in_array($event['event']??null,['client_signed','owner_signed'],true))continue;
+                if(($event['digest']??null)!==$r['digest']||($event['electronic_consent']??null)!==true||($event['authority_attested']??null)!==true||!is_string($event['typed_name']??null)||trim($event['typed_name'])===''||!is_int($event['actor']??null)||$event['actor']<1)return null;
+                $signatures[]=$event;
+            }
+            if(count($signatures)!==2||$signatures[0]['event']!=='client_signed'||$signatures[0]['actor']!==$owner['user']||$signatures[1]['event']!=='owner_signed'||$signatures[1]['actor']===$owner['user'])return null;
+        }
+        return ['state'=>$r['state'],'kind'=>$kind,'digest'=>$r['digest']];
     }
     private static function digest(array $document): string {return hash('sha256',serialize($document));}
     private static function evidence(string $event,array $extra=[]): array {
