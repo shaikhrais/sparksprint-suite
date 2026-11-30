@@ -3,7 +3,7 @@ from pathlib import Path
 import zipfile, re, json, hashlib, sys, stat
 root=Path(__file__).resolve().parents[1]
 dest=Path(sys.argv[1]).resolve(); dest.mkdir(parents=True,exist_ok=True)
-expected=['analytics', 'audit', 'backup', 'booking', 'campaigns', 'commerce', 'content', 'customers', 'integrations', 'leads', 'mail', 'manager', 'notifications', 'partners', 'portal', 'projects', 'proposals', 'reporting', 'sales', 'seo', 'services', 'subscriptions', 'support', 'team', 'visitors', 'voip', 'website-manager', 'workflows', 'kanban', 'email-automation', 'messaging', 'meta-leads', 'role-dashboards', 'contracts']
+expected=['erp-master','analytics', 'audit', 'backup', 'booking', 'campaigns', 'commerce', 'content', 'customers', 'integrations', 'leads', 'mail', 'manager', 'notifications', 'partners', 'portal', 'projects', 'proposals', 'reporting', 'sales', 'seo', 'services', 'subscriptions', 'support', 'team', 'visitors', 'voip', 'website-manager', 'workflows', 'kanban', 'email-automation', 'messaging', 'meta-leads', 'role-dashboards', 'contracts']
 modules=[root/'plugins'/f'sparksprint-{m}' for m in expected]+[root/'themes'/'sparksprint-agency']
 def files(p, install=False):
     for f in sorted(p.rglob('*')):
