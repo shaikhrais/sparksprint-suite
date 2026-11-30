@@ -3,16 +3,17 @@
     const workspace = document.querySelector('.ss-portal__workspace-layout');
     if (!workspace) return;
     const details = workspace.querySelector('#ss-portal-nav-details');
-    const toggle = workspace.querySelector('[data-ssui-menu-toggle]');
-    if (details && toggle) {
-        const sync = () => toggle.setAttribute('aria-expanded', String(details.open));
-        details.addEventListener('toggle', sync);
-        toggle.addEventListener('click', () => { details.open = !details.open; sync(); });
-        sync();
+    if (details) {
+        const sync = () => workspace.querySelector('[data-ssui-menu-toggle]')?.setAttribute('aria-expanded', String(details.open));
+        details.addEventListener('toggle',sync);
+        workspace.addEventListener('click',event=>{if(event.target.closest('[data-ssui-menu-toggle]')){details.open=!details.open;sync();}});
+        document.addEventListener('ss-portal-content-ready',sync);sync();
     }
-    // The example catalogue has no form submission or persistence.
+    // Reinitialize only newly inserted owner catalogue; no duplicate listeners.
+    function initCatalogue(){
     const catalog = workspace.querySelector('#ssui-library');
-    if (!catalog) return;
+    if (!catalog || catalog.dataset.ssCatalogReady) return;
+    catalog.dataset.ssCatalogReady='1';
     catalog.querySelectorAll('[data-ssui-tabs]').forEach(root => {
         const tabs = Array.from(root.querySelectorAll('[role=tab]'));
         function activate(active, focus = false) {
@@ -131,4 +132,7 @@
         const chart=advanced.querySelector('[data-ssadv-chart]');chart.querySelectorAll('[data-ssadv-period]').forEach(b=>b.addEventListener('click',()=>{const values=b.dataset.ssadvPeriod==='month'?[65,44,83]:[33,62,48];chart.querySelectorAll('[data-ssadv-period]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));chart.querySelectorAll('.ssadv-chart-bars>div').forEach((row,i)=>{row.querySelector('meter').value=values[i];row.querySelector('output').textContent=values[i];});}));
         const timeline=advanced.querySelector('[data-ssadv-timeline]');timeline.addEventListener('change',()=>{const n=timeline.querySelectorAll('input:checked').length;timeline.querySelector('progress').value=n;timeline.querySelector('output').textContent=n+' of 3 complete';});
     }
+    }
+    document.addEventListener('ss-portal-content-ready',initCatalogue);
+    initCatalogue();
 })();

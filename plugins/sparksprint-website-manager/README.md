@@ -52,3 +52,5 @@ Verification: standalone source, public-inventory and PDF binary/xref fixtures; 
 When the current Portal is active, the owner-only consolidated directory also contributes its separately allowlisted registered read-only business screens. Configuration, credentials, create/edit actions, payment details and private conversations are excluded; screenshots remain human-selected and local.
 
 Version 0.5.5: concise Screenshot & PDF header, detailed capture instructions in a native disclosure, visible private-data warning retained; no capture or authorization changes.
+
+0.5.6: reinitialize the existing audit controls after an authenticated owner workspace content swap. No changes to audit permissions or endpoints.

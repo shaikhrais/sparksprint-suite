@@ -1,7 +1,10 @@
 (() => {
   'use strict';
+  function initAudit(){
   const run = document.getElementById('ss-website-run'), stop = document.getElementById('ss-website-stop'), status = document.getElementById('ss-website-status');
   const dashboard = document.getElementById('ss-website-performance');
+  if(!dashboard || dashboard.dataset.ssAuditReady)return;
+  dashboard.dataset.ssAuditReady='1';
   const sitemapForm = dashboard && dashboard.querySelector('[data-sswa-sitemap-form]');
   // Automatic work starts only after an explicit full-audit form submission.
   // The redirect's one-shot intent is removed before the first request.
@@ -54,4 +57,7 @@
     finally { running = false; run.disabled = false; stop.disabled = true; }
   });
   if (runFull) run.click();
+  }
+  document.addEventListener('ss-portal-content-ready',initAudit);
+  initAudit();
 })();

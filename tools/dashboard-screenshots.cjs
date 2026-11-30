@@ -169,6 +169,25 @@ async function verifyWrites(page,key) {
       assert(await page.locator('.ssrd-donut').count()===1,'Actual CRM outcomes chart missing');
       await page.locator('.ssrd-chart-grid').screenshot({path:path.join(output,'owner-analytics-'+device+'.png'),animations:'disabled'});
       assert(await page.locator('#ss-portal-workflow-directory .ss-portal__workflow-card').count()>=5,'Owner workflow directory missing');
+      await page.locator('.ss-portal__sidebar').evaluate(el=>{el.dataset.ciOriginalShell='yes';});
+      if(device==='mobile')await page.locator('[data-ssui-menu-toggle]').click();
+      await page.locator('.ss-portal__side-nav').getByRole('link',{name:'Founder plan and KPI reporting',exact:true}).click();
+      await page.locator('#ss-founder-workspace').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Partial navigation replaced sidebar');
+      assert(await page.locator('.ss-record-toolbar').count()>0,'Founder record controls rehydrated');
+      await page.locator('.ss-portal__side-nav').getByRole('link',{name:'UI component library',exact:true}).click();
+      await page.locator('#ssui-library').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Component workspace reloaded entire document');
+      await page.locator('#ssui-library [data-ssui-demo-result]').filter({hasText:'Primary'}).click();
+      assert((await page.locator('#ssui-library .ssui-demo-result').innerText()).includes('Primary button activated'),'Component controls rehydrated after partial navigation');
+      await page.goBack();
+      await page.locator('#ss-founder-workspace').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Browser back retained shell');
+      await page.locator('.ss-portal__side-nav').getByRole('link',{name:'Overview',exact:true}).click();
+      await page.locator('#ssrd-overview').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Overview retained shell');
+      assert(await page.locator('#ss-website-performance').getAttribute('data-ss-audit-ready')==='1','Website audit controls rehydrated');
+
       await page.goto(origin+'/?ss_portal=admin&ss_workspace=founder',{waitUntil:'domcontentloaded'});
       assert(await page.locator('#ss-founder-workspace').count()===1&&await page.locator('#ss-monthly-kpi-entry').count()===1,'Native founder workspace absent');
       assert(await page.locator('#ssrd-overview').count()===0,'Native founder route is not separate');

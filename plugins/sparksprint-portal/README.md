@@ -124,3 +124,6 @@ Search, filtering, numeric/text sorting and pagination; three-step intake previe
 
 ### 0.8.9
 Original record table enhancement is opt-in on existing source tables. It filters and sorts loaded rows only, without network, server-side pagination changes, or rewriting record forms.
+
+### 0.8.11 — partial workspace navigation
+Owner overview, founder reporting and component library use authenticated same-origin GET navigation that replaces content, preserves the sidebar and browser history, and reinitializes local controls. Native POST forms, WP admin module routes, staff/customer access, role preview and login remain unchanged; invalid or changed session responses fall back to full navigation. Unsaved form input triggers a leave confirmation.

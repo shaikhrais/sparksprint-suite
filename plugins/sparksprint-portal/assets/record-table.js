@@ -33,5 +33,6 @@ function init(){
   input.addEventListener('input',render);reset.addEventListener('click',()=>{input.value='';sort=-1;ascending=true;render();input.focus();});render();
  });
 }
+document.addEventListener('ss-portal-content-ready',init);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

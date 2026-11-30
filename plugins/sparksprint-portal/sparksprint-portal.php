@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.10
+ * Version: 0.8.11
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ require_once __DIR__.'/design-system.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.10';
+    const VERSION = '0.8.11';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -126,6 +126,7 @@ final class SparkSprint_Portal {
             wp_enqueue_style('sparksprint-portal-design-system',plugin_dir_url(__FILE__).'assets/design-system.css',array('sparksprint-portal','sparksprint-ui-tokens'),self::VERSION);
             wp_enqueue_script('sparksprint-record-table',plugin_dir_url(__FILE__).'assets/record-table.js',array(),self::VERSION,true);
             wp_enqueue_script('sparksprint-portal-design-system',plugin_dir_url(__FILE__).'assets/design-system.js',array('sparksprint-portal-ui'),self::VERSION,true);
+            if(self::role(wp_get_current_user())==='administrator'&&self::admin_view()==='admin'&&current_user_can('manage_options'))wp_enqueue_script('sparksprint-partial-nav',plugin_dir_url(__FILE__).'assets/partial-nav.js',array('sparksprint-portal-design-system','sparksprint-record-table'),self::VERSION,true);
         }
     }
 
@@ -524,7 +525,8 @@ final class SparkSprint_Portal {
         $role = self::role(wp_get_current_user());
         echo '<div class="ss-portal__workspace-layout">';
         self::render_sidebar();
-        echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1">';
+        $owner_nav=$role==='administrator'&&self::admin_view()==='admin'&&current_user_can('manage_options');
+        echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1"'.($owner_nav?' data-ss-partial-workspace="'.esc_attr(self::owner_workspace()).'" data-ss-partial-session="'.esc_attr(wp_create_nonce('ss_portal_partial_session')).'"':'').'>';
         SparkSprint_Portal_UI::toolbar($role,self::owner_workspace());
         SparkSprint_Portal_Feedback::render();
         if ($role==='administrator' && self::owner_workspace()==='components') {
