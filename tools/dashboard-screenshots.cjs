@@ -158,6 +158,14 @@ async function verifyWrites(page,key) {
     await navToggle.click();
     assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device==='desktop'),'Shared toolbar toggle did not restore');
     await page.locator('.ss-portal.ss-tabler-scope').waitFor({state:'visible'});
+    const formAudit=await page.locator('.ss-portal__workspace-content').evaluate(scope=>{
+      const selectors='input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=password],input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week],textarea,select';
+      const fields=[...scope.querySelectorAll(selectors)].filter(c=>!c.closest('.wp-editor-wrap,.block-editor,.mce-container,.quicktags-toolbar,[contenteditable=true],.select2-container')&&!c.matches('.select2-hidden-accessible'));
+      return {total:fields.length,legacy:fields.filter(c=>!c.classList.contains('ss-tabler-field')).map(c=>c.name||c.id||c.tagName)};
+    });
+    assert.equal(formAudit.legacy.length,0,key+' '+device+' legacy controls: '+formAudit.legacy.join(', '));
+    console.log('Tabler roles: '+key+' '+device+' '+formAudit.total+' supported fields normalized');
+
     assert(await page.locator('#ss-tabler-core-css').count()===1,'Actual local Tabler CSS missing');
     assert(await page.locator('.ss-portal').evaluate(el=>getComputedStyle(el).getPropertyValue('--tblr-primary').trim())==='#4632da','Tabler theme token');
 
