@@ -21,6 +21,19 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  async function open(name){const c=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(c);await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());const p=await c.newPage();await p.goto(portal);await p.locator('#ss-portal-user-login').fill(name);await p.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);await p.locator('#ss-portal-submit').click();await p.locator('.ss-app-title').waitFor();return p;}
  async function submit(p,button){const [r]=await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),button.click()]);assert(r&&r.ok(),'contract action failed');}
  const snap=(p,name)=>p.screenshot({path:path.join(out,name+'.png'),fullPage:false,animations:'disabled'});
+ async function waitCanonical(p,designer,label){
+  try{
+   await p.waitForFunction(()=>{const text=document.querySelector('#ss-contract-designer [data-cd-status]')?.textContent||'';return text==='Exact canonical derivative previewed. Review required; not issued or signed.'||text.startsWith('Normalization failed at ');},{},{timeout:60000});
+   const status=await designer.locator('[data-cd-status]').innerText();
+   assert.equal(status,'Exact canonical derivative previewed. Review required; not issued or signed.',label+' normalization did not complete');
+  }catch(e){
+   const state=await designer.evaluate(root=>({status:root.querySelector('[data-cd-status]')?.textContent,revision:root.querySelector('[data-cd-revision]')?.textContent,selectedRevision:root.querySelector('[data-cd-reopen]')?.value,page:root.querySelector('[data-cd-page]')?.textContent,normalizeDisabled:root.querySelector('[data-cd-normalize]')?.disabled,normalizePanelHidden:root.querySelector('[data-cd-normalize-panel]')?.hidden,canonicalNoticeHidden:root.querySelector('[data-cd-canonical-notice]')?.hidden,testIssueHidden:root.querySelector('[data-cd-test-issue]')?.hidden,fieldLabels:[...root.querySelectorAll('[data-cd-list] button')].map(n=>n.textContent)})).catch(()=>({status:'Designer unavailable'}));
+   console.error(label+' normalization diagnostic:',JSON.stringify(state));
+   await designer.screenshot({path:path.join(out,'contract-normalization-'+label+'-failure.png'),animations:'disabled'}).catch(async()=>{await snap(p,'contract-normalization-'+label+'-failure').catch(()=>{});});
+   throw e;
+  }
+ }
+
  try{
  const owner=await open(f.admin),client=await open(f.alpha),other=await open(f.beta);
  const url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
@@ -83,7 +96,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-prefill-panel]').screenshot({path:path.join(out,'contract-owner-prefill.png'),animations:'disabled'});
  await designer.locator('[data-cd-normalize-panel]').waitFor();
  await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();
- await designer.getByText('Exact canonical derivative previewed. Review required; not issued or signed.',{exact:true}).waitFor({timeout:60000});
+ await waitCanonical(owner,designer,'initial');
  await designer.locator('[data-cd-canonical-notice]').waitFor();assert.equal(await designer.locator('[data-cd-save]').isDisabled(),true);
  assert.equal(await designer.locator('[data-cd-palette]').getByRole('button',{name:'text',exact:true}).isDisabled(),true);
  const canonicalId=await designer.locator('[data-cd-reopen]').inputValue();assert.notEqual(canonicalId,prefillRevision);
@@ -117,10 +130,10 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
  await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
  await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();
- await designer.getByText('Exact canonical derivative previewed. Review required; not issued or signed.',{exact:true}).waitFor({timeout:60000});
+ await waitCanonical(owner,designer,'signing');
  const [frozenDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
  const frozenPath=path.join(out,'Fictional-Signing-Canonical-Test.pdf');await frozenDownload.saveAs(frozenPath);
- const issueTest=designer.locator('[data-cd-test-issue]');await issueTest.waitFor();
+ const issueTest=designer.locator('[data-cd-test-issue]');try{await issueTest.waitFor();}catch(e){console.error('Disposable issue form unavailable after exact canonical preview');await designer.screenshot({path:path.join(out,'contract-signing-issue-form-failure.png'),animations:'disabled'}).catch(()=>{});throw e;}
  await issueTest.locator('[name=review]').check();await submit(owner,issueTest.getByRole('button',{name:'Issue disposable PDF signing test'}));
  const testRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await testRecord.waitFor();
  const testTitle=await testRecord.locator('h3').innerText();

@@ -16,6 +16,18 @@ $file=WP_CONTENT_DIR.'/uploads/ss-recovery-fixture.txt';
 if(!is_dir(dirname($file)))wp_mkdir_p(dirname($file));
 if(file_exists($file)||file_put_contents($file,$sentinel,LOCK_EX)!==strlen($sentinel))exit(8);
 $expected=array('post_id'=>(int)$post,'title'=>$sentinel,'file_sha256'=>hash_file('sha256',$file),'file_rel'=>'wp-content/uploads/ss-recovery-fixture.txt');
+// Exercise actual retained encrypted contract bytes using the independently supplied
+// disposable key. Never print it or include it in the archive/package artifact.
+if(!defined('SPARKSPRINT_CONTRACT_STORAGE_KEY')||!\SparkSprint\Contracts\PdfDrafts::ready()||!\SparkSprint\Contracts\PdfSigner::ready())exit(14);
+$drafts=get_posts(['post_type'=>'ss_contract_pdf','post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC']);
+foreach($drafts as $id){$d=\SparkSprint\Contracts\PdfDrafts::load((int)$id);if($d){$expected['contract_draft']=['id'=>(int)$id,'source_sha256'=>hash('sha256',$d['source']),'layout_sha256'=>$d['manifest']['layout_sha256']];break;}}
+$executions=get_posts(['post_type'=>'ss_pdf_execution','post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC']);
+foreach($executions as $id){$d=\SparkSprint\Contracts\PdfSigner::signed_copy((int)$id);if($d){$expected['contract_execution']=['id'=>(int)$id,'signed_sha256'=>hash('sha256',$d['pdf']),'audit_sha256'=>hash('sha256',$d['json'])];break;}}
+if(empty($expected['contract_draft'])||empty($expected['contract_execution']))exit(15);
+$key_file=$temp.'/ss-contract-key-recovery';
+if(file_exists($key_file))exit(16);$old_umask=umask(0077);
+$stored=file_put_contents($key_file,SPARKSPRINT_CONTRACT_STORAGE_KEY,LOCK_EX);umask($old_umask);
+if($stored===false||!chmod($key_file,0600))exit(16);
 if(file_put_contents($temp.'/ss-recovery-expected.json',wp_json_encode($expected),LOCK_EX)===false)exit(9);
 $_POST=array('_wpnonce'=>wp_create_nonce(SparkSprint_Backup::ACTION),'archive_password'=>'synthetic-recovery-fixture-password-only','job'=>bin2hex(random_bytes(16)));
 $_REQUEST=$_POST;

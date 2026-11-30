@@ -45,22 +45,24 @@ function init(){
   q('canonical-notice').hidden=!canonical;
   const issue=q('test-issue');
   if(issue){
-   const eligible=!!(canonical&&fields.length===2&&fields.every(f=>f.type==='signature'&&f.required)&&new Set(fields.map(f=>f.role)).size===2&&fields.every(f=>['client','agency'].includes(f.role))&&/^[a-f0-9]{64}$/.test(canonical.layout_sha256||''));
-   issue.hidden=!eligible;
-   if(eligible){q('sign-derivative').value=String(revision);q('sign-pdfhash').value=hash;q('sign-layouthash').value=canonical.layout_sha256;}
-   else issue.querySelector('[name=review]').checked=false;
+   const eligible=!!(!loading&&canonical&&fields.length===2&&fields.every(f=>f.type==='signature'&&f.required)&&new Set(fields.map(f=>f.role)).size===2&&fields.every(f=>['client','agency'].includes(f.role))&&/^[a-f0-9]{64}$/.test(canonical.layout_sha256||''));
+   const derivativeInput=issue.querySelector('[data-cd-sign-derivative]'),pdfInput=issue.querySelector('[data-cd-sign-pdfhash]'),layoutInput=issue.querySelector('[data-cd-sign-layouthash]'),review=issue.querySelector('[name=review]');
+   const complete=!!(derivativeInput&&pdfInput&&layoutInput&&review);
+   issue.hidden=!eligible||!complete;
+   if(eligible&&complete){derivativeInput.value=String(revision);pdfInput.value=hash;layoutInput.value=canonical.layout_sha256;}
+   else if(review)review.checked=false;
   }
   if(canonical){
    q('canonical-detail').textContent='Original revision #'+canonical.origin_record+' · original SHA-256 '+canonical.origin_source_sha256+' · derivative SHA-256 '+hash+' · '+doc.numPages+' pages at 144 DPI.';
    q('download-canonical').disabled=loading||!sourceFile;
   }
  }
- function buttons(){q('prev').disabled=!doc||page<=1;q('next').disabled=!doc||page>=doc.numPages;q('export').disabled=!doc||!fields.length;q('page').textContent=doc?'Page '+page+' of '+doc.numPages:'Page 0 of 0';if(storageReady){q('save').disabled=!!canonical||loading||!doc||!fields.length||!sourceFile||sourceFile.size>5*1024*1024||!q('consent').checked||!/^\d+$/.test(q('business').value)||Number(q('business').value)<=0;q('load').disabled=loading||!q('reopen').value;q('revision').textContent=revision?'Based on revision #'+revision:'New revision';q('business').disabled=!!canonical||loading;q('business-picker').disabled=!!canonical||loading;q('consent').disabled=!!canonical||loading;refreshPrefill();refreshNormalization();}q('role').disabled=!!canonical||loading;q('import').disabled=!!canonical||loading;for(const b of q('palette').querySelectorAll('button'))b.disabled=!!canonical||loading;for(const k of ['name','owner','required','width','height','x','y','remove'])q(k).disabled=!!canonical||loading;}
+ function buttons(){q('prev').disabled=loading||!doc||page<=1;q('next').disabled=loading||!doc||page>=doc.numPages;q('export').disabled=!doc||!fields.length;q('page').textContent=doc?'Page '+page+' of '+doc.numPages:'Page 0 of 0';if(storageReady){q('save').disabled=!!canonical||loading||!doc||!fields.length||!sourceFile||sourceFile.size>5*1024*1024||!q('consent').checked||!/^\d+$/.test(q('business').value)||Number(q('business').value)<=0;q('load').disabled=loading||!q('reopen').value;q('revision').textContent=revision?'Based on revision #'+revision:'New revision';q('business').disabled=!!canonical||loading;q('business-picker').disabled=!!canonical||loading;q('consent').disabled=!!canonical||loading;refreshPrefill();refreshNormalization();}q('role').disabled=!!canonical||loading;q('import').disabled=!!canonical||loading;for(const b of q('palette').querySelectorAll('button'))b.disabled=!!canonical||loading;for(const k of ['name','owner','required','width','height','x','y','remove'])q(k).disabled=!!canonical||loading;}
  function choose(f){if(canonical)f=null;selected=f?.id||null;q('properties').hidden=!f;q('empty').hidden=!!f;if(f){q('name').value=f.name;for(const o of q('owner').options)o.disabled=!allowedRoles(f.type).includes(o.value);q('owner').value=f.role;q('required').checked=f.required;for(const k of ['x','y','width','height'])q(k).value=Math.round(f[k]*1000)/10;}draw();}
  function draw(){
   overlay.replaceChildren();q('list').replaceChildren();
   for(const f of fields){
-   const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='Page '+f.page+' · '+f.name;li.append(b);q('list').append(li);b.onclick=async()=>{if(page!==f.page){page=f.page;await render();}choose(f);};
+   const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent='Page '+f.page+' · '+f.name;li.append(b);q('list').append(li);b.onclick=async()=>{if(loading)return;if(page!==f.page){page=f.page;await render();}choose(f);};
    if(f.page!==page)continue;
    const el=document.createElement('button');el.type='button';el.className='ss-cd-field';el.dataset.owner=f.role;el.setAttribute('aria-pressed',String(f.id===selected));el.textContent=f.name;Object.assign(el.style,{left:f.x*100+'%',top:f.y*100+'%',width:f.width*100+'%',height:f.height*100+'%'});
    el.onclick=()=>{if(!canonical&&!loading)choose(f);};el.disabled=!!canonical||loading;
@@ -70,7 +72,28 @@ function init(){
   }
   buttons();
  }
- async function render(){if(!doc)return false;const seq=++renderSequence;try{const p=await doc.getPage(page),base=p.getViewport({scale:1});if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Unsupported page geometry');const scale=Math.min(1.25,1999/base.width,1999/base.height,Math.sqrt(3900000/(base.width*base.height))),viewport=p.getViewport({scale});if(seq!==renderSequence)return false;canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);pending?.cancel();pending=p.render({canvasContext:canvas.getContext('2d'),viewport});await pending.promise;if(seq!==renderSequence)return false;draw();return true;}catch(e){if(e?.name!=='RenderingCancelledException')status.textContent='Unable to render this page.';return false;}}
+
+ async function stopPreview(){
+  ++renderSequence;const task=pending;pending=null;
+  if(task){try{task.cancel();}catch(e){}await task.promise.catch(()=>{});}
+ }
+ async function render(){
+  if(!doc)return false;
+  const active=doc,targetPage=page,seq=++renderSequence;let task=null;
+  try{
+   const old=pending;pending=null;
+   if(old){try{old.cancel();}catch(e){}await old.promise.catch(()=>{});}
+   if(seq!==renderSequence||doc!==active)return false;
+   const p=await active.getPage(targetPage),base=p.getViewport({scale:1});
+   if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Unsupported page geometry');
+   const scale=Math.min(1.25,1999/base.width,1999/base.height,Math.sqrt(3900000/(base.width*base.height))),viewport=p.getViewport({scale});
+   if(seq!==renderSequence||doc!==active)return false;
+   canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
+   task=p.render({canvasContext:canvas.getContext('2d'),viewport});pending=task;await task.promise;
+   if(seq!==renderSequence||doc!==active)return false;draw();return true;
+  }catch(e){if(seq===renderSequence&&doc===active&&e?.name!=='RenderingCancelledException')status.textContent='Unable to render this page.';return false;}
+  finally{if(pending===task)pending=null;}
+ }
  async function openPdf(file){
   if(file.size>20*1024*1024)throw Error('PDF exceeds 20 MB.');
   const bytes=new Uint8Array(await file.arrayBuffer());if(new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw Error('Choose a PDF file');
@@ -83,11 +106,11 @@ function init(){
  async function adopt(file,opened,layout=null){
   const next=layout?validate(layout,opened.newHash,opened.candidate.numPages):[];
   if(layout&&!next){await opened.candidate.destroy();throw Error('Private layout does not match exact PDF');}
-  doc?.destroy();doc=opened.candidate;hash=opened.newHash;sourceFile=file;page=1;fields=next;choose(null);if(!await render()){await doc.destroy();doc=null;sourceFile=null;hash='';fields=[];revision=0;savedLayout='';savedBusiness='';savedPrefill=null;canonical=null;canvas.width=canvas.height=0;choose(null);throw Error('PDF preview could not be rendered');}
+  await stopPreview();const previous=doc;doc=null;if(previous)await previous.destroy().catch(()=>{});canonical=null;doc=opened.candidate;hash=opened.newHash;sourceFile=file;page=1;fields=next;choose(null);if(!await render()){await doc.destroy();doc=null;sourceFile=null;hash='';fields=[];revision=0;savedLayout='';savedBusiness='';savedPrefill=null;canonical=null;canvas.width=canvas.height=0;choose(null);throw Error('PDF preview could not be rendered');}
  }
  q('file').onchange=async()=>{const file=q('file').files[0];if(!file||loading)return;loading=true;if(storageReady)q('consent').checked=false;buttons();try{status.textContent='Opening local PDF…';await adopt(file,await openPdf(file));revision=0;savedLayout='';savedBusiness='';savedPrefill=null;canonical=null;choose(null);if(storageReady)q('consent').checked=false;status.textContent='Local PDF loaded; no upload.';}catch(e){status.textContent='Unable to open PDF: '+String(e.message||e).slice(0,100)+(doc?'; previous document retained.':'');}finally{loading=false;draw();}};
  for(const type of types){const b=document.createElement('button');b.type='button';b.className='button';b.textContent=label(type);b.onclick=()=>{if(canonical||loading)return;if(!doc){status.textContent='Choose a PDF first.';return;}if(fields.length>=200){status.textContent='Maximum 200 fields.';return;}const possible=allowedRoles(type),role=possible.includes(q('role').value)?q('role').value:possible[0];const f={id:crypto.randomUUID(),type,name:label(type),role,page,x:.12,y:.12,width:.28,height:.05,required:true};fields.push(f);choose(f);};q('palette').append(b);}
- q('prev').onclick=()=>{if(page>1){page--;choose(null);render();}};q('next').onclick=()=>{if(doc&&page<doc.numPages){page++;choose(null);render();}};
+ q('prev').onclick=()=>{if(!loading&&page>1){page--;choose(null);render();}};q('next').onclick=()=>{if(!loading&&doc&&page<doc.numPages){page++;choose(null);render();}};
  for(const k of ['name','owner','required','width','height','x','y'])q(k).onchange=()=>{if(canonical||loading)return;const f=field();if(!f)return;if(k==='name')f.name=q(k).value.trim().slice(0,80)||label(f.type);else if(k==='owner')f.role=allowedRoles(f.type).includes(q(k).value)?q(k).value:f.role;else if(k==='required')f.required=q(k).checked;else{const n=Number(q(k).value)/100;if(Number.isFinite(n))f[k]=clamp(n,k==='width'||k==='height'?.01:0,k==='width'?1-f.x:k==='height'?1-f.y:k==='x'?1-f.width:1-f.height);}choose(f);};
  q('remove').onclick=()=>{if(canonical||loading)return;fields=fields.filter(f=>f.id!==selected);choose(null);};
  const layout=()=>({version:1,pdfSha256:hash,pages:doc.numPages,fields});
@@ -108,8 +131,8 @@ function init(){
   async function request(action,nonce,entries){
    const form=new FormData();form.set('action','ss_contract_pdf_'+action);form.set('_wpnonce',nonce);for(const [k,v] of Object.entries(entries)){if(Array.isArray(v)){v.forEach((blob,i)=>form.append(k+'[]',blob,'page-'+(i+1)+'.jpg'));}else form.set(k,v);}
    const res=await fetch(storage.dataset.cdEndpoint,{method:'POST',body:form,credentials:'same-origin',cache:'no-store',redirect:'error'});
-   let json;try{json=await res.json();}catch(e){throw Error('Private draft request failed. Check the session and upload size.');}
-   if(!res.ok||!json.success)throw Error(json.data?.message||'Private draft request failed.');
+   let json;try{json=await res.json();}catch(e){throw Error('Private draft '+action+' (HTTP '+res.status+') did not return JSON. Check the session and upload size.');}
+   if(!res.ok||!json.success)throw Error('Private draft '+action+' (HTTP '+res.status+'): '+(json.data?.message||'Request failed.'));
    return json.data;
   }
   function addRevision(id,caption){revision=id;q('reopen').add(new Option('#'+revision+' · '+caption,String(revision)),1);q('reopen').value=String(revision);}
@@ -136,15 +159,15 @@ function init(){
      for(let i=0;i<nextCanonical.geometry.length;i++){const g=nextCanonical.geometry[i],p=await opened.candidate.getPage(i+1),v=p.getViewport({scale:1});if(v.width!==g.width_pt_x2/2||v.height!==g.height_pt_x2/2)throw Error('Canonical page geometry mismatch');}
     }catch(e){await opened.candidate.destroy();throw e;}
    }else if(response.variant!=='source'){await opened.candidate.destroy();throw Error('Unknown private draft type');}
-   await adopt(file,opened,response.layout);canonical=nextCanonical;revision=response.id;savedLayout=JSON.stringify(layout());savedBusiness=String(response.business);savedPrefill=response.prefill;q('business').value=response.business;syncBusinessPicker();q('consent').checked=false;q('file').value='';q('normalize-confirm').checked=false;if(q('test-issue'))q('test-issue').querySelector('[name=review]').checked=false;choose(null);
+   await adopt(file,opened,response.layout);canonical=nextCanonical;revision=response.id;savedLayout=JSON.stringify(layout());savedBusiness=String(response.business);savedPrefill=response.prefill;q('business').value=response.business;syncBusinessPicker();q('consent').checked=false;q('file').value='';q('normalize-confirm').checked=false;const review=q('test-issue')?.querySelector('[name=review]');if(review)review.checked=false;choose(null);
    status.textContent=canonical?'Exact canonical derivative previewed. Review required; not issued or signed.':'Matching encrypted private draft reopened.';
   }
-  async function renderedPages(){
-   if(!doc||doc.numPages<1||doc.numPages>12)throw Error('Raster conversion supports 1 to 12 pages');
-   const pages=[];let pixels=0,bytes=0;const budget=Math.min(3000000,Math.floor(18000000/doc.numPages))*.99;
-   for(let i=1;i<=doc.numPages;i++){
-    status.textContent='Rendering page '+i+' of '+doc.numPages+' locally…';
-    const p=await doc.getPage(i),base=p.getViewport({scale:1});
+  async function renderedPages(sourceDoc){
+   if(!sourceDoc||sourceDoc.numPages<1||sourceDoc.numPages>12)throw Error('Raster conversion supports 1 to 12 pages');
+   const pages=[];let pixels=0,bytes=0;const budget=Math.min(3000000,Math.floor(18000000/sourceDoc.numPages))*.99;
+   for(let i=1;i<=sourceDoc.numPages;i++){
+    status.textContent='Rendering page '+i+' of '+sourceDoc.numPages+' locally…';
+    const p=await sourceDoc.getPage(i),base=p.getViewport({scale:1});
     if(!Number.isFinite(base.width)||!Number.isFinite(base.height)||base.width<=0||base.height<=0)throw Error('Unsupported page geometry');
     const scale=Math.min(2,1799/base.width,1799/base.height,Math.sqrt(budget/(base.width*base.height))),v=p.getViewport({scale});
     const temp=document.createElement('canvas');temp.width=Math.ceil(v.width);temp.height=Math.ceil(v.height);
@@ -157,9 +180,25 @@ function init(){
    }
    return pages;
   }
-  q('normalize').onclick=async()=>{if(q('normalize').disabled)return;const sourceRevision=revision;loading=true;buttons();
-   try{const pages=await renderedPages();status.textContent='Creating private canonical derivative…';const response=await request('normalize',storage.dataset.cdNormalizeNonce,{draft:String(sourceRevision),confirm:'1',pages});q('reopen').add(new Option('#'+response.id+' · raster derivative, review required',String(response.id)),1);q('reopen').value=String(response.id);await openRevision(String(response.id));}
-   catch(e){status.textContent=String(e.message||e);}finally{loading=false;draw();}
+  q('normalize').onclick=async()=>{
+   if(q('normalize').disabled)return;
+   const sourceRevision=revision,sourceHash=hash,sourceLayout=savedLayout,business=savedBusiness;
+   let stage='stored source verification',sourceDoc=null;loading=true;buttons();
+   try{
+    status.textContent='Verifying exact saved source revision…';
+    const stored=await request('load',storage.dataset.cdLoadNonce,{draft:String(sourceRevision)});
+    if(stored.id!==sourceRevision||stored.variant!=='source'||String(stored.business)!==business||stored.layout?.pdfSha256!==sourceHash)throw Error('Saved source identity does not match this revision');
+    const bytes=Uint8Array.from(atob(stored.source),c=>c.charCodeAt(0)),file=new File([bytes],'normalization-source.pdf',{type:'application/pdf'}),opened=await openPdf(file);
+    sourceDoc=opened.candidate;const validated=validate(stored.layout,opened.newHash,sourceDoc.numPages);
+    if(opened.newHash!==sourceHash||!validated||JSON.stringify({version:1,pdfSha256:opened.newHash,pages:sourceDoc.numPages,fields:validated})!==sourceLayout)throw Error('Saved source or layout differs from the reviewed revision');
+    stage='local raster rendering';const pages=await renderedPages(sourceDoc);
+    await sourceDoc.destroy();sourceDoc=null;
+    stage='server canonical storage';status.textContent='Creating private canonical derivative…';
+    const response=await request('normalize',storage.dataset.cdNormalizeNonce,{draft:String(sourceRevision),confirm:'1',pages});
+    q('reopen').add(new Option('#'+response.id+' · raster derivative, review required',String(response.id)),1);q('reopen').value=String(response.id);
+    stage='canonical readback and preview';await openRevision(String(response.id));
+   }catch(e){status.textContent='Normalization failed at '+stage+': '+String(e.message||e);}
+   finally{if(sourceDoc)await sourceDoc.destroy().catch(()=>{});loading=false;draw();}
   };
   q('download-canonical').onclick=()=>{if(!canonical||!sourceFile||loading)return;const url=URL.createObjectURL(sourceFile),a=document.createElement('a');a.href=url;a.download='sparksprint-canonical-raster-'+revision+'-review-required.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
   q('load').onclick=async()=>{if(q('load').disabled)return;loading=true;q('consent').checked=false;buttons();try{status.textContent='Opening private draft…';await openRevision(q('reopen').value);}catch(e){status.textContent=String(e.message||e);}finally{loading=false;draw();}};

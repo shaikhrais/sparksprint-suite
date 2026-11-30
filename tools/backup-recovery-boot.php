@@ -37,6 +37,22 @@ $plugins=get_option('active_plugins',array());
 if(!is_array($plugins)||count($plugins)!==35||!class_exists('SparkSprint_Tabler_UI')||!class_exists('SparkSprint_Portal')||!class_exists('SparkSprint_Customers')||!class_exists('SparkSprint_Content'))exit(10);
 foreach(array('sparksprint_customer','sparksprint_customer_content','sparksprint_customer_monthly_reports','sparksprint_customer_asset_delivery','sparksprint_customer_hosting_evidence') as $tag)if(!shortcode_exists($tag))exit(11);
 if(hash_file('sha256',$root.'/'.$expected['file_rel'])!==$expected['file_sha256'])exit(12);
+// The restored database is independent. First verify that encrypted records are
+// opaque without their separate synthetic storage key, then recover exact bytes.
+if(defined('SPARKSPRINT_CONTRACT_STORAGE_KEY')||\SparkSprint\Contracts\PdfDrafts::ready()||\SparkSprint\Contracts\PdfDrafts::load($expected['contract_draft']['id'])!==null)exit(14);
+$key_file=$temp.'/ss-contract-key-recovery';$key=file_get_contents($key_file);
+if(!is_string($key)||strlen((string)base64_decode($key,true))!==32||!unlink($key_file))exit(15);
+define('SPARKSPRINT_CONTRACT_STORAGE_KEY',$key);unset($key);
+define('SPARKSPRINT_CONTRACT_PDF_TEST_SIGNING',true);
+$draft=\SparkSprint\Contracts\PdfDrafts::load((int)$expected['contract_draft']['id']);
+$copy=\SparkSprint\Contracts\PdfSigner::signed_copy((int)$expected['contract_execution']['id']);
+if(!$draft||!$copy||!hash_equals($expected['contract_draft']['source_sha256'],hash('sha256',$draft['source']))||
+    !hash_equals($expected['contract_draft']['layout_sha256'],$draft['manifest']['layout_sha256'])||
+    !hash_equals($expected['contract_execution']['signed_sha256'],hash('sha256',$copy['pdf']))||
+    !hash_equals($expected['contract_execution']['audit_sha256'],hash('sha256',$copy['json'])))exit(16);
+$evidence['restored_contract_draft_and_execution_verified']=true;
+$evidence['contract_storage_key_recovered_separately']=true;
+
 $evidence['restored_wordpress_booted']=true;
 $evidence['restored_active_plugins']=count($plugins);
 $evidence['restored_theme']='sparksprint-agency';
