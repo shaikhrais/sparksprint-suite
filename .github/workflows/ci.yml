@@ -79,7 +79,7 @@ jobs:
         run: |
           set -o pipefail
           php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
-          grep -Fx 'Synthetic WordPress: 34 module activations, 34 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
+          grep -Fx 'Synthetic WordPress: 35 module activations, 35 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
       - name: Capture actual role dashboards in disposable WordPress
         env:
           SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
