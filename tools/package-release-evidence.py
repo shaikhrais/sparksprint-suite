@@ -17,7 +17,7 @@ base=pr['base']['sha'] if pr else None
 assert re.fullmatch('[0-9a-f]{40}',head) and (base is None or re.fullmatch('[0-9a-f]{40}',base))
 manifest=(root/'manifest.json').read_bytes()
 rows=json.loads(manifest)
-assert len(rows)==34
+assert len(rows)==36
 for row in rows:
     raw=(root/row['archive']).read_bytes()
     assert hashlib.sha256(raw).hexdigest()==row['sha256'] and len(raw)==row['bytes']
