@@ -6,7 +6,7 @@ assert "add_action('admin_menu'" in s and 'PHP_INT_MAX' in s
 assert "current_user_can('manage_options')" in s and "'administrator'" in s
 assert '$_registered_pages[$hook]' in s and 'get_plugin_page_hookname' in s
 assert "self::allowed_row($row)" in s and 'get_post_type_object' in s
-assert "if (self::all_children_linked($slug, $linked)) remove_menu_page($slug)" in s
+assert "if (!self::all_children_linked($slug, $linked)) continue;" in s and "if (remove_menu_page($slug))" in s
 assert all(x not in s for x in ("remove_submenu_page(", "remove_action(", "update_option(", "add_cap(", "remove_cap(", "wp_remote_", "iframe", "wp_redirect(", "unset("))
 for slug in ("sparksprint-leads","sparksprint-sales","sparksprint-kanban","sparksprint-proposals","sparksprint-proposal-review","ss-agency-showcase","sparksprint-tenders","ss-customer-handover","ss-customer-brand","ss-customer-onboarding","ss-delivery-project","ss-project-acceptance","ss-support-conversations","ss-support-sla","sparksprint-content","sparksprint-creative-delivery","sparksprint-creative-handoffs","sparksprint-social-readiness","sparksprint-commerce","sparksprint-subscriptions","sparksprint-website-manager","sparksprint-seo","sparksprint-reporting","sparksprint-customer-reports","sparksprint-manager"):
     if slug == "ss-delivery-project": slug = "ss_delivery_project"
@@ -27,3 +27,12 @@ for selector in re.findall(r'([^{}]+)\{',re.sub(r'/\*.*?\*/','',css,flags=re.S))
     assert selector.startswith('body.ss-backend-ui #wpbody-content'), selector
 assert '!important' not in css and 'display: none' not in css and 'visibility: hidden' not in css
 print('PASS: Native admin style scope, exact registration, original tokens and no hidden controls')
+
+assert "add_action('load-' . $hook" in s and "'page_title'=>is_string($row[3] ?? null)" in s
+assert "if (!is_string($title ?? null) || trim($title) === '') $title = $original;" in s
+assert 'screenshot_routes()' in s and 'safe_screenshot_route' in s
+allow=s[s.index('$allow = array('):s.index('$result = array();',s.index('$allow = array('))]
+for blocked in ('post-new.php','sparksprint-seo','ss-voip','sparksprint-commerce','sparksprint-subscriptions','ss-support-conversations','ss-support-inbox-receipts','sparksprint-screenshot-pdf'):
+    assert blocked not in allow, blocked
+assert 'error_reporting(' not in s and 'set_error_handler(' not in s and 'ini_set(' not in s
+print('PASS: Preserve original canonical title and narrow owner-only screenshot inventory without suppressing warnings')

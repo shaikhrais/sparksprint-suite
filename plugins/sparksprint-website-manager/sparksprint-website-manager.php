@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.5.3
+ * Version: 0.5.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -17,9 +17,10 @@ require_once __DIR__.'/includes/audit-fixes.php';
 require_once __DIR__.'/includes/report-history.php';
 require_once __DIR__.'/includes/report-html.php';
 require_once __DIR__.'/includes/dashboard-access.php';
+require_once __DIR__.'/includes/screenshot-pdf.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.5.3';
+    const VERSION='0.5.4';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -29,6 +30,7 @@ final class SparkSprint_Website_Manager {
     static function boot(){
         SparkSprint_Dashboard_Access::boot();
         SparkSprint_Indexing_Controls::boot();
+        SparkSprint_Screenshot_PDF::boot();
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_website_start',array(__CLASS__,'start'));
         add_action('admin_post_ss_website_next',array(__CLASS__,'next_batch'));
@@ -110,7 +112,7 @@ final class SparkSprint_Website_Manager {
         echo '<h3>HTTP response status</h3><p>Counts come only from selected published pages. Redirects are not followed; fetch failures may include timeouts.</p><div class="sswa-counts sswa-http">';
         foreach(array('HTTP 200'=>'http_ok','Other 2xx'=>'other2xx','3xx redirect'=>'redirects','404 not found'=>'notfound','Other 4xx'=>'other4xx','5xx server error'=>'server5xx','Fetch unavailable'=>'unavailable','Other response'=>'other_status') as $label=>$key)printf('<div><span>%s</span><b data-sswa="%s">%d</b></div>',esc_html($label),esc_attr($key),(int)$m[$key]);
         echo '</div>';
-        self::controls($state,$m); SparkSprint_Report_History::render($state);
+        self::controls($state,$m); SparkSprint_Screenshot_PDF::link(); SparkSprint_Report_History::render($state);
         echo '<section class="sswa-widget"><h3>Visual audit center</h3><p>All sections reflect the saved evidence. Refresh the page after an audit completes to update these visuals.</p><div class="ssv-overview">';
         foreach(SparkSprint_Report_History::sections($state) as $name=>$table){
             echo '<article class="ssv-panel"><h3>'.esc_html($name).'</h3>'.SparkSprint_Report_HTML::visual($name,$table);
@@ -434,6 +436,7 @@ final class SparkSprint_Website_Manager {
         $s=self::state();$rows=(array)($s['checked']??array());$queue=(array)($s['queue']??array());$total=(int)($s['total']??0);
         SparkSprint_Website_Health_Center::render($s); SparkSprint_AI_Readiness::render($s); SparkSprint_Indexing_Controls::render(); self::render_link_findings($s); if(class_exists('SparkSprint_Indexing_Evidence'))SparkSprint_Indexing_Evidence::render();
         echo '<div class="wrap"><h1>SparkSprint Website Manager</h1><p>Audits selected public published WordPress content. Audits are read-only; explicit Fix actions update eligible metadata only. No external crawling or visitor data. HTTP duration is a server-side fetch time, not Lighthouse or Core Web Vitals. Tag detection uses initial HTML, not JavaScript execution. Google Search Console and Tag Assistant are needed for true indexing and event delivery.</p><h2>Page audit</h2>';
+        SparkSprint_Screenshot_PDF::link();
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_website_start">';wp_nonce_field('ss_website_start');
         printf('<label>Expected tracking ID <input name="expected" value="%s" placeholder="GTM-XXXXXXXX" maxlength="24"></label> ',esc_attr($s['expected']??''));submit_button('Start / replace audit','secondary','submit',false);echo '</form>';
         if(isset($s['started'])){
