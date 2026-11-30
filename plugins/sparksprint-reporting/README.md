@@ -1,4 +1,4 @@
-# SparkSprint Reporting 0.3.0
+# SparkSprint Reporting 0.3.1
 
 Admin-only, independently activated WordPress module: **SS Reporting** → monthly data entry. Open a month, enter verified period totals and a source reference (no customer details), and save. Re-saving the selected month replaces only that month. Other months are retained in private non-autoloaded WordPress options, including the pre-upgrade latest snapshot. A month can be blank/unknown; an explicit zero remains zero.
 
@@ -27,3 +27,13 @@ The customer portal shortcode `[sparksprint_customer_monthly_reports]` lists onl
 The report is private; do not place its contents or downloads into public folders or share client materials without permission. Host caching must exclude authenticated portal/report URLs and respect private/no-store headers. The private CPT has no public query, REST route, native editing or export, and share/export enforce role, exact identity, digest and POST nonce/version as appropriate.
 
 Verification: `tests/customer-monthly-report-static.py` source checks, `tests/customer-monthly-report-fixture.php` pure assertions, `tests/customer-monthly-report-runtime.php` included in existing disposable WordPress smoke, and `tools/customer-monthly-report-browser.cjs` actual administrator capture/exact sharing, customer/other-customer/guest isolation, CSV and HTML downloads, browser print-to-PDF and withdrawal. The latter produces synthetic desktop/mobile screenshots and an actual synthetic PDF in the CI screenshot folder. No production deployment is implied by local source checks.
+
+## Six-month founder tracker (v0.3.1)
+
+**SS Reporting → Six-month founder tracker** on the existing agency KPI screen is visible to WordPress administrators with `manage_options`. It defaults to the first full UTC reporting month on or after today (for example, December 2026 if opened November 30, 2026). The owner can edit and save the first reporting month; the six month-end goals are 2, 4, 6, 8, 10 and 12 active clients, and CAD $1,000, $2,500, $4,500, $6,500, $8,500 and $10,000 MRR respectively. These are internal planning targets, not forecasts or verified results.
+
+Each month links to its existing private KPI record. Actual MRR is the already recorded integer-cent value. Actual clients are explicitly a derived proxy, retained opening customers + new paying customers, only when both counts are known; it assumes the new customers remain active at month end. Blank or absent values are Unknown, and recorded zero remains zero. Current, future or before-close records are not presented as final month-end results. No automatic customer count, external billing API or synthetic transaction is used.
+
+The separate 26-week owner checklist links to the existing service, lead, sales, customer, delivery, reporting and team workspaces when installed. Completion is a manual checkbox-equivalent action with an independently saved UTC timestamp. Reopening is explicit. Changing the first month selects its own checklist, preserving prior completion records and all KPI snapshots. Plan and week mutations use private non-autoloaded options, administrator POST/capability/nonce checks and stale-plan rejection; no customer, staff or public route is added. Nothing sends, publishes or initiates payment.
+
+The standalone fixture checks targets, exact cents, year/month boundaries, unknown vs zero, derived client counts, preliminary status and weekly validation. The disposable WordPress runtime fixture exercises the real Reporting screen, admin POST handlers, database saves, plan switching, restoration, stale requests, guest/nonce/GET denial and unchanged KPI records. No external provider or production deployment is involved.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Reporting
  * Description: Private business KPI snapshots and calculations.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -233,7 +233,8 @@ final class SparkSprint_Reporting {
         $record = self::month_record($month);
         $value = self::value_map($record);
         echo '<div class="wrap"><h1>SparkSprint business reporting</h1><p>Record verified period totals. Blank means unknown, not zero. Monthly records are preserved independently. Re-entering an existing month updates that month, not other months. Use source references, not personal customer information.</p>';
-        echo '<form method="get" action="'.esc_url(admin_url('admin.php')).'"><input type="hidden" name="page" value="'.esc_attr(self::PAGE).'"><label>Open reporting month <input type="month" name="edit_month" required value="'.esc_attr($month).'"></label> <button class="button">Open month</button></form><h2>Monthly data entry</h2>';
+        SparkSprint_Founder_Tracker::render();
+        echo '<form method="get" action="'.esc_url(admin_url('admin.php')).'"><input type="hidden" name="page" value="'.esc_attr(self::PAGE).'"><label>Open reporting month <input type="month" name="edit_month" required value="'.esc_attr($month).'"></label> <button class="button">Open month</button></form><h2 id="ss-monthly-kpi-entry">Monthly data entry</h2>';
         if (isset($record['saved_at'])) printf('<p>Last recorded: %s UTC.</p>',esc_html($record['saved_at']));
         if (isset($_GET['saved'])) echo '<p role="status">Snapshot saved.</p>';
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="sparksprint_save_kpis">';
@@ -264,10 +265,12 @@ final class SparkSprint_Reporting {
             printf('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td><a href="%s">View / edit</a></td></tr>', esc_html($row['period']),esc_html($row['source']??''),esc_html(self::format_value('leads',$v['leads'])),esc_html(self::format_value('wins',$v['wins'])),esc_html(self::format_value('mrr',$v['mrr'])),esc_html($row['saved_at']??''),esc_url($url));
         }
         if (!$history) echo '<tr><td colspan="7">No recorded snapshots in this range.</td></tr>';
-        echo '</tbody></table><p>Planning targets: 5 paying customers in 30 days, $10,000 monthly recurring revenue in 90 days. Ratios use same-period totals, not cohort conversion. Cash contribution is not accrual net profit.</p></div>';
+        echo '</tbody></table><p>Founder tracker targets are planning goals for the selected six-month window. Ratios use same-period totals, not cohort conversion. Cash contribution is not accrual net profit.</p></div>';
     }
 }
 SparkSprint_Reporting::boot();
+require_once __DIR__.'/founder-tracker.php';
+SparkSprint_Founder_Tracker::boot();
 
 require_once __DIR__.'/customer-monthly-reports.php';
 SparkSprint_Customer_Monthly_Reports::boot();
