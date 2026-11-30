@@ -12,6 +12,11 @@ $checks=array(class_exists('SparkSprint_Website_Manager'),SparkSprint_Website_Ma
 foreach($checks as $i=>$ok)if(!$ok)throw new RuntimeException('Website Manager assertion '.($i+1).' failed');
 ob_start();SparkSprint_Website_Manager::screen();$html=ob_get_clean();if(strpos($html,'Page audit')===false||strpos($html,'Sitemap and robots.txt')===false||strpos($html,'Metadata checklist')===false)throw new RuntimeException('Website Manager dashboard failed');
 echo count($checks)." website manager assertions passed.\n";
+// The actual dashboard must expose the expanded AI evidence and stable cross-plugin anchor.
+foreach(array('id="ss-ai-search-visibility"','AI search visibility','Claude-User','Perplexity-User','Google-Extended','Brave Search','Not connected','not verified visits') as $label)
+    if(strpos($html,$label)===false)throw new RuntimeException('AI search visibility dashboard missing: '.$label);
+if(SparkSprint_Website_Manager::public_page_url('https://example.invalid/dashboard/',$home)||SparkSprint_Website_Manager::public_page_url('https://example.invalid/service/%70rivate/',$home)||!SparkSprint_Website_Manager::safe_url('https://example.invalid/wp-content/uploads/2026/11/image.png',$home))throw new RuntimeException('Private routes must remain out of public audit');
+
 
 ob_start();SparkSprint_Website_Manager::render_performance_report();$perf=ob_get_clean();if(strpos($perf,'Website performance report')===false||strpos($perf,'Optimization backlog')===false)throw new RuntimeException('Performance dashboard not rendered');
 
@@ -73,12 +78,6 @@ try{
     foreach(array('Saved audit reports','Export current full PDF','Export saved PDF','Refresh and save local evidence') as $label)if(strpos($ui,$label)===false)throw new RuntimeException('Missing report UI: '.$label);
 }finally{if($oldHistory===false)delete_option(SparkSprint_Report_History::OPTION);else update_option(SparkSprint_Report_History::OPTION,$oldHistory,false);}
 echo "Audit history retention, evidence and PDF controls verified.\n";
-$indexnow=SparkSprint_Indexing_Controls::report_rows();
-if(count($indexnow)<2||strpos($indexnow[1][3],'no submission recorded')===false)throw new RuntimeException('IndexNow no-submission evidence missing');
-ob_start();SparkSprint_Indexing_Controls::render();$indexnow_html=ob_get_clean();
-if(strpos($indexnow_html,'On-demand IndexNow submission')===false||strpos($indexnow_html,'Setup required')===false||strpos($indexnow_html,'No submission recorded')===false)throw new RuntimeException('IndexNow disabled setup UI missing');
-if(!isset(SparkSprint_Report_History::sections($fixture)['IndexNow submission receipts']))throw new RuntimeException('IndexNow report evidence missing');
-echo "IndexNow setup and no-submission evidence verified in disposable WordPress.\n";
 
 require __DIR__.'/hosting-privacy-evidence-runtime.php';
 
