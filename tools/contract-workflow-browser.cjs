@@ -18,7 +18,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
 9. Electronic execution: each authorized representative reviews and signs the exact record voluntarily. Both parties may retain a copy of the executed agreement. Any amendment requires a new approved record.
 10. This is an illustrative test only, not a client contract or legal advice.`;
 (async()=>{const browser=await chromium.launch({headless:true}),contexts=[];
- async function open(name){const c=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(c);await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());const p=await c.newPage();await p.goto(portal);await p.locator('#ss-portal-user-login').fill(name);await p.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);await p.locator('#ss-portal-submit').click();await p.locator('.ss-app-title').waitFor();return p;}
+ async function open(name,mobile=false){const c=await browser.newContext(mobile?{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}:{viewport:{width:1440,height:1000}});contexts.push(c);await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());const p=await c.newPage();await p.goto(portal);await p.locator('#ss-portal-user-login').fill(name);await p.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);await p.locator('#ss-portal-submit').click();await p.locator('.ss-app-title').waitFor();return p;}
  async function submit(p,button){const [r]=await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),button.click()]);assert(r&&r.ok(),'contract action failed');}
  const snap=(p,name)=>p.screenshot({path:path.join(out,name+'.png'),fullPage:false,animations:'disabled'});
  async function waitCanonical(p,designer,label){
@@ -422,16 +422,17 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const multiIssue=designer.locator('[data-cd-test-issue]');await multiIssue.waitFor();await multiIssue.locator('[name=review]').check();await submit(owner,multiIssue.getByRole('button',{name:'Issue disposable PDF signing test'}));
  const multiRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await multiRecord.waitFor();const multiTitle=await multiRecord.locator('h3').innerText();
  const multiFind=p=>p.locator('.ss-pdf-signing-record').filter({has:p.getByRole('heading',{name:multiTitle,exact:true})});
- await client.reload();await other.reload();assert.equal(await multiFind(other).count(),0);assert.equal(await client.locator('#ss-contract-designer').count(),0);
+ await client.reload();await other.reload();const mobileClient=await open(f.alpha,true);assert.equal(await multiFind(other).count(),0);assert.equal(await mobileClient.locator('#ss-contract-designer').count(),0);
  const multiExpected={};
  async function clickPlacements(p,role){
   let record=multiFind(p),form=record.locator('form').filter({has:p.locator('input[name=action][value=ss_pdf_sign_advance]')});
   let group=form.locator('[data-ss-placement-group]');await group.waitFor();
   // A benign mismatched synthetic source must fail the verified viewer without applying marks.
   if(role==='client'){
-   const badSource=async route=>{const req=route.request();if(req.method()==='POST'&&(req.postData()||'').includes('ss_pdf_sign_download'))return route.fulfill({status:200,contentType:'application/pdf',body:fs.readFileSync(samplePath)});return route.continue();};
+   let injected=0;const badSource=async route=>{const req=route.request();if(req.method()==='POST'&&(req.postData()||'').includes('ss_pdf_sign_download')){injected++;return route.fulfill({status:200,contentType:'application/pdf',body:fs.readFileSync(samplePath)});}return route.continue();};
    await p.route('**/wp-admin/admin-post.php',badSource);await group.locator('[data-ss-viewer-load]').click();
    await group.locator('[data-ss-viewer-status]').filter({hasText:'Viewer verification failed'}).waitFor({timeout:30000});
+   assert.equal(injected,1,'Benign mismatched source actually intercepted');assert.match(await group.locator('[data-ss-viewer-status]').innerText(),/SHA-256 does not match/);
    assert(await form.getByRole('button',{name:'Sign disposable PDF test'}).isDisabled());
    assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
    await p.unroute('**/wp-admin/admin-post.php',badSource);await p.reload();
@@ -445,10 +446,12 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
     const pad=group.locator('[data-ss-draw-kind='+kind+']'),canvas=pad.locator('[data-ss-draw-canvas]');
     await canvas.scrollIntoViewIfNeeded();const c=await canvas.boundingBox();assert(c);
     // Deliberately fictional geometric mark, not anyone's real signature.
-    await p.mouse.move(c.x+c.width*.12,c.y+c.height*.68);await p.mouse.down();
-    await p.mouse.move(c.x+c.width*.34,c.y+c.height*.25,{steps:4});
-    await p.mouse.move(c.x+c.width*.55,c.y+c.height*.72,{steps:4});
-    await p.mouse.move(c.x+c.width*.83,c.y+c.height*.36,{steps:4});await p.mouse.up();
+    const session=await p.context().newCDPSession(p);
+    const coords=[[.12,.68],[.34,.25],[.55,.72],[.83,.36]].map(([x,y])=>({x:c.x+c.width*x,y:c.y+c.height*y}));
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[coords[0]]});
+    for(const point of coords.slice(1))await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await session.detach();
     await pad.locator('[data-ss-draw-adopt]').click();
     assert((await pad.locator('[data-ss-draw-value]').inputValue()).length>10);
    }
@@ -456,8 +459,13 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
 
   assert.equal(await group.locator('input[name="placement_ids[]"]').count(),fields.length);
   assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
+  const viewerErrors=[];const errorListener=e=>viewerErrors.push(String(e.message||e));p.on('pageerror',errorListener);
   await group.locator('[data-ss-viewer-load]').click();
-  await group.locator('[data-ss-viewer-status]').filter({hasText:/Exact frozen PDF SHA-256 verified/}).waitFor({timeout:30000});
+  try{await group.locator('[data-ss-viewer-status]').filter({hasText:/Exact frozen PDF SHA-256 verified/}).waitFor({timeout:30000});}
+  catch(e){
+   console.error('Locked signer viewer diagnostic:',JSON.stringify({role,status:await group.locator('[data-ss-viewer-status]').innerText(),scriptErrors:viewerErrors,ready:await group.getAttribute('data-ready'),viewer:await group.locator('[data-ss-viewer]').evaluate(el=>({sha:el.dataset.sha256,geometry:el.dataset.geometry,src:el.closest('article')?.querySelector('[data-ss-canonical-download]')?.action}))}));
+   await snap(p,'contract-locked-viewer-failure-'+role);throw e;
+  }finally{p.off('pageerror',errorListener);}
   assert(await group.locator('[data-ss-viewer-canvas]').isVisible());
 
   for(const field of fields){
@@ -482,7 +490,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
   await snap(p,'contract-multiple-placement-'+role);
   await submit(p,form.getByRole('button',{name:role==='client'?'Sign disposable PDF test':'Countersign disposable PDF test'}));
  }
- await clickPlacements(client,'client');await multiFind(client).getByText(/State: client_signed/).waitFor();
+ await clickPlacements(mobileClient,'client');await multiFind(mobileClient).getByText(/State: client_signed/).waitFor();
  await owner.goto(url);await clickPlacements(owner,'agency');await client.reload();const multiClient=multiFind(client);await multiClient.getByText(/State: executed/).waitFor();
  const [multiSigned]=await Promise.all([client.waitForEvent('download'),multiClient.getByRole('button',{name:'Download flattened signed test PDF'}).click()]);const multiSignedPath=path.join(out,'Fictional-Multi-Flattened-Signed-Test.pdf');await multiSigned.saveAs(multiSignedPath);
  const [multiAudit]=await Promise.all([client.waitForEvent('download'),multiClient.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);const multiAuditPath=path.join(out,'Fictional-Multi-Flattened-Signed-Test-Audit.json');await multiAudit.saveAs(multiAuditPath);

@@ -17,8 +17,9 @@ function init(){
   load.addEventListener('click',async()=>{
    load.disabled=true;status.textContent='Verifying exact preview…';
    try{
-    const url=new URL(source.action,location.href),data=new FormData(source),expected=data.get('preview_sha256');
-    if(url.origin!==location.origin||source.method.toLowerCase()!=='post'||typeof expected!=='string'||!(/^[a-f0-9]{64}$/).test(expected)||!crypto.subtle)throw Error('Preview binding unavailable.');
+    const endpoint=source.getAttribute('action'),method=source.getAttribute('method'),data=new FormData(source),expected=data.get('preview_sha256');
+    if(!endpoint||method?.toLowerCase()!=='post'||data.get('action')!=='ss_pdf_image_preview'||!data.get('_wpnonce')||!/^\d+$/.test(String(data.get('execution')||''))||typeof expected!=='string'||!(/^[a-f0-9]{64}$/).test(expected)||!crypto.subtle)throw Error('Preview binding unavailable.');
+    const url=new URL(endpoint,location.href);if(url.origin!==location.origin)throw Error('Preview endpoint mismatch.');
     const response=await fetch(url,{method:'POST',body:data,credentials:'same-origin',redirect:'error',cache:'no-store'}),png=await bytes(response);
     const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',png))].map(x=>x.toString(16).padStart(2,'0')).join('');
     if(hash!==expected)throw Error('Preview SHA-256 mismatch.');

@@ -103,9 +103,12 @@ function init(){
    if(failed||doc||loading)return;loading=true;load.disabled=true;viewStatus.textContent='Verifying exact frozen PDF…';
    try{
     if(!source||!canvas||!overlay||!crypto.subtle||!/^([a-f0-9]{64})$/.test(viewer.dataset.sha256||''))throw Error('Frozen source information unavailable.');
-    const url=new URL(source.action,location.href);if(url.origin!==location.origin||source.method.toLowerCase()!=='post')throw Error('Frozen source endpoint mismatch.');
+    // HTMLFormElement named controls (notably name=action) can shadow native properties.
+    const endpoint=source.getAttribute('action'),method=source.getAttribute('method'),data=new FormData(source);
+    if(!endpoint||method?.toLowerCase()!=='post'||data.get('action')!=='ss_pdf_sign_download'||data.get('kind')!=='canonical'||!data.get('_wpnonce')||!/^\d+$/.test(String(data.get('execution')||''))||String(form.elements.namedItem('execution')?.value)!==String(data.get('execution')))throw Error('Frozen source endpoint mismatch.');
+    const url=new URL(endpoint,location.href);if(url.origin!==location.origin)throw Error('Frozen source endpoint mismatch.');
     g=geometry(viewer.dataset.geometry);for(const i of inputs)rect(i);
-    const response=await fetch(url,{method:'POST',body:new FormData(source),credentials:'same-origin',redirect:'error',cache:'no-store'}),bytes=await boundedPdf(response);
+    const response=await fetch(url,{method:'POST',body:data,credentials:'same-origin',redirect:'error',cache:'no-store'}),bytes=await boundedPdf(response);
     if(hex(await crypto.subtle.digest('SHA-256',bytes))!==viewer.dataset.sha256)throw Error('SHA-256 does not match frozen source.');
     const pdfjs=await import(new URL('vendor/pdf.mjs',assetBase));pdfjs.GlobalWorkerOptions.workerSrc=new URL('vendor/pdf.worker.mjs',assetBase).href;
     doc=await pdfjs.getDocument({data:bytes,isEvalSupported:false,enableXfa:false,disableFontFace:true,stopAtErrors:true,disableAutoFetch:true,disableStream:true,disableRange:true,maxImageSize:3000000,canvasMaxAreaInBytes:16000000}).promise;
@@ -124,7 +127,7 @@ function init(){
    const point=e=>{const r=drawCanvas.getBoundingClientRect();return [Math.max(0,Math.min(DRAW_W,Math.round((e.clientX-r.left)/r.width*DRAW_W))),Math.max(0,Math.min(DRAW_H,Math.round((e.clientY-r.top)/r.height*DRAW_H)))];};
    const total=()=>strokes.reduce((n,s)=>n+s.length,0);
    drawCanvas.addEventListener('pointerdown',e=>{
-    if(failed||e.button!==0||active!==null)return;e.preventDefault();
+    if(failed||active!==null||(e.pointerType!=='touch'&&e.button!==0))return;e.preventDefault();
     if(strokes.length>=MAX_STROKES||total()>=MAX_POINTS-1){drawStatus.textContent='Stroke limit reached. Clear and redraw if needed.';return;}
     if(adopted.has(kind)){clearAdoption();drawStatus.textContent='Drawing changed; adopt it again and reconfirm each field.';}
     active=e.pointerId;drawCanvas.setPointerCapture(e.pointerId);strokes.push([point(e)]);paint(drawCanvas,strokes);

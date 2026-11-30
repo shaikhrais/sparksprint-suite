@@ -120,6 +120,8 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fsS 'http://127.0.0.1:8088/?ss_portal=1' >/dev/null; then break; fi; sleep 1; done
+          node tools/contract-application-browser.cjs
+          python3 tools/contract-application-verify.py
           SS_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/partial-nav-browser.cjs
           SS_ADMIN_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/admin-partial-nav-browser.cjs
           node tools/dashboard-screenshots.cjs
@@ -133,7 +135,6 @@ jobs:
           node tools/customer-onboarding-browser.cjs
           node tools/customer-handover-browser.cjs
           node tools/contract-workflow-browser.cjs
-          node tools/contract-application-browser.cjs
           python3 tools/contract-canonical-verify.py
           node tools/project-acceptance-browser.cjs
           node tools/customer-monthly-report-browser.cjs
