@@ -26,8 +26,9 @@ async function verifyNavigation(page,key) {
       const handoff=url.pathname==='/'&&url.search==='?ss_creative_handoff=1';
       const assetDelivery=url.pathname==='/'&&url.search==='?ss_creative_delivery=1';
       const founder=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='founder';
-      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder),'unexpected sidebar destination '+item.url);
-      if(founder)assert(key==='administrator','Founder workspace exposed to wrong role');
+      const components=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='components';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder||components),'unexpected sidebar destination '+item.url);
+      if(founder||components)assert(key==='administrator','Owner workspace exposed to wrong role');
       if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
       if(handoff)assert(key==='delivery','Creative handoff exposed to wrong role');
       if(assetDelivery)assert(key==='delivery','Private asset delivery exposed to wrong role');
@@ -35,6 +36,7 @@ async function verifyNavigation(page,key) {
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
         assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
+        if(components){assert(await tab.locator('#ssui-library').count()===1&&await tab.locator('#ssrd-overview').count()===0&&await tab.locator('#ss-founder-workspace').count()===0,'Native UI catalogue missing or not separate');modules++;continue;}
         if(founder){assert(await tab.locator('#ss-founder-workspace').count()===1&&await tab.locator('#ss-founder-tracker').count()===1&&await tab.locator('#ss-monthly-kpi-entry').count()===1,'Native founder destination missing or duplicate');assert(await tab.locator('#ssrd-overview').count()===0,'Founder route must not duplicate overview');modules++;continue;}
         if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
         if(handoff){assert(new URL(tab.url()).search==='?ss_creative_handoff=1'&&await tab.getByRole('heading',{name:'Assigned creative handoffs'}).count()===1,'Creative handoff destination missing');modules++;continue;}
@@ -149,6 +151,14 @@ async function verifyWrites(page,key) {
     await page.waitForLoadState('load');
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
     assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device==='desktop'),'Responsive navigation default state');
+    assert(await page.locator('.ssui-toolbar').count()===1,'Shared toolbar absent');
+    const navToggle=page.locator('[data-ssui-menu-toggle]');
+    await navToggle.click();
+    assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device!=='desktop'),'Shared toolbar toggle not functional');
+    await navToggle.click();
+    assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device==='desktop'),'Shared toolbar toggle did not restore');
+    assert(await page.locator('.ss-portal__sidebar').evaluate(el=>getComputedStyle(el).backgroundColor)==='rgb(23, 35, 54)','Original navy navigation theme not applied');
+
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
@@ -162,10 +172,46 @@ async function verifyWrites(page,key) {
       const founderGeometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth}));
       assert(founderGeometry.page<=founderGeometry.viewport+1,'Founder viewport overflow: '+JSON.stringify(founderGeometry));
       await page.screenshot({path:path.join(output,'founder-'+device+'.png'),fullPage:true,animations:'disabled'});
+      await page.goto(origin+'/?ss_portal=admin&ss_workspace=components',{waitUntil:'domcontentloaded'});
+      const catalogue=page.locator('#ssui-library');
+      assert(await catalogue.count()===1&&await catalogue.locator('form').count()===0,'Owner component library must have no record forms');
+      assert((await catalogue.innerText()).includes('Not ported')&&(await catalogue.innerText()).includes('Implemented component inventory'),'Implemented and unsupported families distinguished');
+      await page.waitForLoadState('load');
+      const catalogGeometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+      assert(catalogGeometry.page<=catalogGeometry.viewport+1,'Component catalogue viewport overflow: '+JSON.stringify(catalogGeometry));
+      await page.screenshot({path:path.join(output,'component-library-'+device+'.png'),fullPage:true,animations:'disabled'});
+      let demoPosts=0;page.on('request',request=>{if(request.method()==='POST')demoPosts++;});
+      const detailsTab=catalogue.getByRole('tab',{name:'Details'});
+      await detailsTab.click();
+      assert(await detailsTab.getAttribute('aria-selected')==='true'&&await catalogue.locator('#ssui-panel-details').isVisible(),'Native tab interaction failed');
+      await detailsTab.press('ArrowRight');
+      assert(await catalogue.getByRole('tab',{name:'Notes'}).getAttribute('aria-selected')==='true','Keyboard tab navigation failed');
+      const openDialog=catalogue.getByRole('button',{name:'Open dialog'});
+      await openDialog.click();assert(await catalogue.locator('#ssui-example-dialog').isVisible(),'Native modal failed to open');
+      await page.keyboard.press('Escape');await catalogue.locator('#ssui-example-dialog').waitFor({state:'hidden'});
+      await page.waitForFunction(()=>document.activeElement?.dataset.ssuiDialogOpen==='ssui-example-dialog');
+      assert(await openDialog.evaluate(el=>el===document.activeElement),'Modal opener focus not restored');
+      await catalogue.getByRole('button',{name:'Primary',exact:true}).click();
+      assert((await catalogue.locator('.ssui-demo-result').innerText()).includes('Primary button activated'),'Local component feedback failed');
+      assert(demoPosts===0,'Local component preview attempted a POST');
+
     } else {
       if(key==='account-manager') assert((await page.locator('#ss-account-management').innerText()).includes('DEMO – Cedar Studio')&&!(await page.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Account manager tenant isolation');
+      if(key==='delivery'){
+        for(const [query,name] of [['ss_creative_handoff','private-creative-handoff'],['ss_creative_delivery','private-creative-delivery']]){
+          const response=await page.goto(origin+'/?'+query+'=1',{waitUntil:'domcontentloaded'});
+          assert(response&&response.ok(),name+' assigned staff route');
+          assert(await page.locator('body.ssui-theme').count()===1,name+' shared UI marker');
+          const ink=await page.locator('body').evaluate(el=>getComputedStyle(el).getPropertyValue('--ssui-ink').trim());
+          assert(ink==='#1d2a3e',name+' shared tokens');
+          await page.screenshot({path:path.join(output,name+'-'+device+'.png'),fullPage:true,animations:'disabled'});
+        }
+      }
       await page.goto(origin+'/?ss_portal=admin&ss_workspace=founder',{waitUntil:'domcontentloaded'});
       assert(await page.locator('#ss-founder-workspace').count()===0&&await page.getByRole('heading',{name:'Administrator access required'}).count()===1,'Non-owner accessed founder workspace');
+      await page.goto(origin+'/?ss_portal=admin&ss_workspace=components',{waitUntil:'domcontentloaded'});
+      assert(await page.locator('#ssui-library').count()===0&&await page.getByRole('heading',{name:'Administrator access required'}).count()===1,'Non-owner accessed component library');
+
     }
 
    }finally{await context.close()}

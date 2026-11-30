@@ -33,6 +33,21 @@ async function topSlugs(page) {
             let r=await p.goto(origin+root,{waitUntil:'domcontentloaded'});
             assert(r && r.ok(),'root directory HTTP status');
             await p.locator('#ss-backend-directory').waitFor({state:'visible'});
+            assert.equal(await p.locator('body.ss-backend-ui').count(),1,'registered directory body marker');
+            assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),1,'scoped local stylesheet loaded');
+            assert.equal(await p.locator('#sparksprint-ui-tokens-css').count(),1,'shared original design tokens loaded');
+            const colors=await p.locator('#wpbody-content').evaluate(node=>({
+                navy:getComputedStyle(node).getPropertyValue('--ssb-navy').trim(),
+                accent:getComputedStyle(node).getPropertyValue('--ssb-accent').trim(),
+                grid:getComputedStyle(node.querySelector('.ss-backend-grid')).display
+            }));
+            assert.deepEqual(colors,{navy:'#172336',accent:'#4632da',grid:'grid'},'original navy/light directory components applied');
+            assert.equal(await p.locator('.ss-backend-nav a[aria-current="page"]').textContent(),'All modules');
+            const firstDirectoryLink=p.locator('.ss-backend-group a').first();
+            await p.keyboard.press('Tab');
+            await firstDirectoryLink.focus();
+            assert.equal(await firstDirectoryLink.evaluate(node=>document.activeElement===node),true,'directory links are actual keyboard-focusable anchors');
+
             const menus=await topSlugs(p);
             assert(menus.includes('sparksprint-backend'),'central top menu');
             for (const slug of ['sparksprint-leads','sparksprint-proposals','sparksprint-sales','sparksprint-reporting','sparksprint-content','sparksprint-commerce'])
@@ -52,7 +67,15 @@ async function topSlugs(page) {
             await p.goto(origin+root+'-sales',{waitUntil:'domcontentloaded'});
             assert.deepEqual(await p.locator('#ss-backend-directory .ss-backend-group h2').allTextContents(),['Growth & sales']);
             assert.equal(await p.locator('#ss-backend-directory iframe').count(),0);
-            // Every non-create link is opened as a direct native GET. Native post-new.php can create an auto-draft, so verify its registered URL without opening it.
+            // Capture the actual seven category views in disposable WordPress, then every registered module.
+            for(const key of ['sales','clients','finance','marketing','communications','website','reports']){
+                const groupURL=origin+root+'-'+key;
+                const result=await p.goto(groupURL,{waitUntil:'domcontentloaded'});
+                assert(result&&result.ok(),'category screen '+key);
+                await p.locator('#ss-backend-directory').waitFor();
+                await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-group-'+key+'.png'),fullPage:false,animations:'disabled'});
+            }
+            // In the disposable fixture only, open blank native create forms as well; no form submits or production records.
             let opened=0;
             const tab=await admin.context.newPage();
             try {
@@ -61,20 +84,39 @@ async function topSlugs(page) {
                     assert.equal(u.origin,origin);
                     assert(u.pathname.startsWith('/wp-admin/'));
                     assert(!u.searchParams.has('action') && !u.searchParams.has('_wpnonce'));
-                    if (u.pathname.endsWith('/post-new.php')) continue;
+
                     const response=await tab.goto(item.href,{waitUntil:'domcontentloaded',timeout:30000});
                     assert(response && response.ok(),'canonical route failed '+item.label);
                     assert(new URL(tab.url()).pathname.startsWith('/wp-admin/'),'route unexpectedly redirected '+item.label);
                     const body=await tab.locator('#wpbody-content').innerText();
+                    assert.equal(await tab.locator('body.ss-backend-ui').count(),1,'registered native module scope missing '+item.label);
+                    assert.equal(await tab.locator('#sparksprint-backend-ui-css').count(),1,'native module styles missing '+item.label);
+                    if(u.searchParams.get('page')==='sparksprint-leads')
+                        await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-module-leads-desktop.png'),fullPage:true,animations:'disabled'});
+                    if(u.pathname.endsWith('/edit.php') && u.searchParams.get('post_type')==='ss_customer_business' && !u.searchParams.has('page'))
+                        await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-cpt-customers-desktop.png'),fullPage:true,animations:'disabled'});
+
                     opened++;
                     assert(body.trim().length>10 && !/critical error on this website|Sorry, you are not allowed to access this page|Fatal error:/i.test(body),'invalid native page '+item.label);
+                    const name=String(opened).padStart(2,'0')+'-'+item.label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+                    await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'business-page-'+name+'.png'),fullPage:false,animations:'disabled'});
                 }
             } finally { await tab.close(); }
+            // Unrelated ordinary WordPress pages must not acquire either stylesheet or body marker.
+            for(const native of ['/wp-admin/index.php','/wp-admin/edit.php','/wp-admin/edit.php?post_type=page','/wp-admin/users.php','/wp-admin/options-general.php','/wp-admin/plugins.php']){
+                const core=await p.goto(origin+native,{waitUntil:'domcontentloaded'});
+                assert(core&&core.ok(),'native core recovery page '+native);
+                assert.equal(await p.locator('body.ss-backend-ui').count(),0,'core page body marker must remain absent '+native);
+                assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),0,'core page stylesheet must remain absent '+native);
+            }
             await p.setViewportSize({width:390,height:844});
             await p.goto(origin+root,{waitUntil:'domcontentloaded'});
             await p.locator('#ss-backend-directory').waitFor();
+            assert.equal(await p.locator('.ss-backend-grid').evaluate(node=>getComputedStyle(node).gridTemplateColumns.trim().split(' ').length),1,'mobile single-column directory cards');
             await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-menu-mobile.png'),fullPage:true,animations:'disabled'});
-            console.log('Backend admin menu: seven native groups and '+links.length+' authorized canonical destinations listed; '+opened+' non-create destinations opened, duplicate menu presentation only.');
+            const mobileGeometry=await p.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth,overflow:[...document.querySelectorAll('#ss-backend-directory, #ss-backend-directory *')].map(el=>({tag:el.tagName,cls:el.className,right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,8)}));
+            assert(mobileGeometry.page<=mobileGeometry.viewport+1,'mobile native directory should not overflow: '+JSON.stringify(mobileGeometry));
+            console.log('Backend admin menu: seven native groups and '+links.length+' authorized canonical destinations listed; '+opened+' canonical destinations opened, duplicate menu presentation only.');
         } finally { await admin.context.close(); }
         const staff=await login(browser,'manager','1',{width:1440,height:1000});
         try {
@@ -84,6 +126,8 @@ async function topSlugs(page) {
             if(new URL(p.url()).pathname.startsWith('/wp-admin/')){
                 const menus=await topSlugs(p);
                 assert(menus.includes('sparksprint-sales')&&!menus.includes('sparksprint-backend'),'staff menu preserved and no owner directory');
+                assert.equal(await p.locator('body.ss-backend-ui').count(),1,'legitimate staff module gets presentation only');
+
             } else {
                 assert.equal(new URL(p.url()).searchParams.get('ss_portal'),'1','legitimate portal restriction preserved');
             }

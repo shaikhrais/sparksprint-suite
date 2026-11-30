@@ -1,0 +1,34 @@
+/* SparkSprint original UI tokens. Consumers opt in by adding .ssui-theme to a private surface. */
+.ssui-theme,.ss-portal {
+  --ssui-navy:#172336;
+  --ssui-navy-deep:#101b2d;
+  --ssui-navy-active:#293a55;
+  --ssui-brand:#4632da;
+  --ssui-brand-hover:#3523b9;
+  --ssui-brand-soft:#efedff;
+  --ssui-bg:#f1f4f8;
+  --ssui-surface:#ffffff;
+  --ssui-surface-alt:#f7f9fc;
+  --ssui-ink:#1d2a3e;
+  --ssui-muted:#53657b;
+  --ssui-line:#d8e0eb;
+  --ssui-success:#136644;
+  --ssui-success-soft:#e5f5eb;
+  --ssui-warning:#835100;
+  --ssui-warning-soft:#fff2d7;
+  --ssui-danger:#a52228;
+  --ssui-danger-soft:#fcebed;
+  --ssui-info:#20558c;
+  --ssui-info-soft:#e8f1ff;
+  --ssui-focus:#1479a7;
+  --ssui-radius-sm:6px;
+  --ssui-radius:10px;
+  --ssui-radius-lg:14px;
+  --ssui-space-1:4px;
+  --ssui-space-2:8px;
+  --ssui-space-3:12px;
+  --ssui-space-4:16px;
+  --ssui-space-6:24px;
+  --ssui-shadow:0 1px 3px #1723360b,0 3px 14px #17233608;
+  --ssui-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+}
