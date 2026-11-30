@@ -3,7 +3,7 @@
 .ss-sign-viewer-sheet{position:relative;margin:auto;max-width:900px;overflow:hidden;box-shadow:0 1px 5px #0002}
 .ss-sign-viewer-sheet canvas{display:block;width:100%;height:auto}
 .ss-sign-viewer-overlay{position:absolute;inset:0}
-.ss-sign-locked-mark{position:absolute;box-sizing:border-box;border:2px dashed #254a9b!important;background:transparent!important;color:#14367d!important;overflow:hidden;font-size:clamp(9px,1vw,14px);font-weight:600;text-shadow:0 0 2px white,0 0 2px white;cursor:pointer;padding:1px}
+.ss-sign-locked-mark{position:absolute;box-sizing:border-box;border:2px dashed #254a9b!important;background:rgba(255,222,0,.30)!important;color:#14367d!important;overflow:hidden;font-size:clamp(9px,1vw,14px);font-weight:600;text-shadow:0 0 2px white,0 0 2px white;cursor:pointer;padding:1px}
 .ss-sign-locked-mark[aria-pressed=true]{border-style:solid!important;border-color:#177245!important;color:#125938!important}
 .ss-sign-locked-mark:focus-visible{outline:3px solid #0f172a;outline-offset:1px}
 

@@ -113,6 +113,26 @@ function init(){
   await stopPreview();const previous=doc;doc=null;if(previous)await previous.destroy().catch(()=>{});canonical=null;doc=opened.candidate;hash=opened.newHash;sourceFile=file;page=1;fields=next;choose(null);if(!await render()){await doc.destroy();doc=null;sourceFile=null;hash='';fields=[];revision=0;savedLayout='';savedBusiness='';savedPrefill=null;canonical=null;canvas.width=canvas.height=0;choose(null);throw Error('PDF preview could not be rendered');}
  }
  q('file').onchange=async()=>{const file=q('file').files[0];if(!file||loading)return;loading=true;if(storageReady)q('consent').checked=false;buttons();try{status.textContent='Opening local PDF…';await adopt(file,await openPdf(file));revision=0;savedLayout='';savedBusiness='';savedPrefill=null;canonical=null;choose(null);if(storageReady)q('consent').checked=false;status.textContent='Local PDF loaded; no upload.';}catch(e){status.textContent='Unable to open PDF: '+String(e.message||e).slice(0,100)+(doc?'; previous document retained.':'');}finally{loading=false;draw();}};
+ const tpl=q('template'),tplLoad=q('template-load');
+ if(tpl&&tplLoad)tplLoad.onclick=async()=>{
+  const id=tpl.value;if(!id||!(/^[0-9]{2}-[a-z0-9-]+$/.test(id))||loading)return;
+  loading=true;tplLoad.disabled=true;buttons();try{
+   status.textContent='Loading empty draft template…';
+   const get=async(relative,limit)=>{const u=new URL('templates/'+relative,assetBase);if(u.origin!==location.origin)throw Error('Template source is not same origin.');const r=await fetch(u,{credentials:'same-origin',redirect:'error',cache:'no-store'});if(!r.ok||Number(r.headers.get('content-length')||0)>limit)throw Error('Template asset unavailable');const bytes=new Uint8Array(await r.arrayBuffer());if(bytes.length>limit)throw Error('Template asset is too large');return bytes;};
+   const decode=bytes=>JSON.parse(new TextDecoder().decode(bytes));
+   const catalog=decode(await get('index.json',64000)),t=Array.isArray(catalog)?catalog.find(v=>v.id===id):null;
+   if(!t||!(/^[a-f0-9]{64}$/.test(t.sha256))||!(/^[a-f0-9]{64}$/.test(t.layout_sha256)))throw Error('Template identity is missing');
+   const [pdfBytes,layoutBytes]=await Promise.all([get(id+'/source.pdf',5*1024*1024),get(id+'/layout.json',256000)]);
+   const hex=async(bytes)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+   if(await hex(pdfBytes)!==t.sha256||await hex(layoutBytes)!==t.layout_sha256)throw Error('Template fingerprint mismatch');
+   const description=decode(layoutBytes);if(description.pages!==t.pages||description.fields?.length!==t.fields)throw Error('Template descriptor mismatch');
+   const file=new File([pdfBytes],id+'.pdf',{type:'application/pdf'});
+   await adopt(file,await openPdf(file),description);
+   revision=0;savedLayout='';savedBusiness='';savedPrefill=null;panelRevision=0;canonical=null;
+   if(storageReady){q('business').value='';q('business-picker').value='';q('consent').checked=false;q('reopen').value='';}
+   choose(null);status.textContent='Fresh blank template loaded; choose a mapped customer. Not saved, issued or signed.';
+  }catch(e){status.textContent='Unable to load template: '+String(e.message||e).slice(0,140);}finally{loading=false;tplLoad.disabled=false;draw();}
+ };
  function addField(type,pos=null){
   if(canonical||loading||!types.includes(type))return;
   if(!doc){status.textContent='Choose a PDF first.';return;}if(fields.length>=200){status.textContent='Maximum 200 fields.';return;}
