@@ -18,6 +18,27 @@ function enhance() {
  ['.ssrd-table,.ssui-table table,.ss-backend-group table,table.wp-list-table','.table.table-vcenter'],
  ['.ssui-alert','.alert']
  ];
+ // Only independent, multi-field forms with simple direct label wrappers.
+ // Never restyle table-row controls, search forms, WP editors or compound widgets.
+ const scope=root.matches('#wpbody-content')?root.querySelector('.wrap'):root.querySelector('.ss-portal__workspace-content');
+ if(scope)scope.querySelectorAll('form').forEach(form=>{
+  if(form.closest('table,.wp-list-table,.postbox,.ssui-table')||form.id==='post'||form.querySelector('table,iframe,[contenteditable=true],fieldset'))return;
+  const fields=[...form.children].filter(el=>{
+   if(!el.matches('p,label,div'))return false;
+   const label=el.matches('label')?el:el.querySelector(':scope > label');
+   if(!label)return false;
+   const controls=el.querySelectorAll('input:not([type=hidden]),select,textarea');
+   return controls.length===1&&controls[0].matches('input:not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=file]),select,textarea');
+  });
+  if(fields.length<3)return;
+  form.classList.add('ss-inner-form');
+  for(const field of fields){
+   field.classList.add('ss-inner-field');
+   if(field.querySelector('textarea,select[multiple]'))field.classList.add('ss-inner-wide');
+   const control=field.querySelector('input:not([type=hidden]),select,textarea');
+   control.classList.add(control.matches('select')?'form-select':'form-control');
+  }
+ });
  for(const [selector,classes] of map)root.querySelectorAll(selector).forEach(node=>node.classList.add(...classes.slice(1).split('.')));
 }
 document.addEventListener('DOMContentLoaded',enhance);
