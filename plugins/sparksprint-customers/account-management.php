@@ -78,16 +78,46 @@ final class SparkSprint_Account_Management {
         $page=isset($_GET['ss_account_page'])&&is_string($_GET['ss_account_page'])?max(1,min(10000,(int)$_GET['ss_account_page'])):1;
         $args=['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>['publish','private'],'has_password'=>false,'posts_per_page'=>25,'paged'=>$page,'orderby'=>'title','order'=>'ASC'];
         if (!$admin) $args['meta_query']=[['key'=>self::OWNER,'value'=>get_current_user_id(),'compare'=>'=','type'=>'NUMERIC']];
+        $search=isset($_GET['ss_account_search'])&&is_string($_GET['ss_account_search'])?substr(sanitize_text_field(wp_unslash($_GET['ss_account_search'])),0,120):'';
+        if ($search!=='') $args['s']=$search;
+        // An account manager can never expand their tenant scope using query parameters.
+        $filter=$admin&&isset($_GET['ss_account_owner'])&&is_string($_GET['ss_account_owner'])?wp_unslash($_GET['ss_account_owner']):'';
+        if ($admin && $filter==='unassigned') {
+            $args['meta_query']=['relation'=>'OR',['key'=>self::OWNER,'compare'=>'NOT EXISTS'],['key'=>self::OWNER,'value'=>0,'type'=>'NUMERIC']];
+        } elseif ($admin && $filter!=='') {
+            $manager=SparkSprint_Customers::parse_user_id($filter);
+            if (!$manager || !self::eligible($manager)) $args['post__in']=[0];
+            else $args['meta_query']=[['key'=>self::OWNER,'value'=>$manager,'compare'=>'=','type'=>'NUMERIC']];
+        }
         $q=new WP_Query($args);
         $url=$admin?SparkSprint_Portal::admin_entrance():SparkSprint_Portal::url();
         $users=$admin?get_users(['role__in'=>['administrator',self::ROLE],'orderby'=>'display_name','number'=>500]):[];
+        $filters=['ss_account_search'=>$search,'ss_account_owner'=>$filter];
         echo '<section id="ss-account-management" class="ss-portal__card ss-portal__workspace-card"><h2>'.($admin?'Account manager oversight':'My assigned customers').'</h2><p>Manage relationships and record completed follow-ups. No automatic messages are sent.</p>';
         if(isset($_GET['ss_account_result']) && is_string($_GET['ss_account_result'])) {
             $result=sanitize_key(wp_unslash($_GET['ss_account_result']));
             if($result==='saved')echo '<p role="status">Saved.</p>';
             if($result==='invalid')echo '<p role="alert">Check assignment or follow-up details.</p>';
         }
-        echo '<p>Customer records: '.esc_html((string)$q->found_posts).'</p>';
+        echo '<form method="get" action="'.esc_url(home_url('/')).'#ss-account-management" class="ss-portal__account-filters"><input type="hidden" name="ss_portal" value="'.($admin?'admin':'1').'">';
+        echo '<label>Find customer <input type="search" name="ss_account_search" maxlength="120" value="'.esc_attr($search).'" placeholder="Business name"></label> ';
+        if($admin) {
+            echo '<label>Filter account manager <select name="ss_account_owner"><option value="" '.selected($filter,'',false).'>All managers</option><option value="unassigned" '.selected($filter,'unassigned',false).'>Unassigned</option>';
+            foreach($users as $u)if(self::eligible($u->ID))echo '<option value="'.(int)$u->ID.'" '.selected($filter,(string)$u->ID,false).'>'.esc_html($u->display_name).'</option>';
+            echo '</select></label> ';
+        }
+        echo '<button type="submit">Apply filters</button> <a href="'.esc_url($url.'#ss-account-management').'">Clear filters</a></form>';
+        echo '<p>Customer records matching filters: '.esc_html((string)$q->found_posts).'</p>';
+        $due=0;$unscheduled=0;$risk=0;
+        foreach($q->posts as $visible) {
+            if(!self::owns((int)$visible->ID))continue;
+            $state=get_post_meta($visible->ID,self::RELATION,true);
+            $state=is_array($state)?$state:[];
+            $next=$state['next']??'';
+            if(!$next)$unscheduled++; elseif(self::valid_date($next)&&$next<=current_time('Y-m-d'))$due++;
+            if(($state['health']??'')==='at_risk')$risk++;
+        }
+        echo '<p><strong>On this page:</strong> '.(int)$due.' follow-ups due · '.(int)$unscheduled.' not scheduled · '.(int)$risk.' at risk</p>';
         if(!$q->posts) echo '<p>No customer businesses assigned on this page.</p>';
         foreach($q->posts as $p) {
             $id=(int)$p->ID;if(!self::owns($id))continue;
@@ -113,8 +143,8 @@ final class SparkSprint_Account_Management {
                 echo '</ul></details>';}
             echo '</article>';
         }
-        if($page>1)echo '<p><a href="'.esc_url(add_query_arg('ss_account_page',$page-1,$url).'#ss-account-management').'">Previous page</a></p>';
-        if($page<$q->max_num_pages)echo '<p><a href="'.esc_url(add_query_arg('ss_account_page',$page+1,$url).'#ss-account-management').'">Next page</a></p>';
+        if($page>1)echo '<p><a href="'.esc_url(add_query_arg(array_merge($filters,['ss_account_page'=>$page-1]),$url).'#ss-account-management').'">Previous page</a></p>';
+        if($page<$q->max_num_pages)echo '<p><a href="'.esc_url(add_query_arg(array_merge($filters,['ss_account_page'=>$page+1]),$url).'#ss-account-management').'">Next page</a></p>';
         echo '</section>';
     }
 }
