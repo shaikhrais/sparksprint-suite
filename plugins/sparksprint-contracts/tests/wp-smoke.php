@@ -218,5 +218,35 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($imageExecution)===null,'Unrelated account cannot download decorative copy');
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($imageExecution)===$imgCopy,'Mapped client gets exact signed decorative copy');wp_set_current_user($admin);
 
+    // Plain-text attachment stage plus independent decorative image in the same atomic signature record.
+    $attLayout=$sigLayout;
+    $attLayout['fields'][]=['id'=>'client-text','type'=>'attachment','name'=>'Fictional text attachment','role'=>'client','page'=>1,'required'=>true,'x'=>.05,'y'=>.1,'width'=>.4,'height'=>.08];
+    $attLayout['fields'][]=['id'=>'client-image','type'=>'image','name'=>'Fictional artwork','role'=>'client','page'=>1,'required'=>true,'x'=>.55,'y'=>.1,'width'=>.4,'height'=>.15];
+    $attSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($attLayout));$assert($attSource>0,'Combined attachment and image source draft');$posts[]=$attSource;
+    $attDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($attSource,[$sigJpeg]);$assert($attDerived>0,'Combined attachment canonical derivative');$posts[]=$attDerived;
+    $ad=\SparkSprint\Contracts\PdfDrafts::load($attDerived);$attExecution=\SparkSprint\Contracts\PdfSigner::create($attDerived,$ad['manifest']['source_sha256'],$ad['manifest']['layout_sha256'],true);$assert($attExecution>0,'Owner issues bounded attachment test');$posts[]=$attExecution;
+    $ah=\SparkSprint\Contracts\PdfSigner::access_descriptor($attExecution)['snapshot_sha256'];
+    $source="Fictional details\r\nLine two";$normalized="Fictional details\nLine two";
+    wp_set_current_user($users[1]);$assert(!\SparkSprint\Contracts\PdfSigner::stage_attachment($attExecution,'client',$ah,'client-text',$source),'Unrelated account cannot stage attachment');
+    wp_set_current_user($users[0]);
+    $assert(!\SparkSprint\Contracts\PdfSigner::stage_attachment($attExecution,'client',$ah,'client-text','<b>markup</b>'),'Markup attachment rejected');
+    $assert(\SparkSprint\Contracts\PdfSigner::stage_attachment($attExecution,'client',$ah,'client-text',$source),'Mapped client stages exact private attachment');
+    $st=\SparkSprint\Contracts\PdfSigner::staged_attachment_descriptor($attExecution,'client');$ta=['review_sha256'=>$st['review_sha256'],'preview_sha256'=>$st['preview_sha256'],'approved'=>true];
+    $assert(\SparkSprint\Contracts\PdfSigner::final_attachment($attExecution,'client')===null,'Unexecuted attachment cannot be downloaded as final');
+    $assert(\SparkSprint\Contracts\PdfSigner::stage_image($attExecution,'client',$ah,'client-image',$imgA),'Independent image stage coexists with attachment');
+    $imst=\SparkSprint\Contracts\PdfSigner::staged_image_descriptor($attExecution,'client');$ia=['review_sha256'=>$imst['review_sha256'],'preview_sha256'=>$imst['preview_sha256'],'approved'=>true];
+    $assert(is_string(\SparkSprint\Contracts\PdfSigner::preview_image($attExecution,'client',$imst['review_sha256'],$imst['preview_sha256'])),'Image preview approved independently');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($attExecution,'client',$ah,'Fictional Client',true,true,true,[],$ia,$ta),'Unviewed text cannot be approved');
+    $assert(\SparkSprint\Contracts\PdfSigner::preview_attachment($attExecution,'client',$st['review_sha256'],$st['preview_sha256'])===$normalized,'Exact LF-normalized preview downloaded');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($attExecution,'client',$ah,'Fictional Client',true,true,true,[],$ia),'Required attachment needs explicit review approval');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($attExecution,'client',$ah,'Fictional Client',true,true,true,[],$ia,$ta),'Both separately reviewed values atomically consumed with signature');
+    wp_set_current_user($admin);
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($attExecution,'agency',$ah,'Fictional Agency',true,true,true),'Agency countersigns combined record');
+    $atCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($attExecution);$atAudit=json_decode($atCopy['json'],true)['evidence'];$ev=$atAudit['events'][1];
+    $assert($atAudit['schema']==='sparksprint-disposable-plain-text-attachment-v4'&&$ev['attachment_review']['preview_downloaded']===true&&$ev['attachment_review']['approved']===true&&$ev['attachment_review']['review']['source_sha256']===hash('sha256',$source)&&$ev['attachment_review']['preview_sha256']===hash('sha256',$normalized)&&!isset($ev['attachment_review']['review']['text'])&&!isset($ev['image_review']['review']['jpeg_base64']),'Combined audit hashes exact, attachment text and image binary redacted');
+    $assert(\SparkSprint\Contracts\PdfSigner::final_attachment($attExecution,'client')===$normalized,'Agency authorized final attachment exact bytes');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::final_attachment($attExecution,'client')===$normalized,'Client authorized final attachment exact same bytes');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::final_attachment($attExecution,'client')===null,'Unrelated account cannot download final attachment');wp_set_current_user($admin);
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

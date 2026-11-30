@@ -91,7 +91,7 @@ final class CanonicalPdf {
     }
     public static function signing_fields(array $layout,array $geometry): ?array {
         if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])<2||count($layout['fields'])>30)return null;
-        $fields=[];$scalars=[];$images=[];$rects=[];$ids=[];
+        $fields=[];$scalars=[];$images=[];$attachments=[];$rects=[];$ids=[];
         foreach($layout['fields']as $f){
             if(!is_array($f)||!is_string($f['id']??null)||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_bool($f['required']??null))return null;
             $ids[$f['id']]=true;$type=$f['type']??null;$role=$f['role']??null;
@@ -106,6 +106,11 @@ final class CanonicalPdf {
                 if(!class_exists(ImageValue::class)||!ImageValue::ready()||!in_array($role,['client','agency'],true)||isset($images[$role])||!ImageValue::valid_rect($rect))return null;
                 $name=$f['name']??$type;if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
                 $images[$role]=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];continue;
+            }
+            if($type==='attachment'){
+                if(!class_exists(TextAttachment::class)||!in_array($role,['client','agency'],true)||isset($attachments[$role])||!self::fits('TXT-000000000000',$rect))return null;
+                $name=$f['name']??$type;if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
+                $attachments[$role]=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];continue;
             }
             $system=in_array($type,['system-date','system-time','calculated','signing-date','signing-time','reference'],true);
             if($system){if($role!=='system')return null;}
@@ -139,7 +144,7 @@ final class CanonicalPdf {
         foreach($scalars as $f)if($f['type']==='calculated')foreach($f['inputs'] as $id)if(!isset($numberIds[$id]))return null;
         if(!isset($fields['client'],$fields['agency']))return null;
         $out=['client'=>$fields['client'],'agency'=>$fields['agency']];
-        if($scalars)$out['scalars']=$scalars;if($images)$out['images']=$images; // Preserve existing two-signature snapshot format.
+        if($scalars)$out['scalars']=$scalars;if($images)$out['images']=$images;if($attachments)$out['attachments']=$attachments; // Preserve existing two-signature snapshot format.
         return $out;
     }
     private static function fits(string $text,array $rect): bool {
@@ -213,7 +218,7 @@ final class CanonicalPdf {
         return $name;
     }
     /** Fixed visible ASCII marks and verified labelled decorative pixels; no arbitrary PDF, font, script or external URI. */
-    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null,?int $executionId=null,array $imageReviews=[]): ?array {
+    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null,?int $executionId=null,array $imageReviews=[],array $attachmentReviews=[]): ?array {
         if(!self::ready())return null;
         $fields=self::signing_fields($layout,$geometry);$pages=self::recognize($canonical,$geometry);
         if(!$fields||!$pages||count($names)!==2)return null;
@@ -231,6 +236,13 @@ final class CanonicalPdf {
             $preview=ImageValue::preview($review);if(!$preview)return null;$previews[$role]=$preview['png'];
         }
         foreach($fields['images']??[]as $role=>$descriptor)if($descriptor['required']&&!isset($previews[$role]))return null;
+        $attachmentMarks=[];
+        foreach($attachmentReviews as $role=>$review){
+            $descriptor=$fields['attachments'][$role]??null;
+            if(!$descriptor||!is_array($review)||!is_string($review['snapshot_sha256']??null)||!is_int($review['actor']??null)||!TextAttachment::matches($review,$descriptor,$review['snapshot_sha256'],$role,$review['actor']))return null;
+            $reference=TextAttachment::reference($review);if(!$reference||!self::fits($reference,$descriptor['rect']))return null;$attachmentMarks[$role]=$reference;
+        }
+        foreach($fields['attachments']??[]as $role=>$descriptor)if($descriptor['required']&&!isset($attachmentMarks[$role]))return null;
         foreach($pages as $i=>&$page){
             $marks=[];$imageMarks=[];foreach($previews as $role=>$png){$f=$fields['images'][$role];if($f['rect']['page']===$i+1)$imageMarks[]=['rect'=>$f['rect'],'png'=>$png];}foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
             foreach($fields['scalars']??[]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$normalized[$f['role']])){
@@ -238,6 +250,7 @@ final class CanonicalPdf {
                 $lines=$text===null?null:self::field_lines($text,$f['rect'],in_array($f['type'],['address','multiline'],true));
                 if(!$lines)return null;$marks[]=['rect'=>$f['rect'],'text'=>$text,'lines'=>$lines];
             }
+            foreach($attachmentMarks as $role=>$reference){$f=$fields['attachments'][$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>$reference];}
             if(!$marks&&!$imageMarks)continue;
             $im=@imagecreatefromstring($page['jpeg']);if(!$im||imagesx($im)!==$page['width']||imagesy($im)!==$page['height'])return null;
             foreach($marks as $marked){
@@ -247,7 +260,12 @@ final class CanonicalPdf {
                 $white=imagecolorallocate($mark,255,255,255);$ink=imagecolorallocate($mark,12,35,95);
                 if(!imagefill($mark,0,0,$white))return null;
                 foreach($lines as $iLine=>$line)if(!imagestring($mark,5,0,$iLine*(imagefontheight(5)+2),$line,$ink))return null;
-                if(!imagecopyresized($im,$mark,$r['x']+4,$r['y']+4,0,0,$tw*2,$th*2,$tw,$th))return null;
+                // Composite the glyph mask only, preserving every untouched source pixel before JPEG encoding.
+                $pageInk=imagecolorallocate($im,12,35,95);if($pageInk===false)return null;
+                for($gy=0;$gy<$th;$gy++)for($gx=0;$gx<$tw;$gx++)if(imagecolorat($mark,$gx,$gy)===$ink){
+                    $px=$r['x']+4+$gx*2;$py=$r['y']+4+$gy*2;
+                    if(!imagefilledrectangle($im,$px,$py,$px+1,$py+1,$pageInk))return null;
+                }
                 unset($mark);
             }
             foreach($imageMarks as $marked){

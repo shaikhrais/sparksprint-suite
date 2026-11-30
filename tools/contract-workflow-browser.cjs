@@ -38,7 +38,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const owner=await open(f.admin),client=await open(f.alpha),other=await open(f.beta);
  const url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
  await owner.goto(url);
- const sample=await owner.context().newPage();await sample.setContent('<html><head><style>@page{size:A4;margin:18mm}body{font:18px Arial}.sample-swatch{width:280px;height:180px;margin:24px 0}.second{break-before:page}</style></head><body><h1>Fictional contract field layout</h1><p>Provider and recipient</p><p>Signature area</p><div class="sample-swatch" style="background:#e00000"></div><section class="second"><h1>Fictional second page</h1><p>Raster verification only</p><div class="sample-swatch" style="background:#0000e0"></div></section></body></html>');const samplePath=path.join(out,'Fictional-Field-Designer-Source.pdf');await sample.pdf({path:samplePath,format:'A4',printBackground:true});await sample.close();
+ const sample=await owner.context().newPage();await sample.setContent('<html><head><style>@page{size:A4;margin:18mm}body{font:18px Arial;background:#dcefcf;-webkit-print-color-adjust:exact;print-color-adjust:exact}.sample-swatch{width:280px;height:180px;margin:24px 0}.second{break-before:page}</style></head><body><h1>Fictional contract field layout</h1><p>Provider and recipient</p><p>Signature area</p><div class="sample-swatch" style="background:#e00000"></div><section class="second"><h1>Fictional second page</h1><p>Raster verification only</p><div class="sample-swatch" style="background:#0000e0"></div></section></body></html>');const samplePath=path.join(out,'Fictional-Field-Designer-Source.pdf');await sample.pdf({path:samplePath,format:'A4',printBackground:true});await sample.close();
  let designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
  await designer.locator('[data-cd-file]').setInputFiles(samplePath);
  await designer.getByText('Local PDF loaded; no upload.',{exact:true}).waitFor({timeout:30000});
@@ -293,6 +293,8 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
  await addScalar('image','client','Fictional decorative image',8,45,15);
  await addScalar('stamp','agency','Fictional decorative stamp',53,45,15);
+ await addScalar('attachment','client','Fictional client appendix',8,65);
+ await addScalar('attachment','agency','Fictional agency appendix',53,65);
  await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
  await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
  await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();await waitCanonical(owner,designer,'decorative');
@@ -322,9 +324,20 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
   const previewPath=path.join(out,'Fictional-Decorative-'+role+'-Preview.png');await download.saveAs(previewPath);
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(previewPath)).digest('hex'),previewHash);
   approvals[role]={reviewHash,previewHash,sourceHash:crypto.createHash('sha256').update(fs.readFileSync(imagePaths[role])).digest('hex')};
+  await page.reload();record=decorativeFind(page);
+  const textValue='Fictional '+role+' appendix\nNo real obligation.';
+  const textStage=record.locator('[data-ss-text-stage]');await textStage.locator('[name=attachment_text]').fill(textValue);await submit(page,textStage.getByRole('button',{name:'Stage plain-text preview'}));
+  record=decorativeFind(page);const textPreview=record.locator('[data-ss-text-preview]');await textPreview.waitFor();
+  const textReviewHash=await textPreview.locator('[name=review_sha256]').inputValue(),textPreviewHash=await textPreview.locator('[name=preview_sha256]').inputValue();
+  const [textDownload]=await Promise.all([page.waitForEvent('download'),textPreview.getByRole('button',{name:'Download exact plain-text preview'}).click()]);
+  const textPath=path.join(out,'Fictional-Decorative-'+role+'-Text-Preview.txt');await textDownload.saveAs(textPath);
+  assert.equal(fs.readFileSync(textPath,'utf8'),textValue);assert.equal(crypto.createHash('sha256').update(fs.readFileSync(textPath)).digest('hex'),textPreviewHash);
+  Object.assign(approvals[role],{textValue,textReviewHash,textPreviewHash});
   await page.reload();record=decorativeFind(page);const form=record.locator('form').filter({has:page.locator('input[name=action][value=ss_pdf_sign_advance]')});
   assert.equal(await form.locator('[name=image_review_sha256]').inputValue(),reviewHash);assert.equal(await form.locator('[name=image_preview_sha256]').inputValue(),previewHash);
   await form.locator('[name=image_approved]').check();
+  assert.equal(await form.locator('[name=attachment_review_sha256]').inputValue(),textReviewHash);assert.equal(await form.locator('[name=attachment_preview_sha256]').inputValue(),textPreviewHash);
+  await form.locator('[name=attachment_approved]').check();
   await form.locator('[name=name]').fill('Fictional '+role+' signer');for(const name of ['review','econsent','authority'])await form.locator('[name='+name+']').check();
   await form.scrollIntoViewIfNeeded();await snap(page,'contract-decorative-'+role+'-review');
   await submit(page,form.getByRole('button',{name:role==='client'?'Sign disposable PDF test':'Countersign disposable PDF test'}));
@@ -337,11 +350,15 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const [decorativeAudit]=await Promise.all([client.waitForEvent('download'),decorativeClient.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);
  const decorativeAuditPath=path.join(out,'Fictional-Decorative-Flattened-Signed-Test-Audit.json');await decorativeAudit.saveAs(decorativeAuditPath);
  const decorativeEnvelope=JSON.parse(fs.readFileSync(decorativeAuditPath,'utf8')),de=decorativeEnvelope.evidence;
- assert.equal(de.schema,'sparksprint-disposable-decorative-raster-signature-v3');
+ assert.equal(de.schema,'sparksprint-disposable-plain-text-attachment-v4');
  assert.equal(decorativeEnvelope.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(de)).digest('hex'));
  assert.equal(de.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(decorativeSignedPath)).digest('hex'));
  for(const [i,role] of [[1,'client'],[2,'agency']]){
   const ev=de.events[i].image_review,expected=approvals[role];assert.equal(ev.approved,true);assert.equal(ev.review_sha256,expected.reviewHash);assert.equal(ev.preview_sha256,expected.previewHash);assert.equal(ev.review.image.source_sha256,expected.sourceHash);assert.equal(ev.review.role,role);assert.equal(ev.review.jpeg_base64,undefined);
+  const textRecord=de.events[i].attachment_review;assert.equal(textRecord.approved,true);assert.equal(textRecord.preview_downloaded,true);assert.equal(textRecord.review_sha256,expected.textReviewHash);assert.equal(textRecord.preview_sha256,expected.textPreviewHash);assert.equal(textRecord.review.normalized_sha256,expected.textPreviewHash);assert.equal(textRecord.review.text,undefined);
+  const [finalText]=await Promise.all([client.waitForEvent('download'),decorativeClient.getByRole('button',{name:'Download '+role+' immutable plain-text attachment'}).click()]);
+  const finalTextPath=path.join(out,'Fictional-Decorative-'+role+'-Text-Final.txt');await finalText.saveAs(finalTextPath);assert.equal(fs.readFileSync(finalTextPath,'utf8'),expected.textValue);
+
  }
  await other.reload();assert.equal(await decorativeFind(other).count(),0);await snap(client,'contract-decorative-executed');
  console.log('PASS: separate fictional decorative image and stamp staging, exact labelled preview hashes, role-specific approvals and signed PDF evidence.');

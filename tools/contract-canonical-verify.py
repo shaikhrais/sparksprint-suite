@@ -141,6 +141,20 @@ with tempfile.TemporaryDirectory() as directory:
                 offset = (y * w + x) * 3
                 colored += navy(final, offset) and not navy(original, offset)
         assert colored > 100, "Visible typed mark missing from its assigned rectangle"
+        # Signature sits on a deliberately colored original page. Ignore ink and JPEG ringing;
+        # the background underneath the glyph gaps must remain predominantly green, not white.
+        tinted = preserved = 0
+        for y in range(rect["y"] + 4, min(rect["y"] + 39, rect["y"] + rect["height"])):
+            for x in range(rect["x"] + 4, min(rect["x"] + 260, rect["x"] + rect["width"])):
+                off = (y * w + x) * 3
+                r0, g0, b0 = original[off:off + 3]
+                if g0 > 205 and g0 - b0 > 12 and g0 - r0 > 6:
+                    tinted += 1
+                    r1, g1, b1 = final[off:off + 3]
+                    preserved += abs(r0-r1) <= 18 and abs(g0-g1) <= 18 and abs(b0-b1) <= 18
+        assert tinted > 1000, "Colored source background missing behind signature"
+        assert preserved / tinted > .55, "Transparent signature failed to preserve source background"
+
     # Recompression may alter a few neighboring pixels. The marks themselves must stay localized.
     outside = 0
     for y in range(h):
@@ -233,6 +247,19 @@ with tempfile.TemporaryDirectory() as directory:
                     offset = (y * w + x) * 3
                     ink += navy(final, offset) and not navy(original, offset)
             assert ink > (30 if field.get("type") in ("checkbox", "number", "calculated") else 80), "Missing visible scalar/signature mark: " + field["field_id"]
+            # A field on a colored page must not paint a white strip beneath the text.
+            count_tinted = white_changed = 0
+            for y in range(rect["y"] + 4, min(rect["y"] + 39, rect["y"] + rect["height"])):
+                for x in range(rect["x"] + 4, min(rect["x"] + 260, rect["x"] + rect["width"])):
+                    off = (y*w+x)*3
+                    r0,g0,b0 = original[off:off+3]
+                    r1,g1,b1 = final[off:off+3]
+                    if g0 > 205 and g0-b0 > 12 and g0-r0 > 6:
+                        count_tinted += 1
+                        white_changed += r1>248 and g1>248 and b1>248
+            if count_tinted > 100:
+                assert white_changed / count_tinted < .04, "Opaque white background drawn under scalar field"
+
         outside = 0
         for y in range(h):
             for x in range(w):
@@ -252,7 +279,7 @@ decorative_signed = root / "Fictional-Decorative-Flattened-Signed-Test.pdf"
 decorative_audit = json.loads((root / "Fictional-Decorative-Flattened-Signed-Test-Audit.json").read_text())
 de = decorative_audit["evidence"]
 ds = de["snapshot"]
-assert de["schema"] == "sparksprint-disposable-decorative-raster-signature-v3"
+assert de["schema"] == "sparksprint-disposable-plain-text-attachment-v4"
 assert sha(compact(de)) == decorative_audit["evidence_sha256"]
 assert sha(compact(ds)) == de["snapshot_sha256"]
 assert sha(decorative_frozen.read_bytes()) == ds["canonical_sha256"]
@@ -274,6 +301,18 @@ for index, role in ((1, "client"), (2, "agency")):
     assert sha(preview_bytes) == entry["preview_sha256"]
     assert preview_bytes[:8] == b"\x89PNG\r\n\x1a\n"
     assert struct.unpack(">II", preview_bytes[16:24]) == (rect["width"], rect["height"])
+    te = de["events"][index]["attachment_review"]
+    tr = te["review"]
+    tf = ds["fields"]["attachments"][role]
+    assert te["approved"] is True and te["preview_downloaded"] is True
+    assert tr["role"] == role and tr["actor"] == de["events"][index]["actor"] and tr["field_id"] == tf["field_id"]
+    assert tr["snapshot_sha256"] == de["snapshot_sha256"] and tr["rect"] == tf["rect"]
+    text_preview = root / f"Fictional-Decorative-{role}-Text-Preview.txt"
+    text_final = root / f"Fictional-Decorative-{role}-Text-Final.txt"
+    assert text_preview.read_bytes() == text_final.read_bytes()
+    assert sha(text_final.read_bytes()) == te["preview_sha256"] == tr["normalized_sha256"]
+    assert "text" not in tr
+
 for filename in (decorative_frozen, decorative_signed):
     info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
     assert re.search(r"^Pages:\s+2\s*$", info, re.M)
@@ -308,4 +347,15 @@ with tempfile.TemporaryDirectory() as directory:
                 label += y < rect["y"] + 24 and navy(final, off)
         assert art > 500, "Decorative source hue missing in assigned rectangle"
         assert label > 40, "Not-signature label missing from top of assigned rectangle"
-print("PASS: independent decorative PNG preview hashes, role/record-bound approvals, no embedded payload, visible labelled image/stamp marks in final PDF.")
+        ar = ds["fields"]["attachments"][role]["rect"]
+        i = ar["page"] - 1
+        w, h, original = ppm_rgb(before[i])
+        _, _, final = ppm_rgb(after[i])
+        ink=0
+        for y in range(ar["y"], ar["y"]+ar["height"]):
+            for x in range(ar["x"], ar["x"]+ar["width"]):
+                off=(y*w+x)*3
+                ink += navy(final,off) and not navy(original,off)
+        assert ink > 80, "Missing printed text-attachment fingerprint"
+
+print("PASS: independent decorative PNG preview hashes, role/record-bound approvals, no embedded payload, visible labelled image/stamp and text attachment reference marks in final PDF.")

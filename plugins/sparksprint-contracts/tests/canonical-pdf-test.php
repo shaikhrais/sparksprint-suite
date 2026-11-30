@@ -233,3 +233,33 @@ for($y=$r['y'];$y<$r['y']+24;$y++)for($x=$r['x'];$x<$r['x']+$r['width'];$x++){
     if($red<100&&$green<130&&$blue>$red+15)$navy++;
 }
 $assert($navy>30,'Burned-in decorative not-signature caption visible above image pixels');
+
+// Plain-text attachment only: reference is content fingerprint, never PDF embedded file.
+require_once dirname(__DIR__).'/includes/text-attachment.php';
+$attLayout=$layout;
+$attLayout['fields'][]=['id'=>'client-notes','name'=>'Fictional plain text','type'=>'attachment','role'=>'client','required'=>true,'page'=>1,'x'=>.05,'y'=>.1,'width'=>.4,'height'=>.08];
+$attLayout['fields'][]=['id'=>'agency-notes','name'=>'Fictional optional notes','type'=>'attachment','role'=>'agency','required'=>false,'page'=>1,'x'=>.55,'y'=>.1,'width'=>.4,'height'=>.08];
+$attFields=CanonicalPdf::signing_fields($attLayout,$base['geometry']);
+$assert($attFields!==null&&count($attFields['attachments'])===2,'One bounded plain-text attachment per role');
+$source="Fictional instructions\r\nSecond line";$normalized="Fictional instructions\nSecond line";$att=\SparkSprint\Contracts\TextAttachment::prepare($source,$attFields['attachments']['client'],str_repeat('e',64),'client',123);
+$assert($att!==null&&$att['text']===$normalized&&$att['source_sha256']===hash('sha256',$source)&&$att['normalized_sha256']===hash('sha256',$normalized),'Exact source and normalized plain-text SHA; CRLF normalization');
+$assert(\SparkSprint\Contracts\TextAttachment::reference($att)==='TXT-'.substr(hash('sha256',$normalized),0,12),'Stable printable non-unique content fingerprint');
+foreach(["<script>fictional</script>","Unicode é","A\tB",str_repeat('A',4097)," \n "]as $bad)$assert(\SparkSprint\Contracts\TextAttachment::prepare($bad,$attFields['attachments']['client'],str_repeat('e',64),'client',123)===null,'Invalid or over-limit attachment text rejected');
+$assert(\SparkSprint\Contracts\TextAttachment::prepare($source,$attFields['attachments']['client'],str_repeat('e',64),'agency',123)===null,'Wrong role attachment denied');
+$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$attLayout,$names)===null,'Required attachment cannot be omitted');
+$attOut=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$attLayout,$names,[],null,null,null,[],['client'=>$att]);
+$assert($attOut!==null&&$attOut===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$attLayout,$names,[],null,null,null,[],['client'=>$att]),'Deterministic final PDF content fingerprint; optional attachment omitted');
+$assert(CanonicalPdf::recognize($attOut['pdf'],$attOut['geometry'])!==null,'No extra PDF attachment objects; exact static graph');
+
+// Ink-only marks preserve non-ink colored background inside former white patch.
+$colored=CanonicalPdf::normalize([$jpeg(1000,1400,200,180,120)]);
+$inkLayout=$layout;$inkLayout['fields'][]=['id'=>'ink-text','type'=>'text','role'=>'client','name'=>'Ink only','required'=>true,'page'=>1,'x'=>.1,'y'=>.1,'width'=>.7,'height'=>.08];
+$inkFields=CanonicalPdf::signing_fields($inkLayout,$colored['geometry']);
+$inkOut=CanonicalPdf::render_signed($colored['pdf'],$colored['geometry'],$inkLayout,$names,['client'=>['ink-text'=>'A B'],'agency'=>[]]);
+$assert($inkOut!==null,'Ink-only colored signature and scalar rendering');
+$coloredPage=CanonicalPdf::recognize($inkOut['pdf'],$inkOut['geometry']);$im=imagecreatefromstring($coloredPage[0]['jpeg']);
+foreach([[$inkFields['client']['rect'],3],[$inkFields['scalars'][0]['rect'],1]] as [$r,$space]){
+    $x=$r['x']+4+(2*$space+1)*imagefontwidth(5);$y=$r['y']+4+imagefontheight(5);
+    $pixel=imagecolorat($im,$x,$y);
+    $assert(abs((($pixel>>16)&255)-200)<32&&abs((($pixel>>8)&255)-180)<32&&abs(($pixel&255)-120)<32,'Space inside printed mark retains colored source background within JPEG tolerance');
+}
