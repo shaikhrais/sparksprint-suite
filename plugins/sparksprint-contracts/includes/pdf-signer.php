@@ -312,6 +312,12 @@ final class PdfSigner {
         $digest=self::digest($evidence);$json=$digest===null?null:self::encode(['evidence'=>$evidence,'evidence_sha256'=>$digest],JSON_PRETTY_PRINT);
         return $json===null?null:['pdf'=>$bytes,'json'=>$json."\n",'sha256'=>$c['sha256']];
     }
+    public static function integrity_receipt(int $id): ?array {
+        $access=self::access_descriptor($id);
+        if(!$access||$access['state']!=='executed')return null;
+        $copy=self::signed_copy($id);if(!$copy)return null;
+        return DeliveryLifecycle::integrity_receipt($id,$access['snapshot_sha256'],$access['canonical_sha256'],$copy['pdf'],$copy['json']);
+    }
     private static function scalar(string $k): string {return isset($_POST[$k])&&is_string($_POST[$k])?trim(wp_unslash($_POST[$k])):'';}
     private static function id(string $k): int {$s=self::scalar($k);return preg_match('/^[1-9][0-9]{0,9}$/D',$s)?(int)$s:0;}
     private static function require_request(string $nonce): void {
@@ -414,6 +420,7 @@ final class PdfSigner {
         $kind=self::scalar('kind');
         if($kind==='canonical'){$d=PdfDrafts::execution_document($id);$bytes=$d['source']??null;$ext='canonical-test.pdf';$mime='application/pdf';}
         elseif(in_array($kind,['signed','audit'],true)){$d=self::signed_copy($id);$bytes=$d[$kind==='signed'?'pdf':'json']??null;$ext=$kind==='signed'?'signed-test.pdf':'audit-test.json';$mime=$kind==='signed'?'application/pdf':'application/json';}
+        elseif($kind==='receipt'){$receipt=self::integrity_receipt($id);$bytes=$receipt===null?null:self::encode($receipt,JSON_PRETTY_PRINT);$ext='integrity-receipt-test.json';$mime='application/json';}
         else{$bytes=null;}
         if(!is_string($bytes))wp_die('Record unavailable.','Contracts',['response'=>404]);
         nocache_headers();header('Cache-Control: private, no-store, max-age=0');header('X-Content-Type-Options: nosniff');header('Content-Type: '.$mime);header('Content-Disposition: attachment; filename="sparksprint-pdf-'.$id.'-'.$ext.'"');echo $bytes;exit;
@@ -473,7 +480,7 @@ final class PdfSigner {
             foreach(($e['field_values']??[])+($e['system_values']??[])as $fieldId=>$value){$f=$scalarById[$fieldId]??null;if(!$f)continue;echo '<p>'.esc_html($f['name'].': '.(is_bool($value)?($value?'Yes':'No'):$value).(in_array($f['type'],['system-date','system-time','signing-date','signing-time'],true)?' UTC':'')).'</p>';}
         }
         if($r['state']==='executed'){
-            echo '<p>Signed test copy SHA-256: <code>'.esc_html($r['copy']['sha256']).'</code></p>';self::download_form($id,'signed','Download flattened signed test PDF');self::download_form($id,'audit','Download signed test evidence JSON');
+            echo '<p>Signed test copy SHA-256: <code>'.esc_html($r['copy']['sha256']).'</code></p>';self::download_form($id,'signed','Download flattened signed test PDF');self::download_form($id,'audit','Download signed test evidence JSON');self::download_form($id,'receipt','Download exact-byte integrity receipt (test)');
             foreach(['client'=>1,'agency'=>2]as $role=>$i)if(isset($r['events'][$i]['attachment_review'])){
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" data-ss-text-download><input type="hidden" name="action" value="ss_pdf_text_download"><input type="hidden" name="execution" value="'.esc_attr((string)$id).'"><input type="hidden" name="role" value="'.esc_attr($role).'">';
                 wp_nonce_field('ss_pdf_text_download_'.$id);echo '<button>Download '.esc_html($role).' immutable plain-text attachment</button></form>';

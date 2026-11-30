@@ -331,6 +331,9 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $assert(!\SparkSprint\Contracts\PdfSigner::advance($styleExecution,'agency',$sth,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null],[],['signature'=>'allura-v1']),'Unapproved agency script denied');
     $assert(\SparkSprint\Contracts\PdfSigner::advance($styleExecution,'agency',$sth,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null]),'Agency independently confirms own plain typed mark');
     $styleCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($styleExecution);$styleAudit=json_decode($styleCopy['json'],true)['evidence'];
+    $receipt=\SparkSprint\Contracts\PdfSigner::integrity_receipt($styleExecution);
+    $assert(is_array($receipt)&&$receipt['final_pdf_sha256']===hash('sha256',$styleCopy['pdf'])&&$receipt['audit_file_sha256']===hash('sha256',$styleCopy['json']),'Exact signed PDF and audit byte integrity receipt');
+
     $assert($styleAudit['schema']==='sparksprint-disposable-allura-placement-v7'&&$styleAudit['events'][1]['script_adoption']['signature']['text']==='Fictional Client'&&$styleAudit['events'][1]['script_adoption']['initials']['text']==='FC'&&$styleAudit['events'][1]['script_adoption']['signature']['font_sha256']===\SparkSprint\Contracts\ScriptValue::FONT_SHA256&&!isset($styleAudit['events'][2]['script_adoption']),'Exact adopted script text/font/hash evidence, actual role isolation');
 
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}

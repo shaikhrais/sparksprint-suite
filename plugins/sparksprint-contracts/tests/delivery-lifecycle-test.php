@@ -1,0 +1,40 @@
+<?php
+define('ABSPATH',__DIR__.'/');
+require __DIR__.'/../includes/delivery-lifecycle.php';
+use SparkSprint\Contracts\DeliveryLifecycle as L;
+function verify($ok,string $s): void{if(!$ok){fwrite(STDERR,"FAIL: ".$s."\n");exit(1);}}
+$now=1760000000;$key=random_bytes(32);
+$b=['execution'=>42,'recipient'=>'fictional-crm-contact-7','snapshot'=>str_repeat('a',64),'expires'=>$now+10*86400,'purpose'=>'sign'];
+$issued=L::issue($b,$key,$now);verify(is_array($issued),'issue');
+$l=$issued['ledger'];$token=$issued['invitation_token'];$code=$issued['access_code'];
+verify(strlen($token)===64&&strlen($code)===8&&$l['token_digest']!==$token&&$l['code_digest']!==$code,'credentials not stored plaintext');
+verify(L::status('issued',$l,$b['expires'],$now,10)==='not_opened','pending');
+verify(!L::redeem($l,$b,$token,$code,$key,$now+1801)['accepted'],'expired code');
+$other=$b;$other['execution']=43;
+verify(!L::redeem($l,$other,$token,$code,$key,$now+1)['accepted'],'wrong exact contract binding');
+$bad=$code==='00000000'?'11111111':'00000000';$locked=$l;
+for($i=0;$i<5;$i++){ $t=L::redeem($locked,$b,$token,$bad,$key,$now+2);verify(!$t['accepted'],'incorrect code rejected');$locked=$t['ledger'];}
+verify(!L::redeem($locked,$b,$token,$code,$key,$now+3)['accepted'],'attempt limit');
+$r=L::redeem($l,$b,$token,$code,$key,$now+3);verify($r['accepted'],'valid separate link and code');$l=$r['ledger'];$session=$r['guest_session'];
+verify(!L::redeem($l,$b,$token,$code,$key,$now+4)['accepted'],'one-time exchange');
+verify(L::guest_allowed($l,$b,$session,'review_exact',$now+4),'guest exact review');
+verify(!L::guest_allowed($l,$b,$session,'admin_dashboard',$now+4),'guest has no portal privileges');
+verify(!L::guest_allowed($l,$other,$session,'review_exact',$now+4),'guest other document denied');
+verify(!L::guest_allowed($l,$b,$session,'review_exact',$now+1900),'guest expired');
+verify(L::status('issued',$l,$b['expires'],$now+4,10)==='opened','opened after credential redemption');
+$l=L::progress($l,$b,$session,5,10,$now+4);verify(is_array($l)&&L::status('issued',$l,$b['expires'],$now+4,10)==='in_progress','partial metadata');
+$l=L::progress($l,$b,$session,10,10,$now+5);verify(L::status('issued',$l,$b['expires'],$now+5,10)==='ready_to_submit','filled but not signed');
+verify(L::status('client_signed',$l,$b['expires'],$now+6,10)==='awaiting_agency','await countersign');
+verify(L::status('executed',$l,$b['expires'],$now+6,10)==='completed','both signed');
+$p=L::notice_plan('in_progress',$now,$now+86400,$b['expires'],$b['snapshot']);verify(count($p)===1&&$p[0]['role']==='client'&&$p[0]['verification']==='draft_only','client reminder draft');
+verify(L::notice_plan('in_progress',$now,$now+86400,$b['expires'],$b['snapshot'],[$p[0]['id']])===[],'deduplication key');
+verify(L::notice_plan('expired',$now,$now+11*86400,$b['expires'],$b['snapshot'])===[],'expired no reminders');
+$p=L::notice_plan('awaiting_agency',$now,$now+86400,$b['expires'],$b['snapshot']);verify($p[0]['role']==='agency','agency-only reminder');
+$p=L::notice_plan('completed',$now,$now+1,$b['expires'],$b['snapshot']);verify(count($p)===2&&$p[0]['kind']==='completed_copy_notice'&&$p[1]['role']==='agency','completion notices draft only');
+$b2=$b;$b2['purpose']='completed_copy';$i2=L::issue($b2,$key,$now);$r2=L::redeem($i2['ledger'],$b2,$i2['invitation_token'],$i2['access_code'],$key,$now+1);
+verify(L::guest_allowed($r2['ledger'],$b2,$r2['guest_session'],'download_completed',$now+2)&&!L::guest_allowed($r2['ledger'],$b2,$r2['guest_session'],'submit_own_fields',$now+2),'completion access is read-only');
+$pdf="%PDF-1.7\nsynthetic fixture";$canonical=str_repeat('b',64);
+$e=['record_id'=>42,'snapshot_sha256'=>$b['snapshot'],'snapshot'=>['canonical_sha256'=>$canonical],'final_pdf_sha256'=>hash('sha256',$pdf),'events'=>[['event'=>'issued'],['event'=>'client_signed','timestamp_utc'=>'2026-11-30T23:00:00+00:00'],['event'=>'agency_signed','timestamp_utc'=>'2026-11-30T23:10:00+00:00']]];
+$a=json_encode(['evidence'=>$e,'evidence_sha256'=>hash('sha256',json_encode($e,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE))]);
+verify(L::integrity_receipt(42,$b['snapshot'],$canonical,$pdf,$a)!==null,'exact-byte proof');verify(L::integrity_receipt(42,$b['snapshot'],$canonical,$pdf.'x',$a)===null,'changed file denied');verify(L::integrity_receipt(43,$b['snapshot'],$canonical,$pdf,$a)===null,'record binding');
+echo "PASS contract guest credential lifecycle, separate code, bounded session, reminders, completion, integrity receipt.\n";
