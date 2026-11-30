@@ -114,12 +114,14 @@ function init(){
  }
  q('file').onchange=async()=>{const file=q('file').files[0];if(!file||loading)return;loading=true;if(storageReady)q('consent').checked=false;buttons();try{status.textContent='Opening local PDF…';await adopt(file,await openPdf(file));revision=0;savedLayout='';savedBusiness='';savedPrefill=null;canonical=null;choose(null);if(storageReady)q('consent').checked=false;status.textContent='Local PDF loaded; no upload.';}catch(e){status.textContent='Unable to open PDF: '+String(e.message||e).slice(0,100)+(doc?'; previous document retained.':'');}finally{loading=false;draw();}};
  const tpl=q('template'),tplLoad=q('template-load');
- const category=q('template-category'),subcategory=q('template-subcategory');
- if(tpl&&category&&subcategory){
-  const initial=[...tpl.querySelectorAll('option[data-category][data-subcategory]')].map(o=>({id:o.value,title:o.textContent,category:o.dataset.category,subcategory:o.dataset.subcategory}));
-  const filter=()=>{const previous=tpl.value;tpl.replaceChildren(new Option('Choose template',''));let groups=new Map();for(const t of initial){if(category.value&&t.category!==category.value||subcategory.value&&t.subcategory!==subcategory.value)continue;const key=t.category+' / '+t.subcategory;if(!groups.has(key)){const group=document.createElement('optgroup');group.label=key;groups.set(key,group);tpl.append(group);}groups.get(key).append(new Option(t.title,t.id));}if([...tpl.options].some(o=>o.value===previous))tpl.value=previous;};
-  const updateSubs=()=>{const previous=subcategory.value;subcategory.replaceChildren(new Option('All subcategories',''));const names=[...new Set(initial.filter(t=>!category.value||t.category===category.value).map(t=>t.subcategory))];for(const name of names)subcategory.add(new Option(name,name));if(names.includes(previous))subcategory.value=previous;filter();};
-  category.addEventListener('change',updateSubs);subcategory.addEventListener('change',filter);updateSubs();
+ const entity=q('template-entity'),category=q('template-category'),subcategory=q('template-subcategory');
+ if(tpl&&entity&&category&&subcategory){
+  const initial=[...tpl.querySelectorAll('option[data-category][data-subcategory]')].map(o=>({id:o.value,title:o.textContent,category:o.dataset.category,subcategory:o.dataset.subcategory,entities:(o.dataset.entities||"").split(" ")}));
+  const eligible=()=>initial.filter(t=>!entity.value||t.entities.includes(entity.value));
+  const filter=()=>{const previous=tpl.value;tpl.replaceChildren(new Option('Choose template',''));let groups=new Map();for(const t of eligible()){if(category.value&&t.category!==category.value||subcategory.value&&t.subcategory!==subcategory.value)continue;const key=t.category+' / '+t.subcategory;if(!groups.has(key)){const group=document.createElement('optgroup');group.label=key;groups.set(key,group);tpl.append(group);}groups.get(key).append(new Option(t.title,t.id));}if([...tpl.options].some(o=>o.value===previous))tpl.value=previous;};
+  const updateSubs=()=>{const previous=subcategory.value;subcategory.replaceChildren(new Option('All subcategories',''));const names=[...new Set(eligible().filter(t=>!category.value||t.category===category.value).map(t=>t.subcategory))];for(const name of names)subcategory.add(new Option(name,name));if(names.includes(previous))subcategory.value=previous;filter();};
+  const updateCategories=()=>{const previous=category.value;category.replaceChildren(new Option('All categories',''));const names=[...new Set(eligible().map(t=>t.category))];for(const name of names)category.add(new Option(name,name));if(names.includes(previous))category.value=previous;updateSubs();};
+  entity.addEventListener('change',updateCategories);category.addEventListener('change',updateSubs);subcategory.addEventListener('change',filter);updateCategories();
  }
  if(tpl&&tplLoad)tplLoad.onclick=async()=>{
   const id=tpl.value;if(!id||!(/^[0-9]{2}-[a-z0-9-]+$/.test(id))||loading)return;
