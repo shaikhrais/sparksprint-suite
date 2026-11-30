@@ -1,10 +1,21 @@
 (function(){
 'use strict';
 // Apply Tabler class vocabulary to existing authorized server-rendered UI; never change data or requests.
+let observed=null, observer=null;
 function enhance() {
  const root=document.querySelector('.ss-portal-app .ss-portal')||document.querySelector('body.ss-backend-ui #wpbody-content');
  if(!root)return;
  root.classList.add('ss-tabler-scope');
+ // Record filters and other first-party widgets may insert controls after DOMContentLoaded.
+ // Observe child inserts only, not class changes, so applying classes cannot loop.
+ if(observed!==root){
+  observer?.disconnect();observed=root;
+  observer=new MutationObserver(records=>{
+   if(records.some(record=>[...record.addedNodes].some(node=>node.nodeType===1&&(node.matches('input,select,textarea,form')||node.querySelector('input,select,textarea,form')))))enhance();
+  });
+  observer.observe(root,{childList:true,subtree:true});
+ }
+
  const map=[
  ['.ss-portal__card,.ss-portal__workflow-card,.ssrd-card,.ssrd-kpi,.ssui-panel,.ss-backend-group','.card'],
  ['.ssui-btn:not(.ssui-btn--secondary):not(.ssui-btn--ghost),.ss-portal__hero-primary,.ssrd-button','.btn.btn-primary'],
