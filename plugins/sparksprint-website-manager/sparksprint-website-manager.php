@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.5.2
+ * Version: 0.5.3
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -19,7 +19,7 @@ require_once __DIR__.'/includes/report-html.php';
 require_once __DIR__.'/includes/dashboard-access.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.5.2';
+    const VERSION='0.5.3';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -147,7 +147,7 @@ final class SparkSprint_Website_Manager {
     }
     static function link_findings($state){
         $rows=array(array('Source page','Destination path','Observed HTTP status','Evidence'));$by_path=array();
-        foreach((array)($state['checked']??array()) as $r)if(self::safe_url($r['url']??'',home_url('/'))&&is_numeric($r['status']??null)){$path=wp_parse_url($r['url'],PHP_URL_PATH)?:'/';$by_path[rtrim($path,'/')?:'/']=(int)$r['status'];}
+        foreach((array)($state['checked']??array()) as $r)if(self::public_page_url($r['url']??'',home_url('/'))&&is_numeric($r['status']??null)){$path=wp_parse_url($r['url'],PHP_URL_PATH)?:'/';$by_path[rtrim($path,'/')?:'/']=(int)$r['status'];}
         $matched=0;$unknown=0;
         foreach((array)($state['checked']??array()) as $r)foreach((array)($r['seo']['link_paths']??array()) as $path){
             if(!is_string($path))continue;$key=rtrim($path,'/')?:'/';if(!isset($by_path[$key])){$unknown++;continue;}$matched++;$status=$by_path[$key];if($status>=300&&count($rows)<501)$rows[]=array($r['title']??'Page',$path,$status,'Same-origin destination in selected audit');
@@ -164,7 +164,7 @@ final class SparkSprint_Website_Manager {
         $out=array(array('Page','URL','HTTP','HTML fetch ms','HTML bytes','Metadata checklist passed','Metadata checklist total','External scripts','Inline scripts','Stylesheets','Images','Lazy images','Images missing dimensions','Missing alt','Blank alt','Noindex','Tag IDs','Findings'));
         foreach((array)($state['checked']??array()) as $r){
             $seo=$r['seo']??array();$p=$seo['performance']??array();
-            $out[]=array($r['title']??'Page',self::safe_url($r['url']??'',home_url('/'))?$r['url']:'', $r['status']??'', $r['ms']??'', $r['bytes']??'', $seo['score']['passed']??'', $seo['score']['total']??'', $p['scripts']??'', $p['inline_scripts']??'', $p['stylesheets']??'', $p['images']??'', $p['lazy_images']??'', $p['images_missing_dimensions']??'', $seo['missing_alt']??'', $seo['blank_alt']??'', isset($seo['noindex'])?($seo['noindex']?'Yes':'No'):'', implode(', ',(array)($r['ids']??array())),implode('; ',(array)($r['issues']??array())));
+            $out[]=array($r['title']??'Page',self::public_page_url($r['url']??'',home_url('/'))?$r['url']:'', $r['status']??'', $r['ms']??'', $r['bytes']??'', $seo['score']['passed']??'', $seo['score']['total']??'', $p['scripts']??'', $p['inline_scripts']??'', $p['stylesheets']??'', $p['images']??'', $p['lazy_images']??'', $p['images_missing_dimensions']??'', $seo['missing_alt']??'', $seo['blank_alt']??'', isset($seo['noindex'])?($seo['noindex']?'Yes':'No'):'', implode(', ',(array)($r['ids']??array())),implode('; ',(array)($r['issues']??array())));
         }
         return $out;
     }
@@ -209,8 +209,11 @@ final class SparkSprint_Website_Manager {
         if(preg_match('#(?:^|/)(?:wp-admin|wp-login\.php|wp-json|checkout|cart|my-account|account|staff|customer|portal|ssstage)(?:/|$)#i',$path))return false;
         return true;
     }
+    static function public_page_url($url,$home){
+        return self::safe_url($url,$home)&&SparkSprint_AI_Readiness::public_path(wp_parse_url($url,PHP_URL_PATH)?:'/');
+    }
     static function fetch($url){
-        if(!self::safe_url($url,home_url('/')))return array('status'=>null,'ms'=>null,'body'=>'','robots'=>'','error'=>'Excluded URL');
+        if(!self::public_page_url($url,home_url('/')))return array('status'=>null,'ms'=>null,'body'=>'','robots'=>'','error'=>'Excluded URL');
         $start=microtime(true);
         // Fetch only the site's own published URLs; never follow redirects, fetch assets or send credentials.
         $r=wp_safe_remote_get($url,array('timeout'=>6,'redirection'=>0,'limit_response_size'=>self::LIMIT,'sslverify'=>true,'headers'=>array('Accept'=>'text/html,application/xml,text/plain')));
@@ -277,7 +280,7 @@ final class SparkSprint_Website_Manager {
             $href=trim($anchor->getAttribute('href'));if($href===''||$href[0]==='#')continue;
             if(trim($anchor->textContent)===''&&trim($anchor->getAttribute('aria-label'))===''&&trim($anchor->getAttribute('title'))===''&&!$x->query('.//img[string-length(normalize-space(@alt))>0]',$anchor)->length)$out['empty_link_labels']++;
             if(substr($href,0,1)==='/'&&substr($href,0,2)!=='//')$href=rtrim(home_url('/'),'/').$href;
-            if(self::safe_url($href,home_url('/'))){$path=wp_parse_url($href,PHP_URL_PATH)?:'/';$out['link_paths'][$path]=true;}
+            if(self::public_page_url($href,home_url('/'))){$path=wp_parse_url($href,PHP_URL_PATH)?:'/';$out['link_paths'][$path]=true;}
             if(count($out['link_paths'])>=150)break;
         }
         $out['link_paths']=array_keys($out['link_paths']);
@@ -364,7 +367,7 @@ final class SparkSprint_Website_Manager {
             $s=self::state();$q=(array)($s['queue']??array());$checked=(array)($s['checked']??array());$was_complete=count($checked)===count($q);
             foreach(array_slice($q,count($checked),2) as $id){
                 $p=get_post($id);$url=$p?get_permalink($id):'';
-                $skip=!$p||!in_array($p->post_type,($s['scope']??'pages')==='all'?array('page','post','product'):array('page'),true)||$p->post_status!=='publish'||$p->post_password!==''||!self::safe_url($url,home_url('/'));
+                $skip=!$p||!in_array($p->post_type,($s['scope']??'pages')==='all'?array('page','post','product'):array('page'),true)||$p->post_status!=='publish'||$p->post_password!==''||!self::public_page_url($url,home_url('/'));
                 if(function_exists('wc_get_page_id')&&in_array($id,array(wc_get_page_id('cart'),wc_get_page_id('checkout'),wc_get_page_id('myaccount')),true))$skip=true;
                 $row=array('title'=>$p?wp_html_excerpt($p->post_title,100,''):'Missing page','url'=>is_string($url)?$url:'','status'=>null,'ms'=>null,'bytes'=>null,'issues'=>array(),'ids'=>array());
                 if($skip){$row['issues'][]='Excluded protected, removed or non-public route';}
@@ -387,7 +390,8 @@ final class SparkSprint_Website_Manager {
             $s=self::state();$out=array();
             foreach(array('wp-sitemap.xml','sitemap_index.xml','sitemap.xml','robots.txt') as $path){
                 $f=self::fetch(home_url('/'.$path));$r=array('status'=>$f['status'],'ms'=>$f['ms'],'error'=>$f['error']);
-                if($path==='robots.txt'&&$f['status']===200){$r['sitemap_directives']=preg_match_all('/^\s*Sitemap\s*:/mi',$f['body']);$r['global_disallow']=(bool)preg_match('/^\s*Disallow\s*:\s*\/\s*$/mi',$f['body']);$paths=array('/');foreach((array)($s['queue']??array()) as $id){$p=get_post($id);$url=$p?get_permalink($id):'';if($p&&in_array($p->post_type,($s['scope']??'pages')==='all'?array('page','post','product'):array('page'),true)&&$p->post_status==='publish'&&$p->post_password===''&&self::safe_url($url,home_url('/')))$paths[]=wp_parse_url($url,PHP_URL_PATH)?:'/';}$r['crawler_policies']=SparkSprint_AI_Readiness::policies($f['body'],array_values(array_unique($paths)));}
+                if($path==='robots.txt'&&$f['status']===200&&strlen($f['body'])<self::LIMIT&&SparkSprint_AI_Readiness::is_robots_document($f['body'])){$r['sitemap_directives']=preg_match_all('/^\s*Sitemap\s*:/mi',$f['body']);$r['global_disallow']=(bool)preg_match('/^\s*Disallow\s*:\s*\/\s*$/mi',$f['body']);$paths=array('/');foreach((array)($s['queue']??array()) as $id){$p=get_post($id);$url=$p?get_permalink($id):'';if($p&&in_array($p->post_type,($s['scope']??'pages')==='all'?array('page','post','product'):array('page'),true)&&$p->post_status==='publish'&&$p->post_password===''&&(!function_exists('wc_get_page_id')||!in_array((int)$id,array((int)wc_get_page_id('cart'),(int)wc_get_page_id('checkout'),(int)wc_get_page_id('myaccount')),true))&&self::public_page_url($url,home_url('/')))$paths[]=wp_parse_url($url,PHP_URL_PATH)?:'/';}$r['crawler_policies']=SparkSprint_AI_Readiness::policies($f['body'],array_values(array_unique($paths)));}
+                elseif($path==='robots.txt'&&$f['status']===200)$r['error']='Robots response is HTML, malformed or truncated; policy evidence unavailable';
                 elseif($f['status']===200)$r+=self::xml_info($f['body']);
                 $out[$path]=$r;
             }
@@ -458,7 +462,7 @@ final class SparkSprint_Website_Manager {
         echo '<table class="widefat striped"><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>HTML bytes</th><th>Checklist</th><th>Tag IDs</th><th>Findings</th></tr></thead><tbody>';
         foreach($rows as $id=>$r){
             $url=$r['url']??'';$label=$r['title']??'Page';echo '<tr><td>';
-            if(self::safe_url($url,home_url('/')))printf('<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',esc_url($url),esc_html($label));else echo esc_html($label);
+            if(self::public_page_url($url,home_url('/')))printf('<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',esc_url($url),esc_html($label));else echo esc_html($label);
             printf('</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>',esc_html((string)($r['status']??'—')),esc_html((string)($r['ms']??'—')),esc_html((string)($r['bytes']??'—')),esc_html(isset($r['seo']['score']['passed'])?$r['seo']['score']['passed'].'/8':'—'),esc_html(implode(', ',(array)($r['ids']??array()))?:'—'));
             if(!empty($r['issues'])){echo '<ul>';foreach((array)$r['issues'] as $issue)SparkSprint_Audit_Fixes::finding((int)$id,$r,$issue);echo '</ul>';}else echo 'No findings from these checks';
             echo '</td></tr>';
