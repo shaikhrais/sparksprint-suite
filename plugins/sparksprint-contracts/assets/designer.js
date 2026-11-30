@@ -43,6 +43,13 @@ function init(){
   if(!available)q('normalize-confirm').checked=false;
   q('normalize').disabled=!available||loading||!q('normalize-confirm').checked;
   q('canonical-notice').hidden=!canonical;
+  const issue=q('test-issue');
+  if(issue){
+   const eligible=!!(canonical&&fields.length===2&&fields.every(f=>f.type==='signature'&&f.required)&&new Set(fields.map(f=>f.role)).size===2&&fields.every(f=>['client','agency'].includes(f.role))&&/^[a-f0-9]{64}$/.test(canonical.layout_sha256||''));
+   issue.hidden=!eligible;
+   if(eligible){q('sign-derivative').value=String(revision);q('sign-pdfhash').value=hash;q('sign-layouthash').value=canonical.layout_sha256;}
+   else issue.querySelector('[name=review]').checked=false;
+  }
   if(canonical){
    q('canonical-detail').textContent='Original revision #'+canonical.origin_record+' · original SHA-256 '+canonical.origin_source_sha256+' · derivative SHA-256 '+hash+' · '+doc.numPages+' pages at 144 DPI.';
    q('download-canonical').disabled=loading||!sourceFile;
@@ -124,12 +131,12 @@ function init(){
    let nextCanonical=null;
    if(response.variant==='raster_derivative'){
     try{
-     nextCanonical=response.normalization;
+     nextCanonical=response.normalization;if(nextCanonical)nextCanonical.layout_sha256=response.layout_sha256;
      if(!nextCanonical||nextCanonical.state!=='review_required'||!Array.isArray(nextCanonical.geometry)||nextCanonical.geometry.length!==opened.candidate.numPages)throw Error('Canonical geometry unavailable');
      for(let i=0;i<nextCanonical.geometry.length;i++){const g=nextCanonical.geometry[i],p=await opened.candidate.getPage(i+1),v=p.getViewport({scale:1});if(v.width!==g.width_pt_x2/2||v.height!==g.height_pt_x2/2)throw Error('Canonical page geometry mismatch');}
     }catch(e){await opened.candidate.destroy();throw e;}
    }else if(response.variant!=='source'){await opened.candidate.destroy();throw Error('Unknown private draft type');}
-   await adopt(file,opened,response.layout);canonical=nextCanonical;revision=response.id;savedLayout=JSON.stringify(layout());savedBusiness=String(response.business);savedPrefill=response.prefill;q('business').value=response.business;syncBusinessPicker();q('consent').checked=false;q('file').value='';q('normalize-confirm').checked=false;choose(null);
+   await adopt(file,opened,response.layout);canonical=nextCanonical;revision=response.id;savedLayout=JSON.stringify(layout());savedBusiness=String(response.business);savedPrefill=response.prefill;q('business').value=response.business;syncBusinessPicker();q('consent').checked=false;q('file').value='';q('normalize-confirm').checked=false;if(q('test-issue'))q('test-issue').querySelector('[name=review]').checked=false;choose(null);
    status.textContent=canonical?'Exact canonical derivative previewed. Review required; not issued or signed.':'Matching encrypted private draft reopened.';
   }
   async function renderedPages(){

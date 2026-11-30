@@ -59,6 +59,84 @@ final class CanonicalPdf {
         }
         return true;
     }
+
+    /** Recognize only our exact static PDF writer output and manifest-bound JPEG streams. */
+    public static function recognize(string $pdf,array $geometry): ?array {
+        if(strlen($pdf)>self::MAX_OUTPUT_BYTES||!self::valid_geometry($geometry,count($geometry)))return null;
+        $pages=[];$cursor=0;
+        foreach($geometry as $i=>$g){
+            $id=4+3*$i;$w=$g['width_px'];$h=$g['height_px'];
+            $prefix=$id." 0 obj\n<< /Type /XObject /Subtype /Image /Width ".$w." /Height ".$h." /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ";
+            $pos=strpos($pdf,$prefix,$cursor);if($pos===false)return null;$start=$pos+strlen($prefix);
+            if(!preg_match('/\A([1-9][0-9]{0,6}) >>\nstream\n/',substr($pdf,$start,32),$m))return null;
+            $length=(int)$m[1];$start+=strlen($m[0]);
+            if($length<32||$length>self::MAX_OUTPUT_BYTES||$start+$length>strlen($pdf))return null;
+            $jpeg=substr($pdf,$start,$length);$cursor=$start+$length;
+            if(!hash_equals($g['jpeg_sha256'],hash('sha256',$jpeg))||substr($pdf,$cursor,strlen("\nendstream\nendobj\n"))!=="\nendstream\nendobj\n")return null;
+            $info=@getimagesizefromstring($jpeg);
+            if(!$info||$info[0]!==$w||$info[1]!==$h||$info[2]!==IMAGETYPE_JPEG||($info['channels']??null)!==3||($info['bits']??null)!==8)return null;
+            $pages[]=['width'=>$w,'height'=>$h,'jpeg'=>$jpeg];
+        }
+        // Reject even a one-byte difference, extra PDF object, alternate stream or altered xref.
+        return hash_equals($pdf,self::write($pages))?$pages:null;
+    }
+    private static function rect(array $f,array $geometry): ?array {
+        if(!is_int($f['page']??null)||$f['page']<1||$f['page']>count($geometry))return null;
+        foreach(['x','y','width','height']as $k)if((!is_int($f[$k]??null)&&!is_float($f[$k]??null))||!is_finite((float)$f[$k])||$f[$k]<0||$f[$k]>1)return null;
+        if($f['x']+$f['width']>1.000001||$f['y']+$f['height']>1.000001)return null;
+        $g=$geometry[$f['page']-1];$pw=$g['width_px'];$ph=$g['height_px'];
+        $x=(int)ceil($f['x']*$pw);$y=(int)ceil($f['y']*$ph);$endX=min($pw,(int)floor(($f['x']+$f['width'])*$pw));$endY=min($ph,(int)floor(($f['y']+$f['height'])*$ph));
+        if($endX-$x<100||$endY-$y<38)return null;
+        return ['page'=>$f['page'],'x'=>$x,'y'=>$y,'width'=>$endX-$x,'height'=>$endY-$y];
+    }
+    public static function signing_fields(array $layout,array $geometry): ?array {
+        if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])!==2)return null;
+        $fields=[];
+        foreach($layout['fields']as $f){
+            if(!is_array($f)||($f['type']??null)!=='signature'||($f['required']??null)!==true||!in_array($f['role']??null,['client','agency'],true)||isset($fields[$f['role']])||!is_string($f['id']??null))return null;
+            $rect=self::rect($f,$geometry);if(!$rect)return null;
+            $fields[$f['role']]=['field_id'=>$f['id'],'rect'=>$rect];
+        }
+        if(!isset($fields['client'],$fields['agency'])||$fields['client']['field_id']===$fields['agency']['field_id'])return null;
+        $a=$fields['client']['rect'];$b=$fields['agency']['rect'];
+        if($a['page']===$b['page']&&$a['x']<$b['x']+$b['width']&&$b['x']<$a['x']+$a['width']&&$a['y']<$b['y']+$b['height']&&$b['y']<$a['y']+$a['height'])return null;
+        return ['client'=>$fields['client'],'agency'=>$fields['agency']];
+    }
+    public static function signing_name($value,array $field): ?string {
+        if(!is_string($value))return null;$name=trim($value);
+        if(strlen($name)<2||strlen($name)>80||!preg_match("/^[A-Za-z0-9 .,'-]+$/D",$name)||!preg_match('/[A-Za-z]/',$name))return null;
+        $rect=$field['rect']??null;
+        if(!is_array($rect)||!isset($rect['width'],$rect['height'])||2*imagefontwidth(5)*strlen('/s/ '.$name)+8>$rect['width']||2*imagefontheight(5)+8>$rect['height'])return null;
+        return $name;
+    }
+    /** Fixed visible ASCII typed marks; no arbitrary submitted PDF, font, image or script. */
+    public static function render_signed(string $canonical,array $geometry,array $layout,array $names): ?array {
+        if(!self::ready())return null;
+        $fields=self::signing_fields($layout,$geometry);$pages=self::recognize($canonical,$geometry);
+        if(!$fields||!$pages||count($names)!==2)return null;
+        foreach(['client','agency']as $role){$value=self::signing_name($names[$role]??null,$fields[$role]);if($value===null)return null;$names[$role]=$value;}
+        foreach($pages as $i=>&$page){
+            $marks=[];foreach($fields as $role=>$f)if($f['rect']['page']===$i+1)$marks[$role]=$f['rect'];
+            if(!$marks)continue;
+            $im=@imagecreatefromstring($page['jpeg']);if(!$im||imagesx($im)!==$page['width']||imagesy($im)!==$page['height'])return null;
+            foreach($marks as $role=>$r){
+                $text='/s/ '.$names[$role];$tw=imagefontwidth(5)*strlen($text);$th=imagefontheight(5);
+                $mark=imagecreatetruecolor($tw,$th);if(!$mark)return null;
+                $white=imagecolorallocate($mark,255,255,255);$ink=imagecolorallocate($mark,12,35,95);
+                if(!imagefill($mark,0,0,$white)||!imagestring($mark,5,0,0,$text,$ink)||!imagecopyresized($im,$mark,$r['x']+4,$r['y']+4,0,0,$tw*2,$th*2,$tw,$th))return null;
+                unset($mark);
+            }
+            $level=ob_get_level();if(!ob_start())return null;
+            try{$ok=@imagejpeg($im,null,self::JPEG_QUALITY);$jpeg=ob_get_contents();}
+            catch(\Throwable $e){$ok=false;$jpeg=false;}
+            finally{if(ob_get_level()>$level)ob_end_clean();unset($im);}
+            if(!$ok||!is_string($jpeg)||strlen($jpeg)<32)return null;
+            $page['jpeg']=$jpeg;$geometry[$i]['jpeg_sha256']=hash('sha256',$jpeg);
+        }unset($page);
+        $pdf=self::write($pages);
+        if(strlen($pdf)>self::MAX_OUTPUT_BYTES||!self::recognize($pdf,$geometry))return null;
+        return ['pdf'=>$pdf,'geometry'=>$geometry,'fields'=>$fields];
+    }
     private static function half(int $pixels): string {return (string)intdiv($pixels,2).($pixels%2?'.5':'');}
     private static function stream(string $dict,string $bytes): string {
         return '<< '.$dict.' /Length '.strlen($bytes)." >>\nstream\n".$bytes."\nendstream";

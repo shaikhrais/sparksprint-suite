@@ -158,6 +158,62 @@ final class Renewal {
         // Records the admin-reviewed future service period only. Canonical amount, status and dates remain manually managed.
         return self::save_events($row,$events,self::event($row,$events,$last['review'],$last['service'],$last['period'],$decision,'admin',$evidence));
     }
+    /** Narrow status projection for an owner/admin or exactly assigned account manager. */
+    private static function account_summary_owner(int $business): int {
+        if($business<1||!is_user_logged_in()||!current_user_can('read'))return 0;
+        if(!self::admin()){
+            if(!class_exists('SparkSprint_Account_Management')||
+                (array)wp_get_current_user()->roles!==[\SparkSprint_Account_Management::ROLE]||
+                !current_user_can(\SparkSprint_Account_Management::CAP)||
+                !\SparkSprint_Account_Management::owns($business)||
+                get_post_meta($business,\SparkSprint_Account_Management::OWNER,false)!==[(string)get_current_user_id()])return 0;
+        }
+        if(!class_exists('SparkSprint_Customers'))return 0;
+        $states=get_post_meta($business,\SparkSprint_Customers::STATUS_META,false);
+        if(count($states)!==1||!\SparkSprint_Customers::valid_status($states[0]))return 0;
+        $owner=self::owner($business);$u=$owner?get_user_by('id',$owner):null;
+        return $u&&(array)$u->roles===['sparksprint_customer']&&user_can($u,'read')?(int)$owner:0;
+    }
+    /**
+     * Exact mapped canonical register only. Date means service review date, never
+     * contract expiry, payment due, cancellation or authorization to renew.
+     * No amount, plan, references, identifiers or ledger content leave this method.
+     */
+    public static function account_summary(int $business): ?array {
+        if(!Plugin::storage_ready()||!($owner=self::account_summary_owner($business)))return null;
+        global $wpdb;
+        $rows=$wpdb->get_results($wpdb->prepare(
+            "SELECT id,business_id,owner_id,status,review_date,plan,amount_cents,cycle,renewal_data FROM %i WHERE business_id=%d AND owner_id=%d ORDER BY id ASC LIMIT 101",
+            Plugin::table(),$business,$owner));
+        if(!is_array($rows)||$wpdb->last_error!=='')return null;
+        $today=current_time('Y-m-d');
+        $out=['as_of'=>$today,'services'=>array_fill_keys(['draft','active','paused','cancelled'],0),
+            'reviews'=>array_fill_keys(['none','draft','review','continue','changes','decline','confirmed','not_renewing','historical','unknown'],0),
+            'overdue'=>0,'due_today'=>0,'next_review'=>null,'partial'=>count($rows)>100];
+        foreach(array_slice($rows,0,100) as $row){
+            if((int)$row->business_id!==$business||(int)$row->owner_id!==$owner||!array_key_exists($row->status,$out['services'])){
+                $out['partial']=true;continue;
+            }
+            $out['services'][$row->status]++;
+            if(!in_array($row->status,['active','paused'],true))continue;
+            $service=self::service($row);
+            try{$date=Record::date($service['review_date']);}catch(\InvalidArgumentException $e){$date=null;$out['partial']=true;}
+            if($date!==null){
+                if($date<$today)$out['overdue']++;
+                elseif($date===$today)$out['due_today']++;
+                elseif($out['next_review']===null||$date<$out['next_review'])$out['next_review']=$date;
+            }
+            if(!self::service_valid($service)){$out['reviews']['unknown']++;$out['partial']=true;continue;}
+            $events=self::ledger($row);
+            if($events===null){$out['reviews']['unknown']++;$out['partial']=true;continue;}
+            $last=self::latest($events);
+            $state=$last===null?'none':($last['service']!==$service?'historical':$last['state']);
+            if(array_key_exists($state,$out['reviews']))$out['reviews'][$state]++;
+            else{$out['reviews']['unknown']++;$out['partial']=true;}
+        }
+        if($out['partial'])$out['next_review']=null;
+        return self::account_summary_owner($business)===$owner?$out:null;
+    }
     public static function read(int $id): ?array {
         if(!Plugin::storage_ready())return null;$row=Plugin::find($id);
         if(!$row||(!self::admin()&&!self::owned($row)))return null;

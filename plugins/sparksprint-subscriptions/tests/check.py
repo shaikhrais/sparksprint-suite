@@ -15,6 +15,7 @@ checks = {
     "native admin/customer explicit review": all(x in renewal for x in ("admin_post_","wp_verify_nonce","REQUEST_METHOD","Wish to continue","Record next service period","self::finalize")),
     "exact canonical snapshot and CAS": all(x in renewal for x in ("hash_equals","$last['service']!==self::service($row)","renewal_data'=>$json","revision'=>(int)$row->revision","LIMIT","self::service")),
     "private portal and no automatic payment": all(x in renewal for x in ("sparksprint_portal_dashboard","ss-portal-subscription-review","No contract signature","preference, not a payment authorization")),
+    "assigned status-only bounded scoped query": all(x in renewal for x in ("account_summary_owner", "SparkSprint_Account_Management::owns", "WHERE business_id=%d AND owner_id=%d", "LIMIT 101", "current_time('Y-m-d')", "next_review", "due_today", "historical")),
     "no anonymous or REST handlers": all(x not in src+renewal for x in ("admin_post_nopriv", "register_rest_route", "wp_ajax_nopriv")),
     "no sending or payment logic": all(x not in src+renewal for x in ("wp_mail(", "wp_remote_post(", "curl_exec(", "wp_schedule_event(")),
 }

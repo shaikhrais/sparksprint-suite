@@ -25,3 +25,20 @@ Twilio approved account/number routing, Meta CRM receipt, LinkedIn approved post
 
 ## Baseline
 Build 143 (`ba891236383860ec85ca0b79a7982d8bd34e35df`) passed disposable WordPress and standalone tests. It includes an actual local PDF designer and fictional text-contract two-party signature browser workflow. It does not establish the remaining integrated revenue workflow, server-side PDF signing, or production deployment. Subsequent changes must be tested against their own exact commit.
+
+## Owner-start operating sequence
+Use the owner dashboard's Customer journey shortcuts to open authoritative records rather than duplicating information. At launch, Ray is the account manager and delivery owner where appropriate. Use individual staff accounts only when responsibilities are delegated.
+
+1. Review a new lead and its contact permissions. Capture a factual audit and mark completed consultation evidence.
+2. Create the real mapped customer business and a private proposal. Share only the reviewed exact version through the customer portal. Customer review is non-binding.
+3. Issue a separately reviewed agreement. The existing text workflow requires both human signers' explicit intent/authority/consent against the exact stored document and permits retained signed-text and audit copies. The PDF designer supports draft layouts; uploaded PDF normalization creates a distinct review-required copy, not an automatically legal agreement.
+4. Record a manually reconciled closed order only after confirming payment evidence. WooCommerce reconciliation checks the actual stored native order, customer, transaction reference and amount and requires the owner to verify the live provider transaction independently. It does not charge or verify Stripe settlement itself.
+5. Use the Sales delivery link, review the exact reconciled order, choose an eligible staff member or yourself and explicitly create the delivery project. Replay should not create duplicates.
+6. Assign the business to the owner initially; later transfer it to one dedicated account manager. Managers receive only assigned customer records, follow-up priority, and status-only project/review/report summaries. Transfer revokes previous access; full financial and legal records remain restricted.
+7. Customer approves an exact delivery milestone, not payment or marketing authorization. Review and share the current monthly report. Prepare renewal review on the existing subscription record rather than assuming automatic recurring payment.
+
+## Release separation
+- Standalone source checks, disposable WordPress lifecycle tests, real browser tests, isolated database backup restore and exact package manifest all need to succeed on the same candidate commit.
+- For uploaded PDF execution, a test-only normalized derivative is an engineering checkpoint. Production enablement needs reviewed accessibility, exact page fidelity, signer consent, evidence recovery, retention, support and legal review.
+- Actual WooCommerce/Stripe reconciliation in production, SMTP delivery, Twilio routing and outbound social publishing are separate access/provider steps. Test data is fictional; never record it as paid sales, clients, leads or collected revenue.
+- Do not merge/deploy just because a historical build passed. Preserve prior version, test current artifacts, then perform authorized staged publication and signed-in live checks separately.

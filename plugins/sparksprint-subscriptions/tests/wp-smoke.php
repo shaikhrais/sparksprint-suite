@@ -64,7 +64,7 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
     global $wpdb;
     $table=$wpdb->prefix.'sparksprint_subscriptions';
     $assert((string)get_option('ss_subscriptions_schema')==='2','Subscription schema 2 activated');
-    $ref='CI-'.strtoupper($suffix);$renewal_ref=$ref.'-RENEWAL';
+    $ref='CI-'.strtoupper($suffix);$renewal_ref=$ref.'-RENEWAL';$summary_refs=[];
     $f=['id'=>'','revision'=>'','reference'=>$ref,'customer_ref'=>'TEST-CUSTOMER',
         'plan'=>'Synthetic monthly plan','amount'=>'299.95','cycle'=>'monthly','review_date'=>'2028-02-29','status'=>'draft'];
     $lookup=static function() use($wpdb,$table,$ref){return $wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE reference=%s",$ref));};
@@ -152,6 +152,8 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $edit=$new;$edit['id']=(string)$rid;$edit['revision']='8';$edit['plan']='Synthetic updated service plan';
         $assert($identifier($invoke('ss_subscription_save',$edit),'edit')===$rid,'Canonical plan can be updated separately');
         $assert($admin_call(array_merge($final,['version'=>'9']))[0]==='die','Changed canonical plan invalidates earlier preference');
+        $historical=\SparkSprint\Subscriptions\Renewal::account_summary($business[0]);
+        $assert($historical!==null&&$historical['reviews']['historical']===1,'Changed canonical plan is labelled historical instead of current renewal preference');
         $draft['version']='9';$draft['note']='Fictional updated exact service scope';
         $assert($admin_call($draft)[0]==='redirect','New review draft binds updated canonical plan');
         $v=$admin_view();$fp3=end($v['events'])['fingerprint'];
@@ -174,16 +176,62 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $v=$admin_view();$assert(end($v['events'])['state']==='not_renewing'&&$read()->status==='active','Non-renewal evidence does not automatically cancel existing service');
 
         $assert((int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $table WHERE reference=%s",$renewal_ref))===1,'Renewal history stays on one canonical service register row');
+        // Account managers see only status and dates, never ledger contents, plan or amounts.
+        SparkSprint_Account_Management::install();
+        $m1=$make_user();$m2=$make_user();
+        (new WP_User($m1))->set_role(SparkSprint_Account_Management::ROLE);
+        (new WP_User($m2))->set_role(SparkSprint_Account_Management::ROLE);
+        $assert(SparkSprint_Account_Management::save_assignment($business[0],$m1) &&
+            SparkSprint_Account_Management::save_assignment($business[1],$m2),'Assign two exact customer portfolios');
+        $today=current_time('Y-m-d');$past=current_datetime()->modify('-2 days')->format('Y-m-d');$future=current_datetime()->modify('+2 days')->format('Y-m-d');
+        foreach(['PAST'=>$past,'TODAY'=>$today,'FUTURE'=>$future] as $tag=>$date){
+            $fixture_ref=$ref.'-SUMMARY-'.$tag;$summary_refs[]=$fixture_ref;
+            $fixture=$new;$fixture['reference']=$fixture_ref;$fixture['review_date']=$date;
+            $fixture['plan']='Synthetic private plan '.$tag;
+            $fixture_id=$identifier($invoke('ss_subscription_save',$fixture),'edit');
+            $assert($fixture_id>0 && \SparkSprint\Subscriptions\Renewal::bind($fixture_id,1,$business[0],true),'Create mapped canonical date fixture');
+        }
+        wp_set_current_user($m1);
+        $summary=\SparkSprint\Subscriptions\Renewal::account_summary($business[0]);
+        $expected_next='2028-02-29'>$today?min($future,'2028-02-29'):$future;
+        $assert(is_array($summary)&&$summary['services']['active']===4&&
+            $summary['overdue']===1+(int)('2028-02-29'<$today)&&$summary['due_today']===1+(int)('2028-02-29'===$today)&&
+            $summary['next_review']===$expected_next&&!$summary['partial'],'Renewal date summary distinguishes overdue, due today and next upcoming review');
+        $assert($summary['reviews']['not_renewing']===1&&$summary['reviews']['none']===3,'Latest review statuses reflect current canonical service');
+        $encoded=wp_json_encode($summary);
+        foreach(['amount_cents','Synthetic private plan','29995','Fictional updated exact service scope',$renewal_ref,'customer_ref','renewal_data'] as $private)
+            $assert(strpos($encoded,$private)===false,'Assigned summary excludes private service payload');
+        $assert(\SparkSprint\Subscriptions\Renewal::account_summary($business[1])===null && $admin_view()===null,
+            'Manager cannot read a different business summary or full renewal history');
+        ob_start();SparkSprint_Account_Management::render_delivery_status($business[0]);$html=ob_get_clean();
+        $assert(strpos($html,'Service renewal follow-up')!==false&&strpos($html,'overdue')!==false&&strpos($html,'due today')!==false&&
+            strpos($html,$expected_next)!==false&&strpos($html,'Synthetic private plan')===false&&strpos($html,'299.95')===false,'Account card shows only renewal review statuses and dates');
+        wp_set_current_user($m2);
+        $assert(\SparkSprint\Subscriptions\Renewal::account_summary($business[0])===null &&
+            \SparkSprint\Subscriptions\Renewal::account_summary($business[1])['services']['active']===0,'Other manager sees no foreign counts; valid empty portfolio has zero');
+        wp_set_current_user($subscriber);
+        $assert(\SparkSprint\Subscriptions\Renewal::account_summary($business[0])===null,'Customer has no access to internal manager status projection');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Account_Management::save_assignment($business[0],$m2),'Transfer account to second manager');
+        wp_set_current_user($m1);
+        $assert(\SparkSprint\Subscriptions\Renewal::account_summary($business[0])===null,'Former manager loses renewal status after transfer');
+        wp_set_current_user($m2);
+        $assert(\SparkSprint\Subscriptions\Renewal::account_summary($business[0])===$summary,'New manager sees the same status-only projection');
+        wp_set_current_user($admin);
         ob_start();\SparkSprint\Subscriptions\Renewal::portal('customer');$preview=ob_get_clean();$assert($preview==='','Admin customer preview does not impersonate customer');
         delete_post_meta($business[1],SparkSprint_Customers::USER_META);update_post_meta($business[0],SparkSprint_Customers::USER_META,(string)$other);
         wp_set_current_user($other);$assert($admin_view()===null,'New owner cannot inherit previous service review');
         wp_set_current_user($subscriber);$assert($admin_view()===null,'Old owner loses service review access after reassignment');
+        wp_set_current_user($m2);
+        $new_owner_status=\SparkSprint\Subscriptions\Renewal::account_summary($business[0]);
+        $assert($new_owner_status!==null&&array_sum($new_owner_status['services'])===0&&$new_owner_status['next_review']===null,'Customer ownership transfer excludes old owner subscription records even for assigned manager');
         wp_set_current_user(0);$assert($admin_view()===null,'Guest cannot view renewal history');
         unset($_GET['ss_service_review']);
 
     } finally {
         $wpdb->delete($table,['reference'=>$ref],['%s']);
         $wpdb->delete($table,['reference'=>$renewal_ref],['%s']);
+        foreach($summary_refs as $fixture_ref)$wpdb->delete($table,['reference'=>$fixture_ref],['%s']);
         wp_set_current_user($admin);
         unset($_GET['ss_service_review']);
         foreach($posts as $post) wp_delete_post($post,true);

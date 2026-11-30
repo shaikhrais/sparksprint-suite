@@ -156,6 +156,7 @@ jobs:
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Contract-Execution-Evidence.json
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Contract-Signed.txt
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Canonical-Raster-Manifest.json
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Flattened-Signed-Test-Audit.json
           if-no-files-found: error
 
       - name: Rehearse actual encrypted backup recovery in separate disposable database

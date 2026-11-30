@@ -63,6 +63,15 @@ class SourceChecks(unittest.TestCase):
         self.assertIn("if ($result === 'created') {\n            " + signal, submit)
         self.assertLess(submit.index("self::create($_POST, true)"), submit.index(signal))
 
+    def test_owner_website_correction_is_bounded(self):
+        update = method("admin_update", "menu")
+        self.assertIn("isset($_POST['website'])", update)
+        self.assertIn("self::normalize_website(", update)
+        self.assertIn("$data['website']=$website", update)
+        self.assertNotIn("$data['reply_consent']", update)
+        self.assertNotIn("$data['marketing_consent']", update)
+        self.assertIn("name=\"website\"", SOURCE)
+
     def test_no_external_communications(self):
         forbidden = r"\b(wp_mail|mail|wp_remote_get|wp_remote_post|curl_exec|curl_init|fsockopen)\s*\("
         self.assertIsNone(re.search(forbidden, SOURCE))

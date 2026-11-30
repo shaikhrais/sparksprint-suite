@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.3
+ * Version: 0.1.4
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.3';
+    const VERSION = '0.1.4';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
@@ -104,6 +104,15 @@ final class SparkSprint_Leads {
         return 'Requested social media plan (quote only): '.$p['posts'].' per month; Platforms: '.(implode(', ',array_unique($p['platforms']))?:'None selected').'; Extras: '.(implode(', ',array_unique($p['extras']))?:'None selected');
     }
 
+    /** Validation only; the plugin does not fetch or verify website reachability. */
+    public static function normalize_website($raw) {
+        if(!is_string($raw))return null;
+        $raw=trim($raw);
+        if($raw==='')return '';
+        $url=esc_url_raw($raw,array('http','https'));
+        return $url&&wp_parse_url($url,PHP_URL_HOST)&&strlen($url)<=500?$url:null;
+    }
+
     public static function validate($input, $public) {
         $email_raw = trim(self::field($input, 'email'));
         $email = strtolower(sanitize_email($email_raw));
@@ -118,9 +127,8 @@ final class SparkSprint_Leads {
         if ($public && self::field($input, 'reply_consent') !== '1') {
             return new WP_Error('consent', 'Permission to reply is required for this inquiry.');
         }
-        $website_raw = trim(self::field($input, 'website'));
-        $website = $website_raw === '' ? '' : esc_url_raw($website_raw, array('http', 'https'));
-        if ($website_raw !== '' && (!$website || !wp_parse_url($website, PHP_URL_HOST) || strlen($website) > 500)) {
+        $website = self::normalize_website(self::field($input,'website'));
+        if ($website === null) {
             return new WP_Error('invalid_url', 'Enter a valid website URL, or leave it blank.');
         }
         return array(
@@ -297,6 +305,12 @@ final class SparkSprint_Leads {
             'notes' => self::limit(sanitize_textarea_field(self::field($_POST, 'notes')), 4000),
             'updated_at' => current_time('mysql', true),
         );
+        // Old forms without this field leave the stored URL unchanged; never touch consent on correction.
+        if(isset($_POST['website'])){
+            $website=self::normalize_website(is_string($_POST['website'])?wp_unslash($_POST['website']):null);
+            if($website===null)self::admin_redirect('invalid');
+            $data['website']=$website;
+        }
         if (!$lead->opted_out && self::field($_POST, 'opted_out') === '1') {
             $data['opted_out'] = 1;
             $data['opted_out_at'] = current_time('mysql', true);
@@ -360,6 +374,7 @@ final class SparkSprint_Leads {
                 printf('<option value="%s" %s>%s</option>', esc_attr($status), selected($row->status, $status, false), esc_html($status));
             }
             printf('</select></label><br><label>Follow-up date <input type="date" name="followup" value="%s"></label><br><label>Notes (business data only)<br><textarea name="notes" maxlength="4000" rows="3" cols="35">%s</textarea></label><br>', esc_attr($row->followup ?? ''), esc_textarea($row->notes ?? ''));
+            printf('<label>Website (clean public HTTP(S) URL for manual audit)<input type="url" name="website" maxlength="500" value="%s"></label><br>',esc_attr($row->website));
             if (!$row->opted_out) {
                 echo '<label><input type="checkbox" name="opted_out" value="1"> Record do-not-contact request (cannot be reversed here)</label><br>';
             }

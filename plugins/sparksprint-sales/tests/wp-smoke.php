@@ -120,7 +120,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $admin=get_current_user_id();
     $assert(current_user_can('manage_options'),'Pipeline owner available');
     global $wpdb;
-    $posts=[];$users=[];$lead=0;$assignment=0;
+    $posts=[];$audit_posts=[];$users=[];$lead=0;$assignment=0;
     $suffix=substr(str_replace('-','',wp_generate_uuid4()),0,12);
     $email='pipeline-'.$suffix.'@example.invalid';
     $invoke=static function($action,array $fields,$nonce=null){
@@ -138,11 +138,12 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
         parse_str((string)parse_url($result[1],PHP_URL_QUERY),$q);return $q[$key]??null;
     };
     SparkSprint_Customers::register_post_type();
+    SparkSprint_Sales_Audit_Report::register_type();
     \SparkSprint\Proposals\Plugin::register_type();
     \SparkSprint\Contracts\Plugin::register();
     \SparkSprint\Commerce\Plugin::register_type();
     try{
-        $assert(SparkSprint_Leads::create(['business'=>'Fictional pipeline customer','email'=>$email,'service'=>'Website audit','reply_consent'=>'1'],true)==='created','Free audit inquiry saved in existing Leads module');
+        $assert(SparkSprint_Leads::create(['business'=>'Fictional pipeline customer','email'=>$email,'website'=>'https://example.com/','service'=>'Website audit','reply_consent'=>'1'],true)==='created','Free audit inquiry saved in existing Leads module');
         $lead=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM '.SparkSprint_Leads::table().' WHERE email_key = %s',hash('sha256',$email)));
         $assert($lead>0&&SparkSprint_Sales::create_assignment('leads',(string)$lead,$admin,$admin)==='created','Private lead assigned in Sales');
         $assignment=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM ".SparkSprint_Sales::table()." WHERE source = 'leads' AND lead_reference = %s",(string)$lead));
@@ -155,6 +156,52 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
         $assert($returned($invoke('ss_sales_lifecycle',$fixture),'ss_sales_result')==='pipeline_saved','Owner saves completed audit evidence via real controller');
         $p=SparkSprint_Sales_Lifecycle::progress($assignment);
         $assert($p['audit_complete']&&$p['consultation_complete']&&!$p['ready'],'Consultation/audit evidence present, sales not yet ready');
+        $type=get_post_type_object(SparkSprint_Sales_Audit_Report::TYPE);
+        $assert($type&&!$type->public&&!$type->show_in_rest&&$type->cap->read_post==='manage_options','Lead audit report post type is private and owner-only');
+        $assert(SparkSprint_Sales_Audit_Report::website('https://example.com/')&&!SparkSprint_Sales_Audit_Report::website('https://example.com/?private=placeholder'),'Clean lead website syntax accepted without network; query-bearing URL excluded');
+        $assert(!SparkSprint_Sales_Audit_Report::website('http://localhost/')&&!SparkSprint_Sales_Audit_Report::website('http://127.0.0.1/'),'Local website references excluded from report');
+        ob_start();SparkSprint_Sales_Audit_Report::render(SparkSprint_Sales::get_assignment($assignment));$audit_form=ob_get_clean();
+        $assert(strpos($audit_form,'Manual observation status')!==false&&preg_match('/name="source_digest" value="([a-f0-9]{64})"/',$audit_form,$matches),'Actual owner report form binds displayed lead and website source');
+        $audit_input=['assignment_id'=>(string)$assignment,'source_digest'=>$matches[1],'confirm_observations'=>'1'];
+        $get_latest_audit=static function()use($assignment){
+            $ids=get_posts(['post_type'=>SparkSprint_Sales_Audit_Report::TYPE,'post_status'=>'private','numberposts'=>1,'fields'=>'ids',
+                'orderby'=>'ID','order'=>'DESC','meta_key'=>SparkSprint_Sales_Audit_Report::ASSIGNMENT_META,'meta_value'=>(string)$assignment]);
+            return (int)($ids[0]??0);
+        };
+        $audit_nonce='ss_sales_audit_save_'.$assignment;
+        $assert($returned($invoke('ss_sales_audit_save',$audit_input,$audit_nonce),'ss_sales_result')==='audit_saved','Actual controller stores partial manual report');
+        $partial=$get_latest_audit();$audit_posts[]=$partial;
+        $partial_html=SparkSprint_Sales_Audit_Report::html($partial,$assignment);
+        $assert($partial>0&&is_string($partial_html)&&strpos($partial_html,'Not measured')!==false&&strpos($partial_html,'Partial observations')!==false,'Printable partial report explicitly marks unknown metrics and findings');
+        $assert(!SparkSprint_Sales_Audit_Report::eligible($partial,$assignment),'Partial report cannot qualify as completed audit evidence');
+        $bind=['assignment_id'=>(string)$assignment,'report_id'=>(string)$partial,'revision'=>'1','confirm_bind'=>'1'];
+        $assert($returned($invoke('ss_sales_audit_bind',$bind,'ss_sales_audit_bind_'.$assignment.'_'.$partial),'ss_sales_result')==='invalid','Owner cannot bind incomplete report as completed milestone');
+        foreach(SparkSprint_Sales_Audit_Report::sections() as $key=>$label){
+            $audit_input[$key.'_state']=$key==='seo'?'observed_issue':'observed_ok';
+            $audit_input[$key.'_notes']='Fictional manually entered spot-check observation for '.$label.'. No actual website tested.';
+        }
+        $audit_input['lcp_ms']='2400';
+        $assert(SparkSprint_Sales_Audit_Report::observation_data(array_replace($audit_input,['lcp_ms'=>'0']))===null,'Invalid supplied speed metric rejected without fabricating a measurement');
+        $assert($returned($invoke('ss_sales_audit_save',$audit_input,$audit_nonce),'ss_sales_result')==='audit_saved','Actual owner controller stores complete manual report');
+        $report=$get_latest_audit();$audit_posts[]=$report;
+        $document=SparkSprint_Sales_Audit_Report::record($report,$assignment)['document'];
+        $assert($report!==$partial&&$document['lead_id']===$lead&&$document['website']==='https://example.com/'&&$document['lcp_ms']===2400&&$document['ttfb_ms']===null&&$document['recorded_by']===$admin,'Exact lead, website, actual UTC owner evidence and supplied vs absent metrics retained');
+        $html=SparkSprint_Sales_Audit_Report::html($report,$assignment);
+        $assert(strpos($html,'<!doctype html>')!==false&&strpos($html,'2400 ms')!==false&&strpos($html,'Not measured')!==false&&strpos($html,'No actual website tested')!==false,'HTML5 report retains exact fictional notes and measurement, no invented score');
+        $bind['report_id']=(string)$report;
+        $assert($returned($invoke('ss_sales_audit_bind',$bind,'ss_sales_audit_bind_'.$assignment.'_'.$report),'ss_sales_result')==='audit_bound','Owner explicitly binds complete source report to lifecycle');
+        $p=SparkSprint_Sales_Lifecycle::progress($assignment);
+        $assert($p['audit_complete']&&$p['links']['audit_report']===$report,'Lifecycle uses linked private audit report instead of manual reference');
+        $lead_edit=['lead_id'=>(string)$lead,'status'=>'Qualified','followup'=>'','notes'=>'Fictional correction','website'=>'https://example.org/'];
+        $assert($returned($invoke('sparksprint_lead_update',$lead_edit,'sparksprint_lead_update'),'ss_result')==='saved','Owner website correction uses actual Leads controller');
+        $assert(!SparkSprint_Sales_Audit_Report::eligible($report,$assignment)&&!SparkSprint_Sales_Lifecycle::progress($assignment)['audit_complete'],'Ordinary lead website update makes historical report ineligible');
+        $lead_edit['website']='https://example.com/';
+        $assert($returned($invoke('sparksprint_lead_update',$lead_edit,'sparksprint_lead_update'),'ss_result')==='saved','Owner restores exact lead-source website');
+        $fresh_lead=SparkSprint_Sales::linked_lead('leads',(string)$lead);
+        $assert((int)$fresh_lead->reply_consent===1&&(int)$fresh_lead->marketing_consent===0&&(int)$fresh_lead->opted_out===0,'Website correction leaves consent evidence unchanged');
+        $assert(SparkSprint_Sales_Lifecycle::progress($assignment)['audit_complete'],'Original exact lead-source evidence remains valid');
+        $fixture['audit_reference']=SparkSprint_Sales_Audit_Report::PREFIX.$report;
+        $fixture['revision']='2';
         // Create and map fictional customers. No real email or external notifications.
         foreach([0,1] as $n){
             $uid=wp_insert_user(['user_login'=>'pipeline-'.$suffix.'-'.$n,'user_pass'=>wp_generate_password(),
@@ -206,7 +253,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
         $assert(\SparkSprint\Commerce\Plugin::delivery_order($latest)===null,'Version ID is not an order root');
         $fixture+=['business'=>(string)$business,'proposal'=>(string)$quote,'contract'=>(string)$contract,'order'=>(string)$order,
             'confirm_business'=>'1','confirm_order_terms'=>'1'];
-        $fixture['revision']='1';
+        $fixture['revision']='2';
         $assert($returned($invoke('ss_sales_lifecycle',$fixture),'ss_sales_result')==='pipeline_saved','Owner links all exact evidence through existing Sales controller');
         $p=SparkSprint_Sales_Lifecycle::progress($assignment);
         $assert($p['ready']&&$p['payment_recorded']&&$p['payment_cents']===11300,'All six lifecycle milestones and exact paid scope ready for delivery review');
@@ -231,9 +278,11 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
         $assert(!SparkSprint_Sales_Lifecycle::progress($assignment)['ready']&&\SparkSprint\Commerce\Plugin::delivery_order($order)===null,'Current ledger void removes paid readiness');
         wp_set_current_user($users[0]);
         $assert(SparkSprint_Sales_Lifecycle::progress($assignment)===null&&\SparkSprint\Commerce\Plugin::delivery_order($order)===null,'Customer has no owner sales/ledger access');
+        $assert(SparkSprint_Sales_Audit_Report::html($report,$assignment)===null&&SparkSprint_Sales_Audit_Report::record($report,$assignment)===null,'Customer cannot read the owner-only report');
     } finally {
         wp_set_current_user($admin);
         foreach(array_reverse($posts) as $id)wp_delete_post($id,true);
+        foreach($audit_posts as $id)if($id)wp_delete_post($id,true);
         foreach($users as $uid)wp_delete_user($uid);
         if($assignment){$wpdb->delete(SparkSprint_Sales::logs(),['assignment_id'=>$assignment]);$wpdb->delete(SparkSprint_Sales::table(),['id'=>$assignment]);}
         if($lead)$wpdb->delete(SparkSprint_Leads::table(),['id'=>$lead]);

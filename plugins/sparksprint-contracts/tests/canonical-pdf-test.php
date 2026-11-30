@@ -23,3 +23,20 @@ $assert(CanonicalPdf::normalize(array_fill(0,13,$one))===null,'Page count bound 
 $assert(CanonicalPdf::normalize([1=>$one])===null,'Noncontiguous page sequence denied');
 $assert(CanonicalPdf::normalize([$jpeg(1800,1800,0,0,0)])===null,'Per-page pixel bound enforced');
 $bad=$result['geometry'];$bad[0]['width_pt_x2']=100;$assert(!CanonicalPdf::valid_geometry($bad,2),'Geometry inconsistency denied');
+$assert(CanonicalPdf::recognize($pdf,$result['geometry'])!==null,'Recognizes exact fixed static PDF bytes');
+$assert(CanonicalPdf::recognize($pdf."\n",$result['geometry'])===null,'Noncanonical extra bytes denied');
+$base=CanonicalPdf::normalize([$jpeg(1000,1400,255,255,255)]);
+$layout=['pages'=>1,'fields'=>[
+    ['id'=>'client-sign','type'=>'signature','role'=>'client','required'=>true,'page'=>1,'x'=>.1,'y'=>.7,'width'=>.8,'height'=>.08],
+    ['id'=>'agency-sign','type'=>'signature','role'=>'agency','required'=>true,'page'=>1,'x'=>.1,'y'=>.82,'width'=>.8,'height'=>.08]
+]];
+$fields=CanonicalPdf::signing_fields($layout,$base['geometry']);
+$assert($fields!==null,'Exactly two separately assigned adequate signature rectangles');
+$names=['client'=>'Fictional Client','agency'=>'Fictional Agency'];
+$rendered=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$layout,$names);
+$assert($rendered!==null&&$rendered['pdf']!==$base['pdf']&&$rendered===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$layout,$names),'Deterministic visible typed signature output, original not altered');
+$assert(CanonicalPdf::recognize($rendered['pdf'],$rendered['geometry'])!==null&&$rendered['geometry'][0]['width_px']===1000,'Final output exact geometry and JPEG validation');
+$unsupported=$layout;$unsupported['fields'][0]['type']='text';$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$unsupported,$names)===null,'Unsupported field denied');
+$overlap=$layout;$overlap['fields'][1]['y']=.72;$assert(CanonicalPdf::signing_fields($overlap,$base['geometry'])===null,'Overlapping signatures denied');
+$assert(CanonicalPdf::signing_name(str_repeat('A',80),$fields['client'])===null,'Unrenderable long signature fails closed');
+$assert(CanonicalPdf::signing_name('Fictional 😀',$fields['client'])===null,'Unsupported Unicode signature fails closed');

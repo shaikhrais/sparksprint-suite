@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Subscriptions
  * Description: Private manual recurring-service register and renewal review dates. Does not collect or initiate payments.
- * Version: 0.2.0
+ * Version: 0.2.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.

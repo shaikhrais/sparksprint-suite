@@ -159,6 +159,7 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assert(SparkSprint_Account_Management::save_assignment($pa,$m1) && SparkSprint_Account_Management::save_assignment($pb,$m2),'Assign mapped dedicated customers for delivery status checks');
         $has_projects=is_callable(['SparkSprint_Project_Acceptance','account_summary']);
         $has_reports=is_callable(['SparkSprint_Customer_Monthly_Reports','account_summary']);
+        $has_renewals=is_callable(['\\SparkSprint\\Subscriptions\\Renewal','account_summary']);
         if($has_projects){
             $project=wp_insert_post(['post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'SyntheticPrivateProject-'.$suffix,
                 'meta_input'=>['_ss_delivery_status'=>'active']],true);
@@ -190,6 +191,8 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
             $assert($delivery['reports']['versions']['draft']===1 && $delivery['reports']['latest']==='draft','Manager receives current report version status without private payload');
             $assert(SparkSprint_Customer_Monthly_Reports::read_report((int)$report)===null,'Manager cannot read private report document');
         }else $assert($delivery['reports']===null,'Report module absence is unavailable, not zero');
+        if($has_renewals)$assert($delivery['renewals']!==null&&array_sum($delivery['renewals']['services'])===0,'Valid customer without subscriptions displays zero service records');
+        else $assert($delivery['renewals']===null,'Subscriptions module absence is unavailable, not zero');
         ob_start();SparkSprint_Account_Management::render_delivery_status($pa);$delivery_html=ob_get_clean();
         $assert(strpos($delivery_html,'Delivery and approvals')!==false && strpos($delivery_html,'Monthly service report')!==false &&
             strpos($delivery_html,'SyntheticPrivateProject-')===false && strpos($delivery_html,'SyntheticPrivateReview-')===false &&

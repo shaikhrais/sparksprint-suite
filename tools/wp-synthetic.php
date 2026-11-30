@@ -17,6 +17,7 @@ define('WP_SITEURL','http://localhost.invalid');
 define('WP_ENVIRONMENT_TYPE','local');
 define('WP_HTTP_BLOCK_EXTERNAL',true);
 define('DISABLE_WP_CRON',true);
+define('SPARKSPRINT_CONTRACT_PDF_TEST_SIGNING',true);
 define('WP_DEBUG',true);
 define('WP_DEBUG_DISPLAY',true);
 if(!defined('ABSPATH')) define('ABSPATH',__DIR__.'/');

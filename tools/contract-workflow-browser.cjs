@@ -104,9 +104,55 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  assert.equal(await designer.locator('[data-cd-prefill-id]').inputValue(),'Fictional sender reference value');
  assert.equal(await designer.locator('[data-cd-canonical-notice]').isVisible(),false);
+ // Narrow candidate signing workflow: only two required signatures, no other fields.
+ const list=designer.locator('[data-cd-list]');
+ await list.getByRole('button',{name:/Fictional sender reference/}).click();await designer.locator('[data-cd-remove]').click();
+ async function placement(name,y){
+  await list.getByRole('button',{name:new RegExp(name)}).click();
+  for(const [key,value] of [['x','10'],['width','80'],['y',String(y)],['height','8']]){
+   await designer.locator('[data-cd-'+key+']').fill(value);await designer.locator('[data-cd-'+key+']').blur();
+  }
+ }
+ await placement('Client signature',70);await placement('Agency signature',82);
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();
+ await designer.getByText('Exact canonical derivative previewed. Review required; not issued or signed.',{exact:true}).waitFor({timeout:60000});
+ const [frozenDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
+ const frozenPath=path.join(out,'Fictional-Signing-Canonical-Test.pdf');await frozenDownload.saveAs(frozenPath);
+ const issueTest=designer.locator('[data-cd-test-issue]');await issueTest.waitFor();
+ await issueTest.locator('[name=review]').check();await submit(owner,issueTest.getByRole('button',{name:'Issue disposable PDF signing test'}));
+ const testRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await testRecord.waitFor();
+ const testTitle=await testRecord.locator('h3').innerText();
+ const testFind=p=>p.locator('.ss-pdf-signing-record').filter({has:p.getByRole('heading',{name:testTitle,exact:true})});
+ await client.reload();await other.reload();let clientTest=testFind(client);await clientTest.waitFor();assert.equal(await testFind(other).count(),0);
+ const [clientFrozen]=await Promise.all([client.waitForEvent('download'),clientTest.getByRole('button',{name:'Download exact frozen canonical test PDF'}).click()]);
+ const clientFrozenPath=path.join(out,'Fictional-Client-Signing-Canonical-Test.pdf');await clientFrozen.saveAs(clientFrozenPath);assert.deepEqual(fs.readFileSync(clientFrozenPath),fs.readFileSync(frozenPath));
+ const clientSign=clientTest.locator('form').filter({has:client.locator('input[name=action][value=ss_pdf_sign_advance]')});
+ await clientSign.locator('[name=name]').fill('Fictional Client Signer');for(const name of ['review','econsent','authority'])await clientSign.locator('[name='+name+']').check();
+ await clientSign.scrollIntoViewIfNeeded();await snap(client,'contract-disposable-pdf-client-sign');await submit(client,clientSign.getByRole('button',{name:'Sign disposable PDF test'}));
+ await testFind(client).getByText(/State: client_signed/).waitFor();
+ await owner.goto(url);const ownerTest=testFind(owner),ownerSign=ownerTest.locator('form').filter({has:owner.locator('input[name=action][value=ss_pdf_sign_advance]')});
+ await ownerSign.locator('[name=name]').fill('Fictional Agency Signer');for(const name of ['review','econsent','authority'])await ownerSign.locator('[name='+name+']').check();
+ await ownerSign.scrollIntoViewIfNeeded();await snap(owner,'contract-disposable-pdf-owner-sign');await submit(owner,ownerSign.getByRole('button',{name:'Countersign disposable PDF test'}));
+ await client.reload();clientTest=testFind(client);await clientTest.getByText(/State: executed/).waitFor();
+ await clientTest.scrollIntoViewIfNeeded();await snap(client,'contract-disposable-pdf-executed');
+ const [signedTest]=await Promise.all([client.waitForEvent('download'),clientTest.getByRole('button',{name:'Download flattened signed test PDF'}).click()]);
+ const signedTestPath=path.join(out,'Fictional-Flattened-Signed-Test.pdf');await signedTest.saveAs(signedTestPath);
+ const [signedEvidence]=await Promise.all([client.waitForEvent('download'),clientTest.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);
+ const signedEvidencePath=path.join(out,'Fictional-Flattened-Signed-Test-Audit.json');await signedEvidence.saveAs(signedEvidencePath);
+ const testAudit=JSON.parse(fs.readFileSync(signedEvidencePath,'utf8')),testEvidence=testAudit.evidence;
+ assert.equal(testEvidence.snapshot.canonical_sha256,crypto.createHash('sha256').update(fs.readFileSync(frozenPath)).digest('hex'));
+ assert.equal(testEvidence.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(signedTestPath)).digest('hex'));assert.notEqual(testEvidence.final_pdf_sha256,testEvidence.snapshot.canonical_sha256);
+ assert.equal(testEvidence.snapshot_sha256,crypto.createHash('sha256').update(JSON.stringify(testEvidence.snapshot)).digest('hex'));
+ assert.equal(testAudit.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(testEvidence)).digest('hex'));
+ assert.deepEqual(testEvidence.events.map(x=>x.event),['issued','client_signed','agency_signed']);assert.equal(testEvidence.events[1].typed_name,'Fictional Client Signer');assert.equal(testEvidence.events[2].typed_name,'Fictional Agency Signer');
+ assert.equal(await clientTest.locator('input[name=action][value=ss_pdf_sign_advance]').count(),0);
+ await other.reload();assert.equal(await testFind(other).count(),0);
+ console.log('PASS: disposable canonical PDF test issue, mapped customer review/sign, separate owner countersign, exact immutable flattened test PDF and audit download.');
  
  
- await designer.locator('summary').click();
+ 
  console.log('PASS: local PDF design, exact hash draft round trip, encrypted mapped owner-only draft persistence, cross-customer denial, digest validation, reopened layout and immutable revision; no PDF issue/signing.');
  const create=owner.locator('form').filter({has:owner.locator('input[name=operation][value=create]')});
  await create.locator('[name=business]').fill(String(f.alpha_business));await create.locator('[name=template]').selectOption('website-agreement');await create.locator('[name=title]').fill(title);await create.locator('[name=body]').fill(body);

@@ -123,8 +123,8 @@ final class PdfDrafts {
         $provenance=['mode'=>'owner-rendered-static-raster-144dpi-v1','state'=>'review_required','origin_record'=>$sourceId,'origin_source_sha256'=>$original['manifest']['source_sha256'],'origin_layout_sha256'=>$original['manifest']['layout_sha256'],'geometry'=>$canonical['geometry']];
         return self::save_record($original['manifest']['owner']['business'],$sourceId,$canonical['pdf'],$layoutJson,null,$provenance);
     }
-    public static function manifest(int $id): ?array {
-        if(!self::permitted()||!self::ready()||!self::own($id))return null;
+    private static function decode_manifest(int $id): ?array {
+        if(!self::ready()||!self::own($id))return null;
         $sealed=self::one($id,self::META);$raw=$sealed===null?null:self::open($sealed,$id,'manifest',4096);$m=$raw===null?null:self::json($raw);
         if(!$m||!in_array($m['version']??null,[1,2,3],true)||($m['state']??null)!=='draft'||!is_array($m['owner']??null)||!is_int($m['owner']['business']??null)||!is_int($m['owner']['user']??null)||Plugin::mapping($m['owner']['business'])!==$m['owner']||!is_int($m['source_bytes']??null)||$m['source_bytes']<32||$m['source_bytes']>self::MAX_BYTES||!is_int($m['chunks']??null)||$m['chunks']!==(int)ceil($m['source_bytes']/self::CHUNK)||!is_string($m['source_sha256']??null)||!is_string($m['layout_sha256']??null)||!is_int($m['declared_pages']??null)||!is_int($m['fields']??null)||!is_string($m['created_utc']??null))return null;
         if($m['version']===1){$m['prefill_state']='unfilled';$m['prefill_sha256']=null;}
@@ -138,10 +138,10 @@ final class PdfDrafts {
         }
         return $m;
     }
-    public static function load(int $id): ?array {
-        $m=self::manifest($id);if(!$m)return null;$source='';
+    private static function decode_record(int $id): ?array {
+        $m=self::decode_manifest($id);if(!$m)return null;$source='';
         if($m['variant']==='raster_derivative'){
-            $n=$m['normalization'];$origin=self::manifest($n['origin_record']);
+            $n=$m['normalization'];$origin=self::decode_manifest($n['origin_record']);
             if(!$origin||$origin['variant']!=='source'||$origin['owner']!==$m['owner']||$origin['source_sha256']!==$n['origin_source_sha256']||$origin['layout_sha256']!==$n['origin_layout_sha256']||$origin['declared_pages']!==$m['declared_pages'])return null;
         }
         for($i=0;$i<$m['chunks'];$i++){$part='chunk_'.$i;$sealed=self::one($id,'_ss_pdf_'.$part);$chunk=$sealed===null?null:self::open($sealed,$id,$part,self::CHUNK);if($chunk===null)return null;$source.=$chunk;}
@@ -157,6 +157,17 @@ final class PdfDrafts {
             if($prefill===null||$prefill!==$values)return null;
         }elseif(get_post_meta($id,'_ss_pdf_prefill',false))return null;
         return ['manifest'=>$m,'source'=>$source,'layout'=>$clean,'prefill'=>$prefill];
+    }
+
+    public static function manifest(int $id): ?array {return self::permitted()?self::decode_manifest($id):null;}
+    public static function load(int $id): ?array {return self::permitted()?self::decode_record($id):null;}
+    /** Customer access is available only through a separately authenticated frozen test execution record. */
+    public static function execution_document(int $executionId): ?array {
+        $d=PdfSigner::access_descriptor($executionId);if(!$d)return null;
+        $r=self::decode_record($d['derivative_id']);$m=$r['manifest']??null;
+        if(!$m||$m['variant']!=='raster_derivative'||$m['owner']!==$d['owner']||$m['source_sha256']!==$d['canonical_sha256']||$m['layout_sha256']!==$d['layout_sha256'])return null;
+        if(!CanonicalPdf::recognize($r['source'],$m['normalization']['geometry']))return null;
+        return $r;
     }
     private static function request(string $nonce): void {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::permitted())wp_send_json_error(['message'=>'Access denied.'],403);
@@ -177,7 +188,7 @@ final class PdfDrafts {
     public static function load_action(): void {
         self::request('ss_contract_pdf_load');$id=self::number('draft');$draft=$id?self::load($id):null;
         if(!$draft)wp_send_json_error(['message'=>'Draft unavailable.'],404);
-        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout'],'prefill'=>$draft['prefill'],'variant'=>$draft['manifest']['variant'],'normalization'=>$draft['manifest']['normalization']]);
+        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout'],'prefill'=>$draft['prefill'],'variant'=>$draft['manifest']['variant'],'normalization'=>$draft['manifest']['normalization'],'layout_sha256'=>$draft['manifest']['layout_sha256']]);
     }
 
     public static function prefill_action(): void {
@@ -220,7 +231,7 @@ final class PdfDrafts {
         }
         echo '</select></label><label>Mapped business ID (or enter older customer ID) <input data-cd-business type="number" min="1" step="1"></label><label><input data-cd-consent type="checkbox"> Save this source PDF and layout as an encrypted private draft</label><button data-cd-save type="button" class="button" disabled>Save private revision</button><span data-cd-revision>New revision</span><label>Reopen private revision <select data-cd-reopen><option value="">Choose a revision</option>';
         foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','update_post_meta_cache'=>false])as $id){$m=self::manifest((int)$id);wp_cache_delete((int)$id,'post_meta');if(!$m)continue;echo '<option value="'.esc_attr((string)$id).'">'.esc_html('#'.$id.' · '.($m['variant']==='raster_derivative'?'Raster derivative, review required':'Source draft').' · business '.$m['owner']['business'].' · '.$m['created_utc']).'</option>';}
-        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Local viewer: 20 MiB. Server private storage: 5 MiB per source (hosting upload limits may be lower). Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div><div class="ss-cd-panel" data-cd-normalize-panel hidden><h3>Create a new static raster derivative (review required)</h3><p>This converts an owner-rendered copy to a new image-only PDF; it may lose selectable text, annotations, accessibility and original page dimensions. Original bytes remain private and unchanged. No issue or signing.</p><p>Maximum 12 pages, 1800 pixels per dimension, 3 MP per page, 18 MP total, 5 MiB input and output. Server GD JPEG support required.</p><label><input type="checkbox" data-cd-normalize-confirm> I understand this is a distinct new review-required PDF, not the original.</label><button type="button" class="button" data-cd-normalize disabled>Create private raster derivative</button></div><div class="ss-cd-panel" data-cd-canonical-notice hidden><h3>New canonical raster derivative — review required</h3><p>Not a faithful-conversion certificate. Not issued or signed. The layout overlay is a read-only placement guide and is not included in the image-only PDF.</p><p data-cd-canonical-detail></p><button type="button" class="button" data-cd-download-canonical>Download exact canonical PDF</button></div><div class="ss-cd-panel" data-cd-prefill-panel hidden><h3>Owner prefill values (private draft)</h3><p>Save a new immutable revision of the exact stored layout. These are draft values, not signatures.</p><div data-cd-prefill-fields></div><label><input type="checkbox" data-cd-prefill-confirm> I confirm these values for the saved layout.</label><button type="button" class="button" data-cd-saveprefill disabled>Save validated prefill revision</button></div>';
+        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Local viewer: 20 MiB. Server private storage: 5 MiB per source (hosting upload limits may be lower). Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div><div class="ss-cd-panel" data-cd-normalize-panel hidden><h3>Create a new static raster derivative (review required)</h3><p>This converts an owner-rendered copy to a new image-only PDF; it may lose selectable text, annotations, accessibility and original page dimensions. Original bytes remain private and unchanged. No issue or signing.</p><p>Maximum 12 pages, 1800 pixels per dimension, 3 MP per page, 18 MP total, 5 MiB input and output. Server GD JPEG support required.</p><label><input type="checkbox" data-cd-normalize-confirm> I understand this is a distinct new review-required PDF, not the original.</label><button type="button" class="button" data-cd-normalize disabled>Create private raster derivative</button></div><div class="ss-cd-panel" data-cd-canonical-notice hidden><h3>New canonical raster derivative — review required</h3><p>Not a faithful-conversion certificate. Not issued or signed. The layout overlay is a read-only placement guide and is not included in the image-only PDF.</p><p data-cd-canonical-detail></p><button type="button" class="button" data-cd-download-canonical>Download exact canonical PDF</button>';PdfSigner::issue_control();echo '</div><div class="ss-cd-panel" data-cd-prefill-panel hidden><h3>Owner prefill values (private draft)</h3><p>Save a new immutable revision of the exact stored layout. These are draft values, not signatures.</p><div data-cd-prefill-fields></div><label><input type="checkbox" data-cd-prefill-confirm> I confirm these values for the saved layout.</label><button type="button" class="button" data-cd-saveprefill disabled>Save validated prefill revision</button></div>';
     }
 }
 PdfDrafts::boot();

@@ -31,3 +31,6 @@ The private lead register displays the stable numeric Lead ID beside each busine
 Optional social-plan shortcode mode accepts only whitelisted content counts, platforms and add-ons, recording a quote-only summary in the existing notes column for new social-media leads. Deduplication and consent protections unchanged. No new table or messaging.
 
 Lead table opts into the shared loaded-row filter and sort when Portal is active; existing pagination, permission messages and update forms are unchanged.
+
+## 0.1.4
+The owner can correct the stored website URL on the existing private lead update form for lead-specific manual audit reporting. URL validation is reused from lead capture; old forms without the field preserve the existing value. This does not alter reply/marketing consent or remove an opt-out, merge records, access the site, check reachability, or communicate externally. The Sales report builder applies its narrower clean public URL syntax rules.

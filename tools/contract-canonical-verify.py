@@ -71,3 +71,84 @@ with tempfile.TemporaryDirectory() as temp:
         assert colored / (width * height) > .005, "Rendered expected colored fixture missing"
 
 print("PASS: independent Poppler canonical SHA, original SHA, page geometry, exact embedded JPEG SHA, two distinct rendered pages, no form/text/attachments.")
+
+# Independent readback of actual candidate-only flattened typed-signature browser workflow.
+frozen = root / "Fictional-Signing-Canonical-Test.pdf"
+signed = root / "Fictional-Flattened-Signed-Test.pdf"
+audit = json.loads((root / "Fictional-Flattened-Signed-Test-Audit.json").read_text())
+evidence = audit["evidence"]
+snapshot = evidence["snapshot"]
+compact = lambda obj: json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
+assert sha(compact(evidence)) == audit["evidence_sha256"]
+assert sha(compact(snapshot)) == evidence["snapshot_sha256"]
+assert sha(frozen.read_bytes()) == snapshot["canonical_sha256"]
+assert sha(signed.read_bytes()) == evidence["final_pdf_sha256"]
+assert evidence["final_pdf_sha256"] != snapshot["canonical_sha256"]
+assert [x["event"] for x in evidence["events"]] == ["issued", "client_signed", "agency_signed"]
+assert [x["typed_name"] for x in evidence["events"][1:]] == ["Fictional Client Signer", "Fictional Agency Signer"]
+assert all(x["electronic_consent"] is True and x["authority_attested"] is True and x["reviewed"] is True for x in evidence["events"][1:])
+assert evidence["events"][1]["actor"] != evidence["events"][2]["actor"]
+assert snapshot["fields"]["client"]["field_id"] == evidence["events"][1]["field_id"]
+assert snapshot["fields"]["agency"]["field_id"] == evidence["events"][2]["field_id"]
+for filename in (frozen, signed):
+    info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
+    assert re.search(r"^Pages:\s+2\s*$", info, re.M)
+    assert re.search(r"^Form:\s+none\s*$", info, re.M | re.I)
+    assert not re.search(r"^JavaScript:\s+yes", info, re.M)
+    assert b"0 embedded files" in run("pdfdetach", "-list", str(filename))
+    assert not run("pdftotext", str(filename), "-").strip()
+    for i, g in enumerate(snapshot["geometry"], 1):
+        match = re.search(rf"^Page\s+{i}\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", info, re.M)
+        assert match and float(match[1]) == g["width_pt_x2"] / 2 and float(match[2]) == g["height_pt_x2"] / 2
+assert snapshot["geometry"][1] == evidence["final_geometry"][1], "Unsigned page must keep exact original JPEG"
+assert snapshot["geometry"][0]["jpeg_sha256"] != evidence["final_geometry"][0]["jpeg_sha256"]
+
+def ppm_rgb(path):
+    data = path.read_bytes()
+    match = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", data)
+    assert match
+    w, h = int(match[1]), int(match[2])
+    rgb = data[match.end():]
+    assert len(rgb) == w * h * 3
+    return w, h, rgb
+
+def navy(rgb, offset):
+    r, g, b = rgb[offset:offset + 3]
+    return r < 75 and g < 100 and b > r + 18 and b > g + 12
+
+with tempfile.TemporaryDirectory() as directory:
+    d = Path(directory)
+    for filename, prefix, geom in ((frozen, "frozen", snapshot["geometry"]), (signed, "signed", evidence["final_geometry"])):
+        run("pdfimages", "-j", str(filename), str(d / (prefix + "-jpeg")))
+        files = sorted(d.glob(prefix + "-jpeg-*.jpg"))
+        assert len(files) == 2
+        for image, g in zip(files, geom):
+            assert sha(image.read_bytes()) == g["jpeg_sha256"]
+        run("pdftoppm", "-r", "144", str(filename), str(d / prefix))
+    a = sorted(d.glob("frozen-*.ppm"))
+    b = sorted(d.glob("signed-*.ppm"))
+    assert len(a) == len(b) == 2
+    assert a[1].read_bytes() == b[1].read_bytes(), "Unmarked page raster must remain identical"
+    w, h, original = ppm_rgb(a[0])
+    w2, h2, final = ppm_rgb(b[0])
+    assert (w, h) == (w2, h2) == (snapshot["geometry"][0]["width_px"], snapshot["geometry"][0]["height_px"])
+    rects = [snapshot["fields"][role]["rect"] for role in ("client", "agency")]
+    for rect in rects:
+        assert rect["page"] == 1
+        colored = 0
+        for y in range(rect["y"], rect["y"] + rect["height"]):
+            for x in range(rect["x"], rect["x"] + rect["width"]):
+                offset = (y * w + x) * 3
+                colored += navy(final, offset) and not navy(original, offset)
+        assert colored > 100, "Visible typed mark missing from its assigned rectangle"
+    # Recompression may alter a few neighboring pixels. The marks themselves must stay localized.
+    outside = 0
+    for y in range(h):
+        for x in range(w):
+            if any(r["x"] - 12 <= x < r["x"] + r["width"] + 12 and r["y"] - 12 <= y < r["y"] + r["height"] + 12 for r in rects):
+                continue
+            offset = (y * w + x) * 3
+            outside += navy(final, offset) and not navy(original, offset)
+    assert outside < 1000, "Unexpected new signature ink outside assigned rectangles"
+
+print("PASS: independent Poppler signed test exact evidence/output hashes, preserved page geometry and untouched page, visible marks in both assigned rectangles.")

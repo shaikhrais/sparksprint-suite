@@ -18,7 +18,7 @@ final class SparkSprint_Sales_Lifecycle {
     }
 
     private static function links($row): array {
-        $base = ['audit_reference'=>'','audit_at'=>'','audit_actor'=>0,'business'=>0,'proposal'=>0,'contract'=>0,'order'=>0,'order_reviewed_version'=>0,'order_proposal_digest'=>'','order_contract_digest'=>''];
+        $base = ['audit_reference'=>'','audit_at'=>'','audit_actor'=>0,'audit_report'=>0,'business'=>0,'proposal'=>0,'contract'=>0,'order'=>0,'order_reviewed_version'=>0,'order_proposal_digest'=>'','order_contract_digest'=>''];
         $stored = json_decode((string)($row->lifecycle ?? ''),true);
         if(!is_array($stored))return $base;
         foreach($base as $key=>$default) {
@@ -64,6 +64,10 @@ final class SparkSprint_Sales_Lifecycle {
         $contract=$business?self::contract($l['contract'],$l['business']):null;
         $order=$business?self::order($l['order'],$l['business']):null;
         $audit=$l['audit_reference']!==''&&$l['audit_at']!==''&&$l['audit_actor']>0;
+        if($l['audit_report']>0||strpos($l['audit_reference'],SparkSprint_Sales_Audit_Report::PREFIX)===0) {
+            $audit=$audit&&$l['audit_report']>0&&$l['audit_reference']===SparkSprint_Sales_Audit_Report::PREFIX.$l['audit_report']
+                &&SparkSprint_Sales_Audit_Report::eligible($l['audit_report'],$id);
+        }
         $consultation=$row->appointment_status==='Completed'&&!empty($row->appointment_at)
             && $row->appointment_at<=current_time('mysql',true);
         $approved=$proposal&&$proposal['state']==='reviewed';
@@ -100,7 +104,9 @@ final class SparkSprint_Sales_Lifecycle {
         $audit=self::field($input,'audit_reference');
         if($audit!==''&&!preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/D',$audit))return 'invalid';
         if($audit!==$old['audit_reference']) {
+            if(strpos($audit,SparkSprint_Sales_Audit_Report::PREFIX)===0)return 'invalid';
             if($audit!==''&&self::field($input,'confirm_audit')!=='1')return 'invalid';
+            $new['audit_report']=0;
             $new['audit_reference']=$audit;
             $new['audit_at']=$audit!==''?current_time('mysql',true):'';
             $new['audit_actor']=$audit!==''?get_current_user_id():0;
@@ -129,6 +135,24 @@ final class SparkSprint_Sales_Lifecycle {
         return $result===1?'pipeline_saved':($result===0?'conflict':'invalid');
     }
 
+    /** Explicit owner action: attach a complete exact report without altering other milestones. */
+    public static function bind_audit_report(int $assignment,int $report,int $revision): string {
+        if(!self::permission())return 'forbidden';
+        $row=SparkSprint_Sales::get_assignment($assignment);
+        if(!$row||$row->source!=='leads'||!SparkSprint_Sales_Audit_Report::eligible($report,$assignment))return 'invalid';
+        if($revision!==(int)$row->lifecycle_revision)return 'conflict';
+        $next=self::links($row);
+        $next['audit_reference']=SparkSprint_Sales_Audit_Report::PREFIX.$report;
+        $next['audit_report']=$report;
+        $next['audit_at']=current_time('mysql',true);
+        $next['audit_actor']=get_current_user_id();
+        $stored=wp_json_encode($next);if(!is_string($stored))return 'invalid';
+        global $wpdb;
+        $result=$wpdb->update(SparkSprint_Sales::table(),['lifecycle'=>$stored,'lifecycle_revision'=>$revision+1],
+            ['id'=>$assignment,'lifecycle_revision'=>$revision]);
+        return $result===1?'audit_bound':($result===0?'conflict':'invalid');
+    }
+
     public static function render($row): void {
         if(!self::permission()||$row->source!=='leads')return;
         $p=self::progress((int)$row->id);
@@ -137,7 +161,7 @@ final class SparkSprint_Sales_Lifecycle {
         echo '<details class="ss-sales-lifecycle"><summary>Lead to payment — owner evidence</summary><ol>';
         $items=[
             'Lead captured'=>$p['lead']?'Recorded in Leads':'Unavailable',
-            'Free audit'=>$p['audit_complete']?'Owner-confirmed manual audit reference':($p['audit_requested']?'Requested — completion pending':'Not recorded'),
+            'Free audit'=>$p['audit_complete']?($l['audit_report']?'Completed private report #'.$l['audit_report']:'Owner-confirmed manual audit reference'):($l['audit_report']?'Linked report incomplete or historical; review again':($p['audit_requested']?'Requested — completion pending':'Not recorded')),
             'Consultation'=>$p['consultation_complete']?'Manual completed appointment recorded':'Completion pending',
             'Customer account'=>$p['customer_mapped']?'Exact mapped business':'Not mapped',
             'Offer / proposal'=>$p['proposal_state'],
@@ -150,7 +174,7 @@ final class SparkSprint_Sales_Lifecycle {
             esc_url(add_query_arg(['page'=>'ss-project-acceptance','ss_delivery_order'=>$l['order']],admin_url('admin.php'))));
         printf('<form method="post" action="%s"><input type="hidden" name="action" value="ss_sales_lifecycle"><input type="hidden" name="assignment_id" value="%d"><input type="hidden" name="revision" value="%d">',esc_url(admin_url('admin-post.php')),(int)$row->id,$p['revision']);
         wp_nonce_field('ss_sales_lifecycle');
-        printf('<label>Completed audit evidence reference <input name="audit_reference" maxlength="80" value="%s"></label><label><input type="checkbox" name="confirm_audit" value="1"> I reviewed the audit completion evidence (no content or client details copied).</label>',esc_attr($l['audit_reference']));
+        printf('<label>Completed audit evidence reference (manual or bound report) <input name="audit_reference" maxlength="80" value="%s"></label><label><input type="checkbox" name="confirm_audit" value="1"> I reviewed the audit completion evidence (no content or client details copied).</label>',esc_attr($l['audit_reference']));
         foreach(['business'=>'Customer business record ID','proposal'=>'Shared proposal version ID','contract'=>'Agreement record ID','order'=>'Closed reconciled order root ID'] as $key=>$label)
             printf('<label>%s <input type="number" name="%s" min="1" value="%s"></label>',esc_html($label),esc_attr($key),$l[$key]?esc_attr((string)$l[$key]):'');
         echo '<label><input type="checkbox" name="confirm_order_terms" value="1"> I verified the latest order covers the exact executed agreement and reviewed proposal total.</label>';

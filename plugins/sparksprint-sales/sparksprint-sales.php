@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Sales
  * Description: Private assignment and manually logged sales activity; never places calls or sends messages.
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -13,14 +13,16 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/includes/lifecycle.php';
+require_once __DIR__ . '/includes/audit-report.php';
 
 final class SparkSprint_Sales {
-    const VERSION = '0.3.0';
+    const VERSION = '0.3.1';
     const PAGE = 'sparksprint-sales';
     const MANAGE_CAP = 'sparksprint_sales_manage';
     const WORK_CAP = 'sparksprint_sales_work';
 
     public static function boot() {
+        SparkSprint_Sales_Audit_Report::boot();
         add_action('admin_menu', array(__CLASS__, 'menu'));
         add_action('admin_init', array(__CLASS__, 'maybe_upgrade'));
         add_action('admin_enqueue_scripts', array(__CLASS__, 'enqueue_styles'));
@@ -486,7 +488,7 @@ final class SparkSprint_Sales {
         $actor = get_current_user_id();
         $messages = array('created' => 'Assignment created. Permission defaults to blocked.', 'duplicate' => 'Already assigned. Update the existing record.',
             'invalid' => 'Invalid request or storage error.', 'saved' => 'Assignment saved.', 'logged' => 'Manual activity log saved.',
-            'pipeline_saved' => 'Private lifecycle evidence references saved.', 'blocked' => 'Outbound activity cannot be logged while permission is blocked.', 'conflict' => 'Assignment changed; refresh and retry.');
+            'pipeline_saved' => 'Private lifecycle evidence references saved.', 'audit_saved' => 'Private manual audit report saved.', 'audit_bound' => 'Completed audit report bound to the lead milestone.', 'blocked' => 'Outbound activity cannot be logged while permission is blocked.', 'conflict' => 'Assignment changed; refresh and retry.');
         $result = sanitize_key(self::field($_GET, 'ss_sales_result'));
         echo '<div class="wrap ss-sales-workspace"><h1>SparkSprint Sales</h1><p>Manual sales workspace. No calls, messages, recordings or delivery integrations are made. Business references only; no patient or sensitive information.</p>';
         if (isset($messages[$result])) {
@@ -555,6 +557,7 @@ final class SparkSprint_Sales {
                 printf('<p>Review: %s UTC</p>', esc_html($row->permission_reviewed_at));
             }
             SparkSprint_Sales_Lifecycle::render($row);
+            SparkSprint_Sales_Audit_Report::render($row);
             printf('<form method="post" action="%s"><input type="hidden" name="action" value="ss_sales_update"><input type="hidden" name="assignment_id" value="%d">', esc_url(admin_url('admin-post.php')), (int) $row->id);
             wp_nonce_field('ss_sales_update');
             echo '<label>Work status <select name="status">';

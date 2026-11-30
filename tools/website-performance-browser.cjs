@@ -15,8 +15,17 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
   await page.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);
   await page.locator('#ss-portal-submit').click();
   await page.locator('.ss-app-title').waitFor({state:'visible'});
+  // The heading is streamed before later owner workspace sections. Wait for the actual
+  // performance section and completed document rather than counting an in-flight response.
   const native=page.locator('#ss-website-performance');
-  assert(await native.count()===1,'Native performance dashboard rendered');
+  await page.waitForLoadState('domcontentloaded');
+  try { await native.waitFor({state:'visible',timeout:30000}); }
+  catch(error) {
+    if(process.env.SS_SCREENSHOT_DIR) await page.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'website-performance-missing-diagnostic.png'),fullPage:true});
+    console.error('Performance section missing after document load:',page.url(),await page.locator('body').innerText().then(t=>t.slice(-1500)));
+    throw error;
+  }
+  assert(await native.count()===1,'Native performance dashboard rendered once');
   assert.match(await native.locator('[data-sswa=score]').innerText(),/Not measured/);
   assert(await native.locator('.sswa-gauge').isVisible(),'Actual gauge rendered');
   const geometry=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));

@@ -185,7 +185,7 @@ final class SparkSprint_Account_Management {
     }
     static function delivery_status($business) {
         if(!is_int($business)||$business<1||!self::owns($business))return null;
-        $out=['projects'=>null,'reports'=>null];
+        $out=['projects'=>null,'reports'=>null,'renewals'=>null];
         if(is_callable(['SparkSprint_Project_Acceptance','account_summary'])){
             $data=SparkSprint_Project_Acceptance::account_summary($business);
             $data=is_array($data)?$data:[];
@@ -202,6 +202,18 @@ final class SparkSprint_Account_Management {
             if($versions!==null&&($data['month']??null)===$month&&
                 in_array($data['latest']??null,['none','draft','shared','withdrawn','unknown'],true)&&is_bool($data['partial']??null))
                 $out['reports']=['month'=>$data['month'],'versions'=>$versions,'latest'=>$data['latest'],'partial'=>$data['partial']];
+        }
+        if(is_callable(['\SparkSprint\Subscriptions\Renewal','account_summary'])){
+            $data=\SparkSprint\Subscriptions\Renewal::account_summary($business);$data=is_array($data)?$data:[];
+            $services=self::status_counts($data['services']??null,['draft','active','paused','cancelled']);
+            $reviews=self::status_counts($data['reviews']??null,['none','draft','review','continue','changes','decline','confirmed','not_renewing','historical','unknown']);
+            $dates=self::status_counts($data,['overdue','due_today']);
+            $next=$data['next_review']??null;$today=$data['as_of']??null;
+            if($services!==null&&$reviews!==null&&$dates!==null&&is_bool($data['partial']??null)&&
+                is_string($today)&&$today!==''&&self::valid_date($today)&&
+                ($next===null||(is_string($next)&&$next>$today&&self::valid_date($next))))
+                $out['renewals']=['as_of'=>$today,'services'=>$services,'reviews'=>$reviews,'overdue'=>$dates['overdue'],
+                    'due_today'=>$dates['due_today'],'next_review'=>$next,'partial'=>$data['partial']];
         }
         // Recheck immediately before display so an intervening assignment change fails closed.
         return self::owns($business)?$out:null;
@@ -225,6 +237,22 @@ final class SparkSprint_Account_Management {
             echo '<p>'.esc_html($r['month']).' UTC · Latest report: <strong>'.esc_html($labels[$r['latest']]).'</strong></p>';
             echo '<p>'.(int)$r['versions']['draft'].' draft · '.(int)$r['versions']['shared'].' shared · '.(int)$r['versions']['withdrawn'].' withdrawn versions</p>';
             if($r['partial'])echo '<p role="status">Report summary is partial; some versions could not be included or verified.</p>';
+        }
+        echo '<h4>Service renewal follow-up</h4>';
+        if($out['renewals']===null)echo '<p>Renewal status unavailable.</p>';
+        else{
+            $r=$out['renewals'];$services=$r['services'];$reviews=$r['reviews'];
+            echo '<p><strong>Services:</strong> '.(int)$services['active'].' active · '.(int)$services['paused'].' paused';
+            if($services['draft'])echo ' · '.(int)$services['draft'].' draft';
+            if($services['cancelled'])echo ' · '.(int)$services['cancelled'].' cancelled';
+            echo '</p><p><strong>Review queue:</strong> '.(int)$r['overdue'].' overdue · '.(int)$r['due_today'].' due today';
+            echo ' · Next upcoming review: '.esc_html($r['partial']?'Unknown (partial evidence)':($r['next_review']??'None scheduled')).'</p>';
+            echo '<p><strong>Review responses:</strong> '.(int)$reviews['review'].' awaiting customer · '.(int)$reviews['continue'].' wish to continue · '.(int)$reviews['changes'].' changes requested · '.(int)$reviews['decline'].' prefer not renewing</p>';
+            echo '<p>'.(int)$reviews['none'].' no review · '.(int)$reviews['draft'].' draft · '.(int)$reviews['confirmed'].' confirmed · '.(int)$reviews['not_renewing'].' non-renewal recorded';
+            if($reviews['historical'])echo ' · '.(int)$reviews['historical'].' historical snapshot';
+            if($reviews['unknown'])echo ' · '.(int)$reviews['unknown'].' unknown';
+            echo '</p><small>As of '.esc_html($r['as_of']).' (site date). Review dates are not service expiry or payment due dates.</small>';
+            if($r['partial'])echo '<p role="status">Renewal summary is partial; some records could not be included or verified.</p>';
         }
         echo '</div>';
     }

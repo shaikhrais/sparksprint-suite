@@ -106,6 +106,41 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $assert(\SparkSprint\Contracts\Plugin::sales_agreement($derived,$posts[0])===null,'Canonical raster is not an executed sales agreement');
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfDrafts::load($derived)===null&&\SparkSprint\Contracts\PdfDrafts::normalize_record($prefill,[$jpeg])===null,'Mapped customer cannot access or create owner-only derivative');
     wp_set_current_user($admin);
+    \SparkSprint\Contracts\PdfSigner::register();
+    $assert(\SparkSprint\Contracts\PdfSigner::ready(),'Disposable loopback test signing gate enabled in CI only');
+    $productionHost=static fn($url)=>'https://example.invalid/';
+    add_filter('home_url',$productionHost,PHP_INT_MAX);
+    $assert(!\SparkSprint\Contracts\PdfSigner::ready(),'Non-loopback host closes test signing even with fixture flag');
+    remove_filter('home_url',$productionHost,PHP_INT_MAX);
+
+    $assert(\SparkSprint\Contracts\PdfSigner::create($derived,$canon['manifest']['source_sha256'],$canon['manifest']['layout_sha256'],true)===null,'Unsupported prefill layout cannot issue signing test');
+    $sigLayout=['version'=>1,'pdfSha256'=>$sha,'pages'=>1,'fields'=>[
+        ['id'=>'client-sign','type'=>'signature','name'=>'Client signature','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.7,'width'=>.8,'height'=>.08],
+        ['id'=>'agency-sign','type'=>'signature','name'=>'Agency signature','role'=>'agency','page'=>1,'required'=>true,'x'=>.1,'y'=>.82,'width'=>.8,'height'=>.08]
+    ]];
+    $sigSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($sigLayout));$assert($sigSource>0,'Separate eligible source draft');$posts[]=$sigSource;
+    $im=imagecreatetruecolor(1000,1400);imagefill($im,0,0,imagecolorallocate($im,255,255,255));ob_start();imagejpeg($im,null,90);$sigJpeg=ob_get_clean();unset($im);
+    $sigDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($sigSource,[$sigJpeg]);$assert($sigDerived>0,'Separate eligible canonical derivative');$posts[]=$sigDerived;
+    $sd=\SparkSprint\Contracts\PdfDrafts::load($sigDerived);$sh=$sd['manifest']['source_sha256'];$lh=$sd['manifest']['layout_sha256'];
+    $assert(\SparkSprint\Contracts\PdfSigner::create($sigDerived,$sh,$lh,false)===null,'Owner exact review attestation required');
+    $assert(\SparkSprint\Contracts\PdfSigner::create($sigDerived,str_repeat('0',64),$lh,true)===null,'Owner exact PDF hash required');
+    $execution=\SparkSprint\Contracts\PdfSigner::create($sigDerived,$sh,$lh,true);$assert($execution>0,'Owner issues disposable mapped exact canonical test');$posts[]=$execution;
+    $desc=\SparkSprint\Contracts\PdfSigner::access_descriptor($execution);$snapHash=$desc['snapshot_sha256'];
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'agency',$snapHash,'Fictional Agency',true,true,true)===false,'Cannot countersign before client');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::access_descriptor($execution)===null&&\SparkSprint\Contracts\PdfDrafts::execution_document($execution)===null,'Unrelated account cannot access frozen source');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfDrafts::load($sigDerived)===null&&\SparkSprint\Contracts\PdfDrafts::execution_document($execution)['source']===$sd['source'],'Client accesses only authorized frozen execution, not owner drafts');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'client',$snapHash,'Fictional Client',true,false,true)===false,'Client consent required');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'client',str_repeat('0',64),'Fictional Client',true,true,true)===false,'Wrong snapshot SHA rejected');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'client',$snapHash,'Fictional Client',true,true,true)===true,'Mapped client personally signs disposable test');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'client',$snapHash,'Fictional Client',true,true,true)===false,'Duplicate client signature rejected');
+    wp_set_current_user($admin);$assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'agency',$snapHash,'Fictional Agency',true,true,true)===true,'Owner separately countersigns and creates immutable flattened test copy');
+    $signed=\SparkSprint\Contracts\PdfSigner::signed_copy($execution);$assert($signed&&$signed['sha256']===hash('sha256',$signed['pdf'])&&$signed['sha256']!==$sh,'Exact signed output hash differs from frozen canonical');
+    $audit=json_decode($signed['json'],true);$assert($audit['evidence']['snapshot']['canonical_sha256']===$sh&&$audit['evidence']['snapshot_sha256']===$snapHash&&count($audit['evidence']['events'])===3,'Signed evidence binds exact snapshot and both actor events');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($execution,'agency',$snapHash,'Changed',true,true,true)===false,'Executed test cannot be overwritten');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($execution)===$signed,'Mapped client gets exact same signed copy');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($execution)===null,'Other account cannot download signed test');
+    wp_set_current_user($admin);
+
 
 
 
