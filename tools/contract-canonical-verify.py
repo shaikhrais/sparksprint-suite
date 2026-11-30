@@ -344,9 +344,9 @@ with tempfile.TemporaryDirectory() as directory:
                 r, g, b = final[off:off + 3]
                 colored = (g > 120 and r < 80 and b < 130) if role == "client" else (r > 100 and g < 80 and b > 140)
                 art += colored
-                label += y < rect["y"] + 24 and navy(final, off)
+                label += rect["y"] <= y < rect["y"] + 24 and x < rect["x"] + 220 and max(r,g,b) < 160
         assert art > 500, "Decorative source hue missing in assigned rectangle"
-        assert label > 40, "Not-signature label missing from top of assigned rectangle"
+        assert label > 350, "Not-signature label missing from top of assigned rectangle"
         ar = ds["fields"]["attachments"][role]["rect"]
         i = ar["page"] - 1
         w, h, original = ppm_rgb(before[i])
