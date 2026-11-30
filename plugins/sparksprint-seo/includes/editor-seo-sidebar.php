@@ -154,6 +154,9 @@ final class SparkSprint_SEO_Editor_Sidebar {
             if ( 'action' === $row['status'] ) $html .= '<p><strong>' . esc_html( $row['label'] ) . '</strong>: ' . esc_html( $row['action'] ) . '</p>';
         }
         $html .= '<p>' . esc_html( $report['rendered']['summary'] ) . '</p>';
+        $html .= '<p><strong>AI search visibility</strong><br>' . esc_html( $report['ai_search']['summary'] ) . '</p>';
+        $html .= '<p>' . esc_html( $report['ai_search']['sitemap'] ) . '</p>';
+        if ( current_user_can('manage_options') ) $html .= '<p><a href="' . esc_url(admin_url('options-general.php?page=sparksprint-seo#sparkseo-ai-search-visibility')) . '" target="_blank" rel="noopener noreferrer">AI search guidance and provider references</a></p>';
         // Use a separate tab to avoid navigating away from unsaved Elementor edits.
         $html .= '<p><a href="' . esc_url( $edit_url . '#sparkseo-meta' ) . '" target="_blank" rel="noopener noreferrer">Open WordPress SEO checklist &amp; metadata (new tab)</a></p>';
         foreach ( $report['links'] as $link ) {
@@ -166,6 +169,7 @@ final class SparkSprint_SEO_Editor_Sidebar {
 
     private static function editor_report( $post ) {
         $report = self::assess( self::saved_data( $post ) );
+        $report['ai_search'] = SparkSprint_SEO_AI_Search_Guidance::editor_summary();
         // Fragment points to the existing metadata box; never add a second save path.
         $report['rendered'] = array( 'status' => 'unknown', 'summary' => 'Rendered-page evidence unavailable here. Saved checklist is not a live audit.' );
         $report['links'] = array( array( 'url' => '#sparkseo-meta', 'label' => 'Edit this page’s SEO metadata', 'new_tab' => false ) );
@@ -202,6 +206,8 @@ final class SparkSprint_SEO_Editor_Sidebar {
             if ( 'pass' !== $row['status'] && $row['action'] ) echo '<p>' . esc_html( $row['action'] ) . '</p>';
             echo '</li>';
         }
-        echo '</ul></div>';
+        echo '</ul><details><summary><strong>AI search visibility</strong></summary><p>' . esc_html($report['ai_search']['summary']) . '</p><p>' . esc_html($report['ai_search']['sitemap']) . '</p>';
+        if ( $report['ai_search']['audit_url'] ) echo '<p><a href="' . esc_url($report['ai_search']['audit_url']) . '" target="_blank" rel="noopener noreferrer">Review AI search crawler evidence</a></p>';
+        echo SparkSprint_SEO_AI_Search_Guidance::providers_markup($report['ai_search']['providers']) . '</details></div>';
     }
 }
