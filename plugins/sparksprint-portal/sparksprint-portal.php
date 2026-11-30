@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.14
+ * Version: 0.8.15
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -13,7 +13,7 @@ require_once __DIR__.'/design-system.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.14';
+    const VERSION = '0.8.15';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -128,6 +128,7 @@ final class SparkSprint_Portal {
         if (is_user_logged_in()) {
             wp_enqueue_style('sparksprint-ui-tokens',plugin_dir_url(__FILE__).'assets/ui-tokens.css',array(),self::VERSION);
             wp_enqueue_style('sparksprint-portal-design-system',plugin_dir_url(__FILE__).'assets/design-system.css',array('sparksprint-portal','sparksprint-ui-tokens'),self::VERSION);
+            if (class_exists('SparkSprint_Tabler_UI')) SparkSprint_Tabler_UI::enqueue('sparksprint-portal-design-system');
             wp_enqueue_script('sparksprint-record-table',plugin_dir_url(__FILE__).'assets/record-table.js',array(),self::VERSION,true);
             wp_enqueue_script('sparksprint-portal-design-system',plugin_dir_url(__FILE__).'assets/design-system.js',array('sparksprint-portal-ui'),self::VERSION,true);
             if(self::role(wp_get_current_user())==='administrator'&&self::admin_view()==='admin'&&current_user_can('manage_options'))wp_enqueue_script('sparksprint-partial-nav',plugin_dir_url(__FILE__).'assets/partial-nav.js',array('sparksprint-portal-design-system','sparksprint-record-table'),self::VERSION,true);
