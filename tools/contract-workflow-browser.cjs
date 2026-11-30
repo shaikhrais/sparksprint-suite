@@ -386,6 +386,18 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await addScalar('initials','client','Client initials two',8,55);
  await addScalar('initials','agency','Agency initials one',53,42);
  await addScalar('initials','agency','Agency initials two',53,55);
+ let repeatedNames=0;
+ for(const y of [68,80,92])for(const x of [8,53]){
+  await addScalar('name','client','Client name repeated '+(++repeatedNames),x,y);
+  await designer.locator('[data-cd-confirm-placement]').check();
+ }
+ await designer.locator('[data-cd-prev]').click();await designer.getByText('Page 1 of 2',{exact:true}).waitFor();
+ for(const y of [5,17])for(const x of [8,53]){
+  await addScalar('name','client','Client name repeated '+(++repeatedNames),x,y);
+  await designer.locator('[data-cd-confirm-placement]').check();
+ }
+ assert.equal(repeatedNames,10);
+
  await snap(owner,'contract-multiple-placement-designer');
  await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
  await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
@@ -395,26 +407,52 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const multiId=await designer.locator('[data-cd-reopen]').inputValue(),multiNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
  const multiReadback=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:multiId,_wpnonce:multiNonce}});
  assert.equal(multiReadback.status(),200);const multiDraft=(await multiReadback.json()).data;assert.equal(multiDraft.test_signing.eligible,true,multiDraft.test_signing.reason+' '+JSON.stringify(multiDraft.layout.fields));
- assert.equal(multiDraft.layout.fields.length,9);
+ assert.equal(multiDraft.layout.fields.length,19);
  const multiIssue=designer.locator('[data-cd-test-issue]');await multiIssue.waitFor();await multiIssue.locator('[name=review]').check();await submit(owner,multiIssue.getByRole('button',{name:'Issue disposable PDF signing test'}));
  const multiRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await multiRecord.waitFor();const multiTitle=await multiRecord.locator('h3').innerText();
  const multiFind=p=>p.locator('.ss-pdf-signing-record').filter({has:p.getByRole('heading',{name:multiTitle,exact:true})});
  await client.reload();await other.reload();assert.equal(await multiFind(other).count(),0);assert.equal(await client.locator('#ss-contract-designer').count(),0);
  const multiExpected={};
  async function clickPlacements(p,role){
-  const record=multiFind(p),form=record.locator('form').filter({has:p.locator('input[name=action][value=ss_pdf_sign_advance]')});
-  const group=form.locator('[data-ss-placement-group]');await group.waitFor();
-  const fields=multiDraft.layout.fields.filter(x=>x.role===role&&['signature','initials'].includes(x.type));
+  let record=multiFind(p),form=record.locator('form').filter({has:p.locator('input[name=action][value=ss_pdf_sign_advance]')});
+  let group=form.locator('[data-ss-placement-group]');await group.waitFor();
+  // A benign mismatched synthetic source must fail the verified viewer without applying marks.
+  if(role==='client'){
+   const badSource=async route=>{const req=route.request();if(req.method()==='POST'&&(req.postData()||'').includes('ss_pdf_sign_download'))return route.fulfill({status:200,contentType:'application/pdf',body:fs.readFileSync(samplePath)});return route.continue();};
+   await p.route('**/wp-admin/admin-post.php',badSource);await group.locator('[data-ss-viewer-load]').click();
+   await group.locator('[data-ss-viewer-status]').filter({hasText:'Viewer verification failed'}).waitFor({timeout:30000});
+   assert(await form.getByRole('button',{name:'Sign disposable PDF test'}).isDisabled());
+   assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
+   await p.unroute('**/wp-admin/admin-post.php',badSource);await p.reload();
+   record=multiFind(p);form=record.locator('form').filter({has:p.locator('input[name=action][value=ss_pdf_sign_advance]')});group=form.locator('[data-ss-placement-group]');await group.waitFor();
+  }
+  const fields=multiDraft.layout.fields.filter(x=>x.role===role&&['signature','initials','name'].includes(x.type));
   const name=role==='client'?'Fictional Client One':'Fictional Agency One',initials=role==='client'?'FC':'FA';multiExpected[role]={};
   await form.locator('[name=name]').fill(name);await form.locator('[name=initials_once]').fill(initials);
   assert.equal(await group.locator('input[name="placement_ids[]"]').count(),fields.length);
   assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
+  await group.locator('[data-ss-viewer-load]').click();
+  await group.locator('[data-ss-viewer-status]').filter({hasText:/Exact frozen PDF SHA-256 verified/}).waitFor({timeout:30000});
+  assert(await group.locator('[data-ss-viewer-canvas]').isVisible());
+
   for(const field of fields){
    await group.locator('[data-ss-next-placement]').click();
-   await group.locator('input[name="placement_ids[]"][value="'+field.id+'"]').check();
-   multiExpected[role][field.id]=field.type==='signature'?name:initials;
+   const button=group.locator('[data-ss-viewer-field="'+field.id+'"]');
+   await button.waitFor({timeout:30000});await button.click();
+   await group.locator('input[name="placement_ids[]"][value="'+field.id+'"]:checked').waitFor({state:'attached'});
+   multiExpected[role][field.id]=field.type==='initials'?initials:name;
   }
   assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),fields.length);
+  await form.locator('[name=name]').fill(name+' X');
+  assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),fields.filter(x=>x.type==='initials').length,'Changed name must clear all prior signature/name clicks');
+  await form.locator('[name=name]').fill(name);
+  for(const field of fields.filter(x=>x.type!=='initials')){
+   await group.locator('[data-ss-next-placement]').click();
+   await group.locator('[data-ss-viewer-field="'+field.id+'"]').click();
+   await group.locator('input[name="placement_ids[]"][value="'+field.id+'"]:checked').waitFor({state:'attached'});
+  }
+  assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),fields.length);
+
   for(const key of ['review','econsent','authority'])await form.locator('[name='+key+']').check();
   await snap(p,'contract-multiple-placement-'+role);
   await submit(p,form.getByRole('button',{name:role==='client'?'Sign disposable PDF test':'Countersign disposable PDF test'}));

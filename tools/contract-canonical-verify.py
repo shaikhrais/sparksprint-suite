@@ -372,10 +372,10 @@ assert sha(compact(ms)) == me["snapshot_sha256"]
 assert sha(multi_frozen.read_bytes()) == ms["canonical_sha256"]
 assert sha(multi_signed.read_bytes()) == me["final_pdf_sha256"]
 assert [e["event"] for e in me["events"]] == ["issued", "client_signed", "agency_signed"]
-for role, index, count in (("client", 1, 5), ("agency", 2, 4)):
+for role, index, count in (("client", 1, 15), ("agency", 2, 4)):
     fields = ms["fields"]["placements"][role]
     assert len(fields) == count and all(f["role"] == role and f["required"] for f in fields)
-    expected = {f["field_id"]: me["events"][index]["typed_name"] if f["type"] == "signature" else ("FC" if role=="client" else "FA") for f in fields}
+    expected = {f["field_id"]: ("FC" if role=="client" else "FA") if f["type"] == "initials" else me["events"][index]["typed_name"] for f in fields}
     assert me["events"][index]["placement_values"] == expected
 for filename in (multi_frozen, multi_signed):
     info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
@@ -406,4 +406,4 @@ with tempfile.TemporaryDirectory() as directory:
                     off=(y*w+x)*3
                     ink += navy(final,off) and not navy(original,off)
             assert ink > (30 if f["type"]=="initials" else 100), "Missing explicitly approved mark: "+f["field_id"]
-print("PASS: independent multi-placement signing PDF and exact evidence, all nine distinct role-assigned marks on two pages.")
+print("PASS: independent multi-placement signing PDF and exact evidence, all nineteen distinct role-assigned marks including ten repeated client names on two pages.")

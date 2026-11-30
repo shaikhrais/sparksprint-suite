@@ -292,3 +292,21 @@ $assert($multiOut!==null&&$multiOut===CanonicalPdf::render_signed($multiBase['pd
 $legacy=$layout;$legacy['fields'][]=['id'=>'legacy-init-a','type'=>'initials','role'=>'client','name'=>'Initial A','required'=>true,'page'=>1,'x'=>.1,'y'=>.1,'width'=>.3,'height'=>.08];$legacy['fields'][]=['id'=>'legacy-init-b','type'=>'initials','role'=>'client','name'=>'Initial B','required'=>true,'page'=>1,'x'=>.5,'y'=>.1,'width'=>.3,'height'=>.08];
 $legacyFields=CanonicalPdf::signing_fields($legacy,$base['geometry']);$assert($legacyFields!==null&&!isset($legacyFields['placements'])&&count($legacyFields['scalars'])===2,'Existing one-signature multiple-initial scalar layouts unchanged');
 $legacy['fields'][3]['confirm_placement']=true;$opted=CanonicalPdf::signing_fields($legacy,$base['geometry']);$assert(isset($opted['placements'])&&!isset($opted['scalars']),'Explicit opt-in moves old placement design into new confirmation workflow only for new revision');
+
+// Repeat full own name ten times only after each explicitly locked placement.
+$nameLayout=$layout;$nameLayout['pages']=2;
+for($i=0;$i<10;$i++){
+    $f=['id'=>'client-name-'.($i+1),'type'=>'name','role'=>'client','name'=>'Client name '.($i+1),'required'=>true,'page'=>2,'x'=>$i%2===0?.04:.53,'y'=>.03+.17*intdiv($i,2),'width'=>.43,'height'=>.08];
+    if($i===9)$f['confirm_placement']=true;$nameLayout['fields'][]=$f;
+}
+$nameFields=CanonicalPdf::signing_fields($nameLayout,$multiBase['geometry']);
+$assert($nameFields!==null&&count($nameFields['placements']['client'])===11&&!isset($nameFields['scalars']),'Ten repeated name placements enter same own-name confirmation group');
+$nameIds=['client-sign'];for($i=1;$i<=10;$i++)$nameIds[]='client-name-'.$i;
+$nv=CanonicalPdf::placement_values($nameFields,'client',$names['client'],null,$nameIds);$an=CanonicalPdf::placement_values($nameFields,'agency',$names['agency'],null,['agency-sign']);
+$assert(count($nv)===11&&count(array_unique($nv))===1&&$nv['client-name-10']===$names['client'],'Same unprefixed own typed name value assigned only to selected name placements');
+$assert(CanonicalPdf::placement_values($nameFields,'client',$names['client'],null,array_slice($nameIds,0,10))===null,'Missing tenth required name denied');
+$bad=$nv;$bad['client-name-6']='Other person';$assert(!CanonicalPdf::validate_placement_values($nameFields,'client',$names['client'],$bad),'Different name cannot be supplied to one placement');
+$nameOut=CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$nameLayout,$names,[],null,null,null,[],[],['client'=>$nv,'agency'=>$an]);
+$assert($nameOut!==null&&$nameOut===CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$nameLayout,$names,[],null,null,null,[],[],['client'=>$nv,'agency'=>$an]),'Repeated full name marks render deterministically across pages');
+$legacyNames=$nameLayout;unset($legacyNames['fields'][11]['confirm_placement']);$legacyNameFields=CanonicalPdf::signing_fields($legacyNames,$multiBase['geometry']);
+$assert($legacyNameFields!==null&&!isset($legacyNameFields['placements'])&&count($legacyNameFields['scalars'])===10,'Legacy repeated names remain independent scalar fields until explicit new opt-in');

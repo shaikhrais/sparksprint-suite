@@ -91,12 +91,13 @@ final class CanonicalPdf {
     }
     public static function signing_fields(array $layout,array $geometry): ?array {
         if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])<2||count($layout['fields'])>30)return null;
-        $fields=[];$scalars=[];$images=[];$attachments=[];$rects=[];$ids=[];$placementGroups=['client'=>[],'agency'=>[]];$signatureCounts=['client'=>0,'agency'=>0];$initialCounts=['client'=>0,'agency'=>0];$explicit=false;
+        $fields=[];$scalars=[];$images=[];$attachments=[];$rects=[];$ids=[];$placementGroups=['client'=>[],'agency'=>[]];$signatureCounts=['client'=>0,'agency'=>0];$initialCounts=['client'=>0,'agency'=>0];$explicit=false;$namePlacementRoles=['client'=>false,'agency'=>false];
         foreach($layout['fields']as $f){
             if(!is_array($f)||!is_string($f['id']??null)||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_bool($f['required']??null))return null;
             $ids[$f['id']]=true;$type=$f['type']??null;$role=$f['role']??null;
             if(array_key_exists('confirm_placement',$f)){
-                if($f['confirm_placement']!==true||!in_array($type,['signature','initials'],true))return null;$explicit=true;
+                if($f['confirm_placement']!==true||!in_array($type,['signature','initials','name'],true)||!in_array($role,['client','agency'],true))return null;
+                $explicit=true;if($type==='name')$namePlacementRoles[$role]=true;
             }
             $rect=self::rect($f,$geometry);if(!$rect)return null;
             foreach($rects as $other)if($rect['page']===$other['page']&&$rect['x']<$other['x']+$other['width']&&$other['x']<$rect['x']+$rect['width']&&$rect['y']<$other['y']+$other['height']&&$other['y']<$rect['y']+$rect['height'])return null;
@@ -144,7 +145,7 @@ final class CanonicalPdf {
             }
             $minimal=['reference'=>'SS-PDF-9999999999','name'=>'A','company'=>'A','title'=>'A','email'=>'a@b.co','phone'=>'1234567','address'=>'A','multiline'=>'A','signing-date'=>'2000-01-01 UTC','signing-time'=>'00:00:00 UTC','radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
             if(!self::fits($minimal,$rect))return null;
-            if($type==='initials'){$initialCounts[$role]++;$placementGroups[$role][]=$descriptor;}
+            if($type==='initials'){$initialCounts[$role]++;$placementGroups[$role][]=$descriptor;}elseif($type==='name')$placementGroups[$role][]=$descriptor;
             $scalars[]=$descriptor;
         }
         $numberIds=[];
@@ -154,8 +155,9 @@ final class CanonicalPdf {
         $out=['client'=>$fields['client'],'agency'=>$fields['agency']];
         $multi=max($signatureCounts)>1||$explicit;
         if($multi){
+            foreach(['client','agency']as $role)if(!$namePlacementRoles[$role])$placementGroups[$role]=array_values(array_filter($placementGroups[$role],static fn($f)=>$f['type']!=='name'));
             $out['placements']=$placementGroups;
-            $scalars=array_values(array_filter($scalars,static fn($f)=>$f['type']!=='initials'));
+            $scalars=array_values(array_filter($scalars,static fn($f)=>$f['type']!=='initials'&&($f['type']!=='name'||!$namePlacementRoles[$f['role']])));
         }
         if($scalars)$out['scalars']=$scalars;if($images)$out['images']=$images;if($attachments)$out['attachments']=$attachments; // Preserve existing two-signature snapshot format.
         return $out;
@@ -174,6 +176,9 @@ final class CanonicalPdf {
             $id=$field['field_id'];if(!isset($ids[$id])){if($field['required'])return null;continue;}
             unset($ids[$id]);
             if($field['type']==='signature'){$v=self::signing_name($typed,$field);if($v===null||$v!==$typed)return null;}
+            elseif($field['type']==='name'){
+                if(self::signing_name($typed,$fields[$role])!==$typed||!self::fits($typed,$field['rect']))return null;$v=$typed;
+            }
             elseif($field['type']==='initials'){
                 if(!is_string($initials)||strlen($initials)>20||trim($initials)!==$initials||!preg_match("/^[A-Za-z0-9 .'-]{1,20}$/D",$initials)||!preg_match('/[A-Za-z]/',$initials)||!self::fits($initials,$field['rect']))return null;
                 $v=$initials;$initialUsed=true;

@@ -260,6 +260,9 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     wp_set_current_user($users[0]);
     ob_start();\SparkSprint\Contracts\Designer::render();$customerDesigner=ob_get_clean();
     $assert($customerDesigner===''&&\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($multiLayout))===null,'Customer has no designer edit controls and cannot save a draft');
+    ob_start();\SparkSprint\Contracts\PdfSigner::portal('customer');$customerSigning=ob_get_clean();
+    $assert(str_contains($customerSigning,'data-ss-viewer')&&str_contains($customerSigning,'data-ss-canonical-download')&&str_contains($customerSigning,'data-sha256="'.esc_attr($md['manifest']['source_sha256']).'"')&&str_contains($customerSigning,'name="placement_ids[]" value="extra-client"')&&!str_contains($customerSigning,'name="placement_ids[]" value="agency-sign"')&&!str_contains($customerSigning,'data-cd-palette'),'Customer receives exact frozen viewer and only own locked placement inputs, never editable designer');
+
     $assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true),'No automatic multi-placement from typed name alone');
     $confirm=['selected'=>['client-sign','extra-client','initial-first','initial-second'],'initials'=>'FC'];
     $missing=$confirm;$missing['selected']=array_slice($confirm['selected'],0,3);
@@ -267,11 +270,29 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $wrong=$confirm;$wrong['selected'][]='agency-sign';$assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true,[],null,null,$wrong),'Agency placement cannot be confirmed by client');
     $assert(\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true,[],null,null,$confirm),'Client explicitly confirms every required placement using own typed name and initials once');
     wp_set_current_user($admin);
+    ob_start();\SparkSprint\Contracts\PdfSigner::admin();$agencySigning=ob_get_clean();
+    $assert(str_contains($agencySigning,'data-ss-viewer')&&str_contains($agencySigning,'name="placement_ids[]" value="agency-sign"')&&!str_contains($agencySigning,'name="placement_ids[]" value="extra-client"'),'Agency receives only own locked placement inputs after customer signs');
     $assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'agency',$mh,'Fictional Agency',true,true,true),'Agency own explicit placement confirmation required');
     $assert(\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'agency',$mh,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null]),'Agency explicitly confirms own placement');
     $mc=\SparkSprint\Contracts\PdfSigner::signed_copy($multiExecution);$me=json_decode($mc['json'],true)['evidence'];
     $assert($me['schema']==='sparksprint-disposable-explicit-placement-v5'&&$me['events'][1]['placement_values']===['client-sign'=>'Fictional Client','extra-client'=>'Fictional Client','initial-first'=>'FC','initial-second'=>'FC']&&$me['events'][2]['placement_values']===['agency-sign'=>'Fictional Agency'],'Exact confirmed field IDs and mark values in immutable evidence');
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($multiExecution)===$mc,'Mapped signer receives identical multi-placement signed document');wp_set_current_user($admin);
+
+    // Repeated name placement exact once-entry and role-specific locked viewer.
+    $nameLayout=$sigLayout;
+    $nameLayout['fields'][]=['id'=>'name-first','type'=>'name','name'=>'Client name first','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.1,'width'=>.7,'height'=>.08];
+    $nameLayout['fields'][]=['id'=>'name-second','type'=>'name','name'=>'Client name second','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.3,'width'=>.7,'height'=>.08,'confirm_placement'=>true];
+    $nameSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($nameLayout));$assert($nameSource>0,'Repeated name source draft');$posts[]=$nameSource;
+    $nameDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($nameSource,[$sigJpeg]);$assert($nameDerived>0,'Repeated name canonical derivative');$posts[]=$nameDerived;
+    $nd=\SparkSprint\Contracts\PdfDrafts::load($nameDerived);$nameExecution=\SparkSprint\Contracts\PdfSigner::create($nameDerived,$nd['manifest']['source_sha256'],$nd['manifest']['layout_sha256'],true);$assert($nameExecution>0,'Owner issues once-entered name placement test');$posts[]=$nameExecution;
+    $nh=\SparkSprint\Contracts\PdfSigner::access_descriptor($nameExecution)['snapshot_sha256'];
+    wp_set_current_user($users[0]);ob_start();\SparkSprint\Contracts\PdfSigner::portal('customer');$namePortal=ob_get_clean();
+    $assert(str_contains($namePortal,'value="name-first" data-ss-mark-type="name"')&&str_contains($namePortal,'value="name-second" data-ss-mark-type="name"')&&!str_contains($namePortal,'name="values[name-first]"'),'Repeated name appears as locked placement, not separate text input');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($nameExecution,'client',$nh,'Fictional Client',true,true,true,[],null,null,['selected'=>['client-sign','name-first'],'initials'=>null]),'Required second name cannot be omitted');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($nameExecution,'client',$nh,'Fictional Client',true,true,true,[],null,null,['selected'=>['client-sign','name-first','name-second'],'initials'=>null]),'Mapped client types own name once and confirms both exact locations');
+    wp_set_current_user($admin);$assert(\SparkSprint\Contracts\PdfSigner::advance($nameExecution,'agency',$nh,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null]),'Agency confirms own signature without client name placements');
+    $nameCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($nameExecution);$ne=json_decode($nameCopy['json'],true)['evidence'];
+    $assert($ne['events'][1]['placement_values']===['client-sign'=>'Fictional Client','name-first'=>'Fictional Client','name-second'=>'Fictional Client'],'Repeated own name exact immutable audit field values');
 
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();
