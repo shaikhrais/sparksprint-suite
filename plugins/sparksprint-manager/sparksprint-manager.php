@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Plugin Manager
  * Description: Administrator registry and explicit single-module installation from verified local bundles on configured HTTPS staging only.
- * Version: 0.2.2
+ * Version: 0.2.3
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -56,6 +56,10 @@ final class SparkSprint_Manager {
             'team'=>array('Team',array()),
             'voip'=>array('VoIP',array('sales')),
             'workflows'=>array('Workflows',array('projects')),
+            'kanban'=>array('CRM Kanban',array('leads','sales')),
+            'email-automation'=>array('Email workflow automation',array('leads','mail')),
+            'messaging'=>array('SMS and WhatsApp',array('leads','notifications')),
+            'meta-leads'=>array('Meta lead connector',array('leads')),
         );
     }
 

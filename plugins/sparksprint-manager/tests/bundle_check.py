@@ -19,7 +19,7 @@ with zipfile.ZipFile(sys.argv[1]) as outer:
     digest=hashlib.sha256(manifest).hexdigest()
     assert digest in outer.read(root+"bundle-sha.php").decode()
     modules=json.loads(manifest)["modules"]
-    assert len(modules)==24 and "manager" not in modules
+    assert len(modules)==28 and "manager" not in modules
     for key,expected in modules.items():
         slug="sparksprint-"+key
         wrapper=outer.read(root+"bundles/"+slug+".zip.php")

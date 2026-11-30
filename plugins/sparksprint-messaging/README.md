@@ -1,0 +1,27 @@
+# SparkSprint Messaging 0.1.0
+
+Independent WordPress 6.5+ / PHP 7.4+ staging module. In wp-admin, open **Messaging**. Administrators can manage private SMS and WhatsApp records without other plugins. **No live sender or receiver is connected, and the module never transmits messages.**
+
+## Workflow and safety boundaries
+
+1. Document actual express consent for a recipient's exact international phone number, normalized business reference, specific channel and purpose. The record includes a dated evidence reference and an administrator attestation; a public business phone number, purchased list or another channel's consent is insufficient. Marketing never borrows a service-inquiry permission.
+2. Record a recipient-level sticky opt-out by channel or across all local messaging channels. It remains effective even if a new business alias is entered. No automated opt-in, unsubscribe bypass or opt-out deletion. If the separate Notifications plugin is installed, its relevant opt-out is also respected. A numeric reference denotes a linked CRM lead: the module rechecks the actual CRM number, global opt-out, and appropriate reply or marketing flag; otherwise nonnumeric references denote independent manual records. Existing CRM flags alone are insufficient, because channel and purpose-specific local consent evidence is also required.
+3. Create an immutable fixed-text template including sender name, mailing/contact details and a clear STOP instruction. An administrator records review evidence before local approval. WhatsApp additionally requires the reviewed fixed template's ContentSid; no dynamic variables or free-form WhatsApp sends. Provider approval is an attestation only, not independently verified. A revoked template cannot be used in a subsequent dry-run.
+4. Queue one draft against an approved template and exact consent record. Queue retains a recipient hash and last four digits, not the unmasked phone number. These are still private pseudonymous data, not anonymous or a substitute for access controls. An administrator re-enters the exact number and explicitly confirms before approving one draft. The template digest binds its exact content.
+5. Repeat approval and permission checks and run one local simulated message envelope. The channel's provider-readiness checklist must be complete. The dry-run adapter has no network, SDK, credentials, automatic retry or scheduling. Results are explicitly local; no provider message ID, delivery or read receipt is produced. Even a passed dry-run is not a current transport authorization.
+
+Private post types have no public query, REST endpoint, export or standard editor. All actions require authenticated administrator capability, POST and action-scoped WordPress nonce. Never enter patient data, secrets or unnecessary recipient details.
+
+## Official guidance and future provider architecture
+
+- Canada's Anti-Spam Legislation (CASL): [CRTC FAQ](https://crtc.gc.ca/eng/com500/faq500.htm) and [consent guidance](https://crtc.gc.ca/eng/com500/guide.htm) explain prior consent, sender identification/contact details and a functional unsubscribe process. This plugin takes a conservative express-consent-only approach; manual reviews/checklists do not independently establish legal compliance.
+- [Twilio Messaging Policy](https://www.twilio.com/legal/messaging-policy) requires informed, affirmative consent and honoring revocations.
+- [Twilio WhatsApp customer service windows](https://www.twilio.com/docs/whatsapp/key-concepts) and [approved template requirements](https://www.twilio.com/docs/api/errors/63016) explain that business-initiated messaging outside the 24-hour service window requires an approved template and valid ContentSid. Since no authenticated inbound window is implemented, this module always requires a fixed template for WhatsApp.
+- [Twilio Advanced Opt-Out](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out) explains provider-side STOP behavior and webhook opt-out events. A future approved integration must enforce both provider suppression and local records, and reconcile valid signed opt-out events. No provider-side opt-out changes were made.
+- [Twilio webhook security](https://www.twilio.com/docs/usage/webhooks/webhooks-security) documents the required signature validation. A future approved provider adapter must use server-only service credentials, authenticated sender identity, verified signed inbound and status events, permission and template state checks immediately before dispatch, exact human approval, stable duplicate prevention, and no automatic retries after uncertain dispatch. Do not activate/send until the business owner explicitly approves a controlled staging test and any charges. This module does not expose those network endpoints or make those requests.
+
+No actual account provision, login, credential acquisition, sender registration, external communication, cost or production deployment performed.
+
+## Verification
+
+Run `php -l sparksprint-messaging.php`, `php tests/pure.php`, and `python tests/static_check.py`. Real disposable WordPress runtime tests in `tests/wp-smoke.php` require explicit synthetic CI constant and local environment. The smoke fixture checks private storage, channel and purpose scope, exact recipient approval, template revocation, provider-readiness gate, dry-run replay denial, opt-out across aliases, and admin/nonce denial. It never connects to Twilio or real numbers. Runtime execution must pass in the suite CI before deployment; live delivery remains unavailable by design.

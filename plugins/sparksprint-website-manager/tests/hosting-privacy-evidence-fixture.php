@@ -1,0 +1,41 @@
+<?php
+/** Pure evidence normalization, date and status fixtures. */
+define('ABSPATH',__DIR__);
+function sanitize_textarea_field($v){return trim(strip_tags($v));}
+require dirname(__DIR__).'/includes/hosting-privacy-evidence.php';
+$c='SparkSprint_Hosting_Privacy_Evidence';$n=0;
+$check=static function($ok,$msg)use(&$n){if(!$ok)throw new RuntimeException($msg);++$n;};
+$today='2026-11-29';
+$empty=$c::normalize_items(array(),$today);$check(count($empty)===10&&$empty['provider']['state']==='unknown','missing evidence explicitly unknown');
+$check($c::valid_date('2028-02-29')&&!$c::valid_date('2026-02-29')&&!$c::valid_date('2026-13-01'),'actual calendar dates');
+$provider=array('state'=>'evidenced','detail'=>'Fictional hosting service','reference'=>'Internal document 17','observed_on'=>'2026-11-28');
+$valid=$c::normalize_items(array('provider'=>$provider),$today);
+$check($valid&&$valid['provider']['reference']==='Internal document 17','reviewed source reference retained privately');
+$bad=$provider;$bad['reference']='';
+$check($c::normalize_items(array('provider'=>$bad),$today)===null,'evidenced state requires actual source reference');
+$bad=$provider;$bad['observed_on']='2026-11-30';
+$check($c::normalize_items(array('provider'=>$bad),$today)===null,'future observation rejected');
+$bad=$provider;$bad['reference']='https://example.invalid/private';
+$check($c::normalize_items(array('provider'=>$bad),$today)===null,'external link reference rejected');
+$bad=$provider;$bad['reference']='api_key=secret_value';
+$check($c::normalize_items(array('provider'=>$bad),$today)===null,'credential-shaped reference rejected');
+$bad=$provider;$bad['reference']='/home/private/report';
+$check($c::normalize_items(array('provider'=>$bad),$today)===null,'private file path excluded');
+$bad=$provider;$bad['event_on']='2026-11-27';
+$check($c::normalize_items(array('provider'=>$bad),$today)===null,'event date only where applicable');
+$backup=array('state'=>'evidenced','detail'=>'Fictional backup receipt','reference'=>'Record 18','observed_on'=>'2026-11-28','event_on'=>'2026-11-27');
+$check($c::normalize_items(array('backup_last'=>$backup),$today)['backup_last']['event_on']==='2026-11-27','actual backup date distinct from observation date');
+$bad=$backup;$bad['event_on']='2026-11-29';
+$check($c::normalize_items(array('backup_last'=>$bad),$today)===null,'backup date after observation rejected');
+$bad=$backup;unset($bad['event_on']);
+$check($c::normalize_items(array('backup_last'=>$bad),$today)===null,'backup claim cannot omit actual backup date');
+$restore=array('state'=>'evidenced','detail'=>'Synthetic restore test','reference'=>'Test note','observed_on'=>'2026-11-28','event_on'=>'2026-11-27','outcome'=>'failed');
+$check($c::normalize_items(array('restore'=>$restore),$today)['restore']['outcome']==='failed','failed restore test retained and not converted to pass');
+$bad=$restore;$bad['outcome']='not_tested';
+$check($c::normalize_items(array('restore'=>$bad),$today)===null,'not tested cannot have test date');
+$reported=array('state'=>'reported','detail'=>'Restore not tested','observed_on'=>'2026-11-28','outcome'=>'not_tested');
+$check($c::normalize_items(array('restore'=>$reported),$today)['restore']['event_on']==='','untested state explicit, no invented date');
+$check($c::valid_due($today,$today)&&$c::valid_due($today,'2027-11-29')&&!$c::valid_due($today,'2027-11-30')&&!$c::valid_due($today,'2026-11-28'),'bounded owner-defined review due date');
+$check(strpos($c::review_label('2026-11-28',$today),'overdue')!==false&&strpos($c::review_label($today,$today),'within')!==false,'review freshness labels distinct from compliance');
+$check($c::normalize_items(array('unexpected'=>array()),$today)===null,'unsupported evidence category rejected');
+echo "Hosting evidence: $n pure assertions passed.\n";

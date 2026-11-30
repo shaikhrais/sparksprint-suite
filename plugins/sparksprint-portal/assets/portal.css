@@ -82,3 +82,52 @@
  .ss-portal .ss-portal__side-nav { max-height:45vh; overflow:auto; }
 }
 .ss-portal .ss-portal__workspace-content > .ss-portal__card + .ss-portal__card { margin-top:1rem; }
+/* Approved homepage-aligned design: light navigation, branded gradient, windowed login. */
+.ss-portal{background:#f4f6fb;padding:clamp(1rem,3vw,2.2rem) 1rem;font-family:Montserrat,system-ui,sans-serif}
+.ss-portal .ss-portal__container{max-width:1500px}
+.ss-portal h1,.ss-portal h2,.ss-portal h3{font-family:"Varela Round",Montserrat,system-ui,sans-serif}
+.ss-portal .ss-portal__login-grid{max-width:1100px;margin:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0;align-items:stretch;background:#fff;border-radius:24px;overflow:hidden;border:1px solid #dbe1ed;box-shadow:0 18px 50px #3226a014}
+.ss-portal .ss-portal__intro{border:0;border-radius:0;background:linear-gradient(130deg,#4632da 0%,#06d9fa 100%);box-shadow:none;display:flex;flex-direction:column;justify-content:center;padding:clamp(1.5rem,4vw,3rem)}
+.ss-portal .ss-portal__intro h1,.ss-portal .ss-portal__intro .ss-portal__eyebrow,.ss-portal .ss-portal__intro p:not(.ss-portal__eyebrow){color:#fff}
+.ss-portal .ss-portal__login-art{width:75%;max-width:280px;height:auto;margin:1rem auto}
+.ss-portal .ss-portal__login-card{border:0;border-radius:0;box-shadow:none;max-width:none;justify-self:stretch;display:flex;flex-direction:column;justify-content:center;padding:clamp(1.4rem,4vw,2.5rem)}
+.ss-portal .ss-portal__login-logo{width:130px;max-height:80px;object-fit:contain;align-self:flex-start;margin-bottom:1rem}
+.ss-portal .ss-portal__login-card .ss-portal__role-badge{align-self:flex-start}
+.ss-portal .ss-portal__sidebar{background:#fff;border:1px solid #dfe4ee;box-shadow:5px 0 20px #3728a008;border-radius:14px}
+.ss-portal .ss-portal__sidebar-profile{display:flex;align-items:center;gap:.6rem;background:#f7f6ff;border:1px solid #e7e3fc;border-radius:12px;padding:.65rem;margin:.25rem 0 .8rem}
+.ss-portal .ss-portal__sidebar-profile small{display:block;color:#62718a;font-size:.76rem}
+.ss-portal .ss-portal__avatar{flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#ebe8ff;color:#4632da;font-weight:700}
+.ss-portal .ss-portal__side-nav li a{display:flex;gap:.55rem;align-items:center;color:#34415c;background:transparent;border-left:3px solid transparent}
+.ss-portal .ss-portal__side-nav li a:hover,.ss-portal .ss-portal__side-nav li a[aria-current="page"]{color:#4632da;background:#efedff;border-left-color:#06d9fa;text-decoration:none;font-weight:650}
+.ss-portal .ss-portal__menu-icon{color:#4632da;font-size:1.1rem;flex:0 0 1.2rem;text-align:center}
+.ss-portal .ss-portal__side-nav h2{color:#716b91}
+.ss-portal .ss-portal__workspace-header{background:#fff;border-radius:14px;padding:1rem;border:1px solid #dfe4ee}
+.ss-portal .ss-portal__preview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(min-width:801px){.ss-portal .ss-portal__sidebar{position:sticky;top:1rem;max-height:90vh;overflow:auto}.ss-portal .ss-portal__workspace-layout:has(.ss-portal__menu:not([open])){grid-template-columns:minmax(84px,110px) minmax(0,1fr)}}
+@media(max-width:1024px){.ss-portal .ss-portal__preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.ss-portal .ss-portal__login-grid{grid-template-columns:1fr}.ss-portal .ss-portal__login-art{display:none}.ss-portal .ss-portal__intro{padding:1.5rem}.ss-portal .ss-portal__sidebar{max-width:100%}}
+@media(max-width:480px){.ss-portal .ss-portal__preview-grid{grid-template-columns:1fr}}
+
+body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-header{position:relative;z-index:10;box-shadow:0 6px 18px rgba(30,36,80,.16)}
+
+/* Branded sidebar with opaque readable navigation surfaces. */
+.ss-portal .ss-portal__sidebar{background:linear-gradient(130deg,#4632da 0%,#06d9fa 100%);border-color:#4632da}
+.ss-portal .ss-portal__menu{color:#fff}
+.ss-portal .ss-portal__menu>summary{color:#fff;text-shadow:0 1px 3px #24174e}
+.ss-portal .ss-portal__side-nav{background:rgba(255,255,255,.97);padding:.65rem;border-radius:12px}
+.ss-portal .ss-portal__sidebar-profile{background:#fff}
+.ss-portal .ss-portal__side-nav li a:hover,.ss-portal .ss-portal__side-nav li a[aria-current="page"]{background:#e8e5ff;color:#3723bd;border-left-color:#06d9fa}
+
+
+/* Single soft sign-in card; native WordPress form and recovery remain unchanged. */
+.ss-portal .ss-portal__login-grid.ss-portal__login-simple{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;max-width:none;width:100%;min-height:440px;margin:0;padding:clamp(20px,6vw,64px);background:#f5f6f8;border:0;border-radius:18px;box-shadow:none}
+.ss-portal .ss-portal__login-simple .ss-portal__login-card{width:min(100%,420px);max-width:420px;margin:0;padding:clamp(24px,4vw,40px);border:1px solid #edf0f3;background:white;border-radius:18px;box-shadow:0 1px 2px #17233609,0 6px 22px #17233605}
+.ss-portal .ss-portal__login-simple h1{font-size:26px;font-weight:600;letter-spacing:-.025em;line-height:1.25;color:#243247;margin:14px 0 4px}
+.ss-portal .ss-portal__login-simple p{font-size:14px;color:#5c6b7e;margin:8px 0}
+.ss-portal .ss-portal__login-simple .ss-portal__login-logo{max-height:54px;width:auto;max-width:155px;object-fit:contain}
+.ss-portal .ss-portal__login-simple form{margin-top:22px}
+.ss-portal .ss-portal__login-simple form label{font-weight:550;color:#243247}
+.ss-portal .ss-portal__login-simple form input[type=text],.ss-portal .ss-portal__login-simple form input[type=password]{border:1px solid #dbe1e8;border-radius:8px;box-shadow:none}
+.ss-portal .ss-portal__login-simple input[type=submit]{border-radius:8px;font-weight:600}
+.ss-portal .ss-portal__login-simple a{font-size:13px}
+@media(max-width:720px){.ss-portal .ss-portal__login-grid.ss-portal__login-simple{min-height:0;padding:18px 12px;border-radius:12px}.ss-portal .ss-portal__login-simple .ss-portal__login-card{padding:24px}}

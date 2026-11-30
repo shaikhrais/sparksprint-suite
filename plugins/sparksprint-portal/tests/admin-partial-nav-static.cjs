@@ -1,0 +1,14 @@
+'use strict';
+const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const script=fs.readFileSync(path.join(__dirname,'../assets/admin-partial-nav.js'),'utf8');
+assert(script.includes("metaName = 'ss-admin-partial'")&&script.includes('state.urls.has(url.href)'));
+assert(script.includes("method:'GET',credentials:'same-origin',cache:'no-store',redirect:'error'"));
+assert(script.includes('fresh.token!==state.token')&&script.includes('sameSet(fresh.urls,state.urls)'));
+assert(script.includes("document.createElement('template')")&&script.includes('template.innerHTML=html'));
+assert(!/\beval\s*\(|\bnew\s+Function\s*\(|createElement\s*\(\s*['"]script/.test(script));
+assert(script.includes('script,iframe,frame,frameset,object,embed')&&script.includes("key.startsWith('on')"));
+assert(script.includes('assets(fetched,url)!==originalAssetSignature')&&script.includes('content.replaceWith(imported)'));
+assert(script.includes("document.addEventListener('submit',()=>{if(controller)")&&!/addEventListener\('submit',[\s\S]{0,180}preventDefault/.test(script));
+assert(script.includes('new URL(response.url).href!==url.href')&&script.includes("document.dispatchEvent(new Event('ss-portal-content-ready'))"));
+assert(script.includes("window.addEventListener('popstate'")&&script.includes('history.pushState')&&script.includes('location.assign(url.href)'));
+console.log('PASS admin partial GET structural identity/scope, inert markup, asset fallback, no form interception, history and native fallback');

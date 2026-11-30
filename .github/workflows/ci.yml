@@ -15,7 +15,7 @@ jobs:
       - name: Install PHP test extensions
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-zip php-mbstring php-xml
+          sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd ffmpeg
       - name: Build verified Manager bundle
         run: |
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
@@ -31,6 +31,8 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r -d '' test; do php "$test"; done < <(find plugins themes tools -type f -path '*/tests/*' -name '*.php' ! -name 'wp-smoke.php' -print0)
+      - name: Verify actual offline MP4 and GIF conversion
+        run: cd tools/creative-engine/motion-export && python3 -m unittest -v test_motion_export.py test_render_queue.py
       - name: Verify independent installable packages
         run: python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
   wordpress-synthetic:
@@ -48,17 +50,28 @@ jobs:
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s --health-timeout=5s --health-retries=10
+      restore_db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-restore-root-only
+          MARIADB_DATABASE: sparksprint_restore_ci
+          MARIADB_USER: sparksprint_restore_ci
+          MARIADB_PASSWORD: synthetic-restore-db-only
+        ports: [3308:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - name: Prepare standalone WordPress on disposable runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-curl
+          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-gd php-curl
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
-          cp -a plugins/. "$RUNNER_TEMP/wordpress/wp-content/plugins/"
-          cp -a themes/. "$RUNNER_TEMP/wordpress/wp-content/themes/"
+          python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
+          python3 tools/install-test-packages.py "$RUNNER_TEMP/wordpress" "$RUNNER_TEMP/sparksprint-packages"
           cp tools/wp-synthetic.php "$RUNNER_TEMP/wordpress/wp-synthetic.php"
       - name: Verify plugin activation and WordPress smoke functions
         env:
@@ -66,4 +79,102 @@ jobs:
         run: |
           set -o pipefail
           php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
-          grep -Fx 'Synthetic WordPress: 28 module activations, 28 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
+          grep -Fx 'Synthetic WordPress: 35 module activations, 35 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
+      - name: Capture actual role dashboards in disposable WordPress
+        env:
+          SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
+          SS_SCREENSHOT_CONTEXT: disposable
+          SS_SCREENSHOT_PASSWORD: synthetic-screenshot-only-2026
+          SS_SCREENSHOT_DIR: ${{ runner.temp }}/sparksprint-dashboard-screenshots
+          SS_PLAYWRIGHT_MODULE: ${{ runner.temp }}/ss-browser/node_modules/playwright
+        run: |
+          set -euo pipefail
+          sed -i 's@http://localhost.invalid@http://127.0.0.1:8088@g' "$SS_CI_WP_ROOT/wp-config.php"
+          cp tools/dashboard-screenshot-fixtures.php "$SS_CI_WP_ROOT/"
+          php "$SS_CI_WP_ROOT/dashboard-screenshot-fixtures.php"
+          cp tools/monthly-artwork-fixtures.php "$SS_CI_WP_ROOT/"
+          export SS_ARTWORK_FIXTURES="$RUNNER_TEMP/ss-artwork-fixtures.json"
+          php "$SS_CI_WP_ROOT/monthly-artwork-fixtures.php" >"$SS_ARTWORK_FIXTURES"
+          rm "$SS_CI_WP_ROOT/monthly-artwork-fixtures.php"
+          cp tools/creative-delivery-fixtures.php "$SS_CI_WP_ROOT/"
+          export SS_DELIVERY_FIXTURES="$RUNNER_TEMP/ss-delivery-fixtures.json"
+          php "$SS_CI_WP_ROOT/creative-delivery-fixtures.php" >"$SS_DELIVERY_FIXTURES"
+          rm "$SS_CI_WP_ROOT/creative-delivery-fixtures.php"
+          cp tools/public-funnel-fixtures.php "$SS_CI_WP_ROOT/"
+          export SS_PUBLIC_FIXTURES="$RUNNER_TEMP/ss-public-fixtures.json"
+          php "$SS_CI_WP_ROOT/public-funnel-fixtures.php" >"$SS_PUBLIC_FIXTURES"
+          rm "$SS_CI_WP_ROOT/public-funnel-fixtures.php"
+          rm "$SS_CI_WP_ROOT/dashboard-screenshot-fixtures.php"
+          mkdir -p "$SS_CI_WP_ROOT/wp-content/mu-plugins"
+          cp tools/website-performance-transport-fixture.php "$SS_CI_WP_ROOT/wp-content/mu-plugins/ss-performance-synthetic.php"
+          cp tools/website-performance-fixtures.php "$SS_CI_WP_ROOT/"
+          php "$SS_CI_WP_ROOT/website-performance-fixtures.php"
+          rm "$SS_CI_WP_ROOT/website-performance-fixtures.php"
+          npm install --prefix "$RUNNER_TEMP/ss-browser" --no-audit --no-fund playwright@1.51.1
+          "$RUNNER_TEMP/ss-browser/node_modules/.bin/playwright" install --with-deps chromium
+          php -S 127.0.0.1:8088 -t "$SS_CI_WP_ROOT" >"$RUNNER_TEMP/ss-php-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do if curl -fsS 'http://127.0.0.1:8088/?ss_portal=1' >/dev/null; then break; fi; sleep 1; done
+          SS_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/partial-nav-browser.cjs
+          SS_ADMIN_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/admin-partial-nav-browser.cjs
+          node tools/dashboard-screenshots.cjs
+          node plugins/sparksprint-portal/tests/backend-menu-browser.cjs
+          node plugins/sparksprint-website-manager/tests/screenshot-browser.cjs
+          node tools/portal-feedback-browser.cjs
+          node tools/creative-delivery-browser.cjs
+          node tools/monthly-artwork-browser.cjs
+          node tools/customer-conversations-browser.cjs
+          node tools/customer-onboarding-browser.cjs
+          node tools/customer-handover-browser.cjs
+          node tools/project-acceptance-browser.cjs
+          node tools/customer-monthly-report-browser.cjs
+          node tools/creative-studio-browser.cjs
+          python3 tools/agency-showcase/test.py
+          node tools/agency-showcase/verify-proposal.cjs
+          node tools/agency-showcase/browser-smoke.cjs
+          node tools/agency-showcase/native-browser.cjs
+          node tools/public-funnel-browser.cjs
+          node tools/website-performance-browser.cjs
+          SS_CREATIVE_PROTOTYPE_HTML="$PWD/tools/creative-engine/prototype/index.html" SS_TEST_WEBM_CAPTURE=1 node tools/creative-engine/prototype/browser-smoke.cjs
+      - name: Upload authenticated dashboard screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparksprint-dashboard-screenshots
+          path: |
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.png
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.pdf
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.csv
+          if-no-files-found: error
+
+      - name: Rehearse actual encrypted backup recovery in separate disposable database
+        if: success()
+        env:
+          SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
+        run: |
+          set -euo pipefail
+          cp tools/backup-recovery-fixture.php tools/backup-recovery-restore.php "$SS_CI_WP_ROOT/"
+          php "$SS_CI_WP_ROOT/backup-recovery-fixture.php" > "$RUNNER_TEMP/ss-recovery.zip"
+          php "$SS_CI_WP_ROOT/backup-recovery-restore.php"
+          cp -a "$SS_CI_WP_ROOT/wp-admin" "$SS_CI_WP_ROOT/wp-includes" "$RUNNER_TEMP/ss-recovery-restored/"
+          cp "$SS_CI_WP_ROOT/wp-load.php" "$SS_CI_WP_ROOT/wp-settings.php" "$SS_CI_WP_ROOT/wp-blog-header.php" "$SS_CI_WP_ROOT/index.php" "$RUNNER_TEMP/ss-recovery-restored/"
+          cp tools/backup-recovery-boot.php "$RUNNER_TEMP/ss-recovery-restored/"
+          php "$RUNNER_TEMP/ss-recovery-restored/backup-recovery-boot.php"
+          rm "$SS_CI_WP_ROOT/backup-recovery-fixture.php" "$SS_CI_WP_ROOT/backup-recovery-restore.php" "$RUNNER_TEMP/ss-recovery.zip"
+          cp "$RUNNER_TEMP/ss-recovery-verification.json" "$RUNNER_TEMP/sparksprint-packages/recovery-evidence.json"
+      - name: Record tested package evidence
+        if: success()
+        run: |
+          python3 tools/package-release-evidence.py "$RUNNER_TEMP/sparksprint-packages"
+      - name: Upload exact tested candidate packages
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparksprint-tested-installable-packages
+          path: |
+            ${{ runner.temp }}/sparksprint-packages/SparkSprint-Suite-0.1.0-installable.zip
+            ${{ runner.temp }}/sparksprint-packages/manifest.json
+            ${{ runner.temp }}/sparksprint-packages/release-evidence.json
+            ${{ runner.temp }}/sparksprint-packages/recovery-evidence.json
+          if-no-files-found: error

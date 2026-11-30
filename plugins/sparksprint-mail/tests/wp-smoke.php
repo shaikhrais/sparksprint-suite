@@ -76,3 +76,35 @@ try {
     delete_option($key);
     if (!is_wp_error($subscriber)) wp_delete_user($subscriber);
 }
+
+// Assigned mailbox registry: real WP options and role checks, never provider transport.
+if (defined('SPARKSPRINT_MAIL_ENABLE_ASSIGNED_INBOX') || defined('SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS')) throw new RuntimeException('No assigned mail configuration allowed in smoke test.');
+if (get_option(SparkSprint_Mailboxes::OPTION,false)!==false) throw new RuntimeException('Expected fresh synthetic mailbox registry.');
+SparkSprint_Role_Dashboards::install();
+$mailbox_fixture_prefix='fixture.'.str_replace('-','',wp_generate_uuid4());
+$mailbox_user_a=wp_insert_user(array('user_login'=>$mailbox_fixture_prefix.'.a','user_pass'=>wp_generate_password(),'user_email'=>$mailbox_fixture_prefix.'.a@example.test','role'=>'sparksprint_delivery_staff'));
+$mailbox_user_b=wp_insert_user(array('user_login'=>$mailbox_fixture_prefix.'.b','user_pass'=>wp_generate_password(),'user_email'=>$mailbox_fixture_prefix.'.b@example.test','role'=>'sparksprint_delivery_staff'));
+$mailbox_a=$mailbox_fixture_prefix.'.a@sparksprint.ca';
+$mailbox_b=$mailbox_fixture_prefix.'.b@sparksprint.ca';
+try {
+    ss_smoke_mail_assert(!is_wp_error($mailbox_user_a)&&!is_wp_error($mailbox_user_b),'Two synthetic site-member staff mail accounts');
+    ss_smoke_mail_assert(ss_smoke_mail_action('ss_mailbox_admin',array('operation'=>'request','address'=>$mailbox_a,'staff_uid'=>(string)$mailbox_user_a))==='saved','Owner records mailbox request via POST');
+    ss_smoke_mail_assert(ss_smoke_mail_action('ss_mailbox_admin',array('operation'=>'assign','address'=>$mailbox_a,'staff_uid'=>(string)$mailbox_user_a))==='failed','Cannot assign before provider confirmation');
+    ss_smoke_mail_assert(ss_smoke_mail_action('ss_mailbox_admin',array('operation'=>'confirm','address'=>$mailbox_a,'confirmed'=>'1'))==='saved','Owner records manual provider confirmation');
+    ss_smoke_mail_assert(ss_smoke_mail_action('ss_mailbox_admin',array('operation'=>'assign','address'=>$mailbox_a,'staff_uid'=>(string)$mailbox_user_a),'ss_mailbox_admin','invalid')==='denied','Invalid registry nonce denied');
+    ss_smoke_mail_assert(ss_smoke_mail_action('ss_mailbox_admin',array('operation'=>'assign','address'=>$mailbox_a,'staff_uid'=>(string)$mailbox_user_a))==='saved','Actual WP atomic registry assignment');
+    ss_smoke_mail_assert(SparkSprint_Mailboxes::request_mailbox($mailbox_b,$mailbox_user_b,$original_user,time()) && SparkSprint_Mailboxes::transition($mailbox_b,'confirm',0,$original_user,time(),true) && SparkSprint_Mailboxes::transition($mailbox_b,'assign',$mailbox_user_b,$original_user,time(),false),'Confirm and assign second synthetic mailbox');
+    wp_set_current_user($mailbox_user_a);
+    ob_start(); SparkSprint_Mailboxes::portal('delivery_staff'); $mailbox_html=ob_get_clean();
+    ss_smoke_mail_assert(strpos($mailbox_html,$mailbox_a)!==false && strpos($mailbox_html,$mailbox_b)===false,'Staff portal only displays own mailbox');
+    ss_smoke_mail_assert(SparkSprint_Mail::assigned_read($mailbox_a,'inbox')===false && SparkSprint_Mail::assigned_read($mailbox_b,'inbox')===false,'Disabled connection and cross-mailbox access denied');
+    ss_smoke_mail_assert(ss_smoke_mail_action('ss_mailbox_admin',array('operation'=>'assign','address'=>$mailbox_b,'staff_uid'=>(string)$mailbox_user_a),'ss_mailbox_admin')==='denied','Staff cannot invoke owner registry handler');
+    wp_set_current_user($original_user);
+    ss_smoke_mail_assert(SparkSprint_Mailboxes::transition($mailbox_a,'revoke',0,$original_user,time(),false) && !SparkSprint_Mailboxes::can_access_address($mailbox_user_a,$mailbox_a),'Revocation closes assigned mailbox access');
+} finally {
+    wp_set_current_user($original_user);
+    delete_option(SparkSprint_Mailboxes::OPTION);
+    if (!is_wp_error($mailbox_user_a)) wp_delete_user($mailbox_user_a);
+    if (!is_wp_error($mailbox_user_b)) wp_delete_user($mailbox_user_b);
+}
+require __DIR__ . '/mail-task-runtime/wp-smoke.php';
