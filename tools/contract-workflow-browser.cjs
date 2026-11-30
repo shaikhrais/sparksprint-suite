@@ -219,14 +219,14 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await addScalar('signing-time','system','Agency signed UTC time',53,91);
  await designer.locator('[data-cd-signing-party]').selectOption('agency');
  await designer.locator('[data-cd-prev]').click();await designer.getByText('Page 1 of 2',{exact:true}).waitFor();
- await addScalar('name','client','Fictional contact name',8,45);
- await addScalar('company','client','Fictional company',53,45);
- await addScalar('title','agency','Fictional title',8,57);
- await addScalar('email','client','Fictional email',53,57);
- await addScalar('phone','agency','Fictional phone',8,69);
- await addScalar('reference','system','Immutable test record reference',53,69);
- await addScalar('multiline','client','Fictional project notes',8,81,13);
- await addScalar('address','agency','Fictional business address',53,81,13);
+ await addScalar('name','client','Fictional contact name',8,5);
+ await addScalar('company','client','Fictional company',53,5);
+ await addScalar('title','agency','Fictional title',8,17);
+ await addScalar('email','client','Fictional email',53,17);
+ await addScalar('phone','agency','Fictional phone',8,29);
+ await addScalar('reference','system','Immutable test record reference',53,29);
+ await addScalar('multiline','client','Fictional project notes',8,42,13);
+ await addScalar('address','agency','Fictional business address',53,42,13);
 
 
 
@@ -237,7 +237,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const scalarCanonicalPath=path.join(out,'Fictional-Scalar-Canonical-Test.pdf');await scalarCanonicalDownload.saveAs(scalarCanonicalPath);
  const scalarId=await designer.locator('[data-cd-reopen]').inputValue(),scalarNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
  const scalarReadback=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:scalarId,_wpnonce:scalarNonce}});
- assert.equal(scalarReadback.status(),200);const scalarDraft=(await scalarReadback.json()).data;assert.equal(scalarDraft.test_signing.eligible,true,scalarDraft.test_signing.reason);
+ assert.equal(scalarReadback.status(),200);const scalarDraft=(await scalarReadback.json()).data;assert.equal(scalarDraft.test_signing.eligible,true,scalarDraft.test_signing.reason+" "+JSON.stringify(scalarDraft.layout.fields));
  const scalarFields=Object.fromEntries(scalarDraft.layout.fields.map(field=>[field.name,field.id]));
  const scalarIssue=designer.locator('[data-cd-test-issue]');await scalarIssue.waitFor();await scalarIssue.locator('[name=review]').check();await submit(owner,scalarIssue.getByRole('button',{name:'Issue disposable PDF signing test'}));
  const scalarRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await scalarRecord.waitFor();const scalarTitle=await scalarRecord.locator('h3').innerText();
