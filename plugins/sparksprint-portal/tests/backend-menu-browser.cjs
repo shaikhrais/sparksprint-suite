@@ -130,6 +130,22 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                     assert.equal(await tab.locator('body.ss-backend-ui').count(),1,'registered native module scope missing '+item.label);
                     assert.equal(await tab.locator('#sparksprint-backend-ui-css').count(),1,'native module styles missing '+item.label);
                     await tab.locator('#ss-erp-admin-sidebar').waitFor({state:'visible'});
+                    await tab.locator('#wpbody-content.ss-tabler-scope').waitFor();
+                    const legacy=await tab.locator('#wpbody-content .wrap').first().evaluate(scope=>{
+                        const controls=scope.querySelectorAll('input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=password],input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week],textarea,select');
+                        return [...controls].filter(c=>!c.closest('.wp-editor-wrap,.block-editor,.mce-container,.quicktags-toolbar,[contenteditable=true],.select2-container')&&!c.matches('.select2-hidden-accessible')&&!c.classList.contains('ss-tabler-field')).map(c=>c.name||c.id||c.tagName);
+                    });
+                    assert.equal(legacy.length,0,'legacy fields on '+item.label+': '+legacy.join(', '));
+                    if(u.searchParams.get('page')==='sparksprint-contracts'){
+                        const draft=tab.locator('form').filter({has:tab.locator('input[name=operation][value=create]')});
+                        const title=draft.locator('input[name=title]');
+                        assert(await title.evaluate(el=>el.classList.contains('form-control')&&el.classList.contains('ss-tabler-field')),'contract title uses Tabler control');
+                        const bounds=await draft.locator('.ss-inner-field').evaluateAll(els=>els.map(el=>({w:el.offsetWidth,y:el.offsetTop})));
+                        assert.equal(bounds.length,4,'four contract draft fields');
+                        assert(bounds[2].w>bounds[0].w&&bounds[3].w===bounds[2].w,'contract title and body full width');
+                        await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-contract-form-desktop.png'),fullPage:true,animations:'disabled'});
+                    }
+
                     assert.equal(await tab.locator('#ss-erp-admin-sidebar [aria-current=page]').count(),1,'active sidebar route '+item.label);
                     if(u.searchParams.get('page')==='sparksprint-leads'){
                         const form=tab.locator('form').filter({has:tab.locator('input[name=action][value=sparksprint_lead_create]')});
