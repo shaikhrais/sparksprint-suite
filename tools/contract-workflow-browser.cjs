@@ -109,6 +109,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  assert.equal(canonical.variant,'raster_derivative');assert.equal(canonical.normalization.state,'review_required');assert.equal(canonical.normalization.origin_record,Number(prefillRevision));assert.equal(canonical.normalization.origin_source_sha256,parsed.pdfSha256);
  assert.equal(canonical.layout.pdfSha256,crypto.createHash('sha256').update(canonicalBytes).digest('hex'));assert.notEqual(canonical.layout.pdfSha256,parsed.pdfSha256);assert.equal(canonical.normalization.geometry.length,2);
  assert.equal(canonical.prefill,null);
+ assert.equal(canonical.test_signing.eligible,false,'Unsupported prefill layout must not be eligible for test signing');
  fs.writeFileSync(path.join(out,'Fictional-Canonical-Raster-Manifest.json'),JSON.stringify({derivative_sha256:canonical.layout.pdfSha256,origin_source_sha256:parsed.pdfSha256,geometry:canonical.normalization.geometry},null,2));
  const deniedDerivative=await other.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:canonicalId,_wpnonce:currentLoadNonce}});assert.equal(deniedDerivative.status(),403);
  await designer.screenshot({path:path.join(out,'contract-canonical-raster-preview.png'),animations:'disabled'});
@@ -133,7 +134,23 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await waitCanonical(owner,designer,'signing');
  const [frozenDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
  const frozenPath=path.join(out,'Fictional-Signing-Canonical-Test.pdf');await frozenDownload.saveAs(frozenPath);
- const issueTest=designer.locator('[data-cd-test-issue]');try{await issueTest.waitFor();}catch(e){console.error('Disposable issue form unavailable after exact canonical preview');await designer.screenshot({path:path.join(out,'contract-signing-issue-form-failure.png'),animations:'disabled'}).catch(()=>{});throw e;}
+ const signingId=await designer.locator('[data-cd-reopen]').inputValue(),signingNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
+ const signingReadback=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:signingId,_wpnonce:signingNonce}});
+ assert.equal(signingReadback.status(),200);const signingDraft=(await signingReadback.json()).data;
+ const readiness=signingDraft.test_signing;
+ const issueTest=designer.locator('[data-cd-test-issue]');
+ try{
+  assert.equal(readiness.eligible,true,'Server denied exact canonical test issue: '+readiness.reason);
+  assert.equal(readiness.derivative_id,Number(signingId));assert.equal(readiness.canonical_sha256,crypto.createHash('sha256').update(fs.readFileSync(frozenPath)).digest('hex'));assert.equal(readiness.layout_sha256,signingDraft.layout_sha256);
+  await issueTest.waitFor();
+  assert.equal(await issueTest.locator('[name=derivative]').inputValue(),signingId);
+  assert.equal(await issueTest.locator('[name=canonical_sha256]').inputValue(),readiness.canonical_sha256);
+  assert.equal(await issueTest.locator('[name=layout_sha256]').inputValue(),readiness.layout_sha256);
+ }catch(e){
+  const dom=await issueTest.evaluate(form=>({hidden:form.hidden,names:[...form.elements].map(input=>({name:input.name,type:input.type,associated:input.form===form})),message:document.querySelector('#ss-contract-designer [data-cd-issue-readiness]')?.textContent})).catch(()=>({unavailable:true}));
+  console.error('Disposable issue form diagnostic:',JSON.stringify({readiness,fields:signingDraft.layout.fields,dom}));
+  await designer.screenshot({path:path.join(out,'contract-signing-issue-form-failure.png'),animations:'disabled'}).catch(()=>{});throw e;
+ }
  await issueTest.locator('[name=review]').check();await submit(owner,issueTest.getByRole('button',{name:'Issue disposable PDF signing test'}));
  const testRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await testRecord.waitFor();
  const testTitle=await testRecord.locator('h3').innerText();

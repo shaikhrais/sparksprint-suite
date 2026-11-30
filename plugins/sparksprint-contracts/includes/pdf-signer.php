@@ -71,12 +71,25 @@ final class PdfSigner {
         if(!$admin&&(get_current_user_id()!==$s['owner']['user']||($r['state']==='issued'&&$s['expires']<time())))return null;
         return ['derivative_id'=>$s['derivative_id'],'owner'=>$s['owner'],'canonical_sha256'=>$s['canonical_sha256'],'layout_sha256'=>$s['layout_sha256'],'snapshot_sha256'=>$r['snapshot_sha256'],'state'=>$r['state']];
     }
+
+    /** Owner-only exact readback eligibility, not authorization to issue. */
+    public static function issue_metadata(int $id,array $draft): array {
+        $m=$draft['manifest']??[];
+        $base=['eligible'=>false,'reason'=>'Disposable test signing is disabled.','derivative_id'=>$id,'canonical_sha256'=>$m['source_sha256']??null,'layout_sha256'=>$m['layout_sha256']??null];
+        if(!self::ready()||!is_user_logged_in()||!current_user_can('manage_options'))return $base;
+        if(($m['variant']??null)!=='raster_derivative'){$base['reason']='Only a reviewed canonical derivative can be issued in this disposable test.';return $base;}
+        if(!isset($m['owner']['user'])||$m['owner']['user']===get_current_user_id()){$base['reason']='Client and agency must be distinct accounts.';return $base;}
+        $geometry=$m['normalization']['geometry']??null;
+        if(!is_array($geometry)||!is_array($draft['layout']??null)||!CanonicalPdf::signing_fields($draft['layout'],$geometry)){$base['reason']='Exactly two required nonoverlapping adequately sized signature fields, one per role, are required.';return $base;}
+        if(!is_string($draft['source']??null)||!CanonicalPdf::recognize($draft['source'],$geometry)){$base['reason']='Canonical PDF recognition failed.';return $base;}
+        $base['eligible']=true;$base['reason']='Eligible for disposable test issue after explicit review.';return $base;
+    }
     public static function create(int $derivative,string $pdfHash,string $layoutHash,bool $reviewed): ?int {
         if(!self::ready()||!is_user_logged_in()||!current_user_can('manage_options')||!$reviewed)return null;
         $d=PdfDrafts::load($derivative);$m=$d['manifest']??null;
-        if(!$m||$m['variant']!=='raster_derivative'||$m['source_sha256']!==$pdfHash||$m['layout_sha256']!==$layoutHash||$m['owner']['user']===get_current_user_id())return null;
+        if(!$m||$m['source_sha256']!==$pdfHash||$m['layout_sha256']!==$layoutHash||!self::issue_metadata($derivative,$d)['eligible'])return null;
         $geometry=$m['normalization']['geometry'];$fields=CanonicalPdf::signing_fields($d['layout'],$geometry);
-        if(!$fields||!CanonicalPdf::recognize($d['source'],$geometry))return null;
+        if(!$fields)return null;
         $snapshot=['derivative_id'=>$derivative,'owner'=>$m['owner'],'canonical_sha256'=>$pdfHash,'layout_sha256'=>$layoutHash,'origin_source_sha256'=>$m['normalization']['origin_source_sha256'],'geometry'=>$geometry,'fields'=>$fields,'issued_utc'=>gmdate('c'),'expires'=>time()+14*86400];
         $digest=self::digest($snapshot);if(!$digest)return null;
         $r=['version'=>1,'snapshot'=>$snapshot,'snapshot_sha256'=>$digest,'state'=>'issued','events'=>[['event'=>'issued','actor'=>get_current_user_id(),'timestamp_utc'=>gmdate('c'),'snapshot_sha256'=>$digest,'reviewed'=>true]],'copy'=>null];

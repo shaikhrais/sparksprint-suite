@@ -114,6 +114,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     remove_filter('home_url',$productionHost,PHP_INT_MAX);
 
     $assert(\SparkSprint\Contracts\PdfSigner::create($derived,$canon['manifest']['source_sha256'],$canon['manifest']['layout_sha256'],true)===null,'Unsupported prefill layout cannot issue signing test');
+    $assert(\SparkSprint\Contracts\PdfSigner::issue_metadata($derived,$canon)['eligible']===false,'Server eligibility metadata rejects unsupported layout');
     $sigLayout=['version'=>1,'pdfSha256'=>$sha,'pages'=>1,'fields'=>[
         ['id'=>'client-sign','type'=>'signature','name'=>'Client signature','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.7,'width'=>.8,'height'=>.08],
         ['id'=>'agency-sign','type'=>'signature','name'=>'Agency signature','role'=>'agency','page'=>1,'required'=>true,'x'=>.1,'y'=>.82,'width'=>.8,'height'=>.08]
@@ -122,6 +123,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $im=imagecreatetruecolor(1000,1400);imagefill($im,0,0,imagecolorallocate($im,255,255,255));ob_start();imagejpeg($im,null,90);$sigJpeg=ob_get_clean();unset($im);
     $sigDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($sigSource,[$sigJpeg]);$assert($sigDerived>0,'Separate eligible canonical derivative');$posts[]=$sigDerived;
     $sd=\SparkSprint\Contracts\PdfDrafts::load($sigDerived);$sh=$sd['manifest']['source_sha256'];$lh=$sd['manifest']['layout_sha256'];
+    $eligible=\SparkSprint\Contracts\PdfSigner::issue_metadata($sigDerived,$sd);$assert($eligible['eligible']===true&&$eligible['derivative_id']===$sigDerived&&$eligible['canonical_sha256']===$sh&&$eligible['layout_sha256']===$lh,'Server eligibility binds exact supported canonical record');
     $assert(\SparkSprint\Contracts\PdfSigner::create($sigDerived,$sh,$lh,false)===null,'Owner exact review attestation required');
     $assert(\SparkSprint\Contracts\PdfSigner::create($sigDerived,str_repeat('0',64),$lh,true)===null,'Owner exact PDF hash required');
     $execution=\SparkSprint\Contracts\PdfSigner::create($sigDerived,$sh,$lh,true);$assert($execution>0,'Owner issues disposable mapped exact canonical test');$posts[]=$execution;

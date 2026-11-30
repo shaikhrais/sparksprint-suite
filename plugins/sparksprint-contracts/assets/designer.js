@@ -43,14 +43,18 @@ function init(){
   if(!available)q('normalize-confirm').checked=false;
   q('normalize').disabled=!available||loading||!q('normalize-confirm').checked;
   q('canonical-notice').hidden=!canonical;
-  const issue=q('test-issue');
+  const issue=q('test-issue'),readiness=q('issue-readiness'),server=canonical?.test_signing;
+  if(readiness)readiness.textContent=canonical?(server?.reason||'Disposable test signing readiness unavailable.'):'';
   if(issue){
-   const eligible=!!(!loading&&canonical&&fields.length===2&&fields.every(f=>f.type==='signature'&&f.required)&&new Set(fields.map(f=>f.role)).size===2&&fields.every(f=>['client','agency'].includes(f.role))&&/^[a-f0-9]{64}$/.test(canonical.layout_sha256||''));
-   const derivativeInput=issue.querySelector('[data-cd-sign-derivative]'),pdfInput=issue.querySelector('[data-cd-sign-pdfhash]'),layoutInput=issue.querySelector('[data-cd-sign-layouthash]'),review=issue.querySelector('[name=review]');
-   const complete=!!(derivativeInput&&pdfInput&&layoutInput&&review);
-   issue.hidden=!eligible||!complete;
-   if(eligible&&complete){derivativeInput.value=String(revision);pdfInput.value=hash;layoutInput.value=canonical.layout_sha256;}
-   else if(review)review.checked=false;
+   const bound=!!(canonical&&server?.eligible===true&&server.derivative_id===revision&&server.canonical_sha256===hash&&server.layout_sha256===canonical.layout_sha256&&/^[a-f0-9]{64}$/.test(server.layout_sha256||''));
+   // Read the genuine named inputs from the actual form, not a duplicated client-side layout heuristic.
+   const derivativeInput=issue.elements.namedItem('derivative'),pdfInput=issue.elements.namedItem('canonical_sha256'),layoutInput=issue.elements.namedItem('layout_sha256'),review=issue.elements.namedItem('review');
+   const complete=[derivativeInput,pdfInput,layoutInput,review].every(input=>input instanceof HTMLInputElement&&input.form===issue);
+   const eligible=!loading&&bound&&complete;
+   issue.hidden=!eligible;
+   if(eligible){derivativeInput.value=String(revision);pdfInput.value=hash;layoutInput.value=server.layout_sha256;}
+   else if(review instanceof HTMLInputElement)review.checked=false;
+   if(!loading&&canonical&&server?.eligible===true&&readiness&&!eligible)readiness.textContent='Server eligibility verified, but exact issue controls or fingerprint binding are unavailable. Test issue remains disabled.';
   }
   if(canonical){
    q('canonical-detail').textContent='Original revision #'+canonical.origin_record+' · original SHA-256 '+canonical.origin_source_sha256+' · derivative SHA-256 '+hash+' · '+doc.numPages+' pages at 144 DPI.';
@@ -154,7 +158,7 @@ function init(){
    let nextCanonical=null;
    if(response.variant==='raster_derivative'){
     try{
-     nextCanonical=response.normalization;if(nextCanonical)nextCanonical.layout_sha256=response.layout_sha256;
+     nextCanonical=response.normalization;if(nextCanonical){nextCanonical.layout_sha256=response.layout_sha256;nextCanonical.test_signing=response.test_signing;}
      if(!nextCanonical||nextCanonical.state!=='review_required'||!Array.isArray(nextCanonical.geometry)||nextCanonical.geometry.length!==opened.candidate.numPages)throw Error('Canonical geometry unavailable');
      for(let i=0;i<nextCanonical.geometry.length;i++){const g=nextCanonical.geometry[i],p=await opened.candidate.getPage(i+1),v=p.getViewport({scale:1});if(v.width!==g.width_pt_x2/2||v.height!==g.height_pt_x2/2)throw Error('Canonical page geometry mismatch');}
     }catch(e){await opened.candidate.destroy();throw e;}
