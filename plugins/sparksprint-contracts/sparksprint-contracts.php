@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Contracts
  * Description: Private agency offer and contract drafts, authenticated signature workflow and communication evidence.
- * Version: 0.2.17
+ * Version: 0.2.18
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.

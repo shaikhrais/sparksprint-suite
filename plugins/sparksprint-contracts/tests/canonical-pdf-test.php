@@ -342,3 +342,33 @@ $navy=0;for($y=$r['y'];$y<$r['y']+$r['height'];$y++)for($x=$r['x'];$x<$r['x']+$r
 }
 $assert($navy>30,'Drawn fictional signature visible inside approved rectangle');
 $assert(!isset($nameFields['drawn_types']),'Prior v5 placement records do not gain drawing permission silently');
+
+// Exact transparent PNG alpha and backward-readable opaque preview schema.
+$rgba=imagecreatetruecolor(120,80);imagealphablending($rgba,false);imagesavealpha($rgba,true);imagefill($rgba,0,0,0x7FABCDEF);
+imagefilledrectangle($rgba,25,15,94,64,imagecolorallocatealpha($rgba,24,148,53,0));
+imagefilledrectangle($rgba,50,30,69,49,imagecolorallocatealpha($rgba,200,40,20,64));
+ob_start();imagepng($rgba);$alphaSource=ob_get_clean();
+$alphaReview=\SparkSprint\Contracts\ImageValue::prepare($alphaSource,$imageFields['images']['client'],str_repeat('f',64),'client',123);
+$assert($alphaReview!==null&&$alphaReview['schema']==='decorative-raster-review-v2-rgba'&&isset($alphaReview['png_base64'])&&!isset($alphaReview['jpeg_base64']),'New PNG review retains sanitized RGBA bytes');
+$normPng=base64_decode($alphaReview['png_base64'],true);$normImage=imagecreatefromstring($normPng);
+$assert(imagecolorat($normImage,0,0)===0x7F000000,'Fully transparent hidden RGB stripped');
+$partial=imagecolorsforindex($normImage,imagecolorat($normImage,60,40));$assert(abs($partial['alpha']-64)<=1&&$partial['red']===200,'Partial alpha and visible RGB retained');
+$alphaPreview=\SparkSprint\Contracts\ImageValue::preview($alphaReview);
+$assert($alphaPreview!==null&&$alphaPreview===\SparkSprint\Contracts\ImageValue::preview($alphaReview),'Exact deterministic transparent labelled preview');
+$alphaIm=imagecreatefromstring($alphaPreview['png']);$assert(((imagecolorat($alphaIm,0,0)>>24)&127)===127,'Transparent preview margin, no white rectangle');
+$opaqueReview=\SparkSprint\Contracts\ImageValue::prepare($png(120,80),$imageFields['images']['client'],str_repeat('f',64),'client',123);
+$assert($opaqueReview&&$opaqueReview['schema']==='decorative-raster-review-v2-rgba','Opaque PNG also has deterministic canonical RGBA schema');
+$legacyNorm=\SparkSprint\Contracts\ImageValue::normalize($png(120,80));$legacyJpeg=$legacyNorm['jpeg'];unset($legacyNorm['jpeg']);
+$legacyReview=['schema'=>'decorative-raster-review-v1','snapshot_sha256'=>str_repeat('f',64),'field_id'=>$imageFields['images']['client']['field_id'],'type'=>'image','role'=>'client','actor'=>123,'rect'=>$imageFields['images']['client']['rect'],'image'=>$legacyNorm,'jpeg_base64'=>base64_encode($legacyJpeg)];
+$legacyPreview=\SparkSprint\Contracts\ImageValue::preview($legacyReview);
+$assert($legacyPreview&&imagecolorat(imagecreatefromstring($legacyPreview['png']),0,0)===0xFFFFFF,'Legacy opaque PNG-as-JPEG review remains readable with original white preview');
+$alphaOut=CanonicalPdf::render_signed($colored['pdf'],$colored['geometry'],$imageLayout,$names,[],null,null,null,['client'=>$alphaReview]);
+$assert($alphaOut!==null,'Transparent RGBA composited into exact canonical raster PDF');
+$alphaPages=CanonicalPdf::recognize($alphaOut['pdf'],$alphaOut['geometry']);$alphaFinal=imagecreatefromstring($alphaPages[0]['jpeg']);$ar=$imageFields['images']['client']['rect'];
+$pixel=imagecolorat($alphaFinal,$ar['x']+5,$ar['y']+$ar['height']-5);
+$assert(abs((($pixel>>16)&255)-200)<32&&abs((($pixel>>8)&255)-180)<32&&abs(($pixel&255)-120)<32,'Transparent image field margin retains exact original color within JPEG tolerance');
+$noise=imagecreatetruecolor(303,184);imagealphablending($noise,false);imagesavealpha($noise,true);mt_srand(318);
+for($y=0;$y<184;$y++)for($x=0;$x<303;$x++)imagesetpixel($noise,$x,$y,(mt_rand(0,126)<<24)|(mt_rand(0,255)<<16)|(mt_rand(0,255)<<8)|mt_rand(0,255));
+ob_start();imagepng($noise);$noisePng=ob_get_clean();
+$bounded=\SparkSprint\Contracts\ImageValue::normalize_rgba($noisePng);
+$assert($bounded&&$bounded['source_width']===303&&$bounded['width']<303&&$bounded['normalized_bytes']<=16384,'Deterministic bounded downscale handles large transparent inputs');

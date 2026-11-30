@@ -304,7 +304,7 @@ final class CanonicalPdf {
         foreach($imageReviews as $role=>$review){
             $descriptor=$fields['images'][$role]??null;
             if(!$descriptor||!is_array($review)||!is_string($review['snapshot_sha256']??null)||!is_int($review['actor']??null)||!ImageValue::matches($review,$descriptor,$review['snapshot_sha256'],$role,$review['actor']))return null;
-            $preview=ImageValue::preview($review);if(!$preview)return null;$previews[$role]=$preview['png'];
+            $preview=ImageValue::preview($review);if(!$preview)return null;$previews[$role]=['png'=>$preview['png'],'alpha'=>($review['schema']??null)==='decorative-raster-review-v2-rgba'];
         }
         foreach($fields['images']??[]as $role=>$descriptor)if($descriptor['required']&&!isset($previews[$role]))return null;
         $attachmentMarks=[];
@@ -315,7 +315,7 @@ final class CanonicalPdf {
         }
         foreach($fields['attachments']??[]as $role=>$descriptor)if($descriptor['required']&&!isset($attachmentMarks[$role]))return null;
         foreach($pages as $i=>&$page){
-            $marks=[];$imageMarks=[];$drawnMarks=[];foreach($previews as $role=>$png){$f=$fields['images'][$role];if($f['rect']['page']===$i+1)$imageMarks[]=['rect'=>$f['rect'],'png'=>$png];}if(isset($fields['placements'])){
+            $marks=[];$imageMarks=[];$drawnMarks=[];foreach($previews as $role=>$preview){$f=$fields['images'][$role];if($f['rect']['page']===$i+1)$imageMarks[]=['rect'=>$f['rect'],'png'=>$preview['png'],'alpha'=>$preview['alpha']];}if(isset($fields['placements'])){
                 foreach(['client','agency'] as $role)foreach($fields['placements'][$role]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$placementValues[$role])){
                     if(isset($drawings[$role][$f['type']]))$drawnMarks[]=['rect'=>$f['rect'],'adoption'=>$drawings[$role][$f['type']]];
                     else $marks[]=['rect'=>$f['rect'],'text'=>($f['type']==='signature'?'/s/ ':'').$placementValues[$role][$f['field_id']]];
@@ -346,7 +346,9 @@ final class CanonicalPdf {
             }
             foreach($drawnMarks as $marked)if(!DrawnValue::render($im,$marked['rect'],$marked['adoption']))return null;
             foreach($imageMarks as $marked){
-                $r=$marked['rect'];$img=@imagecreatefromstring($marked['png']);
+                $r=$marked['rect'];
+                if($marked['alpha']){if(!ImageValue::composite_rgba($im,$marked['png'],$r))return null;continue;}
+                $img=@imagecreatefromstring($marked['png']);
                 if(!$img||imagesx($img)!==$r['width']||imagesy($img)!==$r['height']||!imagecopy($im,$img,$r['x'],$r['y'],0,0,$r['width'],$r['height']))return null;
                 unset($img);
             }

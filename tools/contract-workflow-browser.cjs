@@ -354,7 +354,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  assert.equal(decorativeEnvelope.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(de)).digest('hex'));
  assert.equal(de.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(decorativeSignedPath)).digest('hex'));
  for(const [i,role] of [[1,'client'],[2,'agency']]){
-  const ev=de.events[i].image_review,expected=approvals[role];assert.equal(ev.approved,true);assert.equal(ev.review_sha256,expected.reviewHash);assert.equal(ev.preview_sha256,expected.previewHash);assert.equal(ev.review.image.source_sha256,expected.sourceHash);assert.equal(ev.review.role,role);assert.equal(ev.review.jpeg_base64,undefined);
+  const ev=de.events[i].image_review,expected=approvals[role];assert.equal(ev.approved,true);assert.equal(ev.review_sha256,expected.reviewHash);assert.equal(ev.preview_sha256,expected.previewHash);assert.equal(ev.review.image.source_sha256,expected.sourceHash);assert.equal(ev.review.role,role);assert.equal(ev.review.jpeg_base64,undefined);assert.equal(ev.review.png_base64,undefined);
   const textRecord=de.events[i].attachment_review;assert.equal(textRecord.approved,true);assert.equal(textRecord.preview_downloaded,true);assert.equal(textRecord.review_sha256,expected.textReviewHash);assert.equal(textRecord.preview_sha256,expected.textPreviewHash);assert.equal(textRecord.review.normalized_sha256,expected.textPreviewHash);assert.equal(textRecord.review.text,undefined);
   const [finalText]=await Promise.all([client.waitForEvent('download'),decorativeClient.getByRole('button',{name:'Download '+role+' immutable plain-text attachment'}).click()]);
   const finalTextPath=path.join(out,'Fictional-Decorative-'+role+'-Text-Final.txt');await finalText.saveAs(finalTextPath);assert.equal(fs.readFileSync(finalTextPath,'utf8'),expected.textValue);
@@ -368,10 +368,18 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
  await designer.locator('[data-cd-role]').selectOption('client');
+ // Both palette and PDF must be visible simultaneously for a physical pointer drag.
+ await owner.setViewportSize({width:1600,height:1800});
  const dragButton=designer.locator('[data-cd-palette-type=signature]');await dragButton.scrollIntoViewIfNeeded();
- const db=await dragButton.boundingBox(),ov=await designer.locator('[data-cd-overlay]').boundingBox();assert(db&&ov);
- const targetX=ov.x+ov.width*.1,targetY=ov.y+ov.height*.12;
- assert(targetY>=0&&targetY<1000,'Drag target not visible');
+ let db=await dragButton.boundingBox(),ov=await designer.locator('[data-cd-overlay]').boundingBox();assert(db&&ov);
+ let targetX=ov.x+ov.width*.1,targetY=ov.y+ov.height*.12;
+ const top=Math.min(db.y+db.height/2,targetY),bottom=Math.max(db.y+db.height/2,targetY);
+ if(top<80||bottom>1720){
+  await owner.evaluate(delta=>window.scrollBy(0,delta),(top+bottom)/2-900);
+  db=await dragButton.boundingBox();ov=await designer.locator('[data-cd-overlay]').boundingBox();assert(db&&ov);
+  targetX=ov.x+ov.width*.1;targetY=ov.y+ov.height*.12;
+ }
+ assert(targetY>=0&&targetY<1800&&db.y+db.height/2>=0&&db.y+db.height/2<1800,'Drag source/target not visible: '+JSON.stringify({db,ov,targetY}));
  await owner.mouse.move(db.x+db.width/2,db.y+db.height/2);await owner.mouse.down();await owner.mouse.move(targetX,targetY,{steps:12});await owner.mouse.up();
  const draggedId=await designer.locator('[data-cd-field-id]').inputValue();assert(draggedId);
  assert(Math.abs(Number(await designer.locator('[data-cd-x]').inputValue())-10)<2);assert(Math.abs(Number(await designer.locator('[data-cd-y]').inputValue())-12)<2);
@@ -379,6 +387,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-allow-drawn]').check();
  await designer.locator('[data-cd-width]').fill('40');await designer.locator('[data-cd-width]').blur();
  await designer.locator('[data-cd-height]').fill('7');await designer.locator('[data-cd-height]').blur();
+ await owner.setViewportSize({width:1440,height:1000});
  await designer.locator('[data-cd-duplicate]').click();const duplicateId=await designer.locator('[data-cd-field-id]').inputValue();assert.notEqual(duplicateId,draggedId);
  await designer.locator('[data-cd-name]').fill('Client signature third');await designer.locator('[data-cd-name]').blur();
  for(const [key,value] of [['x','8'],['y','25']]){await designer.locator('[data-cd-'+key+']').fill(value);await designer.locator('[data-cd-'+key+']').blur();}
