@@ -21,6 +21,13 @@ function enhance() {
  // Only independent, multi-field forms with simple direct label wrappers.
  // Never restyle table-row controls, search forms, WP editors or compound widgets.
  const scope=root.matches('#wpbody-content')?root.querySelector('.wrap'):root.querySelector('.ss-portal__workspace-content');
+ // Native HTML defaults input without type to text; cover it explicitly.
+ // Keep editor internals and non-text controls untouched; preserve every field's identity.
+ const textControls='input:not([type]),input[type=text],input[type=search],input[type=email],input[type=url],input[type=tel],input[type=number],input[type=password],input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week],textarea,select';
+ if(scope)scope.querySelectorAll(textControls).forEach(control=>{
+  if(control.closest('.wp-editor-wrap,.block-editor,.mce-container,.quicktags-toolbar,[contenteditable=true],.select2-container')||control.matches('.select2-hidden-accessible'))return;
+  control.classList.add('ss-tabler-field',control.matches('select')?'form-select':'form-control');
+ });
  if(scope)scope.querySelectorAll('form').forEach(form=>{
   if(form.closest('table,.wp-list-table,.postbox,.ssui-table')||form.id==='post'||form.querySelector('table,iframe,[contenteditable=true],fieldset'))return;
   const fields=[...form.children].filter(el=>{
