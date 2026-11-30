@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 require_once __DIR__.'/kitchen-sink.php';
 final class SparkSprint_Portal_UI {
-    const VERSION='1.0.0';
+    const VERSION='1.1.0';
     /** Fixed local token asset for private self-contained renderers (no external fetch). */
     static function tokens_css() {
         $file=__DIR__.'/assets/ui-tokens.css';
@@ -97,7 +97,7 @@ final class SparkSprint_Portal_UI {
     /** Component catalogue is a presentation-only owner view, never a record endpoint. */
     static function render_catalog() {
         if(!is_user_logged_in()||!current_user_can('manage_options')||SparkSprint_Portal::admin_view()!=='admin'||SparkSprint_Portal::owner_workspace()!=='components')return;
-        echo '<section id="ssui-library" class="ssui-catalog" aria-labelledby="ssui-catalog-title"><header class="ssui-catalog-intro"><div><h2 id="ssui-catalog-title" class="ssui-sr-only">Component library</h2><p>Local component previews only. No record changes or external actions.</p></div><a class="ssui-btn ssui-btn--secondary" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">'.self::icon('home',20).'Overview</a></header>';
+        echo '<section id="ssui-library" class="ssui-catalog" aria-labelledby="ssui-catalog-title"><header class="ssui-catalog-intro"><div><h2 id="ssui-catalog-title" class="ssui-sr-only">Component library</h2><p>Shared Tabler component previews when ERP Master is active. No record changes or external actions.</p></div><a class="ssui-btn ssui-btn--secondary" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">'.self::icon('home',20).'Overview</a></header>';
         echo '<div class="ssui-catalog-grid">';
         echo '<article class="ssui-panel"><h3>01 · Design tokens</h3><p>Consistent neutral surfaces and accessible accents.</p><div class="ssui-palette">';
         foreach(array('navy'=>'Navigation','brand'=>'Primary','surface'=>'Surface','muted'=>'Secondary text','success'=>'Success','warning'=>'Warning','danger'=>'Error','info'=>'Information') as $key=>$label)echo '<div><span class="ssui-swatch ssui-swatch--'.esc_attr($key).'"></span><small>'.esc_html($label).'</small></div>';
@@ -114,7 +114,7 @@ final class SparkSprint_Portal_UI {
         echo '<article class="ssui-panel"><h3>09 · Identity and empty states</h3><p>Generic identity icon, role labels and an empty-state illustration.</p><div class="ssui-identity-example"><span class="ssui-user-mark">'.self::icon('users',24).'</span><div><strong>Example identity</strong><br><small>Component preview only</small></div></div><div class="ssui-empty">'.self::icon('folder',32).'<strong>Empty state</strong><p>Explain what is missing and offer a real next step in a business screen.</p></div></article>';
         echo '<article class="ssui-panel ssui-panel--wide"><h3>10 · Implemented component inventory</h3><p>Reference inventory reviewed for architecture only. The vendor inventory includes 389 separate source entries; that is not a claim that every vendor component has been ported. Original reusable families and retained existing workspaces are listed separately.</p><div class="ssui-table" tabindex="0" role="region" aria-label="Original component inventory"><table><thead><tr><th scope="col">Family</th><th scope="col">Status</th><th scope="col">Applied scope</th></tr></thead><tbody>';
         foreach(self::families() as $family)echo '<tr><th scope="row">'.esc_html($family[0]).'</th><td>'.self::badge($family[1],$family[1]==='Implemented'?'success':($family[1]==='Not ported'?'warning':'neutral')).'</td><td>'.esc_html($family[2]).'</td></tr>';
-        echo '</tbody></table></div><ul class="ssui-family-list"><li>'.self::badge('Native HTML5','primary').'</li><li>'.self::badge('No vendor source','neutral').'</li><li>'.self::badge('No external network','success').'</li><li>'.self::badge('Existing role gates','info').'</li></ul></article>';
+        echo '</tbody></table></div><ul class="ssui-family-list"><li>'.self::badge('Native HTML5','primary').'</li><li>'.self::badge(class_exists('SparkSprint_Tabler_UI') && SparkSprint_Tabler_UI::available()?'Tabler 1.7.5':'Native fallback','neutral').'</li><li>'.self::badge('No external network','success').'</li><li>'.self::badge('Existing role gates','info').'</li></ul></article>';
         echo '</div>'; SparkSprint_Kitchen_Sink::render(); echo '</section>';
     }
 }
