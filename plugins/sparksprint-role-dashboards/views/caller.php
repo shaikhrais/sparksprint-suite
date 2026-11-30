@@ -104,8 +104,9 @@ function sparksprint_dashboard_caller() {
                 $lead=SparkSprint_Sales::linked_lead($row->source,$row->lead_reference);
                 $label=$lead ? $lead->business : ($row->source==='leads'?'Linked CRM record unavailable':'Manual reference: '.$row->lead_reference);
                 $permission=sparksprint_dashboard_caller_permission($row);
+                $call=$permission['outbound']&&is_callable(['SparkSprint_VoIP','assignment_button'])?SparkSprint_VoIP::assignment_button($id):'';
                 $due=$row->status!=='Closed' && !empty($row->next_followup) && $row->next_followup<=$today;
-                echo '<tr><th scope="row">'.esc_html($label).'<br><small>Assignment #'.$id.'</small></th><td>'.esc_html($row->status).'</td><td>'.esc_html($row->next_followup??'Not scheduled').($due?'<br>'.sparksprint_dashboard_caller_badge('Due',false):'').'</td><td>'.sparksprint_dashboard_caller_badge($permission['label'],$permission['good']).'</td></tr>';
+                echo '<tr><th scope="row">'.esc_html($label).'<br><small>Assignment #'.$id.'</small></th><td>'.esc_html($row->status).'</td><td>'.esc_html($row->next_followup??'Not scheduled').($due?'<br>'.sparksprint_dashboard_caller_badge('Due',false):'').'</td><td>'.sparksprint_dashboard_caller_badge($permission['label'],$permission['good']).$call.'</td></tr>';
             }
             echo '</tbody></table></div>';
         }

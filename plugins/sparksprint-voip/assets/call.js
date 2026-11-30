@@ -54,6 +54,22 @@
       else dialog.setAttribute('open', '');
       prep.querySelector('select').focus();
     });
+
+    document.querySelectorAll('[data-ss-voip-assignment]').forEach(button=>{
+      button.addEventListener('click',()=>{
+        const assignment=button.dataset.ssVoipAssignment;
+        if(!/^[1-9][0-9]{0,17}$/.test(assignment))return;
+        clear(); status.textContent=originalStatus;
+        const select=prep.elements.assignment;
+        if(!Array.from(select.options).some(option=>option.value===assignment)){
+          const option=document.createElement('option');option.value=assignment;option.textContent='Assignment #'+assignment;select.add(option);
+        }
+        select.value=assignment;
+        if(!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');}
+        const prepare=prep.querySelector('button[type=submit]');
+        if(!prepare.disabled)prep.requestSubmit();else select.focus();
+      });
+    });
     close.addEventListener('click', () => {
       clear();
       if (typeof dialog.close === 'function') dialog.close();

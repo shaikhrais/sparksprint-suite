@@ -128,11 +128,12 @@ function sparksprint_dashboard_manager() {
             $due_bad=$date!=='' && $date<$today && $row['status']!=='Closed';
             $permission=$row['permission_state']==='opted_out' ? ssrd_manager_badge('Do not contact','red') :
                 ($row['permission_reviewed'] ? ssrd_manager_badge('Manager review recorded','green') : ssrd_manager_badge('Blocked / review needed','red'));
+            $call=is_callable(['SparkSprint_VoIP','assignment_button'])?SparkSprint_VoIP::assignment_button((int)$row['id']):'';
             printf('<tr><th scope="row">#%d · %s: %s</th><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 $row['id'], esc_html($row['source']), esc_html($row['reference']), esc_html($row['assignee']),
                 ssrd_manager_badge($row['status'],$status_tone),
                 $date==='' ? 'Not scheduled' : ($due_bad ? ssrd_manager_badge($date.' · Overdue','red') : esc_html($date)),
-                $permission);
+                $permission.$call);
         }
         echo '</tbody></table></div></section>';
     }

@@ -31,3 +31,5 @@ A separate synthetic acceptance model can be exercised with `python tests/ai_pol
 
 ### 0.1.3
 Right-side dialer launcher, reviewed CRM number display, local numeric keypad and exact-number confirmation. The unchanged server-bound token and current consent/opt-out checks remain authoritative. Native device handoff still requires the existing separate provider authorization; Twilio browser voice is unavailable until configured. No arbitrary-number dialing, automatic calls or recording.
+
+0.1.4: eligible caller and manager assignment rows include a phone button; clicking preselects that assignment and requests current review only if the existing provider is ready. The manual keypad is optional and collapsed. No recipient number is rendered before server review, and actual handoff remains explicit and provider-gated.
