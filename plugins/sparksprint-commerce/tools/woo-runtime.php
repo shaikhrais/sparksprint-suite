@@ -22,6 +22,9 @@ require_once ABSPATH.'wp-admin/includes/user.php';
     $admin=get_user_by('login','ss_ci_admin');$assert($admin,'Isolated CI administrator exists');
     wp_set_current_user($admin->ID);
     $assert(\SparkSprint\Commerce\WooReconciliation::available()&&function_exists('wc_create_order'),'Genuine installed WooCommerce CRUD available');
+    $assert(defined('WC_VERSION')&&WC_VERSION==='11.3.1'&&get_option('woocommerce_version')===WC_VERSION
+        &&class_exists('WC_Install')&&method_exists('WC_Install','get_missing_base_tables')
+        &&WC_Install::get_missing_base_tables()===[],'Fresh independent process sees actual complete native WooCommerce schema');
     $suffix=substr(str_replace('-','',wp_generate_uuid4()),0,12);
     $users=[];$posts=[];$orders=[];
     $invoke=static function($action,array $fields){
