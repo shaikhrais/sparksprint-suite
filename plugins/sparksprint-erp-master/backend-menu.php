@@ -17,6 +17,7 @@ final class SparkSprint_Backend_Menu {
         add_filter('admin_body_class', array(__CLASS__, 'body_class'));
         add_action('admin_head', array(__CLASS__, 'partial_marker'));
         add_action('admin_head', array(__CLASS__, 'single_menu_style'));
+        add_action('in_admin_header', array(__CLASS__, 'render_shell'));
     }
 
     private static function owner() {
@@ -213,6 +214,10 @@ final class SparkSprint_Backend_Menu {
         wp_enqueue_style('sparksprint-backend-ui', plugins_url('assets/backend-ui.css', __FILE__), array('sparksprint-ui-tokens'), $version);
         wp_enqueue_script('sparksprint-record-table', plugins_url('assets/record-table.js', __FILE__),array(),$version,true);
         if (class_exists('SparkSprint_Tabler_UI')) SparkSprint_Tabler_UI::enqueue('sparksprint-backend-ui');
+        if (self::shell_available()) {
+            wp_enqueue_style('ss-erp-admin-shell', plugins_url('assets/admin-shell.css', __FILE__), array('ss-tabler-adapter'), $version);
+            wp_enqueue_script('ss-erp-admin-shell', plugins_url('assets/admin-shell.js', __FILE__), array(), $version, true);
+        }
         if (self::partial_context()) wp_enqueue_script('sparksprint-admin-partial-nav',plugins_url('assets/admin-partial-nav.js',__FILE__),array('sparksprint-record-table'),$version,true);
     }
 
@@ -390,6 +395,56 @@ final class SparkSprint_Backend_Menu {
         if (!self::$master_registered || !self::owner()) return;
         // Native registered callbacks remain intact; only the redundant ERP flyout is hidden.
         echo '<style id="ss-erp-single-menu">#toplevel_page_sparksprint-backend > .wp-submenu{display:none}#toplevel_page_sparksprint-backend > a{padding-right:8px}</style>';
+    }
+
+    private static function shell_available() {
+        return self::$style_active && self::$master_registered && self::owner()
+            && class_exists('SparkSprint_Tabler_UI') && SparkSprint_Tabler_UI::available();
+    }
+
+    /** Owner-only presentation of the same canonical directory. Native admin remains underneath. */
+    public static function render_shell() {
+        if (!self::shell_available()) return;
+        $home=admin_url('admin.php?page='.self::ROOT);
+        echo '<aside id="ss-erp-admin-sidebar" class="ss-tabler-scope ss-erp-sidebar navbar navbar-vertical" hidden aria-label="SparkSprint ERP navigation">';
+        echo '<div class="ss-erp-brand"><a class="navbar-brand" href="'.esc_url($home).'">SparkSprint <span class="badge bg-primary-lt">ERP</span></a><button type="button" class="btn btn-sm btn-outline-secondary ss-erp-close" aria-label="Close ERP menu" data-ss-erp-toggle>×</button></div>';
+        echo '<div class="ss-erp-search"><label class="form-label" for="ss-erp-search">Find a module</label><input id="ss-erp-search" class="form-control" type="search" autocomplete="off" placeholder="Search pages"></div>';
+        echo '<nav class="ss-erp-sections" aria-label="Business modules"><a class="nav-link ss-erp-overview" data-ss-erp-route href="'.esc_url($home).'">All modules</a>';
+        foreach (self::$directory as $key=>$group) {
+            $by_slug=array();
+            foreach ($group['links'] as $link) if (current_user_can($link['cap'])) $by_slug[$link['parent'].'|'.$link['slug']]=$link;
+            $entries=$group['entries'];$roots=array();$children=array();$slugs=array_column($entries,2);
+            foreach($entries as $entry) {
+                if($entry[1]!=='' && in_array($entry[1],$slugs,true))$children[$entry[1]][]=$entry;
+                else $roots[]=$entry;
+            }
+            echo '<details class="ss-erp-section" data-ss-erp-group><summary><span>'.esc_html($group['label']).'</span><span class="badge">'.count($by_slug).'</span></summary>';
+            echo '<ul class="navbar-nav"><li class="nav-item"><a class="nav-link ss-erp-section-overview" data-ss-erp-route href="'.esc_url(admin_url('admin.php?page='.self::ROOT.'-'.$key)).'">Category overview</a></li>';
+            foreach($roots as $entry){
+                echo '<li class="nav-item ss-erp-branch" data-ss-erp-branch>';
+                self::shell_link($entry,$by_slug);
+                if(!empty($children[$entry[2]])){
+                    echo '<ul class="ss-erp-subtree">';
+                    foreach($children[$entry[2]] as $child){echo '<li>';self::shell_link($child,$by_slug);echo '</li>';}
+                    echo '</ul>';
+                }
+                echo '</li>';
+            }
+            echo '</ul></details>';
+        }
+        echo '</nav><div class="ss-erp-recovery"><a class="btn btn-outline-secondary w-100" data-ss-admin-native href="'.esc_url(admin_url('index.php')).'">Native WordPress / recovery</a></div></aside>';
+        echo '<header id="ss-erp-admin-header" class="ss-tabler-scope ss-erp-header" hidden><button class="btn btn-outline-secondary" type="button" data-ss-erp-toggle aria-controls="ss-erp-admin-sidebar" aria-expanded="true">☰ <span>Menu</span></button><div><span class="text-secondary small">ERP workspace</span><strong id="ss-erp-active-label">All modules</strong></div>';
+        if(class_exists('SparkSprint_Portal'))echo '<a data-ss-admin-native class="btn btn-outline-primary ms-auto" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">Agency dashboard</a>';
+        echo '</header>';
+    }
+    private static function shell_link($entry,$targets) {
+        $id=$entry[1].'|'.$entry[2];
+        if(isset($targets[$id])) {
+            $url=$targets[$id]['url']; $extra='';
+        } else {
+            $url=admin_url('admin.php?page='.self::ROOT.'&module='.hash('sha256',$id));$extra='<small class="text-secondary">Not available</small>';
+        }
+        echo '<a class="nav-link" data-ss-erp-route href="'.esc_url($url).'"><span>'.esc_html($entry[0]).'</span>'.$extra.'</a>';
     }
 
     public static function render_home() { self::render_group(null); }
