@@ -130,7 +130,21 @@ final class Plugin {
             echo '<details><summary>Communication drafts and reported activity</summary>';
             foreach(Communications::events() as $key=>$label){
                 $draft=Communications::draft($key);
-                if($draft)echo '<h4>'.esc_html($label).'</h4><p>'.esc_html($draft['notice']).'</p><p>'.esc_html($draft['subject']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
+                if(!$draft)continue;
+                echo '<h4>'.esc_html($label).'</h4><p>'.esc_html($draft['notice']).'</p><p>'.esc_html($draft['subject']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
+                $allowed=($r['state']==='issued'&&$r['expires']>=time()&&in_array($key,$d['kind']==='agreement'?['review','signature_request','reminder']:['offer','review','reminder'],true))||($r['state']==='executed'&&$key==='signed_copy');
+                $mapped=self::mapping((int)$r['owner']['business']);
+                if($allowed&&$mapped===$r['owner']&&class_exists('SparkSprint_Mail')&&class_exists('SparkSprint_Notifications')){
+                    $u=get_user_by('id',$mapped['user']);$to=$u?\SparkSprint_Mail::address($u->user_email):'';
+                    $ref='business-'.$mapped['business'];
+                    if($to!==''&&!\SparkSprint_Notifications::blocked($ref,'email')){
+                        // Existing Mail Suite owns exact-message preview, suppression re-check, one-time send confirmation and transport.
+                        $body=$draft['body']."\n\nCustomer portal: ".add_query_arg('ss_portal','1',home_url('/'));
+                        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_preview"><input type="hidden" name="to" value="'.esc_attr($to).'"><input type="hidden" name="reference" value="'.esc_attr($ref).'"><input type="hidden" name="subject" value="'.esc_attr($draft['subject']).'"><input type="hidden" name="body" value="'.esc_attr($body).'">';
+                        wp_nonce_field('ss_mail_preview');
+                        echo '<button>Prepare one email in Mail (not sent)</button></form>';
+                    }
+                }
             }
             self::form($id,'log',$r['digest']);
             foreach(['event'=>Communications::events(),'channel'=>Communications::channels(),'outcome'=>Communications::outcomes(),'basis'=>Communications::bases()] as $field=>$options){
