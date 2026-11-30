@@ -166,7 +166,7 @@ assert sha(scalar_signed.read_bytes()) == se["final_pdf_sha256"]
 assert se["final_pdf_sha256"] != ss["canonical_sha256"]
 assert [e["event"] for e in se["events"]] == ["issued", "client_signed", "agency_signed"]
 scalar_fields = {f["name"]: f for f in ss["fields"]["scalars"]}
-assert len(scalar_fields) == 11
+assert len(scalar_fields) == 15
 client_event, agency_event = se["events"][1:]
 assert client_event["field_values"] == {
     scalar_fields["Fictional client project"]["field_id"]: "Project Alpha",
@@ -184,6 +184,10 @@ assert agency_event["system_values"] == {
     scalar_fields["Final UTC date"]["field_id"]: agency_event["timestamp_utc"][:10],
     scalar_fields["Final UTC time"]["field_id"]: agency_event["timestamp_utc"][11:19],
     scalar_fields["Fictional sum"]["field_id"]: "19",
+    scalar_fields["Client signed UTC date"]["field_id"]: client_event["timestamp_utc"][:10],
+    scalar_fields["Client signed UTC time"]["field_id"]: client_event["timestamp_utc"][11:19],
+    scalar_fields["Agency signed UTC date"]["field_id"]: agency_event["timestamp_utc"][:10],
+    scalar_fields["Agency signed UTC time"]["field_id"]: agency_event["timestamp_utc"][11:19],
 }
 for filename in (scalar_frozen, scalar_signed):
     info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
@@ -230,4 +234,4 @@ with tempfile.TemporaryDirectory() as directory:
                 outside += navy(final, offset) and not navy(original, offset)
         assert outside < 1000, "Unexpected scalar ink outside assigned rectangles"
 
-print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in thirteen assigned rectangles, unchanged canonical geometry.")
+print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in seventeen assigned rectangles, unchanged canonical geometry.")

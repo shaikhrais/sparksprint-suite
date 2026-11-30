@@ -102,7 +102,7 @@ final class CanonicalPdf {
                 if($f['required']!==true||!in_array($role,['client','agency'],true)||isset($fields[$role]))return null;
                 $fields[$role]=['field_id'=>$f['id'],'rect'=>$rect];continue;
             }
-            $system=in_array($type,['system-date','system-time','calculated'],true);
+            $system=in_array($type,['system-date','system-time','calculated','signing-date','signing-time'],true);
             if($system){if($role!=='system')return null;}
             elseif(!in_array($role,['client','agency'],true)||!in_array($type,['text','number','currency','percentage','date','time','initials','checkbox','radio','dropdown'],true))return null;
             $name=$f['name']??$type;
@@ -122,7 +122,10 @@ final class CanonicalPdf {
                 if(count(array_unique($inputs,SORT_STRING))!==count($inputs))return null;
                 $descriptor['inputs']=$inputs;
             }
-            $minimal=['radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
+            if(in_array($type,['signing-date','signing-time'],true)){
+                if(!in_array($f['signer']??null,['client','agency'],true))return null;$descriptor['signer']=$f['signer'];
+            }
+            $minimal=['signing-date'=>'2000-01-01 UTC','signing-time'=>'00:00:00 UTC','radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
             if(!self::fits($minimal,$rect))return null;
             $scalars[]=$descriptor;
         }
@@ -141,7 +144,7 @@ final class CanonicalPdf {
         if($type==='checkbox')return is_bool($value)?($value?'[X]':'[ ]'):null;
         if(!is_string($value))return null;
         if($type==='percentage')return $value.'%';
-        if(in_array($type,['system-date','system-time'],true))return $value.' UTC';
+        if(in_array($type,['system-date','system-time','signing-date','signing-time'],true))return $value.' UTC';
         return $value;
     }
     /** Normalize only submitted values owned by this signer and verify renderer fit. */
@@ -156,13 +159,22 @@ final class CanonicalPdf {
         foreach($clean as $id=>$value){$f=$descriptors[$id];if(isset($whole[$id])&&(!is_string($value)||!preg_match('/^-?(?:0|[1-9][0-9]{0,5}|1000000)$/D',$value)))return null;$text=self::display_scalar($f['type'],$value);if($text===null||!self::fits($text,$f['rect']))return null;}
         return $clean;
     }
-    /** System values are derived exclusively from the final recorded UTC event. */
-    public static function system_values(array $fields,string $timestamp,array $signedValues=[]): ?array {
-        if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$/D',$timestamp))return null;
-        $date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP',$timestamp);if(!$date||$date->format('c')!==$timestamp)return null;
+    private static function valid_utc(string $timestamp): bool {
+        if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$/D',$timestamp))return false;
+        $date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP',$timestamp);
+        return $date&&$date->format('c')===$timestamp;
+    }
+    /** System values derive only from immutable signed event timestamps and values. */
+    public static function system_values(array $fields,string $timestamp,array $signedValues=[],?string $clientTimestamp=null): ?array {
+        if(!self::valid_utc($timestamp)||($clientTimestamp!==null&&(!self::valid_utc($clientTimestamp)||strcmp($clientTimestamp,$timestamp)>0)))return null;
         $values=[];
         foreach($fields['scalars']??[]as $f)if($f['role']==='system'){
             $v=$f['type']==='system-date'?substr($timestamp,0,10):($f['type']==='system-time'?substr($timestamp,11,8):null);
+            if(in_array($f['type'],['signing-date','signing-time'],true)){
+                $event=($f['signer']??null)==='client'?$clientTimestamp:(($f['signer']??null)==='agency'?$timestamp:null);
+                if($event===null)return null;
+                $v=$f['type']==='signing-date'?substr($event,0,10):substr($event,11,8);
+            }
             if($f['type']==='calculated'){
                 $sum=0;foreach($f['inputs']as $id){$n=$signedValues[$id]??null;if(!is_string($n)||!preg_match('/^-?(?:0|[1-9][0-9]{0,5}|1000000)$/D',$n))return null;$sum+=(int)$n;}
                 $v=(string)$sum;
@@ -180,7 +192,7 @@ final class CanonicalPdf {
         return $name;
     }
     /** Fixed visible ASCII typed marks; no arbitrary submitted PDF, font, image or script. */
-    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null): ?array {
+    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null): ?array {
         if(!self::ready())return null;
         $fields=self::signing_fields($layout,$geometry);$pages=self::recognize($canonical,$geometry);
         if(!$fields||!$pages||count($names)!==2)return null;
@@ -189,7 +201,7 @@ final class CanonicalPdf {
         $normalized=[];
         foreach(['client','agency']as $role){$v=$values[$role]??[];if(!is_array($v))return null;$clean=self::scalar_values($fields,$role,$v);if($clean===null)return null;$normalized[$role]=$clean;}
         $hasSystem=(bool)array_filter($fields['scalars']??[],static fn($f)=>$f['role']==='system');
-        $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp,$normalized['client']+$normalized['agency']):[];
+        $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp,$normalized['client']+$normalized['agency'],$clientTimestamp):[];
         if($system===null||($hasSystem&&$systemTimestamp===null))return null;$normalized['system']=$system;
         foreach($pages as $i=>&$page){
             $marks=[];foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}

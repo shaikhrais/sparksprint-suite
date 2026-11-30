@@ -36,3 +36,7 @@ $bad=$base;$bad['fields'][0]['options']=['Basic','Premium'];$assert(!$validate($
 $sum=$base;$sum['fields'][0]['type']='calculated';$sum['fields'][0]['role']='system';$sum['fields'][0]['inputs']=['units-a','units-b'];
 $assert($validate($sum)===$sum,'Calculation operand IDs persist as placement schema');
 $bad=$sum;$bad['fields'][0]['inputs']=['units-a','units-a'];$assert(!$validate($bad),'Duplicate calculation IDs denied');
+$timestamp=$base;$timestamp['fields'][0]['type']='signing-date';$timestamp['fields'][0]['role']='system';$timestamp['fields'][0]['signer']='client';
+$assert($validate($timestamp)===$timestamp,'Signer timestamp binding persists unchanged');
+$bad=$timestamp;$bad['fields'][0]['signer']='prefill';$assert(!$validate($bad),'Unsupported signer event binding denied');
+$bad=$base;$bad['fields'][0]['signer']='client';$assert(!$validate($bad),'Signer event binding cannot attach to signature field');

@@ -122,3 +122,43 @@ $bad=$choiceLayout;$bad['fields'][6]['inputs']=['client-units','total-units'];$a
 $bad=$choiceLayout;$bad['fields'][4]['required']=false;$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Optional calculation operand rejected');
 $res=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$choiceLayout,$names,['client'=>$c,'agency'=>$a],$clock);
 $assert($res!==null&&$res===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$choiceLayout,$names,['client'=>$c,'agency'=>$a],$clock),'Deterministic choice and calculated marks on exact static PDF');
+
+// Independent role-bound decorative preview, never a signer upload or signing state.
+$descriptor=['field_id'=>'client-logo','role'=>'client','type'=>'image','rect'=>['page'=>1,'x'=>20,'y'=>50,'width'=>280,'height'=>150]];
+$source=$png(120,80);$snapshot=str_repeat('a',64);
+$review=\SparkSprint\Contracts\ImageValue::prepare($source,$descriptor,$snapshot,'client',123);
+$assert($review!==null&&$review['image']['source_sha256']===hash('sha256',$source),'Decorative image review binds source hash, exact role, actor and field');
+$assert(\SparkSprint\Contracts\ImageValue::prepare($source,$descriptor,$snapshot,'agency',123)===null,'Other-role image review rejected');
+$assert(\SparkSprint\Contracts\ImageValue::prepare($source,$descriptor,$snapshot,'client',0)===null,'Unbound actor denied');
+$bad=$descriptor;$bad['type']='signature';$assert(\SparkSprint\Contracts\ImageValue::prepare($source,$bad,$snapshot,'client',123)===null,'Decorative pipeline cannot handle signature field');
+$preview=\SparkSprint\Contracts\ImageValue::preview($review);
+$assert($preview!==null&&$preview===\SparkSprint\Contracts\ImageValue::preview($review),'Deterministic exact labelled decorative preview');
+$assert($preview['preview_sha256']===hash('sha256',$preview['png']),'Preview SHA bound to exact PNG bytes');
+$im=imagecreatefromstring($preview['png']);$assert(imagesx($im)===280&&imagesy($im)===150,'Exact review rectangle geometry');
+$pixel=imagecolorat($im,140,87);$assert(abs((($pixel>>16)&255)-24)<12&&abs((($pixel>>8)&255)-148)<12&&abs(($pixel&255)-53)<12,'Bounded preview retains visible decorative image color');
+$bad=$review;$bad['image']['normalized_sha256']=str_repeat('0',64);$assert(\SparkSprint\Contracts\ImageValue::preview($bad)===null,'Wrong normalized hash denied');
+$bad=$review;$bad['rect']['width']=1810;$assert(\SparkSprint\Contracts\ImageValue::preview($bad)===null,'Invalid rectangle denied');
+$other=\SparkSprint\Contracts\ImageValue::prepare($source,$descriptor,str_repeat('b',64),'client',123);
+$assert(\SparkSprint\Contracts\ImageValue::review_digest($other)!==$preview['review_sha256'],'Different frozen snapshot changes review digest');
+
+// Signer-specific UTC timestamp fixture, independent from earlier scalar and choice fixtures.
+$timeLayout=$layout;
+foreach([
+ ['client-sign-date','signing-date','client'],['client-sign-time','signing-time','client'],
+ ['agency-sign-date','signing-date','agency'],['agency-sign-time','signing-time','agency']
+]as $i=>[$id,$type,$signer]){
+    $timeLayout['fields'][]=['id'=>$id,'name'=>$id,'type'=>$type,'role'=>'system','signer'=>$signer,'required'=>true,'page'=>1,'x'=>$i%2===0?.05:.5,'y'=>.05+.12*intdiv($i,2),'width'=>.4,'height'=>.08];
+}
+$timeFields=CanonicalPdf::signing_fields($timeLayout,$base['geometry']);
+$assert($timeFields!==null,'Signer-specific system descriptors require explicit assigned event');
+$clientClock='2026-11-29T23:59:58+00:00';$agencyClock='2026-11-30T00:00:07+00:00';
+$expected=['client-sign-date'=>'2026-11-29','client-sign-time'=>'23:59:58','agency-sign-date'=>'2026-11-30','agency-sign-time'=>'00:00:07'];
+$assert(CanonicalPdf::system_values($timeFields,$agencyClock,[],$clientClock)===$expected,'Separate immutable signer event timestamps across UTC midnight');
+$assert(CanonicalPdf::system_values($timeFields,$agencyClock)===null,'Missing client event timestamp denied');
+$assert(CanonicalPdf::system_values($timeFields,$clientClock,[],$agencyClock)===null,'Out-of-order event timestamps denied');
+$assert(CanonicalPdf::system_values($timeFields,$agencyClock,[],'2026-02-30T23:59:58+00:00')===null,'Impossible client UTC date rejected');
+$assert(CanonicalPdf::scalar_values($timeFields,'client',['client-sign-time'=>'12:00:00'])===null,'Signer cannot supply system signing time');
+$bad=$timeLayout;$bad['fields'][2]['signer']='system';$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Unknown event binding denied');
+$bad=$timeLayout;unset($bad['fields'][2]['signer']);$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Legacy unbound signing field cannot issue');
+$timeOutput=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$timeLayout,$names,[],$agencyClock,$clientClock);
+$assert($timeOutput!==null&&$timeOutput===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$timeLayout,$names,[],$agencyClock,$clientClock),'Deterministic separate UTC date/time rendered on exact signed PDF');
