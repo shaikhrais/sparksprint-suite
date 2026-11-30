@@ -19,3 +19,10 @@
 
 /* Keep the native WordPress footer after the long designer flow, never on top of controls. */
 body:has(#ss-contract-designer) #wpfooter{position:static!important;inset:auto!important;clear:both}
+
+/* Templates remain in the owner-only designer sidebar, not the client signing view. */
+.ss-cd-template-menu{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #e2e8f0}
+.ss-cd-template-menu h3{margin:0 0 8px}.ss-cd-template-menu select{max-width:100%;min-width:0}
+.ss-cd-template-menu [data-cd-template-load]{width:100%;margin:4px 0 8px}
+.ss-cd-template-menu span{display:block;font-size:11px;color:#64748b;line-height:1.4}
+@media(min-width:1001px){.ss-cd-grid{grid-template-columns:minmax(180px,230px) minmax(220px,1fr) minmax(170px,220px)}}
