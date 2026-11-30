@@ -179,3 +179,11 @@ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-backend-help { colo
 @media (prefers-reduced-motion: reduce) {
     body.ss-backend-ui #wpbody-content #ss-backend-directory * { scroll-behavior: auto; }
 }
+@media (max-width: 782px) {
+    body.ss-backend-ui #wpbody-content #ss-backend-directory { box-sizing:border-box; width:auto; max-width:100%; min-width:0; overflow-wrap:anywhere; }
+    body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-backend-hero { box-sizing:border-box; max-width:100%; min-width:0; padding:16px; }
+    body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-backend-hero .button-primary { white-space:normal; height:auto; max-width:100%; line-height:1.4; padding:10px; overflow-wrap:anywhere; }
+    body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-backend-nav { max-width:100%; min-width:0; }
+    body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-backend-nav a { max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+    body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-backend-grid { width:100%; min-width:0; }
+}

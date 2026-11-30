@@ -113,9 +113,9 @@ async function topSlugs(page) {
             await p.goto(origin+root,{waitUntil:'domcontentloaded'});
             await p.locator('#ss-backend-directory').waitFor();
             assert.equal(await p.locator('.ss-backend-grid').evaluate(node=>getComputedStyle(node).gridTemplateColumns.trim().split(' ').length),1,'mobile single-column directory cards');
-            assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'mobile native directory should not overflow');
-
             await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-menu-mobile.png'),fullPage:true,animations:'disabled'});
+            const mobileGeometry=await p.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth,overflow:[...document.querySelectorAll('#ss-backend-directory, #ss-backend-directory *')].map(el=>({tag:el.tagName,cls:el.className,right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,8)}));
+            assert(mobileGeometry.page<=mobileGeometry.viewport+1,'mobile native directory should not overflow: '+JSON.stringify(mobileGeometry));
             console.log('Backend admin menu: seven native groups and '+links.length+' authorized canonical destinations listed; '+opened+' canonical destinations opened, duplicate menu presentation only.');
         } finally { await admin.context.close(); }
         const staff=await login(browser,'manager','1',{width:1440,height:1000});

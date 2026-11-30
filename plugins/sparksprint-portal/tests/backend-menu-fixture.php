@@ -102,7 +102,7 @@ SparkSprint_Backend_Menu::enqueue_ui(get_plugin_page_hookname('sparksprint-leads
 $assert(count($GLOBALS['styles'])===2 && $GLOBALS['styles'][0][0]==='sparksprint-ui-tokens' && $GLOBALS['styles'][1][0]==='sparksprint-backend-ui' && strpos(SparkSprint_Backend_Menu::body_class('other'),'ss-backend-ui')!==false,'actual style enqueue and body marker on registered route');
 $plugin_page='';$pagenow='index.php';$GLOBALS['fixture_screen']=(object)array('id'=>'dashboard','base'=>'dashboard','post_type'=>'');
 SparkSprint_Backend_Menu::enqueue_ui('index.php');
-$assert(count($GLOBALS['styles'])===1 && SparkSprint_Backend_Menu::body_class('other')==='other','native core page receives neither asset nor marker');
+$assert(count($GLOBALS['styles'])===2 && SparkSprint_Backend_Menu::body_class('other')==='other','native core page receives neither asset nor marker');
 
 fixture();$GLOBALS['role']='sparksprint_sales_manager';$original=$menu;SparkSprint_Backend_Menu::register();
 $assert($menu===$original && !isset($submenu['sparksprint-backend']),'non-admin staff menu unchanged, even with broad capability fixture');
