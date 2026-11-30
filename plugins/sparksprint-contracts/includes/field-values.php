@@ -25,7 +25,14 @@ final class FieldValues {
                 if($f['required'])return null;
                 continue;
             }
-            $clean=self::one($f['type'],$submitted[$id]);
+            if(in_array($f['type'],['radio','dropdown'],true)){
+                if($role==='prefill')return null;
+                $options=$f['options']??null;
+                if(!is_array($options)||array_values($options)!==$options||count($options)<2||count($options)>8)return null;
+                foreach($options as $opt)if(!is_string($opt)||!preg_match('/^[ -~]{1,40}$/D',$opt)||trim($opt)!==$opt)return null;
+                if(count(array_unique($options,SORT_STRING))!==count($options)||!is_string($submitted[$id])||!in_array($submitted[$id],$options,true))return null;
+                $clean=$submitted[$id];
+            }else $clean=self::one($f['type'],$submitted[$id]);
             if($clean===null)return null;
             $result[$id]=$clean;
         }

@@ -28,3 +28,11 @@ $bad=$base;$bad['fields'][0]['name']=str_repeat('x',81);$assert(!$validate($bad)
 $bad=$base;$bad['fields'][0]['width']='0.3';$assert(!$validate($bad),'Non-numeric geometry denied');
 $bad=$base;$bad['fields']=[];$assert(!$validate($bad),'Empty layouts cannot become stored revisions');
 $assert(!PdfDrafts::validate_layout(str_repeat('x',256001),$hash),'Layout size bound enforced');
+$choice=$base;$choice['fields'][0]['type']='dropdown';$choice['fields'][0]['options']=['Basic','Premium'];
+$assert($validate($choice)===$choice,'Choice options persist exact in normalized layout');
+$bad=$choice;$bad['fields'][0]['options']=['Basic','Basic'];$assert(!$validate($bad),'Duplicate choices denied at layout boundary');
+$bad=$choice;$bad['fields'][0]['options']=['Basic','No\nControl'];$bad['fields'][0]['options'][1]="No\nControl";$assert(!$validate($bad),'Choice control character denied');
+$bad=$base;$bad['fields'][0]['options']=['Basic','Premium'];$assert(!$validate($bad),'Options cannot attach to signature');
+$sum=$base;$sum['fields'][0]['type']='calculated';$sum['fields'][0]['role']='system';$sum['fields'][0]['inputs']=['units-a','units-b'];
+$assert($validate($sum)===$sum,'Calculation operand IDs persist as placement schema');
+$bad=$sum;$bad['fields'][0]['inputs']=['units-a','units-a'];$assert(!$validate($bad),'Duplicate calculation IDs denied');

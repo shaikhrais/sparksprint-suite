@@ -75,3 +75,50 @@ $assert(CanonicalPdf::recognize($scalarOutput['pdf'],$scalarOutput['geometry'])!
 $assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalarLayout,$names,['client'=>$clientValues,'agency'=>$agencyValues],null)===null,'System fields cannot render without authoritative event time');
 $unsupported=$scalarLayout;$unsupported['fields'][2]['type']='image';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Image scalar unsupported');
 $unsupported=$scalarLayout;$unsupported['fields'][2]['type']='dropdown';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Option field unsupported');
+
+// Isolated image preprocessing only. Image/stamp execution remains denied.
+require dirname(__DIR__).'/includes/image-value.php';
+$png=static function(int $w,int $h):string{
+    $im=imagecreatetruecolor($w,$h);$green=imagecolorallocate($im,24,148,53);imagefill($im,0,0,$green);
+    ob_start();imagepng($im);return ob_get_clean();
+};
+foreach([$png(120,80),$jpeg(120,80,24,148,53)]as $sample){
+    $normalized=\SparkSprint\Contracts\ImageValue::normalize($sample);
+    $assert($normalized!==null&&$normalized===\SparkSprint\Contracts\ImageValue::normalize($sample),'Independent deterministic PNG/JPEG normalization');
+    $assert($normalized['source_sha256']===hash('sha256',$sample)&&$normalized['normalized_sha256']===hash('sha256',$normalized['jpeg']),'Exact image source and normalized hashes');
+    $decoded=imagecreatefromstring($normalized['jpeg']);$pixel=imagecolorat($decoded,60,40);
+    $assert(abs((($pixel>>16)&255)-24)<12&&abs((($pixel>>8)&255)-148)<12&&abs(($pixel&255)-53)<12,'Re-encoded RGB image pixel fidelity');
+}
+$assert(\SparkSprint\Contracts\ImageValue::normalize($png(513,80))===null,'Image dimensions bounded before decoding');
+$assert(\SparkSprint\Contracts\ImageValue::normalize($png(8,8))===null,'Unusable small image denied');
+$assert(\SparkSprint\Contracts\ImageValue::normalize(str_repeat('x',262145))===null,'Image input byte cap');
+$assert(\SparkSprint\Contracts\ImageValue::normalize('<svg xmlns="http://www.w3.org/2000/svg"><rect width="200" height="200"/></svg>')===null,'Non-raster image format unsupported');
+
+// Additional isolated fixture: choices and fixed integer sum. Existing scalar fixture untouched.
+$choiceLayout=$layout;
+$spec=[
+ ['client-choice','dropdown','client',['Standard','Premium'],null],
+ ['agency-choice','radio','agency',['Accept','Decline'],null],
+ ['client-units','number','client',null,null],
+ ['agency-units','number','agency',null,null],
+ ['total-units','calculated','system',null,['client-units','agency-units']]
+];
+foreach($spec as $i=>[$id,$type,$role,$opts,$inputs]){
+    $f=['id'=>$id,'type'=>$type,'role'=>$role,'name'=>$id,'required'=>true,'page'=>1,'x'=>$i%2===0?.05:.5,'y'=>.05+.12*intdiv($i,2),'width'=>.4,'height'=>.08];
+    if($opts!==null)$f['options']=$opts;if($inputs!==null)$f['inputs']=$inputs;$choiceLayout['fields'][]=$f;
+}
+$choiceFields=CanonicalPdf::signing_fields($choiceLayout,$base['geometry']);
+$assert($choiceFields!==null,'Explicit choice and calculated descriptors validated');
+$c=['client-choice'=>'Premium','client-units'=>'12'];$a=['agency-choice'=>'Accept','agency-units'=>'-3'];
+$assert(CanonicalPdf::scalar_values($choiceFields,'client',$c)===$c,'Exact approved option and integer input retained');
+$assert(CanonicalPdf::scalar_values($choiceFields,'agency',$a)===$a,'Separate agency choice and integer input retained');
+$assert(CanonicalPdf::scalar_values($choiceFields,'client',['client-choice'=>'Unapproved','client-units'=>'12'])===null,'Unapproved choice rejected');
+$assert(CanonicalPdf::scalar_values($choiceFields,'client',['client-choice'=>'Premium','client-units'=>'12.5'])===null,'Decimal calculation operand rejected');
+$assert(CanonicalPdf::scalar_values($choiceFields,'client',$c+['total-units'=>'9'])===null,'Submitted calculation result rejected');
+$assert(CanonicalPdf::system_values($choiceFields,$clock,$c+$a)===['total-units'=>'9'],'Fixed exact integer sum derived from signed role values');
+$assert(CanonicalPdf::system_values($choiceFields,$clock,$c)===null,'Missing calculation operand rejected');
+$bad=$choiceLayout;$bad['fields'][2]['options']=['Premium','Premium'];$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Duplicate options rejected');
+$bad=$choiceLayout;$bad['fields'][6]['inputs']=['client-units','total-units'];$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Calculation cycle/non-number rejected');
+$bad=$choiceLayout;$bad['fields'][4]['required']=false;$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Optional calculation operand rejected');
+$res=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$choiceLayout,$names,['client'=>$c,'agency'=>$a],$clock);
+$assert($res!==null&&$res===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$choiceLayout,$names,['client'=>$c,'agency'=>$a],$clock),'Deterministic choice and calculated marks on exact static PDF');

@@ -102,15 +102,33 @@ final class CanonicalPdf {
                 if($f['required']!==true||!in_array($role,['client','agency'],true)||isset($fields[$role]))return null;
                 $fields[$role]=['field_id'=>$f['id'],'rect'=>$rect];continue;
             }
-            $system=in_array($type,['system-date','system-time'],true);
+            $system=in_array($type,['system-date','system-time','calculated'],true);
             if($system){if($role!=='system')return null;}
-            elseif(!in_array($role,['client','agency'],true)||!in_array($type,['text','number','currency','percentage','date','time','initials','checkbox'],true))return null;
+            elseif(!in_array($role,['client','agency'],true)||!in_array($type,['text','number','currency','percentage','date','time','initials','checkbox','radio','dropdown'],true))return null;
             $name=$f['name']??$type;
             if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
-            $minimal=['text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
+            $choice=in_array($type,['radio','dropdown'],true);
+            $descriptor=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];
+            if($choice){
+                $opts=$f['options']??null;
+                if(!is_array($opts)||array_values($opts)!==$opts||count($opts)<2||count($opts)>8)return null;
+                foreach($opts as $opt)if(!is_string($opt)||strlen($opt)>40||trim($opt)!==$opt||!self::fits($opt,$rect))return null;
+                if(count(array_unique($opts,SORT_STRING))!==count($opts))return null;
+                $descriptor['options']=$opts;
+            }elseif($type==='calculated'){
+                $inputs=$f['inputs']??null;
+                if(!is_array($inputs)||array_values($inputs)!==$inputs||count($inputs)<2||count($inputs)>5)return null;
+                foreach($inputs as $input)if(!is_string($input)||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$input))return null;
+                if(count(array_unique($inputs,SORT_STRING))!==count($inputs))return null;
+                $descriptor['inputs']=$inputs;
+            }
+            $minimal=['radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
             if(!self::fits($minimal,$rect))return null;
-            $scalars[]=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];
+            $scalars[]=$descriptor;
         }
+        $numberIds=[];
+        foreach($scalars as $f)if($f['type']==='number'&&$f['required'])$numberIds[$f['field_id']]=true;
+        foreach($scalars as $f)if($f['type']==='calculated')foreach($f['inputs'] as $id)if(!isset($numberIds[$id]))return null;
         if(!isset($fields['client'],$fields['agency']))return null;
         $out=['client'=>$fields['client'],'agency'=>$fields['agency']];
         if($scalars)$out['scalars']=$scalars; // Preserve existing two-signature snapshot format.
@@ -129,23 +147,27 @@ final class CanonicalPdf {
     /** Normalize only submitted values owned by this signer and verify renderer fit. */
     public static function scalar_values(array $fields,string $role,array $submitted): ?array {
         if(!in_array($role,['client','agency'],true)||count($submitted)>28)return null;
-        $descriptors=[];$schema=[];
+        $descriptors=[];$schema=[];$whole=[];foreach($fields['scalars']??[]as $f)if($f['type']==='calculated')foreach($f['inputs']as $id)$whole[$id]=true;
         foreach($fields['scalars']??[]as $f)if($f['role']===$role){
-            $id=$f['field_id'];$descriptors[$id]=$f;$schema[]=['id'=>$id,'type'=>$f['type'],'role'=>$role,'required'=>$f['required']];
+            $id=$f['field_id'];$descriptors[$id]=$f;$schema[]=['id'=>$id,'type'=>$f['type'],'role'=>$role,'required'=>$f['required']]+(isset($f['options'])?['options'=>$f['options']]:[]);
         }
         if(!$schema)return $submitted===[]?[]:null;
         $clean=FieldValues::validate($schema,$role,$submitted);if($clean===null)return null;
-        foreach($clean as $id=>$value){$f=$descriptors[$id];$text=self::display_scalar($f['type'],$value);if($text===null||!self::fits($text,$f['rect']))return null;}
+        foreach($clean as $id=>$value){$f=$descriptors[$id];if(isset($whole[$id])&&(!is_string($value)||!preg_match('/^-?(?:0|[1-9][0-9]{0,5}|1000000)$/D',$value)))return null;$text=self::display_scalar($f['type'],$value);if($text===null||!self::fits($text,$f['rect']))return null;}
         return $clean;
     }
     /** System values are derived exclusively from the final recorded UTC event. */
-    public static function system_values(array $fields,string $timestamp): ?array {
+    public static function system_values(array $fields,string $timestamp,array $signedValues=[]): ?array {
         if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$/D',$timestamp))return null;
         $date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP',$timestamp);if(!$date||$date->format('c')!==$timestamp)return null;
         $values=[];
         foreach($fields['scalars']??[]as $f)if($f['role']==='system'){
             $v=$f['type']==='system-date'?substr($timestamp,0,10):($f['type']==='system-time'?substr($timestamp,11,8):null);
-            if($v===null||!self::fits($v.' UTC',$f['rect']))return null;
+            if($f['type']==='calculated'){
+                $sum=0;foreach($f['inputs']as $id){$n=$signedValues[$id]??null;if(!is_string($n)||!preg_match('/^-?(?:0|[1-9][0-9]{0,5}|1000000)$/D',$n))return null;$sum+=(int)$n;}
+                $v=(string)$sum;
+            }
+            if($v===null||!self::fits($f['type']==='calculated'?$v:$v.' UTC',$f['rect']))return null;
             $values[$f['field_id']]=$v;
         }
         return $values;
@@ -167,7 +189,7 @@ final class CanonicalPdf {
         $normalized=[];
         foreach(['client','agency']as $role){$v=$values[$role]??[];if(!is_array($v))return null;$clean=self::scalar_values($fields,$role,$v);if($clean===null)return null;$normalized[$role]=$clean;}
         $hasSystem=(bool)array_filter($fields['scalars']??[],static fn($f)=>$f['role']==='system');
-        $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp):[];
+        $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp,$normalized['client']+$normalized['agency']):[];
         if($system===null||($hasSystem&&$systemTimestamp===null))return null;$normalized['system']=$system;
         foreach($pages as $i=>&$page){
             $marks=[];foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}

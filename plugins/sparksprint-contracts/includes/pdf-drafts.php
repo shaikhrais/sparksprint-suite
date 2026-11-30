@@ -57,14 +57,26 @@ final class PdfDrafts {
         if(!$layout||!self::exact_keys($layout,['version','pdfSha256','pages','fields'])||$layout['version']!==1||!is_string($layout['pdfSha256'])||!hash_equals($sha,$layout['pdfSha256'])||!is_int($layout['pages'])||$layout['pages']<1||$layout['pages']>100||!is_array($layout['fields'])||array_values($layout['fields'])!==$layout['fields']||!count($layout['fields'])||count($layout['fields'])>200)return null;
         $fields=[];$ids=[];
         foreach($layout['fields'] as $f){
-            if(!is_array($f)||!self::exact_keys($f,['id','type','name','role','page','x','y','width','height','required']))return null;
+            if(!is_array($f))return null;
+            $keys=['id','type','name','role','page','x','y','width','height','required'];
+            $extra=in_array($f['type']??null,['radio','dropdown'],true)?'options':(($f['type']??null)==='calculated'?'inputs':null);
+            if($extra!==null&&array_key_exists($extra,$f))$keys[]=$extra;
+            if(!self::exact_keys($f,$keys))return null;
             if(!is_string($f['id'])||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_string($f['type'])||!in_array($f['type'],self::FIELD_TYPES,true)||!is_string($f['role'])||!in_array($f['role'],self::ROLES,true)||!is_string($f['name'])||trim($f['name'])===''||strlen($f['name'])>320||!preg_match('/^[^\p{C}]{1,80}$/uD',$f['name'])||!is_bool($f['required'])||!is_int($f['page'])||$f['page']<1||$f['page']>$layout['pages'])return null;
             $system=in_array($f['type'],['reference','system-date','system-time','signing-date','signing-time','calculated'],true);
             if(($system&&$f['role']!=='system')||(!$system&&$f['role']==='system')||(in_array($f['type'],['signature','initials'],true)&&!in_array($f['role'],['client','agency'],true)))return null;
             foreach(['x','y','width','height']as $k)if((!is_int($f[$k])&&!is_float($f[$k]))||!is_finite((float)$f[$k])||$f[$k]<0||$f[$k]>1)return null;
             if($f['width']<.01||$f['height']<.01||$f['x']+$f['width']>1.000001||$f['y']+$f['height']>1.000001)return null;
             $ids[$f['id']]=true;
-            $fields[]=['id'=>$f['id'],'type'=>$f['type'],'name'=>$f['name'],'role'=>$f['role'],'page'=>$f['page'],'x'=>$f['x'],'y'=>$f['y'],'width'=>$f['width'],'height'=>$f['height'],'required'=>$f['required']];
+            $normalized=['id'=>$f['id'],'type'=>$f['type'],'name'=>$f['name'],'role'=>$f['role'],'page'=>$f['page'],'x'=>$f['x'],'y'=>$f['y'],'width'=>$f['width'],'height'=>$f['height'],'required'=>$f['required']];
+            if($extra!==null&&array_key_exists($extra,$f)){
+                $v=$f[$extra];
+                if(!is_array($v)||array_values($v)!==$v||count($v)<2||count($v)>($extra==='options'?8:5))return null;
+                foreach($v as $item)if(!is_string($item)||($extra==='options'?(!preg_match('/^[ -~]{1,40}$/D',$item)||trim($item)!==$item):!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$item)))return null;
+                if(count(array_unique($v,SORT_STRING))!==count($v))return null;
+                $normalized[$extra]=$v;
+            }
+            $fields[]=$normalized;
         }
         return ['version'=>1,'pdfSha256'=>$sha,'pages'=>$layout['pages'],'fields'=>$fields];
     }

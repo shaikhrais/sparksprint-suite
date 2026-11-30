@@ -59,7 +59,7 @@ final class PdfSigner {
             if(($e['field_id']??null)!==$s['fields'][$role]['field_id']||!is_string($e['typed_name']??null)||CanonicalPdf::signing_name($e['typed_name']??null,$s['fields'][$role])!==($e['typed_name']??null)||($e['reviewed']??null)!==true||($e['electronic_consent']??null)!==true||($e['authority_attested']??null)!==true||($role==='client'&&$e['actor']!==$s['owner']['user'])||($role==='agency'&&$e['actor']===$s['owner']['user']))return null;
             if(isset($s['fields']['scalars'])){
                 if(!is_array($e['field_values']??null)||CanonicalPdf::scalar_values($s['fields'],$role,$e['field_values'])!==$e['field_values'])return null;
-                $system=$role==='agency'?CanonicalPdf::system_values($s['fields'],$e['timestamp_utc']):[];
+                $system=$role==='agency'?CanonicalPdf::system_values($s['fields'],$e['timestamp_utc'],$events[1]['field_values']+$e['field_values']):[];
                 if($system===null||($system?($e['system_values']??null)!==$system:array_key_exists('system_values',$e)))return null;
             }elseif(array_key_exists('field_values',$e)||array_key_exists('system_values',$e))return null;
         }
@@ -126,7 +126,7 @@ final class PdfSigner {
         $event=['event'=>$role.'_signed','actor'=>$actor,'timestamp_utc'=>$timestamp,'snapshot_sha256'=>$digest,'field_id'=>$s['fields'][$role]['field_id'],'typed_name'=>$typed,'reviewed'=>true,'electronic_consent'=>true,'authority_attested'=>true];
         if(isset($s['fields']['scalars'])){
             $event['field_values']=$clean;
-            if($role==='agency'){$system=CanonicalPdf::system_values($s['fields'],$timestamp);if($system===null)return false;if($system)$event['system_values']=$system;}
+            if($role==='agency'){$system=CanonicalPdf::system_values($s['fields'],$timestamp,$r['events'][1]['field_values']+$clean);if($system===null)return false;if($system)$event['system_values']=$system;}
         }
         $next['events'][]=$event;
         $copy=null;
@@ -204,13 +204,21 @@ final class PdfSigner {
 
     private static function scalar_control(array $field): void {
         $name='values['.$field['field_id'].']';$required=$field['required']?' required':'';
-        echo '<label>'.esc_html($field['name'].' ('.$field['type'].')'.($field['required']?' — required':'')).' ';
+        $caption=esc_html($field['name'].' ('.$field['type'].')'.($field['required']?' — required':''));
+        echo $field['type']==='radio'?'<fieldset><legend>'.$caption.'</legend>':'<label>'.$caption.' ';
         if($field['type']==='checkbox')echo '<select name="'.esc_attr($name).'"'.$required.'><option value="">Choose</option><option value="1">Yes</option><option value="0">No</option></select>';
-        else{
+        elseif($field['type']==='dropdown'){
+            echo '<select name="'.esc_attr($name).'"'.$required.'><option value="">Choose</option>';
+            foreach($field['options']as $opt)echo '<option value="'.esc_attr($opt).'">'.esc_html($opt).'</option>';
+            echo '</select>';
+        }elseif($field['type']==='radio'){
+            if(!$field['required'])echo '<label><input type="radio" name="'.esc_attr($name).'" value="" checked> Omit</label>';
+            foreach($field['options']as $opt)echo '<label><input type="radio" name="'.esc_attr($name).'" value="'.esc_attr($opt).'"'.$required.'> '.esc_html($opt).'</label>';
+        }else{
             $type=in_array($field['type'],['date','time'],true)?$field['type']:'text';
             echo '<input type="'.esc_attr($type).'" name="'.esc_attr($name).'" maxlength="80"'.$required.'>';
         }
-        echo '</label>';
+        echo $field['type']==='radio'?'</fieldset>':'</label>';
     }
     private static function show(int $id): void {
         if(!self::access_descriptor($id))return;$entry=self::record($id);if(!$entry)return;$r=$entry['record'];$s=$r['snapshot'];$admin=current_user_can('manage_options');
@@ -218,10 +226,10 @@ final class PdfSigner {
         self::download_form($id,'canonical','Download exact frozen canonical test PDF');
         foreach(['client','agency']as $role){$f=$s['fields'][$role];echo '<p>'.esc_html(ucfirst($role).' typed signature placement: page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels at 144 DPI').'</p>';}
         $scalarById=[];
-        foreach($s['fields']['scalars']??[]as $f){$scalarById[$f['field_id']]=$f;echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';}
+        foreach($s['fields']['scalars']??[]as $f){$scalarById[$f['field_id']]=$f;echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';if(isset($f['options']))echo '<p>Approved choices: '.esc_html(implode(' | ',$f['options'])).'</p>';if(isset($f['inputs']))echo '<p>Sum of required number IDs: '.esc_html(implode(' + ',$f['inputs'])).'</p>';}
         foreach($r['events']as $e)if(isset($e['typed_name'])){
             echo '<p>'.esc_html($e['event'].' · '.$e['typed_name'].' · '.$e['timestamp_utc']).'</p>';
-            foreach(($e['field_values']??[])+($e['system_values']??[])as $fieldId=>$value){$f=$scalarById[$fieldId]??null;if(!$f)continue;echo '<p>'.esc_html($f['name'].': '.(is_bool($value)?($value?'Yes':'No'):$value).($f['role']==='system'?' UTC':'')).'</p>';}
+            foreach(($e['field_values']??[])+($e['system_values']??[])as $fieldId=>$value){$f=$scalarById[$fieldId]??null;if(!$f)continue;echo '<p>'.esc_html($f['name'].': '.(is_bool($value)?($value?'Yes':'No'):$value).(in_array($f['type'],['system-date','system-time'],true)?' UTC':'')).'</p>';}
         }
         if($r['state']==='executed'){
             echo '<p>Signed test copy SHA-256: <code>'.esc_html($r['copy']['sha256']).'</code></p>';self::download_form($id,'signed','Download flattened signed test PDF');self::download_form($id,'audit','Download signed test evidence JSON');

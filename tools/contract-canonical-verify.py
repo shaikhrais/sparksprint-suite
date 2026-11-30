@@ -166,19 +166,24 @@ assert sha(scalar_signed.read_bytes()) == se["final_pdf_sha256"]
 assert se["final_pdf_sha256"] != ss["canonical_sha256"]
 assert [e["event"] for e in se["events"]] == ["issued", "client_signed", "agency_signed"]
 scalar_fields = {f["name"]: f for f in ss["fields"]["scalars"]}
-assert len(scalar_fields) == 6
+assert len(scalar_fields) == 11
 client_event, agency_event = se["events"][1:]
 assert client_event["field_values"] == {
     scalar_fields["Fictional client project"]["field_id"]: "Project Alpha",
     scalar_fields["Fictional client decision"]["field_id"]: False,
+    scalar_fields["Fictional service choice"]["field_id"]: "Website",
+    scalar_fields["Fictional quantity A"]["field_id"]: "12",
 }
 assert agency_event["field_values"] == {
     scalar_fields["Fictional agency amount"]["field_id"]: "125.50",
     scalar_fields["Fictional agency initials"]["field_id"]: "FA",
+    scalar_fields["Fictional delivery choice"]["field_id"]: "Digital",
+    scalar_fields["Fictional quantity B"]["field_id"]: "7",
 }
 assert agency_event["system_values"] == {
     scalar_fields["Final UTC date"]["field_id"]: agency_event["timestamp_utc"][:10],
     scalar_fields["Final UTC time"]["field_id"]: agency_event["timestamp_utc"][11:19],
+    scalar_fields["Fictional sum"]["field_id"]: "19",
 }
 for filename in (scalar_frozen, scalar_signed):
     info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
@@ -215,7 +220,7 @@ with tempfile.TemporaryDirectory() as directory:
                 for x in range(rect["x"], rect["x"] + rect["width"]):
                     offset = (y * w + x) * 3
                     ink += navy(final, offset) and not navy(original, offset)
-            assert ink > (30 if field.get("type") == "checkbox" else 80), "Missing visible scalar/signature mark: " + field["field_id"]
+            assert ink > (30 if field.get("type") in ("checkbox", "number", "calculated") else 80), "Missing visible scalar/signature mark: " + field["field_id"]
         outside = 0
         for y in range(h):
             for x in range(w):
@@ -225,4 +230,4 @@ with tempfile.TemporaryDirectory() as directory:
                 outside += navy(final, offset) and not navy(original, offset)
         assert outside < 1000, "Unexpected scalar ink outside assigned rectangles"
 
-print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in eight assigned rectangles, unchanged canonical geometry.")
+print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in thirteen assigned rectangles, unchanged canonical geometry.")
