@@ -413,6 +413,34 @@ with tempfile.TemporaryDirectory() as directory:
                 for x in range(rect["x"],rect["x"]+rect["width"]):
                     off=(y*w+x)*3
                     ink += navy(final,off) and not navy(original,off)
-            assert ink > (30 if f["type"]=="initials" else 100), "Missing explicitly approved mark: "+f["field_id"]
+            adoption = me["events"][1].get("drawing_adoption",{}).get(f["type"]) if f["role"]=="client" else None
+            if adoption:
+                # Validate the actual adopted polyline geometry independently. Chroma
+                # threshold alone is unreliable on saturated colored source pixels.
+                from math import hypot
+                points=[pt for stroke in adoption["strokes"] for pt in stroke]
+                minx,miny=min(pt[0] for pt in points),min(pt[1] for pt in points)
+                maxx,maxy=max(pt[0] for pt in points),max(pt[1] for pt in points)
+                scale=min((rect["width"]-12)/(maxx-minx),(rect["height"]-12)/(maxy-miny))
+                ox=rect["x"]+(rect["width"]-(maxx-minx)*scale)/2
+                oy=rect["y"]+(rect["height"]-(maxy-miny)*scale)/2
+                verified=samples=0
+                for stroke in adoption["strokes"]:
+                    for a,b in zip(stroke,stroke[1:]):
+                        x1,y1=ox+(a[0]-minx)*scale,oy+(a[1]-miny)*scale
+                        x2,y2=ox+(b[0]-minx)*scale,oy+(b[1]-miny)*scale
+                        steps=max(1,int(hypot(x2-x1,y2-y1)/7))
+                        for j in range(steps+1):
+                            x=round(x1+(x2-x1)*j/steps); y=round(y1+(y2-y1)*j/steps)
+                            samples+=1; hit=False
+                            for dy in range(-2,3):
+                                for dx in range(-2,3):
+                                    off=((y+dy)*w+x+dx)*3
+                                    if max(abs(original[off+k]-final[off+k]) for k in range(3))>50:
+                                        hit=True
+                            verified+=hit
+                assert samples>12 and verified/samples>.85, "Drawn stroke shape missing at confirmed placement: "+f["field_id"]
+            else:
+                assert ink > (30 if f["type"]=="initials" else 100), "Missing explicitly approved mark: "+f["field_id"]
 print("PASS: independent multi-placement signing PDF and exact evidence, all nineteen distinct role-assigned marks including ten repeated client names on two pages.")
 
