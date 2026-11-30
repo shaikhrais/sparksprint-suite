@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.8.2
+# SparkSprint Portal 0.8.3
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -98,3 +98,14 @@ Every actual signed-in role keeps its existing private workspace and permissions
 The owner-only Founder plan & KPI reporting route is `?ss_portal=admin&ss_workspace=founder`. It renders the installed Reporting plugin's single native workflow and stored KPI/checklist source, not copied records or an iframe. Existing Reporting administration remains available. The founder route is gated by the actual authenticated owner capability, canonical admin entrance and callable Reporting renderer; preview parameters and malformed routes do not grant access. It does not render the owner overview again. All other roles retain their existing signed-in record scoping and same protected form handlers.
 
 The disposable dashboard browser fixture now captures administrator, sales manager, account manager, telecaller, delivery staff and customer desktop/mobile workspaces, plus founder reporting desktop/mobile. Account-manager fixtures cover assigned-only data and a persisted manual follow-up; the second private tenant is not visible. Each real non-owner is also denied the founder route. These are fictional CI records and screenshots, not production verification.
+
+## Original native design system (v0.8.3)
+
+The SparkSprint private workspace uses an original design-system layer inspired by the PrimeCare Fuse skeleton's architecture, not a copy of its source, assets, React components or theme. The licensed reference inventory contains 389 source entries; these are reference metadata, not a claim of 389 implemented components. The original native registry identifies 11 implemented families, two existing-system families and three not-ported vendor families.
+
+- Shared token asset: `assets/ui-tokens.css`, available to opt-in private renderers through the `.ssui-theme` scope and trusted `SparkSprint_Portal_UI::tokens_css()`. The navy sidebar, white toolbar, light neutral surfaces, compact original icons, status, buttons, cards, tables, forms and keyboard focus use a coherent palette.
+- `design-system.php`, `assets/design-system.css` and `assets/design-system.js` implement original reusable HTML5 primitives and real role-safe navigation. Existing customer approval action semantics, record forms and access gates are unchanged. The private Portal shell is styled for every actual role, not just visual previews.
+- Owner-only catalogue: `?ss_portal=admin&ss_workspace=components`. The catalogue has local-only button feedback, labeled native control examples, keyboard-operable tabs, native dialog with Escape close and restored focus, disclosure, responsive tables, progress/state previews, identity and empty-state components, plus the implemented/not-ported family inventory. It never submits a form, modifies records, impersonates users or contacts providers.
+- Existing workflow-specific screens still retain their actual server permissions, business data and actions. Native portal surfaces use the original design system; legacy administration screens continue to use their real protected routes and are visibly marked as such. Vendor React runtime, theme/layout variants and advanced vendor-specific infrastructure are not included.
+
+Local source tests and JavaScript syntax checks verify implementation boundaries. The disposable WordPress runtime and actual browser workflow exercise owner-only access, navigation toggle, navy visual token, two viewport sizes, catalogue interactions, Escape/keyboard behavior, no POST from previews and role isolation. Production publication is separate.

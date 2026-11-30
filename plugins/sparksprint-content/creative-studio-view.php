@@ -10,6 +10,10 @@ if(!defined('ABSPATH') || !class_exists('SparkSprint_Content_Studio') || !SparkS
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>SparkSprint Creative Studio | Private staff workspace</title>
 <style>
+<?php
+// The same original UI tokens as the private portal; inline only, so Studio keeps its no-network CSP.
+if (is_callable(array('SparkSprint_Portal_UI','tokens_css'))) echo SparkSprint_Portal_UI::tokens_css();
+?>
 :root{--brand:#4632da;--navy:#1b2340;--ink:#1e2945;--muted:#68738c;--line:#e2e6ef;--paper:#fff;--bg:#f5f6fb;--cyan:#06d9fa}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7ccfe6;outline-offset:2px}
 header{background:var(--navy);color:white;padding:15px 28px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.wordmark{display:flex;align-items:center;gap:12px}.symbol{width:37px;height:37px;border-radius:12px;background:linear-gradient(130deg,#4632da,#6e52fd);display:grid;place-items:center;color:#a0efff;font-size:23px;font-weight:900}.brand-name{font-weight:800;letter-spacing:-.4px}.brand-detail{display:block;font-size:11px;color:#c0c8dc;font-weight:500;letter-spacing:1.3px;text-transform:uppercase;margin-top:3px}.private-status{font-size:12px;background:#303b59;border:1px solid #44506c;padding:7px 12px;border-radius:100px;color:#b8f8ef;display:flex;align-items:center;gap:8px}.dot{width:7px;height:7px;border-radius:50%;background:#4fe2b8}.intro{padding:22px clamp(16px,3vw,32px) 12px;display:flex;justify-content:space-between;align-items:end;gap:14px;flex-wrap:wrap}.intro h1{font-size:clamp(24px,3vw,34px);margin:0;letter-spacing:-1px}.intro p{color:var(--muted);margin:6px 0 0;font-size:14px}.tag{font-size:12px;font-weight:650;padding:7px 10px;border-radius:7px;background:#e9e5ff;color:#4935bc}
@@ -18,8 +22,20 @@ header{background:var(--navy);color:white;padding:15px 28px;display:flex;justify
 @media(max-width:800px){.layout{grid-template-columns:1fr}.workspace{grid-row:1}.stage{min-height:300px;padding:18px}.stage canvas{max-height:55vh}.panel{grid-row:2}.facts{gap:6px;padding:12px}.fact{padding:8px}.intro{padding-top:18px}.toolbar,.exports #exportSupport{flex-basis:100%;margin:0}.exports{padding:12px}.stage-header{padding:12px}}
 .gallery-wrap{max-width:1660px;margin:0 auto;padding:4px clamp(16px,3vw,32px) 28px}.gallery-heading{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}.gallery-heading h2{font-size:23px;letter-spacing:-.6px;margin:0}.gallery-heading p{font-size:13px;color:var(--muted);margin:4px 0}.gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}.sample{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}.sample-visual{aspect-ratio:4/3;display:grid;place-items:center;overflow:hidden;background:#e8ebf3;padding:10px}.sample img{display:block;max-width:100%;max-height:100%;object-fit:contain}.sample-info{padding:13px 14px;display:grid;gap:7px}.sample-info h3{margin:0;font-size:15px}.sample-info p{font-size:12px;color:var(--muted);margin:0}.sample-info button{justify-self:start}.local-warning{border:1px solid #d7dff1;border-radius:9px;padding:11px 13px;margin:14px 0;background:#f0f3fe;color:#364064;font-size:13px}.studio-format-note{font-size:12px;color:var(--muted);line-height:1.5}
 @media(max-width:800px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.sample-visual{aspect-ratio:1/1}}@media(max-width:450px){.gallery{grid-template-columns:1fr}.sample-visual{aspect-ratio:4/3}}
+
+/* Scoped visual bridge to shared workspace tokens. Existing canvas, image and motion logic unchanged. */
+body.ssui-theme{--brand:var(--ssui-brand,#4632da);--navy:var(--ssui-navy,#17233b);--ink:var(--ssui-ink,#1e293b);--muted:var(--ssui-muted,#64748b);--line:var(--ssui-line,#dce4ee);--paper:var(--ssui-surface,#fff);--bg:var(--ssui-bg,#f1f5f9);font-family:var(--ssui-font,system-ui,-apple-system,Segoe UI,sans-serif)}
+body.ssui-theme header{background:var(--navy);padding:15px clamp(16px,3vw,32px);border-bottom:1px solid var(--ssui-navy-active,#30415e)}
+body.ssui-theme .panel,body.ssui-theme .workspace,body.ssui-theme .sample{border-radius:var(--ssui-radius-lg,14px);box-shadow:var(--ssui-shadow,0 5px 18px #1e293b12)}
+body.ssui-theme .primary{background:var(--brand);border-radius:var(--ssui-radius-sm,8px)}
+body.ssui-theme .primary:hover{background:var(--ssui-brand-hover,#3926bd)}
+body.ssui-theme .secondary,body.ssui-theme .play,body.ssui-theme .mini,body.ssui-theme .reset{border-radius:var(--ssui-radius-sm,8px);color:var(--brand)}
+body.ssui-theme .tag,body.ssui-theme .play{background:var(--ssui-brand-soft,#ece9ff);color:var(--brand)}
+body.ssui-theme .fact,body.ssui-theme .compat{background:var(--ssui-surface-alt,#f8fafc)}
+body.ssui-theme .control input:not([type=color]):not([type=range]),body.ssui-theme .control select,body.ssui-theme .control textarea{border-color:var(--line);border-radius:var(--ssui-radius-sm,8px);color:var(--ink)}
+body.ssui-theme button:focus-visible,body.ssui-theme input:focus-visible,body.ssui-theme select:focus-visible,body.ssui-theme textarea:focus-visible{outline-color:var(--ssui-focus,#089bbe)}
 </style></head>
-<body>
+<body class="ssui-theme">
 <header><div class="wordmark"><div class="symbol" aria-hidden="true">↗</div><div class="brand-name">SparkSprint <span class="brand-detail">Creative Studio</span></div></div><div class="private-status"><span class="dot"></span>Private staff workspace · Local export</div></header>
 <section class="intro"><div><h1>Build your creative.</h1><p>Compose original branded social artwork, preview motion and export to your device. No customer data is loaded.</p></div><span class="tag">Original demo gallery · no client data</span></section>
 <main class="layout">

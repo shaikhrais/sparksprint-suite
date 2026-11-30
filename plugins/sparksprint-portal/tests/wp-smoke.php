@@ -48,7 +48,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(strpos($html,'Signed in as: Administrator')!==false,'administrator actual role badge visible');
         $check(strpos($html,'<header class="ss-portal__workspace-header"')===false && strpos($html,'ss-portal__sidebar')<strpos($html,'ss-portal__app-account'),'no top bar; identity and logout reside in sidebar');
         $check(strpos($html,'Viewing: Admin')!==false,'separate Admin view label');
-        $check(strpos($html,'<details class="ss-portal__menu" open>')!==false && strpos($html,'Skip to workspace content')!==false,'native accessible responsive menu renders');
+        $check(strpos($html,'<details class="ss-portal__menu" id="ss-portal-nav-details" open>')!==false && strpos($html,'Skip to workspace content')!==false,'native accessible responsive menu renders');
         $admin_sections=SparkSprint_Portal::sidebar_sections();
         $check(isset($admin_sections['Growth and sales'],$admin_sections['Clients and operations'],$admin_sections['Marketing and communications'],$admin_sections['System']),'administrator role navigation groups');
         if (class_exists('SparkSprint_Leads')) $check(strpos($html,'page=sparksprint-leads')!==false,'existing lead admin route linked');
@@ -76,6 +76,16 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(SparkSprint_Portal::owner_workspace()==='overview','Administrator preview never opens real founder data');
             $_GET=array('ss_portal'=>'admin');
         }
+        $_GET=array('ss_portal'=>'admin','ss_workspace'=>'components');
+        $check(SparkSprint_Portal::owner_workspace()==='components','Owner component library selected');
+        ob_start();SparkSprint_Portal::render_view();$catalog=ob_get_clean();
+        $check(substr_count($catalog,'id="ssui-library"')===1 && strpos($catalog,'Component library')!==false && strpos($catalog,'data-ssui-tabs')!==false && strpos($catalog,'<dialog')!==false,'Actual HTML5 component catalogue rendered');
+        $check(strpos($catalog,'<form')===false && strpos($catalog,'id="ssrd-overview"')===false && strpos($catalog,'admin-post.php')===false,'Catalogue examples cannot mutate business data');
+        $check(strpos($catalog,'ssui-toolbar')!==false && strpos($catalog,'data-ssui-menu-toggle')!==false && strpos($catalog,'aria-controls="ss-portal-nav-details"')!==false,'Reusable toolbar and native sidebar controller');
+        $check(strpos(SparkSprint_Portal_UI::tokens_css(),'--ssui-navy:#172336')!==false,'Trusted original design tokens available');
+        $_GET=array('ss_portal'=>'admin','ss_workspace'=>'components','ss_view'=>'customer');
+        $check(SparkSprint_Portal::owner_workspace()==='overview','Preview cannot enter component catalogue');
+        $_GET=array('ss_portal'=>'admin');
         $admin_roles=wp_get_current_user()->roles;
         $admin_caps=wp_get_current_user()->allcaps;
         foreach (array('staff'=>'Staff workspace preview','customer'=>'Customer workspace preview') as $view=>$heading) {
@@ -111,6 +121,10 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder');
         ob_start();SparkSprint_Portal::render_view();$founder_denied=ob_get_clean();
         $check(SparkSprint_Portal::owner_workspace()==='overview' && strpos($founder_denied,'ss-founder-workspace')===false && strpos($founder_denied,'Administrator access required')!==false,'Real customer cannot request owner founder data');
+        $_GET=array('ss_portal'=>'admin','ss_workspace'=>'components');
+        ob_start();SparkSprint_Portal::render_view();$catalog_denied=ob_get_clean();
+        $check(SparkSprint_Portal::owner_workspace()==='overview' && strpos($catalog_denied,'id="ssui-library"')===false && strpos($catalog_denied,'Administrator access required')!==false,'Customer cannot access the owner component catalogue');
+
 
         $_GET=array('ss_portal'=>'1');
         $check(SparkSprint_Portal::restricted(wp_get_current_user()) && !SparkSprint_Portal::admin_bar(true),'Customer backend and admin toolbar always restricted');

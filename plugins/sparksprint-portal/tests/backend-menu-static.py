@@ -12,3 +12,18 @@ for slug in ("sparksprint-leads","sparksprint-sales","sparksprint-kanban","spark
     if slug == "ss-delivery-project": slug = "ss_delivery_project"
     assert slug in s, slug
 print('PASS: Backend menu uses explicit first-party registrations, permission/child guard and native canonical page links')
+
+css=(root/'assets'/'backend-ui.css').read_text()
+assert 'admin_enqueue_scripts' in s and 'admin_body_class' in s and 'scope_matches' in s
+assert "self::$style_hooks[$hook]" in s and "$match['slug'] === $plugin" in s
+assert "($screen->id ?? '') === 'edit-' . $type_name" in s and "current_user_can('edit_post'" in s
+assert '--ssb-navy' in css and '--ssb-accent' in css and '--ssb-line' in css and 'grid-template-columns' in css
+assert ':focus-visible' in css and 'prefers-reduced-motion' in css and 'max-width: 782px' in css
+# All CSS selectors are constrained to the exact body marker and admin content, not global WP chrome.
+import re
+for selector in re.findall(r'([^{}]+)\{',re.sub(r'/\*.*?\*/','',css,flags=re.S)):
+    selector=selector.strip()
+    if selector.startswith('@'): continue
+    assert selector.startswith('body.ss-backend-ui #wpbody-content'), selector
+assert '!important' not in css and 'display: none' not in css and 'visibility: hidden' not in css
+print('PASS: Native admin style scope, exact registration, original tokens and no hidden controls')

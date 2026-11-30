@@ -4,6 +4,11 @@ define('ABSPATH', __DIR__);
 $GLOBALS['logged']=true;$GLOBALS['role']='administrator';$GLOBALS['caps']=array('manage_options','edit_posts','create_posts','ss_sales');
 $GLOBALS['callbacks']=array();$GLOBALS['hooks']=array();
 function add_action($hook,$cb,$priority=10){$GLOBALS['hooks'][]=array($hook,$cb,$priority);}
+function add_filter($hook,$cb,$priority=10){$GLOBALS['hooks'][]=array($hook,$cb,$priority);}
+function get_current_screen(){return $GLOBALS['fixture_screen']??null;}
+function plugins_url($path,$file){return 'https://example.invalid/wp-content/plugins/sparksprint-portal/'.$path;}
+function wp_enqueue_style($handle,$url,$deps,$ver){$GLOBALS['styles'][]=array($handle,$url);}
+
 function is_user_logged_in(){return $GLOBALS['logged'];}
 function current_user_can($cap){return in_array($cap,$GLOBALS['caps'],true);}
 function wp_get_current_user(){return (object)array('ID'=>1,'roles'=>array($GLOBALS['role']));}
@@ -57,6 +62,7 @@ function fixture(){
 $n=0;$assert=static function($ok,$label)use(&$n){if(!$ok)throw new RuntimeException('Backend menu: '.$label);++$n;};
 fixture();SparkSprint_Backend_Menu::boot();
 $assert($GLOBALS['hooks'][0][0]==='admin_menu' && $GLOBALS['hooks'][0][2]===PHP_INT_MAX,'late native menu hook');
+$assert($GLOBALS['hooks'][1][0]==='admin_enqueue_scripts' && $GLOBALS['hooks'][2][0]==='admin_body_class','scoped admin style hook and body marker registered');
 $original_submenus=$submenu;$original_registration=$_registered_pages;SparkSprint_Backend_Menu::register();
 $top=array_column($menu,2);
 $assert(in_array('sparksprint-backend',$top,true) && count($submenu['sparksprint-backend'])>=4,'central native home and section submenus registered');
@@ -74,8 +80,35 @@ $assert(strpos($html,'options-general.php?page=sparksprint-seo')!==false && strp
 $assert(strpos($html,'foreign-submenu')===false && strpos($html,'sparksprint-unrelated')===false && strpos($html,'sparksprint-mail')===false && strpos($html,'sparksprint-commerce')===false,'directory omits foreign, unauthorized and unregistered routes');
 ob_start();call_user_func($GLOBALS['callbacks'][get_plugin_page_hookname('sparksprint-backend-sales','sparksprint-backend')]);$html=ob_get_clean();
 $assert(strpos($html,'Growth &amp; sales')!==false && strpos($html,'sparksprint-leads')!==false && strpos($html,'sparksprint-audit')===false,'actual section callback lists only its own group');
+$screen=(object)array('id'=>'toplevel_page_sparksprint-leads','base'=>'toplevel_page_sparksprint-leads','post_type'=>'');
+$assert(SparkSprint_Backend_Menu::scope_matches(get_plugin_page_hookname('sparksprint-leads',''),$screen,'admin.php','sparksprint-leads'),'exact registered module style hook');
+$assert(!SparkSprint_Backend_Menu::scope_matches(get_plugin_page_hookname('sparksprint-leads',''),$screen,'admin.php','sparksprint-unrelated'),'wrong plugin slug cannot inherit module styling');
+$assert(!SparkSprint_Backend_Menu::scope_matches(get_plugin_page_hookname('sparksprint-mail',''),$screen,'admin.php','sparksprint-mail'),'unregistered lookalike hook cannot load styling');
+$cpt=(object)array('id'=>'edit-ss_customer_business','base'=>'edit','post_type'=>'ss_customer_business');
+$assert(SparkSprint_Backend_Menu::scope_matches('edit.php',$cpt,'edit.php',''),'native registered CPT list styling');
+$core=(object)array('id'=>'edit-post','base'=>'edit','post_type'=>'post');
+$assert(!SparkSprint_Backend_Menu::scope_matches('edit.php',$core,'edit.php',''),'core Posts remains untouched');
+$wrong=(object)array('id'=>'edit-post','base'=>'edit','post_type'=>'ss_customer_business');
+$assert(!SparkSprint_Backend_Menu::scope_matches('edit.php',$wrong,'edit.php',''),'CPT screen ID must exactly match');
+$edit=(object)array('id'=>'ss_customer_business','base'=>'post','post_type'=>'ss_customer_business');
+$GLOBALS['post']=(object)array('ID'=>42,'post_type'=>'ss_customer_business');
+$GLOBALS['caps'][]='edit_post';
+$assert(SparkSprint_Backend_Menu::scope_matches('post.php',$edit,'post.php',''),'authorized native CPT edit with exact loaded record');
+$GLOBALS['post']->post_type='page';
+$assert(!SparkSprint_Backend_Menu::scope_matches('post.php',$edit,'post.php',''),'wrong loaded record type cannot style');
+$assert(SparkSprint_Backend_Menu::scope_matches('post-new.php',$edit,'post-new.php',''),'authorized native CPT new screen');
+$GLOBALS['styles']=array();$GLOBALS['fixture_screen']=$screen;$pagenow='admin.php';$plugin_page='sparksprint-leads';
+SparkSprint_Backend_Menu::enqueue_ui(get_plugin_page_hookname('sparksprint-leads',''));
+$assert(count($GLOBALS['styles'])===2 && $GLOBALS['styles'][0][0]==='sparksprint-ui-tokens' && $GLOBALS['styles'][1][0]==='sparksprint-backend-ui' && strpos(SparkSprint_Backend_Menu::body_class('other'),'ss-backend-ui')!==false,'actual style enqueue and body marker on registered route');
+$plugin_page='';$pagenow='index.php';$GLOBALS['fixture_screen']=(object)array('id'=>'dashboard','base'=>'dashboard','post_type'=>'');
+SparkSprint_Backend_Menu::enqueue_ui('index.php');
+$assert(count($GLOBALS['styles'])===1 && SparkSprint_Backend_Menu::body_class('other')==='other','native core page receives neither asset nor marker');
+
 fixture();$GLOBALS['role']='sparksprint_sales_manager';$original=$menu;SparkSprint_Backend_Menu::register();
 $assert($menu===$original && !isset($submenu['sparksprint-backend']),'non-admin staff menu unchanged, even with broad capability fixture');
+$assert(SparkSprint_Backend_Menu::scope_matches(get_plugin_page_hookname('sparksprint-sales',''),$screen,'admin.php','sparksprint-sales'),'legitimate staff module has presentation styling without owner directory access');
+$assert(!SparkSprint_Backend_Menu::scope_matches(get_plugin_page_hookname('sparksprint-backend',''),$screen,'admin.php','sparksprint-backend'),'staff central directory scope denied');
+
 try{SparkSprint_Backend_Menu::render_home();throw new RuntimeException('Expected denial');}catch(RuntimeException $ex){$assert($ex->getMessage()==='403','direct non-admin directory denied');}
 fixture();$GLOBALS['role']='administrator';$GLOBALS['caps']=array('edit_posts');$original=$menu;SparkSprint_Backend_Menu::register();
 $assert($menu===$original,'administrator without manage_options cannot group');

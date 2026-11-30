@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Content Approval
  * Description: Private customer artwork approval, monthly calendar and internal scheduling; no publishing transport.
- * Version: 0.7.0
+ * Version: 0.7.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.

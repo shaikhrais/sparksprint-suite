@@ -67,3 +67,7 @@ Private Creative Studio for administrators/dedicated delivery staff, with 16 pre
 
 ### Exact account evidence for internal publishing slots (0.7.0)
 New internal schedules require current client-owned provider-specific content permission, exact evidence revision and fingerprint, and a planned UTC date within recorded expiry. Existing legacy schedules remain historical but display a hold until returned to draft and reviewed under current evidence. Changing or reverifying the account holds the prior schedule; administrator must review again. This does not connect to, schedule through, or post to a provider. Manual publishing readiness remains a separate immutable review; no provider publication is inferred from it.
+
+### Shared native UI (v0.7.1)
+
+The three separately served private creative workspaces (Studio, assigned handoffs, and assigned raster delivery requests) use the same original SparkSprint UI tokens when the current Portal library is available. Their own semantic controls and scoped fallback styles remain available independently when Portal is not active. Tokens are served inline from a fixed local component-library file; no new remote requests or CSP relaxation. Artwork composition, export, approvals, task assignments, upload rules and authorization are unchanged.
