@@ -6,6 +6,8 @@ final class SparkSprint_Account_Management {
     const CAP='sparksprint_manage_assigned_accounts';
     const OWNER='_ss_account_manager_id';
     const RELATION='_ss_account_relationship';
+    const ASSIGNMENT_HISTORY='_ss_account_assignment_history';
+    const SUMMARY_LIMIT=5000;
     static function boot() {
         add_action('init',[__CLASS__,'install']);
         add_action('admin_post_ss_account_assign',[__CLASS__,'assign']);
@@ -46,10 +48,18 @@ final class SparkSprint_Account_Management {
     }
     static function save_assignment($id,$manager) {
         if (!current_user_can('manage_options') || !$id || !self::record($id) || $manager===null || ($manager && !self::eligible($manager))) return false;
+        $previous=(int)get_post_meta($id,self::OWNER,true);
+        if ($previous===$manager) return true;
         if ($manager) update_post_meta($id,self::OWNER,$manager); else delete_post_meta($id,self::OWNER);
-        return (int)get_post_meta($id,self::OWNER,true)===$manager;
+        if ((int)get_post_meta($id,self::OWNER,true)!==$manager) return false;
+        // A separate metadata entry per transition preserves earlier records across handoffs.
+        return (bool)add_post_meta($id,self::ASSIGNMENT_HISTORY,[
+            'from'=>$previous,'to'=>$manager,'actor'=>get_current_user_id(),
+            'date'=>current_time('mysql',true)
+        ]);
     }
     static function valid_date($date) {
+        if (!is_string($date)) return false;
         if ($date==='') return true;
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)) return false;
         [$y,$m,$d]=array_map('intval',explode('-',$date));
@@ -65,12 +75,73 @@ final class SparkSprint_Account_Management {
     }
     static function save_followup($id,$date,$health,$note) {
         if (!self::owns($id)) return false;
-        if (!self::valid_date($date) || !in_array($health,['healthy','attention','at_risk'],true) || strlen($note)>1000 || $note==='') return false;
+        if (!is_string($note)) return false;
+        $note=sanitize_textarea_field($note);
+        if (!self::valid_date($date) || !in_array($health,['healthy','attention','at_risk'],true) || strlen($note)>500 || trim($note)==='') return false;
         $prior=get_post_meta($id,self::RELATION,true);
         $history=is_array($prior)&&isset($prior['history'])&&is_array($prior['history'])?$prior['history']:[];
         $history[]=['date'=>current_time('mysql',true),'actor'=>get_current_user_id(),'note'=>$note];
-        update_post_meta($id,self::RELATION,['next'=>$date,'health'=>$health,'history'=>$history]);
-        return true;
+        // WordPress unslashes post meta, so preserve literal backslashes in internal notes.
+        $next=['next'=>$date,'health'=>$health,'history'=>$history];
+        return (bool)update_post_meta($id,self::RELATION,wp_slash($next));
+    }
+    /**
+     * Role-checked portfolio totals independent of the displayed page. Bound read work
+     * and label incomplete summaries; never include another manager's records.
+     */
+    static function portfolio() {
+        $admin=current_user_can('manage_options');
+        if (!is_user_logged_in() || (!$admin&&!self::manager(wp_get_current_user()))) return null;
+        $args=['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>['publish','private'],
+            'has_password'=>false,'posts_per_page'=>self::SUMMARY_LIMIT+1,'orderby'=>'ID','order'=>'ASC',
+            'no_found_rows'=>true,'update_post_term_cache'=>false];
+        if (!$admin) $args['meta_query']=[['key'=>self::OWNER,'value'=>get_current_user_id(),'compare'=>'=','type'=>'NUMERIC']];
+        $q=new WP_Query($args);
+        $total=['count'=>0,'due'=>0,'unscheduled'=>0,'at_risk'=>0,'active'=>0];
+        $groups=[];$today=current_time('Y-m-d');
+        foreach(array_slice($q->posts,0,self::SUMMARY_LIMIT) as $post) {
+            $id=(int)$post->ID;
+            if (!self::owns($id)) continue;
+            $owner=(int)get_post_meta($id,self::OWNER,true);
+            if ($owner&&!self::eligible($owner)) $owner=-1;
+            $rel=get_post_meta($id,self::RELATION,true);$rel=is_array($rel)?$rel:[];
+            $date=$rel['next']??'';
+            $row=['count'=>1,'due'=>0,'unscheduled'=>0,'at_risk'=>0,'active'=>0];
+            if (!$date||!self::valid_date($date)) $row['unscheduled']=1;
+            elseif ($date<=$today) $row['due']=1;
+            if (($rel['health']??'')==='at_risk') $row['at_risk']=1;
+            if (get_post_meta($id,SparkSprint_Customers::STATUS_META,true)==='active') $row['active']=1;
+            if (!isset($groups[$owner])) $groups[$owner]=array_fill_keys(array_keys($total),0);
+            foreach($row as $key=>$value){$total[$key]+=$value;$groups[$owner][$key]+=$value;}
+        }
+        return ['totals'=>$total,'managers'=>$groups,'limited'=>count($q->posts)>self::SUMMARY_LIMIT];
+    }
+    static function render_portfolio($admin,$users,$url) {
+        $summary=self::portfolio();if($summary===null)return;
+        $total=$summary['totals'];
+        echo '<section class="ss-portal__card ss-portal__account-summary" aria-label="Account portfolio summary"><h3>'.($admin?'Portfolio overview':'My portfolio overview').'</h3>';
+        if($summary['limited'])echo '<p role="status">Summary limited to the first '.self::SUMMARY_LIMIT.' eligible records. Refine the customer list for individual records.</p>';
+        echo '<dl><dt>Managed customer records</dt><dd>'.(int)$total['count'].'</dd><dt>Active services</dt><dd>'.(int)$total['active'].'</dd><dt>Follow-ups due</dt><dd>'.(int)$total['due'].'</dd><dt>Unscheduled</dt><dd>'.(int)$total['unscheduled'].'</dd><dt>At risk</dt><dd>'.(int)$total['at_risk'].'</dd></dl>';
+        if($admin) {
+            $groups=$summary['managers'];$people=[];
+            foreach($users as $user)if(self::eligible($user->ID))$people[(int)$user->ID]=$user->display_name;
+            foreach(array_keys($groups) as $id)if($id>0&&!isset($people[$id])) {
+                $u=get_user_by('id',$id);if($u && self::eligible($id))$people[$id]=$u->display_name;
+            }
+            // Show managers with zero assigned accounts so the owner can balance work.
+            $people=[0=>'Unassigned']+$people;
+            if(isset($groups[-1]))$people[-1]='Needs reassignment (inactive or removed manager)';
+            echo '<div class="table-responsive"><table class="table"><thead><tr><th>Account manager</th><th>Accounts</th><th>Active</th><th>Due</th><th>Unscheduled</th><th>At risk</th></tr></thead><tbody>';
+            foreach($people as $id=>$name){
+                $row=$groups[$id]??array_fill_keys(array_keys($total),0);
+                $target=add_query_arg('ss_account_owner',$id?(string)$id:'unassigned',$url).'#ss-account-management';
+                echo '<tr><th scope="row">'.($id===-1?esc_html($name):'<a href="'.esc_url($target).'">'.esc_html($name).'</a>').'</th>';
+                foreach(['count','active','due','unscheduled','at_risk'] as $key)echo '<td>'.(int)$row[$key].'</td>';
+                echo '</tr>';
+            }
+            echo '</tbody></table></div>';
+        }
+        echo '</section>';
     }
     static function render() {
         $admin=current_user_can('manage_options');
@@ -99,6 +170,7 @@ final class SparkSprint_Account_Management {
             if($result==='saved')echo '<p role="status">Saved.</p>';
             if($result==='invalid')echo '<p role="alert">Check assignment or follow-up details.</p>';
         }
+        self::render_portfolio($admin,$users,$url);
         echo '<form method="get" action="'.esc_url(home_url('/')).'#ss-account-management" class="ss-portal__account-filters"><input type="hidden" name="ss_portal" value="'.($admin?'admin':'1').'">';
         echo '<label>Find customer <input type="search" name="ss_account_search" maxlength="120" value="'.esc_attr($search).'" placeholder="Business name"></label> ';
         if($admin) {
@@ -124,13 +196,30 @@ final class SparkSprint_Account_Management {
             $owner=(int)get_post_meta($id,self::OWNER,true);$person=$owner&&self::eligible($owner)?get_user_by('id',$owner):null;
             $state=get_post_meta($id,self::RELATION,true);if(!is_array($state))$state=[];
             $next=$state['next']??'';$health=$state['health']??'attention';
-            echo '<article class="ss-portal__card"><h3>'.esc_html($p->post_title).'</h3><p>Account manager: '.esc_html($person?$person->display_name:'Unassigned').'</p><p>Service: '.esc_html((string)get_post_meta($id,SparkSprint_Customers::SERVICE_META,true)).'</p><p>Next contact: '.esc_html($next?:'Not scheduled').($next&&$next<=current_time('Y-m-d')?' • Due':'').'</p>';
+            echo '<article class="ss-portal__card"><h3>'.esc_html($p->post_title).'</h3><p>Account manager: '.esc_html($person?$person->display_name:($owner?'Needs reassignment':'Unassigned')).'</p><p>Service: '.esc_html((string)get_post_meta($id,SparkSprint_Customers::SERVICE_META,true)).'</p><p>Next contact: '.esc_html($next?:'Not scheduled').($next&&$next<=current_time('Y-m-d')?' • Due':'').'</p>';
+            $status=get_post_meta($id,SparkSprint_Customers::STATUS_META,true);
+            $statuses=SparkSprint_Customers::statuses();
+            echo '<p>Service status: '.esc_html($statuses[$status]??'Not set').'</p>';
             if($admin) {
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_account_assign"><input type="hidden" name="business" value="'.$id.'">';
                 wp_nonce_field('ss_account_assign_'.$id);
                 echo '<label>Assign account manager <select name="manager"><option value="">Unassigned</option>';
                 foreach($users as $u)if(self::eligible($u->ID))echo '<option value="'.(int)$u->ID.'" '.selected($owner,$u->ID,false).'>'.esc_html($u->display_name).'</option>';
                 echo '</select></label> <button type="submit">Save assignment</button></form>';
+                $changes=get_post_meta($id,self::ASSIGNMENT_HISTORY,false);
+                if($changes){
+                    echo '<details><summary>Recent assignment history</summary><ul>';
+                    foreach(array_reverse(array_slice($changes,-10)) as $change){
+                        if(!is_array($change))continue;
+                        $from=(int)($change['from']??0);$to=(int)($change['to']??0);
+                        $from_user=$from?get_user_by('id',$from):false;$to_user=$to?get_user_by('id',$to):false;
+                        $from_label=$from_user?$from_user->display_name:($from?'Former account manager':'Unassigned');
+                        $to_label=$to_user?$to_user->display_name:($to?'Former account manager':'Unassigned');
+                        $actor=(int)($change['actor']??0);$actor_user=$actor?get_user_by('id',$actor):false;
+                        echo '<li>'.esc_html(($change['date']??'').' UTC: '.$from_label.' → '.$to_label.' · By '.($actor_user?$actor_user->display_name:'Former administrator')).'</li>';
+                    }
+                    echo '</ul></details>';
+                }
             }
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_account_followup"><input type="hidden" name="business" value="'.$id.'">';
             wp_nonce_field('ss_account_followup_'.$id);

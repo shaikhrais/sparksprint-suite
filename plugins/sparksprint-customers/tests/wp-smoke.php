@@ -71,6 +71,11 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         (new WP_User($m2))->set_role(SparkSprint_Account_Management::ROLE);
         $assert(SparkSprint_Account_Management::save_assignment($pa,$admin),'Owner can serve as first account manager');
         $assert(SparkSprint_Account_Management::save_assignment($pa,$m1) && SparkSprint_Account_Management::save_assignment($pb,$m2),'Assign existing customer businesses to two managers');
+        $portfolio=SparkSprint_Account_Management::portfolio();
+        $assert($portfolio['managers'][$m1]['count']===1 && $portfolio['managers'][$m2]['count']===1,'Owner sees independent portfolio workloads');
+        $assignments=get_post_meta($pa,SparkSprint_Account_Management::ASSIGNMENT_HISTORY,false);
+        $assert(count($assignments)===2 && $assignments[0]['to']===$admin && $assignments[1]['from']===$admin && $assignments[1]['to']===$m1,'Owner-first assignment and manager handoff are preserved');
+        $assert(SparkSprint_Account_Management::save_assignment($pa,$m1) && count(get_post_meta($pa,SparkSprint_Account_Management::ASSIGNMENT_HISTORY,false))===2,'Repeated assignment does not duplicate history');
         $original_get=$_GET;
         $_GET=['ss_account_owner'=>(string)$m1,'ss_account_search'=>$suffix];
         ob_start();SparkSprint_Account_Management::render();$filtered_html=ob_get_clean();
@@ -86,6 +91,10 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         ob_start();SparkSprint_Account_Management::render();$manager_html=ob_get_clean();
         $assert(strpos($manager_html,$titleA)!==false,'Manager one workspace displays assigned business');
         $assert(SparkSprint_Account_Management::save_followup($pa,'2027-01-03','healthy','Synthetic weekly check-in'),'Manager records next contact and outcome');
+        $mine=SparkSprint_Account_Management::portfolio();
+        $assert($mine['totals']['count']===1 && array_keys($mine['managers'])===[$m1],'Account manager portfolio summary excludes other tenants');
+        $assert(!SparkSprint_Account_Management::save_assignment($pb,$m1) && !SparkSprint_Account_Management::save_followup($pb,'2027-01-03','healthy','Unauthorized update'),'Manager cannot transfer or follow up unrelated businesses');
+        $assert(!SparkSprint_Account_Management::save_followup($pa,'2027-02-30','healthy','Invalid date') && !SparkSprint_Account_Management::save_followup($pa,'2027-01-03','healthy',str_repeat('a',501)),'Invalid date and overlong follow-up notes refused');
         wp_set_current_user($m2);
         ob_start();SparkSprint_Account_Management::render();$manager_html=ob_get_clean();
         $assert(strpos($manager_html,$titleB)!==false,'Manager two workspace displays assigned business');
@@ -96,6 +105,32 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         wp_set_current_user($admin);
         $relationship=get_post_meta($pa,SparkSprint_Account_Management::RELATION,true);
         $assert($relationship['next']==='2027-01-03' && count($relationship['history'])===1,'Follow-up history persists across handoff');
+        wp_set_current_user($m1);
+        $assert(!SparkSprint_Account_Management::owns($pa) && SparkSprint_Account_Management::portfolio()['totals']['count']===0,'Former manager loses record access and portfolio count immediately after handoff');
+        wp_set_current_user($b);
+        $assert(SparkSprint_Account_Management::portfolio()===null,'Customer cannot view internal account manager summary');
+        wp_set_current_user($admin);
+        // Simulate ten account managers using the same role, and a portfolio larger than one page.
+        $managers=[$m1,$m2];
+        for($i=0;$i<8;$i++) {
+            $manager=$make_user();(new WP_User($manager))->set_role(SparkSprint_Account_Management::ROLE);
+            $managers[]=$manager;
+        }
+        for($i=0;$i<26;$i++){
+            $business=$create('Synthetic-Portfolio-'.$suffix.'-'.$i);
+            $assert(SparkSprint_Account_Management::save_assignment($business,$managers[2]),'Assign synthetic portfolio customer');
+        }
+        for($i=3;$i<10;$i++){
+            $business=$create('Synthetic-Portfolio-'.$suffix.'-manager-'.$i);
+            $assert(SparkSprint_Account_Management::save_assignment($business,$managers[$i]),'Assign synthetic customer to additional manager');
+        }
+        $portfolio=SparkSprint_Account_Management::portfolio();
+        $assert($portfolio['managers'][$managers[2]]['count']===26 && !$portfolio['limited'],'Owner portfolio counts all 26 records across pagination');
+        for($i=3;$i<10;$i++)$assert($portfolio['managers'][$managers[$i]]['count']===1,'Owner workload separately identifies additional manager');
+        wp_set_current_user($managers[2]);
+        $mine=SparkSprint_Account_Management::portfolio();
+        $assert($mine['totals']['count']===26 && count($mine['managers'])===1,'Scaled assigned portfolio does not include other managers');
+        wp_set_current_user($admin);
         $assert(SparkSprint_Account_Management::save_assignment($pa,0) && SparkSprint_Account_Management::save_assignment($pb,0),'Owner clears test assignments');
         // Dedicated brand editing is separate from ordinary subscriber profile access.
         if(!get_role('sparksprint_customer')) add_role('sparksprint_customer','SparkSprint Customer',array('read'=>true));
