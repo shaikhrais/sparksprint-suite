@@ -186,11 +186,11 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
  await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
  await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
- async function addScalar(type,role,name,x,y){
+ async function addScalar(type,role,name,x,y,height=7){
   await designer.locator('[data-cd-role]').selectOption(role);
   await designer.locator('[data-cd-palette]').getByRole('button',{name:type.replaceAll('-',' '),exact:true}).click();
   await designer.locator('[data-cd-name]').fill(name);await designer.locator('[data-cd-name]').blur();
-  for(const [key,value] of [['x',String(x)],['width','40'],['y',String(y)],['height','7']]){
+  for(const [key,value] of [['x',String(x)],['width','40'],['y',String(y)],['height',String(height)]]){
    await designer.locator('[data-cd-'+key+']').fill(value);await designer.locator('[data-cd-'+key+']').blur();
   }
  }
@@ -218,6 +218,15 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await designer.locator('[data-cd-signing-party]').selectOption('agency');
  await addScalar('signing-time','system','Agency signed UTC time',53,91);
  await designer.locator('[data-cd-signing-party]').selectOption('agency');
+ await designer.locator('[data-cd-prev]').click();await designer.getByText('Page 1 of 2',{exact:true}).waitFor();
+ await addScalar('name','client','Fictional contact name',8,45);
+ await addScalar('company','client','Fictional company',53,45);
+ await addScalar('title','agency','Fictional title',8,57);
+ await addScalar('email','client','Fictional email',53,57);
+ await addScalar('phone','agency','Fictional phone',8,69);
+ await addScalar('multiline','client','Fictional project notes',8,81,13);
+ await addScalar('address','agency','Fictional business address',53,81,13);
+
 
 
  await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
@@ -236,21 +245,28 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const [scalarClientSource]=await Promise.all([client.waitForEvent('download'),scalarClient.getByRole('button',{name:'Download exact frozen canonical test PDF'}).click()]);
  const scalarClientPath=path.join(out,'Fictional-Scalar-Client-Canonical-Test.pdf');await scalarClientSource.saveAs(scalarClientPath);assert.deepEqual(fs.readFileSync(scalarClientPath),fs.readFileSync(scalarCanonicalPath));
  const scalarClientForm=scalarClient.locator('form').filter({has:client.locator('input[name=action][value=ss_pdf_sign_advance]')});
- assert.equal(await scalarClientForm.locator('[name^="values["]').count(),4);
+ assert.equal(await scalarClientForm.locator('[name^="values["]').count(),8);
  const valueField=(form,label)=>form.locator('[name="values['+scalarFields[label]+']"]');
  await valueField(scalarClientForm,'Fictional client project').fill('Project Alpha');
  await valueField(scalarClientForm,'Fictional client decision').selectOption('0');
  await valueField(scalarClientForm,'Fictional service choice').selectOption('Website');
  await valueField(scalarClientForm,'Fictional quantity A').fill('12');
+ await valueField(scalarClientForm,'Fictional contact name').fill('Alex Test');
+ await valueField(scalarClientForm,'Fictional company').fill('Example Studio');
+ await valueField(scalarClientForm,'Fictional email').fill('qa@example.test');
+ await valueField(scalarClientForm,'Fictional project notes').fill('Line one\nLine two');
  await scalarClientForm.locator('[name=name]').fill('Fictional Scalar Client');for(const name of ['review','econsent','authority'])await scalarClientForm.locator('[name='+name+']').check();
  await scalarClientForm.scrollIntoViewIfNeeded();await snap(client,'contract-scalar-client-fields');await submit(client,scalarClientForm.getByRole('button',{name:'Sign disposable PDF test'}));
  await scalarFind(client).getByText(/State: client_signed/).waitFor();
  await owner.goto(url);const scalarOwner=scalarFind(owner),scalarOwnerForm=scalarOwner.locator('form').filter({has:owner.locator('input[name=action][value=ss_pdf_sign_advance]')});
- assert.equal(await scalarOwnerForm.locator('[name^="values["]').count(),5);
+ assert.equal(await scalarOwnerForm.locator('[name^="values["]').count(),8);
  await valueField(scalarOwnerForm,'Fictional agency amount').fill('125.50');
  await valueField(scalarOwnerForm,'Fictional agency initials').fill('FA');
  await scalarOwnerForm.locator('input[type=radio][name="values['+scalarFields['Fictional delivery choice']+']"][value="Digital"]').check();
  await valueField(scalarOwnerForm,'Fictional quantity B').fill('7');
+ await valueField(scalarOwnerForm,'Fictional title').fill('Manager');
+ await valueField(scalarOwnerForm,'Fictional phone').fill('9055550100');
+ await valueField(scalarOwnerForm,'Fictional business address').fill('123 Example Ave\nHamilton ON');
  await scalarOwnerForm.locator('[name=name]').fill('Fictional Scalar Agency');for(const name of ['review','econsent','authority'])await scalarOwnerForm.locator('[name='+name+']').check();
  await scalarOwnerForm.scrollIntoViewIfNeeded();await snap(owner,'contract-scalar-agency-fields');await submit(owner,scalarOwnerForm.getByRole('button',{name:'Countersign disposable PDF test'}));
  await client.reload();scalarClient=scalarFind(client);await scalarClient.getByText(/State: executed/).waitFor();
@@ -261,8 +277,8 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const scalarAuditPath=path.join(out,'Fictional-Scalar-Flattened-Signed-Test-Audit.json');await scalarAudit.saveAs(scalarAuditPath);
  const scalarEvidence=JSON.parse(fs.readFileSync(scalarAuditPath,'utf8')).evidence;
  const scalarClientEvent=scalarEvidence.events[1],scalarOwnerEvent=scalarEvidence.events[2];
- assert.deepEqual(scalarClientEvent.field_values,{[scalarFields['Fictional client project']]:'Project Alpha',[scalarFields['Fictional client decision']]:false,[scalarFields['Fictional service choice']]:'Website',[scalarFields['Fictional quantity A']]:'12'});
- assert.deepEqual(scalarOwnerEvent.field_values,{[scalarFields['Fictional agency amount']]:'125.50',[scalarFields['Fictional agency initials']]:'FA',[scalarFields['Fictional delivery choice']]:'Digital',[scalarFields['Fictional quantity B']]:'7'});
+ assert.deepEqual(scalarClientEvent.field_values,{[scalarFields['Fictional client project']]:'Project Alpha',[scalarFields['Fictional client decision']]:false,[scalarFields['Fictional service choice']]:'Website',[scalarFields['Fictional quantity A']]:'12',[scalarFields['Fictional contact name']]:'Alex Test',[scalarFields['Fictional company']]:'Example Studio',[scalarFields['Fictional email']]:'qa@example.test',[scalarFields['Fictional project notes']]:'Line one\nLine two'});
+ assert.deepEqual(scalarOwnerEvent.field_values,{[scalarFields['Fictional agency amount']]:'125.50',[scalarFields['Fictional agency initials']]:'FA',[scalarFields['Fictional delivery choice']]:'Digital',[scalarFields['Fictional quantity B']]:'7',[scalarFields['Fictional title']]:'Manager',[scalarFields['Fictional phone']]:'9055550100',[scalarFields['Fictional business address']]:'123 Example Ave\nHamilton ON'});
  assert.deepEqual(scalarOwnerEvent.system_values,{[scalarFields['Final UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Final UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19),[scalarFields['Fictional sum']]:'19',[scalarFields['Client signed UTC date']]:scalarClientEvent.timestamp_utc.slice(0,10),[scalarFields['Client signed UTC time']]:scalarClientEvent.timestamp_utc.slice(11,19),[scalarFields['Agency signed UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Agency signed UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19)});
  assert.equal(scalarEvidence.snapshot.canonical_sha256,crypto.createHash('sha256').update(fs.readFileSync(scalarCanonicalPath)).digest('hex'));
  assert.equal(scalarEvidence.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(scalarSignedPath)).digest('hex'));

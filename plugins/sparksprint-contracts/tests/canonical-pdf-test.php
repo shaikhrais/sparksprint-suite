@@ -162,3 +162,36 @@ $bad=$timeLayout;$bad['fields'][2]['signer']='system';$assert(CanonicalPdf::sign
 $bad=$timeLayout;unset($bad['fields'][2]['signer']);$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Legacy unbound signing field cannot issue');
 $timeOutput=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$timeLayout,$names,[],$agencyClock,$clientClock);
 $assert($timeOutput!==null&&$timeOutput===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$timeLayout,$names,[],$agencyClock,$clientClock),'Deterministic separate UTC date/time rendered on exact signed PDF');
+
+// Identity/contact/detail fields are typed values, not proof of identity or verified contact.
+$detailLayout=$layout;
+$spec=[
+ ['typed-name','name','client','Fictional Person'],
+ ['typed-company','company','client','Example Company'],
+ ['typed-title','title','agency','Account Lead'],
+ ['typed-email','email','client','a@example.test'],
+ ['typed-phone','phone','agency','+1 555 010 0200'],
+ ['typed-address','address','client',"100 Example Road\nExample City"],
+ ['typed-note','multiline','agency',"Line one\nLine two\nLine three\nLine four"]
+];
+$c=[];$a=[];
+foreach($spec as $i=>[$id,$type,$role,$value]){
+    $detailLayout['fields'][]=['id'=>$id,'type'=>$type,'name'=>$id,'role'=>$role,'required'=>true,'page'=>1,'x'=>$i%2===0?.04:.51,'y'=>.03+.15*intdiv($i,2),'width'=>.45,'height'=>.12];
+    if($role==='client')$c[$id]=$value;else $a[$id]=$value;
+}
+$detailFields=CanonicalPdf::signing_fields($detailLayout,$base['geometry']);
+$assert($detailFields!==null,'Explicit identity/contact/multiline descriptors approved with exact rectangles');
+$assert(CanonicalPdf::scalar_values($detailFields,'client',$c)===$c&&CanonicalPdf::scalar_values($detailFields,'agency',$a)===$a,'Exact role-scoped detail values retained');
+$crlf=$c;$crlf['typed-address']="100 Example Road\r\nExample City";$assert(CanonicalPdf::scalar_values($detailFields,'client',$crlf)===$c,'Native CRLF textarea normalization to LF');
+$bad=$c;$bad['typed-email']='not-email';$assert(CanonicalPdf::scalar_values($detailFields,'client',$bad)===null,'Invalid email rejected');
+$bad=$a;$bad['typed-phone']='abc 555';$assert(CanonicalPdf::scalar_values($detailFields,'agency',$bad)===null,'Invalid phone rejected');
+$bad=$c;$bad['typed-name']='Example é';$assert(CanonicalPdf::scalar_values($detailFields,'client',$bad)===null,'Unrenderable Unicode denied');
+$bad=$a;$bad['typed-note']="1\n2\n3\n4\n5";$assert(CanonicalPdf::scalar_values($detailFields,'agency',$bad)===null,'More than four lines rejected');
+$bad=$a;$bad['typed-note']="Line one\n\nLine three";$assert(CanonicalPdf::scalar_values($detailFields,'agency',$bad)===null,'Blank interior line denied');
+$bad=$a;$bad['typed-note']="Line\tone";$assert(CanonicalPdf::scalar_values($detailFields,'agency',$bad)===null,'Tab denied by fixed renderer');
+$bad=$a;$bad['typed-note']=str_repeat('X',80);$assert(CanonicalPdf::scalar_values($detailFields,'agency',$bad)===null,'Line cannot overflow frozen rectangle');
+$bad=$detailLayout;$bad['fields'][8]['height']=.04;$small=CanonicalPdf::signing_fields($bad,$base['geometry']);
+$assert($small!==null&&CanonicalPdf::scalar_values($small,'agency',$a)===null,'Four-line value cannot fit short rectangle');
+$bad=$detailLayout;$bad['fields'][2]['type']='reference';$bad['fields'][2]['role']='system';$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Undefined system reference remains blocked');
+$res=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$detailLayout,$names,['client'=>$c,'agency'=>$a]);
+$assert($res!==null&&$res===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$detailLayout,$names,['client'=>$c,'agency'=>$a]),'Deterministic visible identity/contact/multiline marks with exact audit values');

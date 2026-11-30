@@ -214,9 +214,12 @@ final class PdfSigner {
         }elseif($field['type']==='radio'){
             if(!$field['required'])echo '<label><input type="radio" name="'.esc_attr($name).'" value="" checked> Omit</label>';
             foreach($field['options']as $opt)echo '<label><input type="radio" name="'.esc_attr($name).'" value="'.esc_attr($opt).'"'.$required.'> '.esc_html($opt).'</label>';
+        }elseif(in_array($field['type'],['address','multiline'],true)){
+            echo '<textarea name="'.esc_attr($name).'" rows="4" maxlength="724"'.$required.'></textarea><span>Up to four nonempty lines, ASCII only, must fit approved rectangle.</span>';
         }else{
-            $type=in_array($field['type'],['date','time'],true)?$field['type']:'text';
-            echo '<input type="'.esc_attr($type).'" name="'.esc_attr($name).'" maxlength="80"'.$required.'>';
+            $type=in_array($field['type'],['date','time','email'],true)?$field['type']:($field['type']==='phone'?'tel':'text');
+            $max=['name'=>180,'company'=>180,'title'=>180,'email'=>254,'phone'=>32][$field['type']]??80;
+            echo '<input type="'.esc_attr($type).'" name="'.esc_attr($name).'" maxlength="'.esc_attr((string)$max).'"'.$required.'>';
         }
         echo $field['type']==='radio'?'</fieldset>':'</label>';
     }

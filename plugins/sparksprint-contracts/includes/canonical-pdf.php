@@ -104,7 +104,7 @@ final class CanonicalPdf {
             }
             $system=in_array($type,['system-date','system-time','calculated','signing-date','signing-time'],true);
             if($system){if($role!=='system')return null;}
-            elseif(!in_array($role,['client','agency'],true)||!in_array($type,['text','number','currency','percentage','date','time','initials','checkbox','radio','dropdown'],true))return null;
+            elseif(!in_array($role,['client','agency'],true)||!in_array($type,['text','number','currency','percentage','date','time','initials','checkbox','radio','dropdown','name','company','title','email','phone','address','multiline'],true))return null;
             $name=$f['name']??$type;
             if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
             $choice=in_array($type,['radio','dropdown'],true);
@@ -125,7 +125,7 @@ final class CanonicalPdf {
             if(in_array($type,['signing-date','signing-time'],true)){
                 if(!in_array($f['signer']??null,['client','agency'],true))return null;$descriptor['signer']=$f['signer'];
             }
-            $minimal=['signing-date'=>'2000-01-01 UTC','signing-time'=>'00:00:00 UTC','radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
+            $minimal=['name'=>'A','company'=>'A','title'=>'A','email'=>'a@b.co','phone'=>'1234567','address'=>'A','multiline'=>'A','signing-date'=>'2000-01-01 UTC','signing-time'=>'00:00:00 UTC','radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
             if(!self::fits($minimal,$rect))return null;
             $scalars[]=$descriptor;
         }
@@ -139,6 +139,14 @@ final class CanonicalPdf {
     }
     private static function fits(string $text,array $rect): bool {
         return $text!==''&&preg_match('/^[\x20-\x7E]+$/D',$text)===1&&2*imagefontwidth(5)*strlen($text)+8<=$rect['width']&&2*imagefontheight(5)+8<=$rect['height'];
+    }
+    /** Same fixed single-line geometry for legacy marks; bounded line breaks only for explicit multiline types. */
+    private static function field_lines(string $text,array $rect,bool $multiline=false): ?array {
+        if(!$multiline)return self::fits($text,$rect)?[$text]:null;
+        $lines=explode("\n",$text);
+        if(count($lines)>4||2*(count($lines)*imagefontheight(5)+2*(count($lines)-1))+8>$rect['height'])return null;
+        foreach($lines as $line)if(!self::fits($line,$rect)||strlen($line)>180)return null;
+        return $lines;
     }
     private static function display_scalar(string $type,$value): ?string {
         if($type==='checkbox')return is_bool($value)?($value?'[X]':'[ ]'):null;
@@ -156,7 +164,7 @@ final class CanonicalPdf {
         }
         if(!$schema)return $submitted===[]?[]:null;
         $clean=FieldValues::validate($schema,$role,$submitted);if($clean===null)return null;
-        foreach($clean as $id=>$value){$f=$descriptors[$id];if(isset($whole[$id])&&(!is_string($value)||!preg_match('/^-?(?:0|[1-9][0-9]{0,5}|1000000)$/D',$value)))return null;$text=self::display_scalar($f['type'],$value);if($text===null||!self::fits($text,$f['rect']))return null;}
+        foreach($clean as $id=>$value){$f=$descriptors[$id];if(isset($whole[$id])&&(!is_string($value)||!preg_match('/^-?(?:0|[1-9][0-9]{0,5}|1000000)$/D',$value)))return null;$text=self::display_scalar($f['type'],$value);if($text===null||!self::field_lines($text,$f['rect'],in_array($f['type'],['address','multiline'],true)))return null;}
         return $clean;
     }
     private static function valid_utc(string $timestamp): bool {
@@ -207,15 +215,19 @@ final class CanonicalPdf {
             $marks=[];foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
             foreach($fields['scalars']??[]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$normalized[$f['role']])){
                 $text=self::display_scalar($f['type'],$normalized[$f['role']][$f['field_id']]);
-                if($text===null||!self::fits($text,$f['rect']))return null;$marks[]=['rect'=>$f['rect'],'text'=>$text];
+                $lines=$text===null?null:self::field_lines($text,$f['rect'],in_array($f['type'],['address','multiline'],true));
+                if(!$lines)return null;$marks[]=['rect'=>$f['rect'],'text'=>$text,'lines'=>$lines];
             }
             if(!$marks)continue;
             $im=@imagecreatefromstring($page['jpeg']);if(!$im||imagesx($im)!==$page['width']||imagesy($im)!==$page['height'])return null;
             foreach($marks as $marked){
-                $r=$marked['rect'];$text=$marked['text'];$tw=imagefontwidth(5)*strlen($text);$th=imagefontheight(5);
+                $r=$marked['rect'];$lines=$marked['lines']??[$marked['text']];
+                $tw=imagefontwidth(5)*max(array_map('strlen',$lines));$th=imagefontheight(5)*count($lines)+2*(count($lines)-1);
                 $mark=imagecreatetruecolor($tw,$th);if(!$mark)return null;
                 $white=imagecolorallocate($mark,255,255,255);$ink=imagecolorallocate($mark,12,35,95);
-                if(!imagefill($mark,0,0,$white)||!imagestring($mark,5,0,0,$text,$ink)||!imagecopyresized($im,$mark,$r['x']+4,$r['y']+4,0,0,$tw*2,$th*2,$tw,$th))return null;
+                if(!imagefill($mark,0,0,$white))return null;
+                foreach($lines as $iLine=>$line)if(!imagestring($mark,5,0,$iLine*(imagefontheight(5)+2),$line,$ink))return null;
+                if(!imagecopyresized($im,$mark,$r['x']+4,$r['y']+4,0,0,$tw*2,$th*2,$tw,$th))return null;
                 unset($mark);
             }
             $level=ob_get_level();if(!ob_start())return null;

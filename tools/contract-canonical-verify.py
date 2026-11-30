@@ -166,19 +166,26 @@ assert sha(scalar_signed.read_bytes()) == se["final_pdf_sha256"]
 assert se["final_pdf_sha256"] != ss["canonical_sha256"]
 assert [e["event"] for e in se["events"]] == ["issued", "client_signed", "agency_signed"]
 scalar_fields = {f["name"]: f for f in ss["fields"]["scalars"]}
-assert len(scalar_fields) == 15
+assert len(scalar_fields) == 22
 client_event, agency_event = se["events"][1:]
 assert client_event["field_values"] == {
     scalar_fields["Fictional client project"]["field_id"]: "Project Alpha",
     scalar_fields["Fictional client decision"]["field_id"]: False,
     scalar_fields["Fictional service choice"]["field_id"]: "Website",
     scalar_fields["Fictional quantity A"]["field_id"]: "12",
+    scalar_fields["Fictional contact name"]["field_id"]: "Alex Test",
+    scalar_fields["Fictional company"]["field_id"]: "Example Studio",
+    scalar_fields["Fictional email"]["field_id"]: "qa@example.test",
+    scalar_fields["Fictional project notes"]["field_id"]: "Line one\nLine two",
 }
 assert agency_event["field_values"] == {
     scalar_fields["Fictional agency amount"]["field_id"]: "125.50",
     scalar_fields["Fictional agency initials"]["field_id"]: "FA",
     scalar_fields["Fictional delivery choice"]["field_id"]: "Digital",
     scalar_fields["Fictional quantity B"]["field_id"]: "7",
+    scalar_fields["Fictional title"]["field_id"]: "Manager",
+    scalar_fields["Fictional phone"]["field_id"]: "9055550100",
+    scalar_fields["Fictional business address"]["field_id"]: "123 Example Ave\nHamilton ON",
 }
 assert agency_event["system_values"] == {
     scalar_fields["Final UTC date"]["field_id"]: agency_event["timestamp_utc"][:10],
@@ -234,4 +241,4 @@ with tempfile.TemporaryDirectory() as directory:
                 outside += navy(final, offset) and not navy(original, offset)
         assert outside < 1000, "Unexpected scalar ink outside assigned rectangles"
 
-print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in seventeen assigned rectangles, unchanged canonical geometry.")
+print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in twenty-four assigned rectangles, unchanged canonical geometry.")
