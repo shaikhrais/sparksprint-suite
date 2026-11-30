@@ -71,7 +71,18 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         (new WP_User($m2))->set_role(SparkSprint_Account_Management::ROLE);
         $assert(SparkSprint_Account_Management::save_assignment($pa,$admin),'Owner can serve as first account manager');
         $assert(SparkSprint_Account_Management::save_assignment($pa,$m1) && SparkSprint_Account_Management::save_assignment($pb,$m2),'Assign existing customer businesses to two managers');
+        $original_get=$_GET;
+        $_GET=['ss_account_owner'=>(string)$m1,'ss_account_search'=>$suffix];
+        ob_start();SparkSprint_Account_Management::render();$filtered_html=ob_get_clean();
+        $assert(strpos($filtered_html,$titleA)!==false && strpos($filtered_html,$titleB)===false,'Owner filters accounts by assigned manager and business search');
+        $_GET=['ss_account_owner'=>'invalid','ss_account_search'=>$suffix];
+        ob_start();SparkSprint_Account_Management::render();$filtered_html=ob_get_clean();
+        $assert(strpos($filtered_html,$titleA)===false && strpos($filtered_html,$titleB)===false,'Invalid owner filter fails closed');
         wp_set_current_user($m1);
+        $_GET=['ss_account_owner'=>(string)$m2,'ss_account_search'=>$suffix];
+        ob_start();SparkSprint_Account_Management::render();$manager_html=ob_get_clean();
+        $assert(strpos($manager_html,$titleA)!==false && strpos($manager_html,$titleB)===false,'Manager filter cannot widen assigned customer scope');
+        $_GET=$original_get;
         ob_start();SparkSprint_Account_Management::render();$manager_html=ob_get_clean();
         $assert(strpos($manager_html,$titleA)!==false,'Manager one workspace displays assigned business');
         $assert(SparkSprint_Account_Management::save_followup($pa,'2027-01-03','healthy','Synthetic weekly check-in'),'Manager records next contact and outcome');

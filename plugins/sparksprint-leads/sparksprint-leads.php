@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.2';
+    const VERSION = '0.1.3';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
@@ -328,7 +328,7 @@ final class SparkSprint_Leads {
         $page = min($page, $pages);
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} ORDER BY id DESC LIMIT %d OFFSET %d", 20, ($page - 1) * 20));
         printf('<p>%d records. Page %d of %d.</p>', $count, $page, $pages);
-        echo '<table class="widefat striped"><thead><tr><th>Business / contact</th><th>Service / source</th><th>Permissions</th><th>Manual lead management</th></tr></thead><tbody>';
+        echo '<table class="widefat striped" data-ss-record-table="Lead register" data-ss-record-columns="0,1,2"><thead><tr><th>Business / contact</th><th>Service / source</th><th>Permissions</th><th>Manual lead management</th></tr></thead><tbody>';
         foreach ($rows as $row) {
             printf('<tr><td><strong>%s</strong><br>Lead #%d<br>%s<br>%s<br>%s<br>%s<br>%s<br>%s</td>',
                 esc_html($row->business), (int) $row->id, esc_html($row->contact_name), esc_html($row->email), esc_html($row->phone), esc_html($row->website), esc_html($row->industry), esc_html($row->location));

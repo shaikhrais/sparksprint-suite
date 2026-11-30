@@ -96,43 +96,44 @@ function sparksprint_dashboard_manager() {
         $url .= '#ss-portal-sales';
     }
     ob_start();
-    echo '<section class="ssrd-card"><h2>Sales Manager dashboard</h2><p>Current records from the Sales workspace. Assign work, review permissions and manage follow-ups using the existing Sales module. These operational stages do not measure closed revenue or authorize outreach.</p>';
-    printf('<p><a class="button button-primary" href="%s">Open Sales work, assignments and activity</a></p></section>', esc_url($url));
+    echo '<div class="ssrd-summary-actions"><p class="ssrd-note">Assignment stages are not revenue or outreach permission.</p>';
+    printf('<a class="ssrd-button" href="%s">Sales work</a></div>', esc_url($url));
     echo '<div class="ssrd-grid" aria-label="Sales summary">';
     foreach (array(
-        array('Total assignments', $data['total'], 'All existing Sales records'),
-        array('Open assignments', $data['open'], 'Assigned, in progress or follow-up'),
-        array('Overdue follow-ups', $data['overdue'], 'Open work with a date before today', $data['overdue'] > 0 ? ssrd_manager_badge('Needs attention','red') : ssrd_manager_badge('None overdue','green')),
-        array('Due today', $data['today'], 'Open work in the site time zone'),
-        array('Activity logs (7 days)', $data['activity_count'], 'Actual manually recorded activities'),
-        array('Logged duration (7 days)', round($data['activity_seconds']/60,1), 'Minutes of actual recorded activity')
+        array('Total assignments', $data['total'], ''),
+        array('Open assignments', $data['open'], ''),
+        array('Overdue follow-ups', $data['overdue'], '', $data['overdue'] > 0 ? ssrd_manager_badge('Needs attention','red') : ssrd_manager_badge('None overdue','green')),
+        array('Due today', $data['today'], 'Site time zone'),
+        array('Activity logs (7 days)', $data['activity_count'], 'Manually logged'),
+        array('Logged duration (7 days)', round($data['activity_seconds']/60,1), 'Minutes')
     ) as $item) {
-        printf('<article class="ssrd-card ssrd-kpi"><h3>%s</h3><strong>%s</strong><p>%s</p>%s</article>',
-            esc_html($item[0]), esc_html((string)$item[1]), esc_html($item[2]), $item[3] ?? '');
+        printf('<article class="ssrd-kpi"><h3>%s</h3><strong>%s</strong>%s%s</article>',
+            esc_html($item[0]), esc_html((string)$item[1]), $item[2]!==''?'<small>'.esc_html($item[2]).'</small>':'', $item[3] ?? '');
     }
-    echo '</div><section class="ssrd-card"><h3>Assignment status breakdown</h3><p>All existing Sales assignment statuses, not the separate Leads CRM pipeline.</p><div class="ssrd-bars">';
+    echo '</div><section class="ssrd-card"><h2>Assignment status</h2><p class="ssrd-note">Sales assignments, not the Leads CRM pipeline.</p><div class="ssrd-bars">';
     $max=max(1,...array_values($data['stages']));
     foreach ($data['stages'] as $label=>$count) {
         printf('<div><label>%s: %d <meter min="0" max="%d" value="%d">%d</meter></label></div>',esc_html($label),$count,$max,$count,$count);
     }
     echo '</div>';
     if ($data['unknown']) printf('<p>%d assignment(s) have an unrecognized stored status; review them in Sales.</p>', $data['unknown']);
-    echo '</section><section class="ssrd-card"><h3>Recent assignments</h3><p>Latest 20 existing assignments. Statuses describe work progress; call permission is checked against current Sales and linked CRM evidence, not inferred from a stage.</p>';
+    echo '</section><section class="ssrd-card"><h2>Recent assignments</h2><p class="ssrd-note">Latest 20. Call permission requires current Sales and CRM checks.</p>';
     if (!$data['recent']) {
         echo '<p>No assignments recorded yet. Create an assignment using the authorized Sales workspace.</p></section>';
     } else {
-        echo '<div class="ssrd-table-wrap"><table class="ssrd-table"><caption>Recent assigned work</caption><thead><tr><th scope="col">Reference</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Follow-up</th><th scope="col">Permission check</th></tr></thead><tbody>';
+        echo '<div class="ssrd-table-wrap"><table class="ssrd-table" data-ss-record-table="Assigned work" data-ss-record-columns="0,1,2,3,4"><caption>Recent assigned work</caption><thead><tr><th scope="col">Reference</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Follow-up</th><th scope="col">Permission check</th></tr></thead><tbody>';
         foreach ($data['recent'] as $row) {
             $status_tone=$row['status']==='Closed' ? 'green' : 'neutral';
             $date=$row['next_followup'];
             $due_bad=$date!=='' && $date<$today && $row['status']!=='Closed';
             $permission=$row['permission_state']==='opted_out' ? ssrd_manager_badge('Do not contact','red') :
                 ($row['permission_reviewed'] ? ssrd_manager_badge('Manager review recorded','green') : ssrd_manager_badge('Blocked / review needed','red'));
+            $call=is_callable(['SparkSprint_VoIP','assignment_button'])?SparkSprint_VoIP::assignment_button((int)$row['id']):'';
             printf('<tr><th scope="row">#%d · %s: %s</th><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>',
                 $row['id'], esc_html($row['source']), esc_html($row['reference']), esc_html($row['assignee']),
                 ssrd_manager_badge($row['status'],$status_tone),
                 $date==='' ? 'Not scheduled' : ($due_bad ? ssrd_manager_badge($date.' · Overdue','red') : esc_html($date)),
-                $permission);
+                $permission.$call);
         }
         echo '</tbody></table></div></section>';
     }

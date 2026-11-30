@@ -82,7 +82,7 @@ body.ss-portal-app .elementor-location-header,body.ss-portal-app .elementor-loca
 /* Private creative comparison stays inside the actual mapped customer workspace.
    The native radio group and server-rendered decision remain authoritative. */
 .ss-portal #ss-portal-content-approval .ss-creatives {
-  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,236px),1fr));gap:14px;
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
   margin:.35rem 0 .6rem;min-width:0;align-items:start;
 }
 .ss-portal #ss-portal-content-approval .ss-creative-option {
@@ -150,6 +150,9 @@ body.ss-portal-app .elementor-location-header,body.ss-portal-app .elementor-loca
 .ss-portal #ss-portal-content-approval form input[name=confirm] {accent-color:#08653d;inline-size:18px;block-size:18px;vertical-align:middle}
 .ss-portal #ss-portal-content-approval .ss-customer-content button[value="changes_requested"] {
   border:1px solid #4632da;
+}
+@media(min-width:641px) and (max-width:1050px) {
+ .ss-portal #ss-portal-content-approval .ss-creatives {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-width:640px) {
  .ss-portal #ss-portal-content-approval .ss-creatives {grid-template-columns:minmax(0,1fr);gap:.8rem}

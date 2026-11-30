@@ -27,7 +27,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         if(class_exists('SparkSprint_Portal')){
             $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder','edit_month'=>'2026-12');
             ob_start();try{SparkSprint_Reporting::render_founder_workspace();$front=ob_get_contents();}finally{ob_end_clean();}
-            $check(strpos($front,'id="ss-founder-workspace"')!==false&&strpos($front,'Record actual monthly business performance')!==false&&strpos($front,'name="ss_reporting_surface" value="portal"')!==false&&strpos($front,'name="kpi[mrr]"')!==false&&strpos($front,'ss_workspace=founder')!==false,'Owner front-end form uses existing KPI entry and fixed route');
+            $check(strpos($front,'id="ss-founder-workspace"')!==false&&strpos($front,'Monthly actuals')!==false&&strpos($front,'name="ss_reporting_surface" value="portal"')!==false&&strpos($front,'name="kpi[mrr]"')!==false&&strpos($front,'ss_workspace=founder')!==false,'Owner front-end form uses existing KPI entry and fixed route');
             $_GET=array('ss_portal'=>'admin','ss_view'=>'customer','ss_workspace'=>'founder');
             ob_start();try{SparkSprint_Reporting::render_founder_workspace();$preview=ob_get_contents();}finally{ob_end_clean();}
             $check($preview==='','Admin preview never renders actual founder records');

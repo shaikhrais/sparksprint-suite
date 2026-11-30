@@ -1,4 +1,4 @@
-# SparkSprint Portal 0.8.3
+# SparkSprint Portal 0.8.6
 Private staging prototype. WordPress retains its native login, password reset, session and authorization system. Portal URL: site root plus ?ss_portal=1. No alternate authentication database.
 
 - Administrators: normal wp-admin access and recovery link.
@@ -109,3 +109,21 @@ The SparkSprint private workspace uses an original design-system layer inspired 
 - Existing workflow-specific screens still retain their actual server permissions, business data and actions. Native portal surfaces use the original design system; legacy administration screens continue to use their real protected routes and are visibly marked as such. Vendor React runtime, theme/layout variants and advanced vendor-specific infrastructure are not included.
 
 Local source tests and JavaScript syntax checks verify implementation boundaries. The disposable WordPress runtime and actual browser workflow exercise owner-only access, navigation toggle, navy visual token, two viewport sizes, catalogue interactions, Escape/keyboard behavior, no POST from previews and role isolation. Production publication is separate.
+
+## Soft native workspace presentation (v0.8.6)
+
+Original HTML5 presentation refined against the licensed Fuse skeleton's visual reference metadata only (no vendor component source or assets copied). The authenticated shell has one concise actual-role/page heading, quiet icon toolbar, compact role identity, collapsed role previews, subdued navigation, soft gray surfaces and spacious white cards. The redundant marketing hero, duplicated administration cards and repeated destination badges were removed; all existing workflow links, WordPress recovery, owner Screenshot & PDF route and native Reporting/Component Library routes remain. The role cards use the same private design tokens; desktop three-column KPI layout adapts to two or one columns on smaller screens. Existing permission labels, private-data warnings, financial evidence caveats and actual form handlers remain authoritative.
+
+The sign-in view uses one soft card with native WordPress login and reset links. The public theme header/footer and existing authentication routes remain unchanged. No new role, endpoint, business record or external action is introduced by this presentation update.
+
+### 0.8.7 — full-demo family catalogue
+Owner-only kitchen sink contains 53 original native family examples, nine card patterns, six chart samples and 31 dashboard widget reference patterns. Some advanced framework-specific features use simpler native equivalents; trading actions are excluded. This is a local demo, not the 510 original vendor source files, and not a business data endpoint. No form submission or external transport.
+
+### 0.8.8 — complex local UI examples
+Search, filtering, numeric/text sorting and pagination; three-step intake preview; formatted text controls and plain-text paste; keyboard-operable Kanban movement; chart period updates; milestone checklist progress. These are original, local-only examples with no submission, persistence or provider connection.
+
+### 0.8.9
+Original record table enhancement is opt-in on existing source tables. It filters and sorts loaded rows only, without network, server-side pagination changes, or rewriting record forms.
+
+### 0.8.11 — partial workspace navigation
+Owner overview, founder reporting and component library use authenticated same-origin GET navigation that replaces content, preserves the sidebar and browser history, and reinitializes local controls. Native POST forms, WP admin module routes, staff/customer access, role preview and login remain unchanged; invalid or changed session responses fall back to full navigation. Unsaved form input triggers a leave confirmation.

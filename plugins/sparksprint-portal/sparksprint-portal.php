@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.4
+ * Version: 0.8.12
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ require_once __DIR__.'/design-system.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.4';
+    const VERSION = '0.8.12';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -124,7 +124,9 @@ final class SparkSprint_Portal {
         if (is_user_logged_in()) {
             wp_enqueue_style('sparksprint-ui-tokens',plugin_dir_url(__FILE__).'assets/ui-tokens.css',array(),self::VERSION);
             wp_enqueue_style('sparksprint-portal-design-system',plugin_dir_url(__FILE__).'assets/design-system.css',array('sparksprint-portal','sparksprint-ui-tokens'),self::VERSION);
+            wp_enqueue_script('sparksprint-record-table',plugin_dir_url(__FILE__).'assets/record-table.js',array(),self::VERSION,true);
             wp_enqueue_script('sparksprint-portal-design-system',plugin_dir_url(__FILE__).'assets/design-system.js',array('sparksprint-portal-ui'),self::VERSION,true);
+            if(self::role(wp_get_current_user())==='administrator'&&self::admin_view()==='admin'&&current_user_can('manage_options'))wp_enqueue_script('sparksprint-partial-nav',plugin_dir_url(__FILE__).'assets/partial-nav.js',array('sparksprint-portal-design-system','sparksprint-record-table'),self::VERSION,true);
         }
     }
 
@@ -207,12 +209,12 @@ final class SparkSprint_Portal {
     }
 
     private static function admin_navigation($view) {
-        echo '<nav aria-label="Administrator workspace views" class="ss-portal__view-nav">';
+        echo '<nav aria-label="Administrator workspace views" class="ss-portal__view-nav"><details'.($view!=='admin'?' open':'').'><summary>Role previews</summary>';
         foreach (array('admin'=>'Admin', 'staff'=>'Staff preview', 'customer'=>'Customer preview') as $key=>$label) {
             printf('<a href="%s"%s>%s</a>', esc_url(add_query_arg('ss_view', $key, self::admin_entrance())),
                 $view === $key ? ' aria-current="page"' : '', esc_html($label));
         }
-        echo '</nav>';
+        echo '</details></nav>';
     }
 
     // Every destination is a fixed, existing module route with its own server-side
@@ -276,7 +278,7 @@ final class SparkSprint_Portal {
                 self::anchor_item('Service status', 'ss-portal-customer-preview')
             ));
             return array(
-                'Dashboard'=>array(self::anchor_item('Overview','ss-portal-role-home'),self::anchor_item('Live business dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::founder_item(),array('label'=>'UI component library','url'=>current_user_can('manage_options')?self::components_url():'','kind'=>'workspace','unavailable'=>'Owner access required')),
+                'Dashboard'=>array(self::anchor_item('Overview','ss-portal-role-home'),self::anchor_item('Live business dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('All workflows','ss-portal-workflow-directory',current_user_can('manage_options')),self::founder_item(),array('label'=>'UI component library','url'=>current_user_can('manage_options')?self::components_url():'','kind'=>'workspace','unavailable'=>'Owner access required')),
                 'Growth and sales'=>array(
                     self::admin_module('Lead management','SparkSprint_Leads','admin.php',array('page'=>'sparksprint-leads')),
                     self::admin_module('CRM Kanban','SparkSprint_Kanban','admin.php',array('page'=>'sparksprint-kanban')),
@@ -342,7 +344,7 @@ final class SparkSprint_Portal {
                     array('label'=>'Create new user','url'=>current_user_can('create_users')?admin_url('user-new.php'):'','unavailable'=>'Permission required'),
                 ),
                 'System'=>array(
-                    array('label'=>'WordPress administration','url'=>admin_url(),'unavailable'=>'Unavailable'),
+                    array('label'=>'WordPress administration and recovery','url'=>admin_url(),'unavailable'=>'Unavailable'),
                     self::admin_module('Audit','SparkSprint_Audit','tools.php',array('page'=>'sparksprint-audit')),
                     self::admin_module('Backup','SparkSprint_Backup','tools.php',array('page'=>'sparksprint-backup')),
                     self::admin_module('Plugin manager','SparkSprint_Manager','tools.php',array('page'=>'sparksprint-manager')),
@@ -395,6 +397,10 @@ final class SparkSprint_Portal {
         if ($logo) echo '<img src="'.esc_url($logo).'" alt="SparkSprint">';
         else echo '<strong>SparkSprint</strong>';
         echo '</div><div class="ss-portal__app-account"><span class="ssui-user-mark">'.SparkSprint_Portal_UI::icon('users',24).'</span><strong>'.esc_html($user->display_name).'</strong><span class="ss-portal__role-badge">Signed in as: '.esc_html(self::role_label($user)).'</span><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(wp_logout_url(self::url())).'">Sign out</a></div>';
+        if(is_callable(['SparkSprint_VoIP_Extensions','own_extension'])) {
+            $extension=SparkSprint_VoIP_Extensions::own_extension();
+            if($extension!=='')echo '<p class="ss-portal__extension">Extension '.esc_html($extension).' <small>Not connected</small></p>';
+        }
         echo '<a class="ss-portal__skip" href="#ss-portal-content">Skip to workspace content</a>';
         $view = self::admin_view();
         if ($view !== null) self::admin_navigation($view);
@@ -421,44 +427,16 @@ final class SparkSprint_Portal {
 
     private static function role_intro($role) {
         if ($role==='administrator' && self::admin_view()!=='admin') return;
-        $copy=array(
-            'administrator'=>array('Agency operations','Run your agency from a single role-aware workspace. Review real records, manage active workflows and open legacy WordPress management only where needed.'),
-            'account_manager'=>array('Client relationships','Review your assigned customers, track relationship health and record completed follow-ups.'),
-            'sales_manager'=>array('Sales operations','Assign approved work, review the sales pipeline and manage team follow-ups.'),
-            'sales_agent'=>array('Your sales assignments','Work only on your assigned leads, prepare calling activity and update the recorded outcome.'),
-            'delivery_staff'=>array('Your delivery work','Review assigned project tasks, record progress and open your permitted creative workspaces.'),
-            'customer'=>array('Your service workspace','Access your own business profile, approvals, service updates, reports and support when available.'),
-            'other'=>array('Workspace access','Your account has no assigned business workspace. Contact the administrator.')
-        );
-        $data=$copy[$role]??$copy['other'];
-        echo '<section class="ss-portal__hero" id="ss-portal-role-home"><div><p class="ss-portal__eyebrow">SparkSprint Media · Private workspace</p><h2>'.esc_html($data[0]).'</h2><p>'.esc_html($data[1]).'</p></div>';
-        if ($role==='administrator') {
-            echo '<div class="ss-portal__hero-actions">';
-            if (self::founder_available()) echo '<a class="ss-portal__hero-primary" href="'.esc_url(self::founder_url()).'">Founder plan &amp; KPIs <span aria-hidden="true">→</span></a>';
-            echo '<a class="ss-portal__hero-secondary" href="#ss-portal-workflow-directory">Browse workflows</a></div>';
-        } else {
-            $quick=array('account_manager'=>'#ss-account-management','sales_manager'=>'#ss-portal-sales','sales_agent'=>'#ss-portal-sales','delivery_staff'=>'#ssrd-delivery','customer'=>'#ss-portal-customer','other'=>'#ss-portal-access');
-            // Use only links already gated in this role's sidebar.
-            $target=$quick[$role]??'';
-            foreach(self::sidebar_sections() as $items)foreach($items as $item)if(($item['url']??'')===$target) {
-                echo '<a class="ss-portal__hero-primary" href="'.esc_url($target).'">Open your workspace <span aria-hidden="true">→</span></a>';break 2;
-            }
-        }
-        echo '</section>';
+        // Retain the canonical overview anchor without a duplicate marketing title.
+        echo '<div id="ss-portal-role-home" class="ssui-page-anchor" tabindex="-1"></div>';
     }
 
     private static function workflow_directory() {
         if (self::admin_view()!=='admin' || !current_user_can('manage_options')) return;
-        $descriptions=array('Dashboard'=>'Business metrics and the six-month plan.',
-            'Growth and sales'=>'Lead intake, calls, consultations, proposals and referrals.',
-            'Clients and operations'=>'Account ownership, onboarding, service delivery, support and billing.',
-            'Marketing and communications'=>'Content planning, creative approvals, site health, analytics and reports.',
-            'User management'=>'Individual users, business roles and access.',
-            'System'=>'Site configuration, audit, backup and recovery.');
-        echo '<section class="ss-portal__directory" id="ss-portal-workflow-directory" aria-labelledby="ss-portal-directory-title"><div class="ss-portal__section-heading"><div><p class="ss-portal__eyebrow">All workflows</p><h2 id="ss-portal-directory-title">Manage your business</h2><p>Choose a workflow. Workspace links stay in SparkSprint; WP admin links open the existing protected management screen.</p></div></div><div class="ss-portal__workflow-grid">';
+        echo '<section class="ss-portal__directory" id="ss-portal-workflow-directory" aria-labelledby="ss-portal-directory-title"><div class="ss-portal__section-heading"><h2 id="ss-portal-directory-title">Workflows</h2><small>↗ WordPress admin</small></div><div class="ss-portal__workflow-grid">';
         foreach(self::sidebar_sections() as $group=>$items) {
             $available=0;foreach($items as $item)if(!empty($item['url']))$available++;
-            echo '<article class="ss-portal__workflow-card"><div class="ss-portal__workflow-heading"><div class="ss-portal__workflow-symbol" aria-hidden="true">'.SparkSprint_Portal_UI::icon(SparkSprint_Portal_UI::group_icon($group),24).'</div><span class="ss-portal__workflow-count">'.(int)$available.' available</span></div><h3>'.esc_html($group).'</h3><p>'.esc_html($descriptions[$group]??'').'</p><ul>';
+            echo '<article class="ss-portal__workflow-card"><div class="ss-portal__workflow-heading"><span class="ss-portal__workflow-symbol" aria-hidden="true">'.SparkSprint_Portal_UI::icon(SparkSprint_Portal_UI::group_icon($group),20).'</span><h3>'.esc_html($group).'</h3><span class="ss-portal__workflow-count" aria-label="'.(int)$available.' available">'.(int)$available.'</span></div><ul>';
             $visible=array_values(array_filter($items,static function($item){return !empty($item['url']);}));
             foreach(array_slice($visible,0,4) as $item) self::directory_item($item);
             echo '</ul>';
@@ -480,12 +458,12 @@ final class SparkSprint_Portal {
     private static function directory_item($item) {
         $url=self::item_url($item);$kind=self::item_kind($item);
         if(!$url)return;
-        echo '<li><a href="'.esc_url($url).'"><span>'.esc_html($item['label']).'</span><small class="ss-portal__destination ss-portal__destination--'.($kind==='admin'?'admin':'native').'">'.($kind==='admin'?'WP admin':'Workspace').'</small></a></li>';
+        echo '<li><a href="'.esc_url($url).'"><span>'.esc_html($item['label']).'</span><span class="ssui-directory-arrow"'.($kind==='admin'?' title="WordPress admin"':'').'>'.SparkSprint_Portal_UI::icon($kind==='admin'?'external':'arrow',16).'<span class="ssui-sr-only">'.($kind==='admin'?'WordPress admin':'Workspace').'</span></span></a></li>';
     }
 
     private static function render_founder_workspace() {
         if (self::owner_workspace()!=='founder') return;
-        echo '<section class="ss-portal__founder" aria-label="Founder workspace"><div class="ss-portal__section-heading"><div><p class="ss-portal__eyebrow">Owner workspace</p><h2>Founder plan &amp; KPI reporting</h2><p>Review the six-month plan and update existing monthly reporting records in this private workspace.</p></div><div class="ss-portal__founder-links"><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(self::admin_entrance()).'">Back to overview</a><a href="'.esc_url(add_query_arg('page','sparksprint-reporting',admin_url('admin.php'))).'">Reporting · WP admin</a></div></div>';
+        echo '<section class="ss-portal__founder" aria-label="Founder workspace">';
         SparkSprint_Reporting::render_founder_workspace();
         echo '</section>';
     }
@@ -495,31 +473,13 @@ final class SparkSprint_Portal {
         $view = self::admin_view();
         if ($view === null) return;
         $view_labels = array('admin'=>'Admin', 'staff'=>'Staff preview', 'customer'=>'Customer preview');
-        echo '<p class="ss-portal__identity"><span class="ss-portal__view-label">Viewing: ' . esc_html($view_labels[$view]) . '</span> Preview changes the displayed layout, not your account or permissions.</p>';
+        if($view!=='admin')echo '<p class="ss-portal__identity"><span class="ss-portal__view-label">Viewing: '.esc_html($view_labels[$view]).'</span> Read-only administrator preview. Account permissions are unchanged.</p>';
         if ($view === 'staff') {
-            echo '<section id="ss-portal-staff-preview" class="ss-portal__card" aria-labelledby="ss-portal-preview-title"><p class="ss-portal__eyebrow">Read-only administrator preview</p><h2 id="ss-portal-preview-title">Staff workspace preview</h2><p>Staff see only work assigned to their account. This preview contains no actual assignments or staff records and cannot save or send anything.</p><div class="ss-portal__preview-grid"><article class="ss-portal__preview-card"><h3>Assigned work</h3><p>No assignments displayed in preview.</p></article><article class="ss-portal__preview-card"><h3>Follow-up and activity</h3><p>No account activity displayed in preview.</p></article></div></section>';
+            echo '<section id="ss-portal-staff-preview" class="ss-portal__card" aria-labelledby="ss-portal-preview-title"><h2 id="ss-portal-preview-title">Staff workspace preview</h2><p>No actual staff records or actions.</p><div class="ss-portal__preview-grid"><article class="ss-portal__preview-card"><h3>Assigned work</h3><p>No assignments displayed in preview.</p></article><article class="ss-portal__preview-card"><h3>Follow-up and activity</h3><p>No account activity displayed in preview.</p></article></div></section>';
         } elseif ($view === 'customer') {
-            echo '<section id="ss-portal-customer-preview" class="ss-portal__card" aria-labelledby="ss-portal-preview-title"><p class="ss-portal__eyebrow">Read-only administrator preview</p><h2 id="ss-portal-preview-title">Customer workspace preview</h2><p>Customers see their own assigned business profile. This preview contains no actual customer information and cannot change records.</p><div class="ss-portal__preview-grid"><article class="ss-portal__preview-card"><h3>Your business</h3><p>No customer selected or displayed in preview.</p></article><article class="ss-portal__preview-card"><h3>Current service and status</h3><p>No service records displayed in preview.</p></article></div></section>';
+            echo '<section id="ss-portal-customer-preview" class="ss-portal__card" aria-labelledby="ss-portal-preview-title"><h2 id="ss-portal-preview-title">Customer workspace preview</h2><p>No actual customer records or actions.</p><div class="ss-portal__preview-grid"><article class="ss-portal__preview-card"><h3>Your business</h3><p>No customer selected or displayed in preview.</p></article><article class="ss-portal__preview-card"><h3>Current service and status</h3><p>No service records displayed in preview.</p></article></div></section>';
         } else {
             self::workflow_directory();
-            echo '<section class="ss-portal__card" aria-labelledby="ss-portal-admin-title"><h2 id="ss-portal-admin-title">Administration</h2><p>Manage your WordPress site and recovery options, and open the actual management modules with your existing administrator permissions.</p><p><a class="ss-portal__button" href="' . esc_url(admin_url()) . '">WordPress administration and recovery</a></p><div class="ss-portal__preview-grid">';
-            echo '<article class="ss-portal__preview-card"><h3>User accounts and roles</h3><p>Create individual accounts using WordPress authentication and choose the appropriate registered business role. Never reuse an administrator password.</p>';
-            if (current_user_can('create_users')) echo '<p><a class="ss-portal__button" href="'.esc_url(admin_url('user-new.php')).'">Create new user</a></p>';
-            if (current_user_can('list_users')) echo '<p><a class="ss-portal__button ss-portal__button--outline" href="'.esc_url(admin_url('users.php')).'">Manage user accounts and roles</a></p>';
-            echo '<ul><li>Administrator</li><li>Sales Manager</li><li>Sales Agent / Telecaller</li><li>Service Delivery Staff</li><li>Customer</li></ul><p>Business roles appear after their corresponding plugins are activated. Assign work and customer profiles separately.</p></article>';
-            echo '<article class="ss-portal__preview-card"><h3>Sales and staff management</h3>';
-            if (class_exists('SparkSprint_Sales') && current_user_can(SparkSprint_Sales::WORK_CAP)) {
-                echo '<p><a class="ss-portal__button ss-portal__button--outline" href="' . esc_url(add_query_arg('page', SparkSprint_Sales::PAGE, admin_url('admin.php'))) . '">Open Sales administration</a></p>';
-            } else {
-                echo '<p>Sales module unavailable or not assigned to this account.</p>';
-            }
-            echo '</article><article class="ss-portal__preview-card"><h3>Customer management</h3>';
-            if (class_exists('SparkSprint_Customers') && post_type_exists(SparkSprint_Customers::POST_TYPE) && current_user_can('manage_options')) {
-                echo '<p><a class="ss-portal__button ss-portal__button--outline" href="' . esc_url(add_query_arg('post_type', SparkSprint_Customers::POST_TYPE, admin_url('edit.php'))) . '">Open Customers administration</a></p>';
-            } else {
-                echo '<p>Customers module unavailable or not assigned to this account.</p>';
-            }
-            echo '</article></div></section>';
             self::render_customer_onboarding();
         }
     }
@@ -528,15 +488,15 @@ final class SparkSprint_Portal {
         if (!self::customer_onboarding_available()) return;
         $type = get_post_type_object(SparkSprint_Customers::POST_TYPE);
         echo '<section id="ss-portal-onboarding" class="ss-portal__card" aria-labelledby="ss-portal-onboarding-title">';
-        echo '<p class="ss-portal__eyebrow">Client setup</p><h2 id="ss-portal-onboarding-title">Customer onboarding checklist</h2>';
-        echo '<ol><li>Confirm the customer identity and check whether their WordPress account already exists.';
+        echo '<h2 id="ss-portal-onboarding-title">Customer onboarding checklist</h2>';
+        echo '<ol><li>Confirm identity and check for an existing account.';
         if (current_user_can('list_users')) echo ' <a href="'.esc_url(admin_url('users.php')).'">Find existing users</a>.';
         if (current_user_can('create_users')) echo ' If there is no existing account, <a href="'.esc_url(admin_url('user-new.php')).'">create a customer account</a> with the SparkSprint Customer role.';
-        echo '</li><li>Use the exact existing account ID and set the business status to Onboarding. Use a private business record and do not store credentials, billing details or personal contacts in it.';
+        echo '</li><li>Set the correct account and Onboarding status. Keep the business record private; no credentials, billing details or personal contacts.';
         if (!empty($type->cap->create_posts) && current_user_can($type->cap->create_posts)) echo ' <a href="'.esc_url(add_query_arg('post_type',SparkSprint_Customers::POST_TYPE,admin_url('post-new.php'))).'">Add customer business</a>.';
-        echo '</li><li>Confirm that the customer sees only their mapped profile in the customer portal. Share only customer-safe project summaries and artwork for review.</li>';
-        echo '<li>Prepare the monthly artwork and calendar in the Content Approval module when available. Obtain customer approval of the current revision before scheduling.</li>';
-        echo '<li>Confirm authorized social platform access separately before any external publishing. Neither onboarding nor this portal sends messages, creates provider accounts or starts ad spend.</li></ol></section>';
+        echo '</li><li>Verify the mapped customer profile and share only customer-safe project details.</li>';
+        echo '<li>Prepare monthly artwork and obtain current customer approval before scheduling.</li>';
+        echo '<li>Verify authorized social access before publishing. No messages, accounts or ad spend are started here.</li></ol></section>';
     }
 
     public static function render_view() {
@@ -546,14 +506,11 @@ final class SparkSprint_Portal {
         }
         if (!is_user_logged_in()) {
             $admin_login=self::admin_request();
-            echo '<div class="ss-portal__login-grid"><section class="ss-portal__intro" aria-labelledby="ss-portal-title">';
-            echo '<p class="ss-portal__eyebrow">SparkSprint Media · '.($admin_login?'Administrator access':'Client and team access').'</p><h1 id="ss-portal-title">'.($admin_login?'Administrator sign in':'Welcome to SparkSprint').'</h1><p>Sign in to your assigned workspace.</p>';
-            echo '<p>Your account is assigned by the SparkSprint team. If you need access, contact your administrator.</p><svg class="ss-portal__login-art" viewBox="0 0 260 155" aria-hidden="true"><rect x="28" y="15" width="196" height="128" rx="14" fill="#fff" opacity=".18"/><rect x="48" y="35" width="156" height="85" rx="12" fill="#fff" opacity=".9"/><g fill="#4632da"><rect x="62" y="49" width="40" height="23" rx="7"/><rect x="109" y="49" width="40" height="23" rx="7" opacity=".65"/><rect x="156" y="49" width="34" height="23" rx="7" opacity=".45"/></g><path d="M63 105L97 89l22 7 31-18 35 10" fill="none" stroke="#06a8d0" stroke-width="6" stroke-linecap="round"/></svg></section>';
-            echo '<section class="ss-portal__card ss-portal__login-card" aria-labelledby="ss-portal-login-title">';
+            echo '<div class="ss-portal__login-grid ss-portal__login-simple"><section class="ss-portal__card ss-portal__login-card" aria-labelledby="ss-portal-login-title">';
             $logo_id=absint(get_theme_mod('custom_logo'));$logo=$logo_id?wp_get_attachment_image_url($logo_id,'full'):false;
             if (!$logo && strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))==='sparksprint.ca') $logo='https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png';
             if ($logo) echo '<img class="ss-portal__login-logo" src="'.esc_url($logo).'" alt="Spark Sprint Media">';
-            echo '<span class="ss-portal__role-badge">'.($admin_login?'Administrator access':'Staff &amp; customer access').'</span><h2 id="ss-portal-login-title">'.($admin_login?'Administrator sign in':'Staff &amp; customer sign in').'</h2>';
+            echo '<h1 id="ss-portal-login-title">'.($admin_login?'Administrator sign in':'Sign in').'</h1><p>Use your assigned SparkSprint account.</p>';
             wp_login_form(array(
                 'redirect' => $admin_login ? self::admin_entrance() : self::url(),
                 'form_id' => 'ss-portal-loginform',
@@ -566,13 +523,14 @@ final class SparkSprint_Portal {
                 'id_submit' => 'ss-portal-submit'
             ));
             echo '<p><a href="'.esc_url($admin_login?self::url():self::admin_entrance()).'">'.($admin_login?'Staff and customer sign in':'Administrator sign in').'</a></p>';
-            echo '<p class="ss-portal__recovery"><a href="' . esc_url(wp_lostpassword_url($admin_login?self::admin_entrance():self::url())) . '">Forgot your password? Reset password</a></p></section></div></div></main>';
+            echo '<p class="ss-portal__recovery"><a href="' . esc_url(wp_lostpassword_url($admin_login?self::admin_entrance():self::url())) . '">Reset password</a></p></section></div></div></main>';
             return;
         }
         $role = self::role(wp_get_current_user());
         echo '<div class="ss-portal__workspace-layout">';
         self::render_sidebar();
-        echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1">';
+        $owner_nav=$role==='administrator'&&self::admin_view()==='admin'&&current_user_can('manage_options');
+        echo '<div class="ss-portal__workspace-content" id="ss-portal-content" tabindex="-1"'.($owner_nav?' data-ss-partial-workspace="'.esc_attr(self::owner_workspace()).'" data-ss-partial-session="'.esc_attr(wp_create_nonce('ss_portal_partial_session')).'"':'').'>';
         SparkSprint_Portal_UI::toolbar($role,self::owner_workspace());
         SparkSprint_Portal_Feedback::render();
         if ($role==='administrator' && self::owner_workspace()==='components') {

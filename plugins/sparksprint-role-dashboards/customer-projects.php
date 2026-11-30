@@ -47,7 +47,7 @@ final class SparkSprint_Customer_Projects {
         $owner=self::owner();if(!$owner||!class_exists('SparkSprint_Delivery_Projects'))return;
         // Bounded scan of explicitly shared records; never render internal record contents.
         $posts=get_posts(['post_type'=>'ss_delivery_project','post_status'=>'private','numberposts'=>101,'meta_key'=>self::KEY,'orderby'=>'ID','order'=>'DESC']);
-        echo '<section class="ssrd-card" id="ssrd-projects"><h3>My project updates</h3><p>Only project summaries approved for your account are listed.</p><div class="ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Update</th></tr></thead><tbody>';
+        echo '<section class="ssrd-card" id="ssrd-projects"><h3>My project updates</h3><p>Only project summaries approved for your account are listed.</p><div class="ssrd-table-wrap"><table class="ssrd-table" data-ss-record-table="My projects" data-ss-record-columns="0,1,2"><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Update</th></tr></thead><tbody>';
         $n=0;foreach(array_slice($posts,0,100) as $post){
             $values=get_post_meta($post->ID,self::KEY,false);
             if($post->post_type!=='ss_delivery_project'||$post->post_status!=='private'||$post->post_password!==''||count($values)!==1||!self::valid($values[0],$owner))continue;

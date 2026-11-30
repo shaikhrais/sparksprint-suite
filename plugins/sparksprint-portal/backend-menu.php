@@ -205,6 +205,7 @@ final class SparkSprint_Backend_Menu {
         $version=defined('SparkSprint_Portal::VERSION') ? SparkSprint_Portal::VERSION : null;
         wp_enqueue_style('sparksprint-ui-tokens', plugins_url('assets/ui-tokens.css', __FILE__), array(), $version);
         wp_enqueue_style('sparksprint-backend-ui', plugins_url('assets/backend-ui.css', __FILE__), array('sparksprint-ui-tokens'), $version);
+        wp_enqueue_script('sparksprint-record-table', plugins_url('assets/record-table.js', __FILE__),array(),$version,true);
     }
 
     public static function body_class($classes) {
@@ -353,9 +354,9 @@ final class SparkSprint_Backend_Menu {
 
     public static function render_group($key = null) {
         if (!self::owner()) wp_die('Access denied.', '', array('response'=>403));
-        echo '<div class="wrap" id="ss-backend-directory"><header class="ss-backend-hero"><p class="ss-backend-eyebrow">SparkSprint Media Inc. / Administration</p><h1>SparkSprint administration</h1><p>Open the original module pages from one directory. Existing permissions, settings, actions and native WordPress recovery remain unchanged.</p>';
+        echo '<div class="wrap" id="ss-backend-directory"><header class="ss-backend-toolbar"><h1>Administration</h1>';
         if (class_exists('SparkSprint_Portal')) {
-            echo '<p><a class="button button-primary" href="' . esc_url(SparkSprint_Portal::admin_entrance()) . '">Open SparkSprint administrator dashboard</a></p>';
+            echo '<a class="button button-primary" href="' . esc_url(SparkSprint_Portal::admin_entrance()) . '">Agency dashboard</a>';
         }
         echo '</header><nav class="ss-backend-nav" aria-label="Administration module groups">';
         echo '<a href="' . esc_url(admin_url('admin.php?page=' . self::ROOT)) . '"' . ($key === null ? ' aria-current="page"' : '') . '>All modules</a>';
@@ -364,17 +365,17 @@ final class SparkSprint_Backend_Menu {
         }
         echo '</nav>';
         $groups = $key === null ? self::$directory : (isset(self::$directory[$key]) ? array($key=>self::$directory[$key]) : array());
-        if (!$groups) echo '<p>No registered, authorized module pages in this section.</p>';
+        if (!$groups) echo '<p>No available modules in this section.</p>';
         echo '<div class="ss-backend-grid">';
         foreach ($groups as $group) {
             $links = array_filter($group['links'], static function($link) { return current_user_can($link['cap']); });
             if (!$links) continue;
-            echo '<section class="card ss-backend-group"><div class="ss-backend-group-header"><h2>' . esc_html($group['label']) . '</h2><span class="ss-backend-count">' . count($links) . ' modules</span></div><ul>';
+            echo '<section class="card ss-backend-group"><div class="ss-backend-group-header"><h2>' . esc_html($group['label']) . '</h2><span class="ss-backend-count" aria-label="' . esc_attr(count($links) . ' modules') . '">' . count($links) . '</span></div><ul>';
             foreach ($links as $link) {
                 echo '<li><a href="' . esc_url($link['url']) . '">' . esc_html($link['label']) . '<span aria-hidden="true" class="ss-backend-arrow">›</span></a></li>';
             }
             echo '</ul></section>';
         }
-        echo '</div><p class="ss-backend-help"><small>Native Settings, Tools and existing third-party extension menus are preserved. Deactivating the Portal restores the original menu presentation.</small></p></div>';
+        echo '</div></div>';
     }
 }

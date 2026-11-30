@@ -17,3 +17,35 @@
 .ssrd .ssrd-kpi p,.ssrd .ssrd-kpi a,.ssrd .ssrd-kpi .ssrd-badge{font-size:clamp(.65rem,1.15vw,.85rem);line-height:1.3}
 .ssrd .ssrd-kpi .ssrd-badge{max-width:100%;padding:.15rem .3rem;white-space:normal}
 @media(max-width:480px){.ssrd .ssrd-card:has(>.ssrd-grid:has(>.ssrd-kpi)){padding:.4rem}.ssrd .ssrd-grid:has(>.ssrd-kpi){grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem}}
+
+/* Compact actual business data surfaces, with shared private theme token fallbacks. */
+.ssrd{--rd-ink:var(--ssui-ink,#243247);--rd-muted:var(--ssui-muted,#5c6b7e);--rd-brand:var(--ssui-brand,#4632da);--rd-line:var(--ssui-line,#e4e7ec);gap:20px}
+.ssrd .ssrd-grid{gap:18px;align-items:stretch}
+.ssrd .ssrd-card,.ssrd .ssrd-kpi{border:1px solid #edf0f3;border-radius:18px;padding:20px;box-shadow:var(--ssui-shadow,0 1px 3px #17233609);background:var(--ssui-surface,#fff)}
+.ssrd :is(h2,h3){font-weight:600;line-height:1.3;letter-spacing:-.015em}
+.ssrd .ssrd-kpi h3{font-size:13px;font-weight:550;color:var(--rd-muted)}
+.ssrd .ssrd-kpi strong{font-size:29px;font-weight:630;letter-spacing:-.025em;color:var(--rd-ink)}
+.ssrd .ssrd-kpi--unknown strong{font-size:18px;font-weight:550;color:var(--rd-muted)}
+.ssrd .ssrd-kpi strong.ssrd-kpi-text{font-size:19px;overflow-wrap:anywhere}
+.ssrd .ssrd-note{font-size:12px;color:var(--rd-muted);margin:0 0 12px;line-height:1.45}
+.ssrd .ssrd-kpi-head{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:8px}
+.ssrd .ssrd-kpi-symbol{display:grid;place-items:center;width:34px;height:34px;background:var(--ssui-brand-soft,#efedff);color:var(--rd-brand);border-radius:10px}
+.ssrd .ssrd-kpi-action{color:var(--rd-muted);display:grid;place-items:center;width:28px;height:30px;text-decoration:none}
+.ssrd .ssrd-overview-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.ssrd .ssrd-panel-heading,.ssrd .ssrd-summary-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ssrd .ssrd-panel-heading h2{margin:0;font-size:18px}
+.ssrd .ssrd-summary-actions .ssrd-note{margin:0}
+.ssrd .ssrd-pipeline-table{display:table;width:100%}
+.ssrd .ssrd-pipeline-table meter{width:100%;height:12px;accent-color:var(--rd-brand)}
+.ssrd .ssrd-privacy summary{font-weight:550;cursor:pointer;color:var(--rd-muted)}
+.ssrd .ssrd-delivery .ssrd-table-wrap{margin-top:18px}
+@media(max-width:1100px){.ssrd .ssrd-overview-grid{grid-template-columns:1fr}}
+@media(max-width:800px){.ssrd .ssrd-card,.ssrd .ssrd-kpi{padding:14px}.ssrd .ssrd-grid{gap:12px}.ssrd .ssrd-kpi-head{grid-template-columns:minmax(0,1fr) auto}.ssrd .ssrd-kpi-symbol{display:none}}
+/* Fuse-inspired owner analytics; shared card tokens, real source records only. */
+.ssrd-chart-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-top:18px;align-items:stretch}
+.ssrd-chart-card{min-width:0;overflow:hidden}.ssrd-chart-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ssui-muted,#5c6b7e)}
+.ssrd-chart-legend span{display:flex;align-items:center;gap:6px}.ssrd-chart-key,.ssrd-donut-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}.ssrd-chart-key.receipts{background:#6554d9}.ssrd-chart-key.mrr{background:#26a9a0}
+.ssrd-owner-chart{display:block;width:100%;height:auto;max-height:240px;margin:10px 0}.ssrd-chart-empty{background:#f5f6f8;border-radius:10px;padding:12px;color:var(--ssui-muted,#5c6b7e);font-size:13px}.ssrd-chart-data summary{cursor:pointer;font-size:12px;color:var(--ssui-brand,#4632da)}.ssrd-chart-data table{margin-top:8px}
+.ssrd-donut-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);align-items:center;gap:12px}.ssrd-donut{width:100%;max-height:190px}.ssrd-donut-legend{list-style:none;padding:0;margin:0}.ssrd-donut-legend li{display:flex;align-items:center;gap:7px;font-size:13px;padding:9px 0}.ssrd-donut-legend li strong{margin-left:auto}
+@media(max-width:1050px){.ssrd-chart-grid{grid-template-columns:1fr}}@media(max-width:480px){.ssrd-chart-grid{gap:12px}.ssrd-donut-layout{grid-template-columns:1fr}.ssrd-donut{height:160px}}
+.ssrd-task-row{display:grid;grid-template-columns:minmax(70px,.8fr) minmax(0,1.5fr) 35px;align-items:center;gap:8px;padding:10px 0;font-size:13px}.ssrd-task-row meter{width:100%;accent-color:#6554d9}.ssrd-task-row strong{text-align:right}.ssrd-team-stat{display:flex;gap:15px;align-items:center;padding:22px 0}.ssrd-team-stat strong{font-size:34px;font-weight:650;line-height:1.1}

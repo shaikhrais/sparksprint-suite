@@ -42,25 +42,16 @@ function sparksprint_dashboard_customer(): string {
     $business = esc_html($profile['business']);
     $status = esc_html($profile['status']);
     $service = $profile['service'] !== '' ? esc_html($profile['service']) : 'Not specified';
-    $html = '<section class="ssrd-card" aria-labelledby="ssrd-customer-title">'
-        . '<header><p>Customer workspace · Your assigned business</p><h2 id="ssrd-customer-title">' . $business . '</h2>'
-        . '<p>Review your service information in one place. Your profile details are read-only.</p></header>'
-        . '<div class="ssrd-grid">'
-        . '<article class="ssrd-kpi"><h3>Business profile</h3><p>Linked to this account</p></article>'
+    $html = '<section aria-label="Customer service overview"><div class="ssrd-grid">'
+        . '<article class="ssrd-kpi"><h3>Business</h3><strong class="ssrd-kpi-text">' . $business . '</strong><small>Read-only profile</small></article>'
         . '<article class="ssrd-kpi"><h3>Service status</h3><p><span class="ssrd-badge">' . $status . '</span></p></article>'
-        . '<article class="ssrd-kpi"><h3>Current service</h3><p>' . $service . '</p></article>'
-        . '</div></section>'
-        . '<section class="ssrd-card" aria-labelledby="ssrd-customer-account-title">'
-        . '<h2 id="ssrd-customer-account-title">My service details</h2>'
-        . '<dl><dt>Business</dt><dd>' . $business . '</dd><dt>Service status</dt><dd>' . $status . '</dd>'
-        . '<dt>Current service</dt><dd>' . $service . '</dd></dl>'
-        . '<p>Use the request form below to request a business profile correction. Your assigned profile cannot be edited directly.</p></section>'
-        . '<section class="ssrd-card" aria-labelledby="ssrd-customer-availability-title">'
-        . '<h2 id="ssrd-customer-availability-title">Billing, delivery and support</h2>'
-        . '<p>Only explicitly shared records and requests created through your portal are available in the corresponding panels. The following unshared resources remain private. No account-specific totals or progress are fabricated.</p>'
-        . '<table class="ssrd-table"><caption>Customer feature availability</caption><thead><tr><th scope="col">Area</th><th scope="col">Availability</th></tr></thead><tbody>';
-    foreach (['Internal delivery tasks and unshared projects', 'Unshared subscriptions and renewal records', 'Unshared invoices and payments', 'Content approvals', 'Previously entered support tickets'] as $label) {
+        . '<article class="ssrd-kpi"><h3>Current service</h3><strong class="ssrd-kpi-text">' . $service . '</strong></article>'
+        . '</div><p class="ssrd-note">Request profile corrections through support.</p></section>'
+        . '<details class="ssrd-card ssrd-privacy"><summary>Privacy and unshared records</summary>'
+        . '<p>Only shared records and your portal requests are visible. No account-specific totals or progress are fabricated.</p>'
+        . '<div class="ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th scope="col">Area</th><th scope="col">Availability</th></tr></thead><tbody>';
+    foreach (['Internal delivery tasks and unshared projects', 'Unshared subscriptions and renewal records', 'Unshared invoices and payments', 'Unshared content approvals', 'Unshared support tickets'] as $label) {
         $html .= '<tr><th scope="row">' . esc_html($label) . '</th><td><span class="ssrd-badge">Not available</span></td></tr>';
     }
-    return $html . '</tbody></table></section>';
+    return $html . '</tbody></table></div></details>';
 }

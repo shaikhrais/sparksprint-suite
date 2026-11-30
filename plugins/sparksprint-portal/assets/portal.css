@@ -118,3 +118,16 @@ body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-h
 .ss-portal .ss-portal__sidebar-profile{background:#fff}
 .ss-portal .ss-portal__side-nav li a:hover,.ss-portal .ss-portal__side-nav li a[aria-current="page"]{background:#e8e5ff;color:#3723bd;border-left-color:#06d9fa}
 
+
+/* Single soft sign-in card; native WordPress form and recovery remain unchanged. */
+.ss-portal .ss-portal__login-grid.ss-portal__login-simple{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;max-width:none;width:100%;min-height:440px;margin:0;padding:clamp(20px,6vw,64px);background:#f5f6f8;border:0;border-radius:18px;box-shadow:none}
+.ss-portal .ss-portal__login-simple .ss-portal__login-card{width:min(100%,420px);max-width:420px;margin:0;padding:clamp(24px,4vw,40px);border:1px solid #edf0f3;background:white;border-radius:18px;box-shadow:0 1px 2px #17233609,0 6px 22px #17233605}
+.ss-portal .ss-portal__login-simple h1{font-size:26px;font-weight:600;letter-spacing:-.025em;line-height:1.25;color:#243247;margin:14px 0 4px}
+.ss-portal .ss-portal__login-simple p{font-size:14px;color:#5c6b7e;margin:8px 0}
+.ss-portal .ss-portal__login-simple .ss-portal__login-logo{max-height:54px;width:auto;max-width:155px;object-fit:contain}
+.ss-portal .ss-portal__login-simple form{margin-top:22px}
+.ss-portal .ss-portal__login-simple form label{font-weight:550;color:#243247}
+.ss-portal .ss-portal__login-simple form input[type=text],.ss-portal .ss-portal__login-simple form input[type=password]{border:1px solid #dbe1e8;border-radius:8px;box-shadow:none}
+.ss-portal .ss-portal__login-simple input[type=submit]{border-radius:8px;font-weight:600}
+.ss-portal .ss-portal__login-simple a{font-size:13px}
+@media(max-width:720px){.ss-portal .ss-portal__login-grid.ss-portal__login-simple{min-height:0;padding:18px 12px;border-radius:12px}.ss-portal .ss-portal__login-simple .ss-portal__login-card{padding:24px}}

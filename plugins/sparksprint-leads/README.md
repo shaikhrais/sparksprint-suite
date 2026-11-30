@@ -29,3 +29,5 @@ The private lead register displays the stable numeric Lead ID beside each busine
 
 ## Version 0.1.1
 Optional social-plan shortcode mode accepts only whitelisted content counts, platforms and add-ons, recording a quote-only summary in the existing notes column for new social-media leads. Deduplication and consent protections unchanged. No new table or messaging.
+
+Lead table opts into the shared loaded-row filter and sort when Portal is active; existing pagination, permission messages and update forms are unchanged.

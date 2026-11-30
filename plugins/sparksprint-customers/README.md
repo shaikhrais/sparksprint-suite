@@ -55,3 +55,6 @@ Mapped dedicated customers submit goals, audience, selected services, content co
 
 ### Handover inventory (0.4.0)
 Private, versioned customer-safe checklist of website/domain, hosting/backup ownership, creative files, accounts, service documentation and open dependencies. The administrator records/shares an exact revision, with current mapped customer-only access and CSV export. A new private draft holds the old share; ownership, backups and external transfers are not performed by saving a status.
+
+### Account relationship oversight (0.4.2)
+The existing owner workspace supports customer-name search and a manager-specific (or unassigned) filter, preserving filters across 25-record pages. The result total refers to the filtered query; due, unscheduled and at-risk counts explicitly cover only the displayed page. Account managers can search only their own assigned business records; a supplied manager filter cannot expand access. Assignment and follow-up remain native permission- and nonce-protected actions. No external communication or data migration is added.

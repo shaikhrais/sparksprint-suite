@@ -22,11 +22,11 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
   const geometry=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
   assert(geometry.width<=geometry.viewport+1,'Native mobile width overflow');
   const received=[];
-  page.on('response',async r=>{
+  page.on('response',r=>{
     if(r.request().method()!=='POST'||!r.url().endsWith('/wp-admin/admin-ajax.php'))return;
     const params=new URLSearchParams(r.request().postData()||'');
     if(params.get('action')!=='ss_website_run_batch')return;
-    try{received.push(await r.json());}catch(_){}
+    received.push(r.json().catch(()=>null));
   });
   const sitemapPost=page.waitForResponse(r=>r.request().method()==='POST'&&new URLSearchParams(r.request().postData()||'').get('action')==='ss_website_sitemap',{timeout:120000});
   await native.getByRole('button',{name:'Start & run full audit (pages + sitemap)',exact:true}).click();
@@ -36,12 +36,16 @@ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='dis
   const panel=page.locator('#ss-website-performance');
   await panel.getByText(/Last checked: \d{4}-\d{2}-\d{2}/).waitFor({timeout:30000});
   assert(received.length>0,'Browser observed live batch responses');
-  const last=received[received.length-1];
-  assert(last.success&&last.data.checked===last.data.total,'Full page queue processed');
-  const m=last.data.summary;
-  assert.equal(m.notfound,1,'404 count in actual persisted batch response');
-  assert.equal(m.other4xx,1);assert.equal(m.server5xx,1);assert.equal(m.redirects,1);assert.equal(m.other2xx,1);assert.equal(m.unavailable,1);
-  assert.equal(m.score,100,'Synthetic healthy metadata page score only (not a live score)');
+  // Navigation after the last batch can discard its network body before the
+  // asynchronous observer finishes. Assert the authoritative persisted result
+  // after the authorized sitemap redirect, not arrival order of response bodies.
+  const checked=Number(await panel.locator('[data-sswa=checked]').innerText());
+  const selected=Number(await panel.locator('[data-sswa=selected]').innerText());
+  assert(selected>0&&checked===selected,'Full page queue persisted after sitemap redirect');
+  const batches=(await Promise.all(received)).filter(Boolean);
+  assert(batches.some(batch=>batch.success&&batch.data.checked>0),'At least one successful batch response');
+  for(const metric of ['notfound','other4xx','server5xx','redirects','other2xx','unavailable'])assert.equal(await panel.locator('[data-sswa='+metric+']').innerText(),'1','Persisted '+metric);
+  assert.equal(await panel.locator('[data-sswa=score]').innerText(),'100/100','Synthetic healthy metadata page score only (not a live score)');
   await page.reload({waitUntil:'domcontentloaded'});
   assert.equal(await panel.locator('[data-sswa=notfound]').innerText(),'1');
   assert.match(await panel.locator('.sswa-table').last().innerText(),/SYNTHETIC performance notfound[\s\S]*HTTP 404 not found/);

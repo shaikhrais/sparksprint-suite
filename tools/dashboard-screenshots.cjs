@@ -164,13 +164,43 @@ async function verifyWrites(page,key) {
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
     if(key==='administrator') {
+      assert(await page.locator('.ssrd-chart-grid .ssrd-chart-card').count()===4,'Owner chart cards missing');
+      assert(await page.locator('.ssrd-owner-chart').count()===1,'Actual monthly revenue chart missing');
+      assert(await page.locator('.ssrd-donut').count()===1,'Actual CRM outcomes chart missing');
+      await page.locator('.ssrd-chart-grid').screenshot({path:path.join(output,'owner-analytics-'+device+'.png'),animations:'disabled'});
       assert(await page.locator('#ss-portal-workflow-directory .ss-portal__workflow-card').count()>=5,'Owner workflow directory missing');
+      await page.locator('.ss-portal__sidebar').evaluate(el=>{el.dataset.ciOriginalShell='yes';});
+      if(device==='mobile')await page.locator('[data-ssui-menu-toggle]').click();
+      await page.locator('.ss-portal__side-nav').getByRole('link',{name:'Founder plan and KPI reporting',exact:true}).click();
+      await page.locator('#ss-founder-workspace').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Partial navigation replaced sidebar');
+      assert(await page.locator('.ss-record-toolbar').count()>0,'Founder record controls rehydrated');
+      await page.locator('.ss-portal__side-nav').getByRole('link',{name:'UI component library',exact:true}).click();
+      await page.locator('#ssui-library').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Component workspace reloaded entire document');
+      await page.locator('#ssui-library [data-ssui-demo-result]').filter({hasText:'Primary'}).click();
+      assert((await page.locator('#ssui-library .ssui-demo-result').innerText()).includes('Primary button activated'),'Component controls rehydrated after partial navigation');
+      await page.goBack();
+      await page.locator('#ss-founder-workspace').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Browser back retained shell');
+      await page.locator('.ss-portal__side-nav').getByRole('link',{name:'Overview',exact:true}).click();
+      await page.locator('#ssrd-overview').waitFor({state:'visible'});
+      assert(await page.locator('.ss-portal__sidebar').getAttribute('data-ci-original-shell')==='yes','Overview retained shell');
+      assert(await page.locator('#ss-website-performance').getAttribute('data-ss-audit-ready')==='1','Website audit controls rehydrated');
+
       await page.goto(origin+'/?ss_portal=admin&ss_workspace=founder',{waitUntil:'domcontentloaded'});
       assert(await page.locator('#ss-founder-workspace').count()===1&&await page.locator('#ss-monthly-kpi-entry').count()===1,'Native founder workspace absent');
       assert(await page.locator('#ssrd-overview').count()===0,'Native founder route is not separate');
       await page.waitForLoadState('load');
       const founderGeometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth}));
       assert(founderGeometry.page<=founderGeometry.viewport+1,'Founder viewport overflow: '+JSON.stringify(founderGeometry));
+      const founderTable=page.locator('table[data-ss-record-table="Founder progress"]');
+      await page.locator('.ss-record-toolbar').first().waitFor();
+      const filter=page.locator('.ss-record-toolbar').first().getByRole('searchbox');
+      await filter.fill('nonmatching synthetic search');
+      assert(await founderTable.locator('tbody tr:visible').count()===0,'Actual founder table loaded-row filter');
+      await page.locator('.ss-record-toolbar').first().getByRole('button',{name:'Clear'}).click();
+      assert(await founderTable.locator('tbody tr:visible').count()===6,'Actual founder table reset retains all source rows');
       await page.screenshot({path:path.join(output,'founder-'+device+'.png'),fullPage:true,animations:'disabled'});
       await page.goto(origin+'/?ss_portal=admin&ss_workspace=components',{waitUntil:'domcontentloaded'});
       const catalogue=page.locator('#ssui-library');
@@ -191,11 +221,71 @@ async function verifyWrites(page,key) {
       await page.keyboard.press('Escape');await catalogue.locator('#ssui-example-dialog').waitFor({state:'hidden'});
       await page.waitForFunction(()=>document.activeElement?.dataset.ssuiDialogOpen==='ssui-example-dialog');
       assert(await openDialog.evaluate(el=>el===document.activeElement),'Modal opener focus not restored');
-      await catalogue.getByRole('button',{name:'Primary',exact:true}).click();
+      await catalogue.locator('[data-ssui-demo-result]').filter({hasText:'Primary'}).click();
       assert((await catalogue.locator('.ssui-demo-result').innerText()).includes('Primary button activated'),'Local component feedback failed');
+      const kitchen=catalogue.locator('#ssks-demo');
+      assert(await kitchen.locator('[data-ssks-family]').count()===53,'All 53 reference families represented');
+      assert(await kitchen.locator('[data-ssks-card]').count()===9,'All nine card patterns represented');
+      assert(await kitchen.locator('[data-ssks-chart]').count()===6,'All six chart patterns represented');
+      assert(await kitchen.locator('[data-ssks-widget]').count()===31,'All 31 reference widget patterns represented');
+      const group=kitchen.locator('[data-ssks-family="Button group"]');
+      await group.getByRole('button',{name:'Week'}).click();
+      assert(await group.getByRole('button',{name:'Week'}).getAttribute('aria-pressed')==='true','Native choice interaction');
+      const transfer=kitchen.locator('[data-ssks-family="Transfer list"]');
+      await transfer.locator('select').first().selectOption({label:'A'});
+      await transfer.getByRole('button',{name:'Move selected →'}).click();
+      assert(await transfer.locator('[data-ssks-target] option').count()===1,'Local transfer interaction');
+      await kitchen.locator('[data-ssks-chart]').first().scrollIntoViewIfNeeded();
+      await page.screenshot({path:path.join(output,'kitchen-sink-charts-'+device+'.png'),animations:'disabled'});
+      const advanced=catalogue.locator('#ssks-advanced');
+      const dataTable=advanced.locator('[data-ssadv-table]');
+      assert(await dataTable.locator('tbody tr').count()===3,'Advanced table page size');
+      await dataTable.locator('[data-ssadv-search]').fill('branding');
+      assert((await dataTable.locator('tbody').innerText()).includes('Example branding')&&await dataTable.locator('tbody tr').count()===1,'Advanced table search');
+      await dataTable.locator('[data-ssadv-search]').fill('');
+      await dataTable.locator('[data-ssadv-filter]').selectOption('Ready');
+      assert(await dataTable.locator('tbody tr').count()===2,'Advanced table filter');
+      await dataTable.locator('[data-ssadv-filter]').selectOption('');
+      await dataTable.locator('[data-ssadv-sort="effort"]').click();
+      assert((await dataTable.locator('tbody tr').first().innerText()).includes('Example report'),'Advanced table numeric sort');
+      await dataTable.locator('[data-ssadv-next]').click();
+      assert((await dataTable.locator('[data-ssadv-page]').innerText()).includes('2 / 2'),'Advanced table pagination');
+      const wiz=advanced.locator('[data-ssadv-wizard]');
+      await wiz.locator('[data-ssadv-name]').fill('Fictional project');
+      await wiz.locator('[data-ssadv-forward]').click();
+      await wiz.locator('[data-ssadv-service]').selectOption('SEO');
+      await wiz.locator('[data-ssadv-forward]').click();
+      assert((await wiz.locator('[data-ssadv-summary]').innerText()).includes('Fictional project · SEO'),'Wizard local review');
+      const board=advanced.locator('[data-ssadv-kanban]');
+      await board.getByRole('combobox',{name:'Move example design'}).selectOption('done');
+      assert((await board.locator('[data-ssadv-column="done"]').innerText()).includes('Example design'),'Kanban local move');
+      const graph=advanced.locator('[data-ssadv-chart]');
+      await graph.getByRole('button',{name:'Month'}).click();
+      assert(await graph.locator('meter').first().evaluate(m=>m.value)===65,'Interactive chart period');
+      const timeline=advanced.locator('[data-ssadv-timeline]');
+      await timeline.getByRole('checkbox',{name:'Draft review'}).check();
+      assert(await timeline.locator('progress').evaluate(p=>p.value)===2,'Interactive milestone progress');
+      const edit=advanced.locator('[data-ssadv-editor] [contenteditable]');
+      await edit.fill('Local text');
+      await edit.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);el.dispatchEvent(new KeyboardEvent('keyup',{bubbles:true}));});
+      await advanced.locator('[data-ssadv-format="strong"]').click();
+      assert((await edit.locator('strong').innerText())==='Local text','Rich text local formatting');
+      await advanced.screenshot({path:path.join(output,'advanced-components-'+device+'.png'),animations:'disabled'});
       assert(demoPosts===0,'Local component preview attempted a POST');
 
     } else {
+      if(key==='caller'){
+        const dialer=page.locator('[data-ss-voip-call]').first();
+        if(await dialer.count()){
+          await dialer.getByRole('button',{name:'Dialer'}).click();
+          const dialog=dialer.locator('dialog');
+          assert(await dialog.isVisible(),'Side dialer opens');
+          assert(await dialog.locator('.ss-voip-prepare button[type=submit]').isDisabled(),'No provider authorization in disposable fixture');
+          await page.screenshot({path:path.join(output,'side-dialer-'+device+'.png'),animations:'disabled'});
+          await dialog.getByRole('button',{name:'Close call preparation'}).click();
+          assert(!await dialog.isVisible(),'Side dialer closes');
+        }
+      }
       if(key==='account-manager') assert((await page.locator('#ss-account-management').innerText()).includes('DEMO – Cedar Studio')&&!(await page.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Account manager tenant isolation');
       if(key==='delivery'){
         for(const [query,name] of [['ss_creative_handoff','private-creative-handoff'],['ss_creative_delivery','private-creative-delivery']]){
@@ -203,7 +293,7 @@ async function verifyWrites(page,key) {
           assert(response&&response.ok(),name+' assigned staff route');
           assert(await page.locator('body.ssui-theme').count()===1,name+' shared UI marker');
           const ink=await page.locator('body').evaluate(el=>getComputedStyle(el).getPropertyValue('--ssui-ink').trim());
-          assert(ink==='#1d2a3e',name+' shared tokens');
+          assert(ink==='#243247',name+' shared tokens');
           await page.screenshot({path:path.join(output,name+'-'+device+'.png'),fullPage:true,animations:'disabled'});
         }
       }
