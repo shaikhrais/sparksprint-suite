@@ -62,7 +62,7 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             assert.equal(await p.locator('#ss-backend-directory .ss-backend-eyebrow,#ss-backend-directory .ss-backend-help').count(),0,'redundant visual title and footer removed');
             assert.equal(await p.getByText('Open the original module pages from one directory.',{exact:false}).count(),0,'redundant directory prose absent');
 
-            const firstDirectoryLink=p.locator('.ss-backend-group a').first();
+            const firstDirectoryLink=p.locator('.ss-backend-group a[data-ss-native]').first();
             await p.keyboard.press('Tab');
             await firstDirectoryLink.focus();
             assert.equal(await firstDirectoryLink.evaluate(node=>document.activeElement===node),true,'directory links are actual keyboard-focusable anchors');
@@ -74,14 +74,14 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             assert(menus.includes('tools.php') && menus.includes('options-general.php') && menus.includes('index.php'),'native WordPress recovery paths retained');
             const groupTitles=await p.locator('#ss-backend-directory .ss-backend-group h2').allTextContents();
             assert(groupTitles.length===7,'all seven group sections populated');
-            const links=await p.locator('#ss-backend-directory .ss-backend-group a').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent,href:a.href})));
+            const links=await p.locator('#ss-backend-directory .ss-backend-group a[data-ss-native]').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent,href:a.href})));
             assert(links.length>=40,'expected grouped registered native modules');
             const urls=links.map(l=>new URL(l.href).pathname + new URL(l.href).search);
             for(const route of ['/wp-admin/admin.php?page=sparksprint-leads','/wp-admin/admin.php?page=sparksprint-proposal-review','/wp-admin/admin.php?page=sparksprint-contracts','/wp-admin/admin.php?page=ss-mailboxes','/wp-admin/admin.php?page=ss-mail-tasks','/wp-admin/tools.php?page=sparksprint-website-manager','/wp-admin/options-general.php?page=sparksprint-seo','/wp-admin/edit.php?post_type=ss_customer_business','/wp-admin/edit.php?post_type=ss_customer_business&page=ss-customer-onboarding','/wp-admin/edit.php?post_type=ss_delivery_task'])
                 assert(urls.includes(route),'canonical directory link missing: '+route);
             await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-menu-desktop.png'),fullPage:true,animations:'disabled'});
             const first = p.locator('#adminmenu a[href]').filter({hasText:'Growth & sales'}).first();
-            assert(await first.count()===1,'native submenu entry exists');
+            assert(await first.count()===1 && !(await first.isVisible()),'legacy group route retained but redundant ERP submenu hidden');
             // Actual group route uses the normal WP menu, not an embedded app or iframe.
             await p.goto(origin+root+'-sales',{waitUntil:'domcontentloaded'});
             assert.deepEqual(await p.locator('#ss-backend-directory .ss-backend-group h2').allTextContents(),['Growth & sales']);
