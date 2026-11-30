@@ -203,7 +203,7 @@ async function verifyWrites(page,key) {
           assert(response&&response.ok(),name+' assigned staff route');
           assert(await page.locator('body.ssui-theme').count()===1,name+' shared UI marker');
           const ink=await page.locator('body').evaluate(el=>getComputedStyle(el).getPropertyValue('--ssui-ink').trim());
-          assert(ink==='#1d2a3e',name+' shared tokens');
+          assert(ink==='#243247',name+' shared tokens');
           await page.screenshot({path:path.join(output,name+'-'+device+'.png'),fullPage:true,animations:'disabled'});
         }
       }
