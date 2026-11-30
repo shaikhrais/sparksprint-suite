@@ -17,7 +17,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd ffmpeg
       - name: Build central Tabler assets
-        run: bash tools/tabler-build/build.sh
+        run: bash tools/tabler-build/build.sh && bash tools/build-contract-pdf.sh
       - name: Build verified Manager bundle
         run: |
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
@@ -72,6 +72,7 @@ jobs:
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
           bash tools/tabler-build/build.sh
+          bash tools/build-contract-pdf.sh
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
           python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
           python3 tools/install-test-packages.py "$RUNNER_TEMP/wordpress" "$RUNNER_TEMP/sparksprint-packages"
