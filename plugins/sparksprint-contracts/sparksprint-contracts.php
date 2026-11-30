@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Contracts
  * Description: Private agency offer and contract drafts, authenticated signature workflow and communication evidence.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -112,7 +112,7 @@ final class Plugin {
         wp_nonce_field('ss_contract_'.$id);
     }
     private static function sign_fields(string $label): void {
-        echo '<p><label>Full legal name <input name="name" maxlength="180" required></label></p><p><label><input type="checkbox" name="confirm" value="1" required> I reviewed this exact agreement and intend to sign it.</label></p><p><label><input type="checkbox" name="econsent" value="1" required> I consent to electronic signing and electronic records.</label></p><p><label><input type="checkbox" name="authority" value="1" required> I have authority to sign for the business.</label></p><button>'.esc_html($label).'</button></form>';
+        echo '<p><label>Full legal name <input type="text" name="name" maxlength="180" required></label></p><p><label><input type="checkbox" name="confirm" value="1" required> I reviewed this exact agreement and intend to sign it.</label></p><p><label><input type="checkbox" name="econsent" value="1" required> I consent to electronic signing and electronic records.</label></p><p><label><input type="checkbox" name="authority" value="1" required> I have authority to sign for the business.</label></p><button>'.esc_html($label).'</button></form>';
     }
     private static function show(int $id,array $r,bool $admin): void {
         $d=$r['document'];echo '<article class="ss-portal__card"><h3>'.esc_html($d['title']).'</h3><p>Record #'.esc_html((string)$id).' · '.esc_html($r['state']).'</p><div style="white-space:pre-wrap">'.esc_html($d['body']).'</div><p>Document SHA-256: <code>'.esc_html($r['digest']).'</code></p>';
@@ -152,7 +152,7 @@ final class Plugin {
                 foreach($options as $key=>$label)echo '<option value="'.esc_attr(is_int($key)?$label:$key).'">'.esc_html($label).'</option>';
                 echo '</select></label> ';
             }
-            echo '<p><label>Internal evidence reference (no personal details) <input name="evidence_ref" maxlength="120" required></label></p><button>Record communication (reported, not verified)</button></form>';
+            echo '<p><label>Internal evidence reference (no personal details) <input type="text" name="evidence_ref" maxlength="120" required></label></p><button>Record communication (reported, not verified)</button></form>';
             foreach($r['events'] as $e)if($e['event']==='communication_reported')echo '<p>'.esc_html($e['timestamp_utc'].' · '.wp_json_encode($e['communication'])).'</p>';
             echo '</details>';
         }
@@ -165,9 +165,9 @@ final class Plugin {
         foreach(Compliance::references() as [$name,$url,$summary])echo '<li><a href="'.esc_url($url).'" target="_blank" rel="noopener noreferrer">'.esc_html($name).'</a> — '.esc_html($summary).'</li>';
         echo '</ul></details>';
         self::form(0,'create');
-        echo '<p><label>Customer business ID <input type="number" min="1" name="business" required></label> <label>Template <select name="template">';
+        echo '<p><label>Customer business ID <input type="number" min="1" name="business" required></label></p><p><label>Template <select name="template">';
         foreach(Templates::catalog() as $slug=>$t)echo '<option value="'.esc_attr($slug).'">'.esc_html($t['title']).'</option>';
-        echo '</select></label></p><p><label>Title <input name="title" maxlength="180" required></label></p><p><label>Exact draft text <textarea name="body" rows="14" cols="80" maxlength="40000" required></textarea></label></p><button class="button button-primary">Save private immutable draft</button></form><details><summary>Seed template library (copy and customize)</summary>';
+        echo '</select></label></p><p><label>Title <input type="text" name="title" maxlength="180" required></label></p><p><label>Exact draft text <textarea name="body" rows="14" cols="80" maxlength="40000" required></textarea></label></p><button class="button button-primary">Save private immutable draft</button></form><details><summary>Seed template library (copy and customize)</summary>';
         foreach(Templates::catalog() as $t)echo '<h3>'.esc_html($t['title']).'</h3><pre style="white-space:pre-wrap">'.esc_html($t['body']).'</pre>';
         echo '</details>';
         foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>100,'orderby'=>'ID','order'=>'DESC']) as $p)if($r=self::record((int)$p->ID))self::show((int)$p->ID,$r,true);
