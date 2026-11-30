@@ -18,6 +18,7 @@ def member(z,f,name):
     info.compress_type=zipfile.ZIP_DEFLATED
     info.external_attr=(stat.S_IFREG|0o644)<<16
     z.writestr(info,f.read_bytes())
+assert (root/'plugins/sparksprint-erp-master/assets/vendor/tabler-scoped.css').is_file(), 'Build central Tabler first: bash tools/tabler-build/build.sh'
 manifest=[]
 for module in modules:
     entry=module/('style.css' if module.parent.name=='themes' else module.name+'.php')
