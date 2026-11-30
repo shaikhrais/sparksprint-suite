@@ -1,0 +1,54 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require(process.env.SS_PLAYWRIGHT_MODULE),origin='http://127.0.0.1:8088',portal=origin+'/?ss_portal=1';
+if(process.env.GITHUB_ACTIONS!=='true'||process.env.SS_SCREENSHOT_CONTEXT!=='disposable')throw Error('Disposable CI only');
+const f=JSON.parse(fs.readFileSync(process.env.SS_ARTWORK_FIXTURES,'utf8')),out=process.env.SS_SCREENSHOT_DIR;
+const title='DEMO ONLY - Website services agreement';
+const body=`FICTIONAL TEST AGREEMENT - NOT A REAL OBLIGATION
+Service provider: Spark Sprint Media Inc. (demonstration role).
+Service recipient: Fictional Alpha Studio (nonexistent test company).
+1. Scope: design a five-page informational website, mobile responsive, with contact form and basic SEO metadata.
+2. Deliverables: home, about, services, contact and privacy pages; two review rounds; handover of approved site files and written instructions.
+3. Timing: proposed 20 business days after receipt of approved content and access. Client to supply accurate materials and approve deliverables within five business days.
+4. Demonstration price: CAD 1,000 + applicable HST; 50% at commencement and 50% after acceptance. No actual charges or payment authorization.
+5. Changes: agree scope, fees and schedule in writing before additional work. No guaranteed rankings, leads or revenue.
+6. Ownership: approved original custom work transfers on full payment; pre-existing tools and third-party licenses remain with their respective owners.
+7. Confidentiality and privacy: use authorized access only, protect business information, and avoid including credentials or personal data in email. Agree retention and handover.
+8. Termination: written notice, payment for agreed completed work, and a documented handover. Resolve disputes through good-faith discussion; Ontario law applies.
+9. Electronic execution: each authorized representative reviews and signs the exact record voluntarily. Both parties may retain a copy of the executed agreement. Any amendment requires a new approved record.
+10. This is an illustrative test only, not a client contract or legal advice.`;
+(async()=>{const browser=await chromium.launch({headless:true}),contexts=[];
+ async function open(name){const c=await browser.newContext({viewport:{width:1440,height:1000}});contexts.push(c);await c.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());const p=await c.newPage();await p.goto(portal);await p.locator('#ss-portal-user-login').fill(name);await p.locator('#ss-portal-user-pass').fill(process.env.SS_SCREENSHOT_PASSWORD);await p.locator('#ss-portal-submit').click();await p.locator('.ss-app-title').waitFor();return p;}
+ async function submit(p,button){const [r]=await Promise.all([p.waitForNavigation({waitUntil:'domcontentloaded'}),button.click()]);assert(r&&r.ok(),'contract action failed');}
+ const snap=(p,name)=>p.screenshot({path:path.join(out,name+'.png'),fullPage:false,animations:'disabled'});
+ try{
+ const owner=await open(f.admin),client=await open(f.alpha),other=await open(f.beta);
+ const url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
+ await owner.goto(url);
+ const create=owner.locator('form').filter({has:owner.locator('input[name=operation][value=create]')});
+ await create.locator('[name=business]').fill(String(f.alpha_business));await create.locator('[name=template]').selectOption('website-agreement');await create.locator('[name=title]').fill(title);await create.locator('[name=body]').fill(body);
+ await snap(owner,'contract-workflow-01-draft');await submit(owner,create.getByRole('button',{name:'Save private immutable draft'}));
+ const find=p=>p.locator('article.ss-portal__card').filter({has:p.getByRole('heading',{name:title,exact:true})});
+ let a=find(owner);await a.waitFor();await client.reload();assert.equal(await find(client).count(),0,'private draft visible to client');
+ const hash=await a.locator('code').first().innerText();assert.match(hash,/^[a-f0-9]{64}$/);
+ const issue=a.locator('form').filter({has:a.locator('[name=operation][value=issue]')});await issue.locator('[name=confirm]').check();await submit(owner,issue.getByRole('button',{name:'Issue to customer portal'}));
+ a=find(owner);await a.getByText(/Record #.*issued/).waitFor();await snap(owner,'contract-workflow-02-issued');
+ // Inspect actual email draft UI only. Never invoke send.
+ await a.locator('details').filter({has:a.getByText('Communication drafts and reported activity',{exact:true})}).locator('summary').first().click();
+ await a.getByText('Your SparkSprint document is ready for signature',{exact:true}).waitFor();
+ const draftForm=a.locator('form').filter({has:a.locator('input[name=subject][value="Your SparkSprint document is ready for signature"]')});
+ assert.equal(await draftForm.count(),1,'expected mapped fictional mail draft');
+ await submit(owner,draftForm.getByRole('button',{name:'Prepare one email in Mail (not sent)'}));await owner.getByText('Your SparkSprint document is ready for signature',{exact:false}).first().waitFor();await snap(owner,'contract-workflow-03-email-preview');
+ await client.reload();await other.reload();let c=find(client);await c.waitFor();assert.equal(await find(other).count(),0,'other customer can see contract');assert.equal(await c.locator('code').first().innerText(),hash);
+ const sign=c.locator('form').filter({has:c.locator('[name=operation][value=sign]')});await sign.locator('[name=name]').fill('Fictional Client Signer');for(const name of ['confirm','authority','econsent'])await sign.locator('[name='+name+']').check();
+ await sign.scrollIntoViewIfNeeded();await snap(client,'contract-workflow-04-client-sign');await submit(client,sign.getByRole('button',{name:'Sign exact agreement'}));await find(client).getByText(/Record #.*client_signed/).waitFor();
+ await owner.goto(url);a=find(owner);const counter=a.locator('form').filter({has:a.locator('[name=operation][value=counter]')});await counter.locator('[name=name]').fill('Fictional Agency Signer');for(const name of ['confirm','authority','econsent'])await counter.locator('[name='+name+']').check();await counter.scrollIntoViewIfNeeded();await snap(owner,'contract-workflow-05-owner-sign');await submit(owner,counter.getByRole('button',{name:'Countersign as authorized owner'}));
+ await client.reload();c=find(client);await c.getByText(/Record #.*executed/).waitFor();assert.equal(await c.locator('code').first().innerText(),hash);await c.getByText(/client_signed.*Fictional Client Signer/).waitFor();await c.getByText(/owner_signed.*Fictional Agency Signer/).waitFor();assert.equal(await c.locator('form').count(),0);
+ await c.scrollIntoViewIfNeeded();await snap(client,'contract-workflow-06-signed-account');
+ const stored=await c.evaluate(el=>({title:el.querySelector('h3').textContent,body:el.querySelector('div').textContent,lines:[...el.querySelectorAll(':scope > p')].map(x=>x.textContent)}));assert.equal(stored.body,body);
+ const pdf=await client.context().newPage();const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ await pdf.setContent('<html><head><style>@page{size:A4;margin:18mm}body{font:14px Arial;line-height:1.55;color:#172336}h1{color:#4632da}pre{white-space:pre-wrap;font:inherit}section{break-inside:avoid;border-top:1px solid #ddd;padding-top:10px}small{font-weight:bold;color:#b23434}</style></head><body><small>FICTIONAL TEST RECORD — NOT A LEGALLY EXECUTED REAL CONTRACT</small><h1>'+esc(stored.title)+'</h1><pre>'+esc(stored.body)+'</pre><section><h2>Signing evidence</h2>'+stored.lines.map(l=>'<p>'+esc(l)+'</p>').join('')+'</section></body></html>');
+ await pdf.pdf({path:path.join(out,'SparkSprint-Fictional-Signed-Contract.pdf'),printBackground:true,preferCSSPageSize:true});await pdf.close();
+ await other.reload();assert.equal(await find(other).count(),0);console.log('PASS: actual draft, issue, mail preview (not sent), mapped customer signature, owner countersignature, account retention, exact unchanged hash, unrelated customer isolated, sample print PDF.');
+ }finally{await Promise.all(contexts.map(c=>c.close()));await browser.close();}
+})().catch(e=>{console.error(e);process.exit(1)});
