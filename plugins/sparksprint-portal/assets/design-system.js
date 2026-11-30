@@ -62,4 +62,30 @@
             if (result) result.textContent = button.dataset.ssuiDemoResult;
         });
     });
+
+    const kitchen=catalog.querySelector('#ssks-demo');
+    if (kitchen) {
+        kitchen.addEventListener('click', event => {
+            const button=event.target.closest('button');
+            if (!button || !kitchen.contains(button)) return;
+            const card=button.closest('.ssks-example');
+            if (!card) return;
+            if (button.hasAttribute('data-ssks-choice')) {
+                button.closest('.ssks-group').querySelectorAll('[data-ssks-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+            }
+            if (button.hasAttribute('data-ssks-feedback')) {
+                const out=card.querySelector('.ssks-output');
+                if(out)out.textContent='Local preview: '+(button.getAttribute('aria-label')||button.textContent.trim());
+            }
+            if(button.hasAttribute('data-ssks-transfer')){
+                const source=card.querySelector('select:not([data-ssks-target])'),target=card.querySelector('[data-ssks-target]');
+                Array.from(source.selectedOptions).forEach(option=>target.append(option));
+            }
+        });
+        kitchen.addEventListener('input',event=>{
+            if(!event.target.matches('[data-ssks-range]'))return;
+            const output=event.target.closest('.ssks-example').querySelector('.ssks-output');
+            if(output)output.textContent=event.target.value;
+        });
+    }
 })();

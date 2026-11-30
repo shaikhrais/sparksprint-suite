@@ -195,8 +195,22 @@ async function verifyWrites(page,key) {
       await page.keyboard.press('Escape');await catalogue.locator('#ssui-example-dialog').waitFor({state:'hidden'});
       await page.waitForFunction(()=>document.activeElement?.dataset.ssuiDialogOpen==='ssui-example-dialog');
       assert(await openDialog.evaluate(el=>el===document.activeElement),'Modal opener focus not restored');
-      await catalogue.getByRole('button',{name:'Primary',exact:true}).click();
+      await catalogue.locator('[data-ssui-demo-result]').filter({hasText:'Primary'}).click();
       assert((await catalogue.locator('.ssui-demo-result').innerText()).includes('Primary button activated'),'Local component feedback failed');
+      const kitchen=catalogue.locator('#ssks-demo');
+      assert(await kitchen.locator('[data-ssks-family]').count()===53,'All 53 reference families represented');
+      assert(await kitchen.locator('[data-ssks-card]').count()===9,'All nine card patterns represented');
+      assert(await kitchen.locator('[data-ssks-chart]').count()===6,'All six chart patterns represented');
+      assert(await kitchen.locator('[data-ssks-widget]').count()===31,'All 31 reference widget patterns represented');
+      const group=kitchen.locator('[data-ssks-family="Button group"]');
+      await group.getByRole('button',{name:'Week'}).click();
+      assert(await group.getByRole('button',{name:'Week'}).getAttribute('aria-pressed')==='true','Native choice interaction');
+      const transfer=kitchen.locator('[data-ssks-family="Transfer list"]');
+      await transfer.locator('select').first().selectOption({label:'A'});
+      await transfer.getByRole('button',{name:'Move selected →'}).click();
+      assert(await transfer.locator('[data-ssks-target] option').count()===1,'Local transfer interaction');
+      await kitchen.locator('[data-ssks-chart]').first().scrollIntoViewIfNeeded();
+      await page.screenshot({path:path.join(output,'kitchen-sink-charts-'+device+'.png'),animations:'disabled'});
       assert(demoPosts===0,'Local component preview attempted a POST');
 
     } else {

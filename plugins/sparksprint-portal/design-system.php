@@ -1,6 +1,7 @@
 <?php
 /** Original SparkSprint HTML5 component primitives. No third-party template source or assets. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/kitchen-sink.php';
 final class SparkSprint_Portal_UI {
     const VERSION='1.0.0';
     /** Fixed local token asset for private self-contained renderers (no external fetch). */
@@ -114,6 +115,6 @@ final class SparkSprint_Portal_UI {
         echo '<article class="ssui-panel ssui-panel--wide"><h3>10 · Implemented component inventory</h3><p>Reference inventory reviewed for architecture only. The vendor inventory includes 389 separate source entries; that is not a claim that every vendor component has been ported. Original reusable families and retained existing workspaces are listed separately.</p><div class="ssui-table" tabindex="0" role="region" aria-label="Original component inventory"><table><thead><tr><th scope="col">Family</th><th scope="col">Status</th><th scope="col">Applied scope</th></tr></thead><tbody>';
         foreach(self::families() as $family)echo '<tr><th scope="row">'.esc_html($family[0]).'</th><td>'.self::badge($family[1],$family[1]==='Implemented'?'success':($family[1]==='Not ported'?'warning':'neutral')).'</td><td>'.esc_html($family[2]).'</td></tr>';
         echo '</tbody></table></div><ul class="ssui-family-list"><li>'.self::badge('Native HTML5','primary').'</li><li>'.self::badge('No vendor source','neutral').'</li><li>'.self::badge('No external network','success').'</li><li>'.self::badge('Existing role gates','info').'</li></ul></article>';
-        echo '</div></section>';
+        echo '</div>'; SparkSprint_Kitchen_Sink::render(); echo '</section>';
     }
 }
