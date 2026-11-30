@@ -51,6 +51,8 @@ final class PdfSigner {
         try{$r=json_decode($raw,true,30,JSON_THROW_ON_ERROR);}catch(\JsonException $e){return null;}
         $s=$r['snapshot']??null;$state=$r['state']??null;$events=$r['events']??null;
         if(!is_array($r)||($r['version']??null)!==1||!is_array($s)||!self::hash_value($r['snapshot_sha256']??null)||self::digest($s)!==$r['snapshot_sha256']||!in_array($state,['issued','client_signed','executed'],true)||!is_int($s['derivative_id']??null)||$s['derivative_id']<1||!is_array($s['owner']??null)||!is_int($s['owner']['business']??null)||Plugin::mapping($s['owner']['business'])!==$s['owner']||!self::hash_value($s['canonical_sha256']??null)||!self::hash_value($s['layout_sha256']??null)||!is_int($s['expires']??null)||!is_array($s['fields']??null)||!isset($s['fields']['client'],$s['fields']['agency'])||!is_array($s['geometry']??null)||!CanonicalPdf::valid_geometry($s['geometry'],count($s['geometry']))||!is_array($events)||array_values($events)!==$events||count($events)!==['issued'=>1,'client_signed'=>2,'executed'=>3][$state])return null;
+        $hasReference=CanonicalPdf::has_reference($s['fields']);
+        if($hasReference?(!isset($s['execution_id'])||$s['execution_id']!==$id||CanonicalPdf::reference($id)===null):array_key_exists('execution_id',$s))return null;
         $expected=['issued','client_signed','agency_signed'];
         foreach($events as $i=>$e){
             if(!is_array($e)||($e['event']??null)!==$expected[$i]||($e['snapshot_sha256']??null)!==$r['snapshot_sha256']||!is_int($e['actor']??null)||$e['actor']<1||!is_string($e['timestamp_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$/D',$e['timestamp_utc'])||($i>0&&strcmp($e['timestamp_utc'],$events[$i-1]['timestamp_utc'])<0))return null;
@@ -59,7 +61,7 @@ final class PdfSigner {
             if(($e['field_id']??null)!==$s['fields'][$role]['field_id']||!is_string($e['typed_name']??null)||CanonicalPdf::signing_name($e['typed_name']??null,$s['fields'][$role])!==($e['typed_name']??null)||($e['reviewed']??null)!==true||($e['electronic_consent']??null)!==true||($e['authority_attested']??null)!==true||($role==='client'&&$e['actor']!==$s['owner']['user'])||($role==='agency'&&$e['actor']===$s['owner']['user']))return null;
             if(isset($s['fields']['scalars'])){
                 if(!is_array($e['field_values']??null)||CanonicalPdf::scalar_values($s['fields'],$role,$e['field_values'])!==$e['field_values'])return null;
-                $system=$role==='agency'?CanonicalPdf::system_values($s['fields'],$e['timestamp_utc'],$events[1]['field_values']+$e['field_values'],$events[1]['timestamp_utc']):[];
+                $system=$role==='agency'?CanonicalPdf::system_values($s['fields'],$e['timestamp_utc'],$events[1]['field_values']+$e['field_values'],$events[1]['timestamp_utc'],$s['execution_id']??null):[];
                 if($system===null||($system?($e['system_values']??null)!==$system:array_key_exists('system_values',$e)))return null;
             }elseif(array_key_exists('field_values',$e)||array_key_exists('system_values',$e))return null;
         }
@@ -96,9 +98,13 @@ final class PdfSigner {
         $geometry=$m['normalization']['geometry'];$fields=CanonicalPdf::signing_fields($d['layout'],$geometry);
         if(!$fields)return null;
         $snapshot=['derivative_id'=>$derivative,'owner'=>$m['owner'],'canonical_sha256'=>$pdfHash,'layout_sha256'=>$layoutHash,'origin_source_sha256'=>$m['normalization']['origin_source_sha256'],'geometry'=>$geometry,'fields'=>$fields,'issued_utc'=>gmdate('c'),'expires'=>time()+14*86400];
-        $digest=self::digest($snapshot);if(!$digest)return null;
-        $r=['version'=>1,'snapshot'=>$snapshot,'snapshot_sha256'=>$digest,'state'=>'issued','events'=>[['event'=>'issued','actor'=>get_current_user_id(),'timestamp_utc'=>gmdate('c'),'snapshot_sha256'=>$digest,'reviewed'=>true]],'copy'=>null];
         $id=wp_insert_post(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>'Disposable PDF signing test record'],true);if(is_wp_error($id)||!$id)return null;$id=(int)$id;
+        if(CanonicalPdf::has_reference($fields)){
+            if(CanonicalPdf::reference($id)===null){wp_delete_post($id,true);return null;}
+            $snapshot['execution_id']=$id;
+        }
+        $digest=self::digest($snapshot);if(!$digest){wp_delete_post($id,true);return null;}
+        $r=['version'=>1,'snapshot'=>$snapshot,'snapshot_sha256'=>$digest,'state'=>'issued','events'=>[['event'=>'issued','actor'=>get_current_user_id(),'timestamp_utc'=>gmdate('c'),'snapshot_sha256'=>$digest,'reviewed'=>true]],'copy'=>null];
         $raw=self::encode($r);$cipher=$raw===null?null:self::seal($id,'record',$raw);
         if(!$cipher||!add_post_meta($id,self::META,$cipher,true)||!add_post_meta($id,self::CUSTOMER,(string)$m['owner']['user'],true)){wp_delete_post($id,true);return null;}
         return $id;
@@ -126,12 +132,12 @@ final class PdfSigner {
         $event=['event'=>$role.'_signed','actor'=>$actor,'timestamp_utc'=>$timestamp,'snapshot_sha256'=>$digest,'field_id'=>$s['fields'][$role]['field_id'],'typed_name'=>$typed,'reviewed'=>true,'electronic_consent'=>true,'authority_attested'=>true];
         if(isset($s['fields']['scalars'])){
             $event['field_values']=$clean;
-            if($role==='agency'){$system=CanonicalPdf::system_values($s['fields'],$timestamp,$r['events'][1]['field_values']+$clean,$r['events'][1]['timestamp_utc']);if($system===null)return false;if($system)$event['system_values']=$system;}
+            if($role==='agency'){$system=CanonicalPdf::system_values($s['fields'],$timestamp,$r['events'][1]['field_values']+$clean,$r['events'][1]['timestamp_utc'],$s['execution_id']??null);if($system===null)return false;if($system)$event['system_values']=$system;}
         }
         $next['events'][]=$event;
         $copy=null;
         if($role==='agency'){
-            $output=CanonicalPdf::render_signed($document['source'],$s['geometry'],$document['layout'],['client'=>$r['events'][1]['typed_name'],'agency'=>$typed],['client'=>$r['events'][1]['field_values']??[],'agency'=>$clean],$timestamp,$r['events'][1]['timestamp_utc']);
+            $output=CanonicalPdf::render_signed($document['source'],$s['geometry'],$document['layout'],['client'=>$r['events'][1]['typed_name'],'agency'=>$typed],['client'=>$r['events'][1]['field_values']??[],'agency'=>$clean],$timestamp,$r['events'][1]['timestamp_utc'],$s['execution_id']??null);
             if(!$output||$output['fields']!==$s['fields'])return false;
             $copy=self::store_output($id,$output);if(!$copy)return false;$next['copy']=$copy;
         }
@@ -226,10 +232,12 @@ final class PdfSigner {
     private static function show(int $id): void {
         if(!self::access_descriptor($id))return;$entry=self::record($id);if(!$entry)return;$r=$entry['record'];$s=$r['snapshot'];$admin=current_user_can('manage_options');
         echo '<article class="ss-portal__card ss-pdf-signing-record"><h3>Disposable PDF signing test #'.esc_html((string)$id).'</h3><p>State: '.esc_html($r['state']).' · TEST ONLY, not legal certification or real obligation</p><p>Canonical PDF SHA-256: <code>'.esc_html($s['canonical_sha256']).'</code></p><p>Layout SHA-256: <code>'.esc_html($s['layout_sha256']).'</code></p><p>Execution snapshot SHA-256: <code>'.esc_html($r['snapshot_sha256']).'</code></p>';
+        echo '<p>The downloaded canonical document is the exact frozen signing-test source, but is a raster image-only PDF. It is not an accessible-text document; the following captions describe field roles, locations and required status. Review with an appropriate accessible equivalent before any real-signing design.</p>';
         self::download_form($id,'canonical','Download exact frozen canonical test PDF');
+        if(isset($s['execution_id']))echo '<p>System signing-test record reference: <code>'.esc_html(CanonicalPdf::reference($s['execution_id'])).'</code></p>';
         foreach(['client','agency']as $role){$f=$s['fields'][$role];echo '<p>'.esc_html(ucfirst($role).' typed signature placement: page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels at 144 DPI').'</p>';}
         $scalarById=[];
-        foreach($s['fields']['scalars']??[]as $f){$scalarById[$f['field_id']]=$f;echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';if(isset($f['options']))echo '<p>Approved choices: '.esc_html(implode(' | ',$f['options'])).'</p>';if(isset($f['signer']))echo '<p>UTC signing event: '.esc_html($f['signer']).'</p>';if(isset($f['inputs']))echo '<p>Sum of required number IDs: '.esc_html(implode(' + ',$f['inputs'])).'</p>';}
+        foreach($s['fields']['scalars']??[]as $f){$scalarById[$f['field_id']]=$f;echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';if(isset($f['options']))echo '<p>Approved choices: '.esc_html(implode(' | ',$f['options'])).'</p>';if(isset($f['signer']))echo '<p>UTC signing event: '.esc_html($f['signer']).'</p>';if(isset($f['inputs']))echo '<p>Sum of required number IDs: '.esc_html(implode(' + ',$f['inputs'])).'</p>';}
         foreach($r['events']as $e)if(isset($e['typed_name'])){
             echo '<p>'.esc_html($e['event'].' · '.$e['typed_name'].' · '.$e['timestamp_utc']).'</p>';
             foreach(($e['field_values']??[])+($e['system_values']??[])as $fieldId=>$value){$f=$scalarById[$fieldId]??null;if(!$f)continue;echo '<p>'.esc_html($f['name'].': '.(is_bool($value)?($value?'Yes':'No'):$value).(in_array($f['type'],['system-date','system-time','signing-date','signing-time'],true)?' UTC':'')).'</p>';}

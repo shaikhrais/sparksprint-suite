@@ -170,5 +170,20 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
 
 
 
+    // Actual allocated reference bound to immutable snapshot and scoped evidence.
+    $refLayout=$sigLayout;$refLayout['fields'][]=['id'=>'record-ref','type'=>'reference','name'=>'Signing test record reference','role'=>'system','page'=>1,'required'=>true,'x'=>.1,'y'=>.1,'width'=>.7,'height'=>.07];
+    $refSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($refLayout));$assert($refSource>0,'Reference source draft');$posts[]=$refSource;
+    $refDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($refSource,[$sigJpeg]);$assert($refDerived>0,'Reference canonical derivative');$posts[]=$refDerived;
+    $rd=\SparkSprint\Contracts\PdfDrafts::load($refDerived);$refExecution=\SparkSprint\Contracts\PdfSigner::create($refDerived,$rd['manifest']['source_sha256'],$rd['manifest']['layout_sha256'],true);$assert($refExecution>0,'Allocate private reference execution ID before snapshot hashing');$posts[]=$refExecution;
+    $rh=\SparkSprint\Contracts\PdfSigner::access_descriptor($refExecution)['snapshot_sha256'];
+    wp_set_current_user($users[0]);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($refExecution,'client',$rh,'Fictional Client',true,true,true,['record-ref'=>'SS-PDF-123']),'Human cannot submit system record reference');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($refExecution,'client',$rh,'Fictional Client',true,true,true),'Reference source client accepted');
+    wp_set_current_user($admin);
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($refExecution,'agency',$rh,'Fictional Agency',true,true,true),'Reference source agency accepted');
+    $refCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($refExecution);$refEvidence=json_decode($refCopy['json'],true)['evidence'];
+    $assert($refEvidence['record_id']===$refExecution&&$refEvidence['snapshot']['execution_id']===$refExecution&&$refEvidence['snapshot_sha256']===$rh&&$refEvidence['events'][2]['system_values']===['record-ref'=>'SS-PDF-'.$refExecution],'Exact allocated execution ID frozen and rendered as system reference');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($refExecution)===null,'Unrelated account denied reference evidence');wp_set_current_user($admin);
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

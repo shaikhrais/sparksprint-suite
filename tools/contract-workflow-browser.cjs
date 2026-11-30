@@ -224,6 +224,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await addScalar('title','agency','Fictional title',8,57);
  await addScalar('email','client','Fictional email',53,57);
  await addScalar('phone','agency','Fictional phone',8,69);
+ await addScalar('reference','system','Immutable test record reference',53,69);
  await addScalar('multiline','client','Fictional project notes',8,81,13);
  await addScalar('address','agency','Fictional business address',53,81,13);
 
@@ -279,7 +280,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const scalarClientEvent=scalarEvidence.events[1],scalarOwnerEvent=scalarEvidence.events[2];
  assert.deepEqual(scalarClientEvent.field_values,{[scalarFields['Fictional client project']]:'Project Alpha',[scalarFields['Fictional client decision']]:false,[scalarFields['Fictional service choice']]:'Website',[scalarFields['Fictional quantity A']]:'12',[scalarFields['Fictional contact name']]:'Alex Test',[scalarFields['Fictional company']]:'Example Studio',[scalarFields['Fictional email']]:'qa@example.test',[scalarFields['Fictional project notes']]:'Line one\nLine two'});
  assert.deepEqual(scalarOwnerEvent.field_values,{[scalarFields['Fictional agency amount']]:'125.50',[scalarFields['Fictional agency initials']]:'FA',[scalarFields['Fictional delivery choice']]:'Digital',[scalarFields['Fictional quantity B']]:'7',[scalarFields['Fictional title']]:'Manager',[scalarFields['Fictional phone']]:'9055550100',[scalarFields['Fictional business address']]:'123 Example Ave\nHamilton ON'});
- assert.deepEqual(scalarOwnerEvent.system_values,{[scalarFields['Final UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Final UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19),[scalarFields['Fictional sum']]:'19',[scalarFields['Client signed UTC date']]:scalarClientEvent.timestamp_utc.slice(0,10),[scalarFields['Client signed UTC time']]:scalarClientEvent.timestamp_utc.slice(11,19),[scalarFields['Agency signed UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Agency signed UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19)});
+ assert.deepEqual(scalarOwnerEvent.system_values,{[scalarFields['Final UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Final UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19),[scalarFields['Fictional sum']]:'19',[scalarFields['Client signed UTC date']]:scalarClientEvent.timestamp_utc.slice(0,10),[scalarFields['Client signed UTC time']]:scalarClientEvent.timestamp_utc.slice(11,19),[scalarFields['Agency signed UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Agency signed UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19),[scalarFields['Immutable test record reference']]:'SS-PDF-'+scalarEvidence.record_id});
  assert.equal(scalarEvidence.snapshot.canonical_sha256,crypto.createHash('sha256').update(fs.readFileSync(scalarCanonicalPath)).digest('hex'));
  assert.equal(scalarEvidence.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(scalarSignedPath)).digest('hex'));
  await other.reload();assert.equal(await scalarFind(other).count(),0);

@@ -192,6 +192,19 @@ $bad=$a;$bad['typed-note']="Line\tone";$assert(CanonicalPdf::scalar_values($deta
 $bad=$a;$bad['typed-note']=str_repeat('X',80);$assert(CanonicalPdf::scalar_values($detailFields,'agency',$bad)===null,'Line cannot overflow frozen rectangle');
 $bad=$detailLayout;$bad['fields'][8]['height']=.04;$small=CanonicalPdf::signing_fields($bad,$base['geometry']);
 $assert($small!==null&&CanonicalPdf::scalar_values($small,'agency',$a)===null,'Four-line value cannot fit short rectangle');
-$bad=$detailLayout;$bad['fields'][2]['type']='reference';$bad['fields'][2]['role']='system';$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Undefined system reference remains blocked');
+$bad=$detailLayout;$bad['fields'][2]['type']='reference';$bad['fields'][2]['role']='system';$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])!==null,'System reference now uses allocated test record identity');
 $res=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$detailLayout,$names,['client'=>$c,'agency'=>$a]);
 $assert($res!==null&&$res===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$detailLayout,$names,['client'=>$c,'agency'=>$a]),'Deterministic visible identity/contact/multiline marks with exact audit values');
+
+// Clear reference semantics: allocated signing-test record ID; not contract or invoice number.
+$refLayout=$layout;$refLayout['fields'][]=['id'=>'test-ref','name'=>'Signing test reference','type'=>'reference','role'=>'system','required'=>true,'page'=>1,'x'=>.1,'y'=>.1,'width'=>.7,'height'=>.08];
+$refFields=CanonicalPdf::signing_fields($refLayout,$base['geometry']);
+$assert($refFields!==null&&CanonicalPdf::has_reference($refFields),'System record reference recognized');
+$assert(CanonicalPdf::system_values($refFields,$clock,[],null,12345)===['test-ref'=>'SS-PDF-12345'],'Exact allocated reference derived from frozen ID');
+$assert(CanonicalPdf::system_values($refFields,$clock)===null&&CanonicalPdf::reference(0)===null,'Missing invalid allocated reference rejected');
+$assert(CanonicalPdf::scalar_values($refFields,'client',['test-ref'=>'SS-PDF-12345'])===null,'Human supplied reference rejected');
+$bad=$refLayout;$bad['fields'][2]['role']='client';$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Reference is system-only');
+$bad=$refLayout;$bad['fields'][2]['width']=.15;$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Worst-case reference string must fit approved rectangle');
+$refOut=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$refLayout,$names,[],$clock,null,12345);
+$assert($refOut!==null&&$refOut===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$refLayout,$names,[],$clock,null,12345),'Exact deterministic reference PDF');
+$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$refLayout,$names,[],$clock,null,12346)['pdf']!==$refOut['pdf'],'Different allocated IDs produce different reference marks');
