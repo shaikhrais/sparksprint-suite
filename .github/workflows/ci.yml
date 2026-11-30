@@ -68,7 +68,7 @@ jobs:
       - name: Prepare standalone WordPress on disposable runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-gd php-curl
+          sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-gd php-curl poppler-utils
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
           bash tools/tabler-build/build.sh
@@ -133,6 +133,7 @@ jobs:
           node tools/customer-onboarding-browser.cjs
           node tools/customer-handover-browser.cjs
           node tools/contract-workflow-browser.cjs
+          python3 tools/contract-canonical-verify.py
           node tools/project-acceptance-browser.cjs
           node tools/customer-monthly-report-browser.cjs
           node tools/creative-studio-browser.cjs
@@ -154,6 +155,7 @@ jobs:
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/*.csv
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Contract-Execution-Evidence.json
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Contract-Signed.txt
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Canonical-Raster-Manifest.json
           if-no-files-found: error
 
       - name: Rehearse actual encrypted backup recovery in separate disposable database

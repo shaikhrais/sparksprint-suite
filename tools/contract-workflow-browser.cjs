@@ -25,7 +25,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const owner=await open(f.admin),client=await open(f.alpha),other=await open(f.beta);
  const url=origin+'/wp-admin/admin.php?page=sparksprint-contracts';
  await owner.goto(url);
- const sample=await owner.context().newPage();await sample.setContent('<h1>Fictional contract field layout</h1><p>Provider and recipient</p><p>Signature area</p>');const samplePath=path.join(out,'Fictional-Field-Designer-Source.pdf');await sample.pdf({path:samplePath,format:'A4'});await sample.close();
+ const sample=await owner.context().newPage();await sample.setContent('<html><head><style>@page{size:A4;margin:18mm}body{font:18px Arial}.sample-swatch{width:280px;height:180px;margin:24px 0}.second{break-before:page}</style></head><body><h1>Fictional contract field layout</h1><p>Provider and recipient</p><p>Signature area</p><div class="sample-swatch" style="background:#e00000"></div><section class="second"><h1>Fictional second page</h1><p>Raster verification only</p><div class="sample-swatch" style="background:#0000e0"></div></section></body></html>');const samplePath=path.join(out,'Fictional-Field-Designer-Source.pdf');await sample.pdf({path:samplePath,format:'A4',printBackground:true});await sample.close();
  let designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
  await designer.locator('[data-cd-file]').setInputFiles(samplePath);
  await designer.getByText('Local PDF loaded; no upload.',{exact:true}).waitFor({timeout:30000});
@@ -81,6 +81,30 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  assert.equal(await designer.locator('[data-cd-prefill-id]').inputValue(),'Fictional sender reference value');
  assert.equal(await designer.locator('.ss-cd-field').count(),3);
  await designer.locator('[data-cd-prefill-panel]').screenshot({path:path.join(out,'contract-owner-prefill.png'),animations:'disabled'});
+ await designer.locator('[data-cd-normalize-panel]').waitFor();
+ await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();
+ await designer.getByText('Exact canonical derivative previewed. Review required; not issued or signed.',{exact:true}).waitFor({timeout:60000});
+ await designer.locator('[data-cd-canonical-notice]').waitFor();assert.equal(await designer.locator('[data-cd-save]').isDisabled(),true);
+ assert.equal(await designer.locator('[data-cd-palette]').getByRole('button',{name:'text',exact:true}).isDisabled(),true);
+ const canonicalId=await designer.locator('[data-cd-reopen]').inputValue();assert.notEqual(canonicalId,prefillRevision);
+ const [canonicalDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
+ const canonicalPath=path.join(out,'Fictional-Canonical-Raster-Review-Required.pdf');await canonicalDownload.saveAs(canonicalPath);
+ const currentLoadNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
+ const canonicalResponse=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:canonicalId,_wpnonce:currentLoadNonce}});
+ assert.equal(canonicalResponse.status(),200);const canonical=(await canonicalResponse.json()).data;
+ const canonicalBytes=fs.readFileSync(canonicalPath);assert.deepEqual(canonicalBytes,Buffer.from(canonical.source,'base64'));
+ assert.equal(canonical.variant,'raster_derivative');assert.equal(canonical.normalization.state,'review_required');assert.equal(canonical.normalization.origin_record,Number(prefillRevision));assert.equal(canonical.normalization.origin_source_sha256,parsed.pdfSha256);
+ assert.equal(canonical.layout.pdfSha256,crypto.createHash('sha256').update(canonicalBytes).digest('hex'));assert.notEqual(canonical.layout.pdfSha256,parsed.pdfSha256);assert.equal(canonical.normalization.geometry.length,2);
+ assert.equal(canonical.prefill,null);
+ fs.writeFileSync(path.join(out,'Fictional-Canonical-Raster-Manifest.json'),JSON.stringify({derivative_sha256:canonical.layout.pdfSha256,origin_source_sha256:parsed.pdfSha256,geometry:canonical.normalization.geometry},null,2));
+ const deniedDerivative=await other.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:canonicalId,_wpnonce:currentLoadNonce}});assert.equal(deniedDerivative.status(),403);
+ await designer.screenshot({path:path.join(out,'contract-canonical-raster-preview.png'),animations:'disabled'});
+ await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
+ await designer.locator('[data-cd-reopen]').selectOption(prefillRevision);await designer.locator('[data-cd-load]').click();
+ await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
+ assert.equal(await designer.locator('[data-cd-prefill-id]').inputValue(),'Fictional sender reference value');
+ assert.equal(await designer.locator('[data-cd-canonical-notice]').isVisible(),false);
+ 
  
  await designer.locator('summary').click();
  console.log('PASS: local PDF design, exact hash draft round trip, encrypted mapped owner-only draft persistence, cross-customer denial, digest validation, reopened layout and immutable revision; no PDF issue/signing.');
@@ -107,12 +131,12 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  const [clientAudit]=await Promise.all([client.waitForEvent('download'),c.getByRole('button',{name:'Download execution evidence JSON'}).click()]);
  const auditPath=path.join(out,'Fictional-Contract-Execution-Evidence.json');await clientAudit.saveAs(auditPath);
  const auditBytes=fs.readFileSync(auditPath),audit=JSON.parse(auditBytes.toString('utf8'));
- assert.equal(audit.evidence.document.body,body);assert.equal(audit.evidence.document_sha256,hash);
+ assert.equal(audit.evidence.document.body.replace(/\r\n/g,'\n'),body);assert.equal(audit.evidence.document_sha256,hash);
  assert.equal(audit.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(audit.evidence)).digest('hex'));
  assert.deepEqual(audit.evidence.execution_events.map(x=>x.event),['created','issued','client_signed','owner_signed']);
  const [signedText]=await Promise.all([client.waitForEvent('download'),c.getByRole('button',{name:'Download signed text copy'}).click()]);
  const textPath=path.join(out,'Fictional-Contract-Signed.txt');await signedText.saveAs(textPath);
- assert.ok(fs.readFileSync(textPath,'utf8').includes(body));
+ assert.ok(fs.readFileSync(textPath,'utf8').includes(audit.evidence.document.body),'Signed text copy must retain exact stored line endings');
  await owner.goto(url);a=find(owner);
  const [ownerAudit]=await Promise.all([owner.waitForEvent('download'),a.getByRole('button',{name:'Download execution evidence JSON'}).click()]);
  const ownerAuditPath=path.join(out,'Fictional-Owner-Execution-Evidence.json');await ownerAudit.saveAs(ownerAuditPath);

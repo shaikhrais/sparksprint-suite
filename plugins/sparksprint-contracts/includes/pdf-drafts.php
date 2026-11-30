@@ -16,6 +16,7 @@ final class PdfDrafts {
         add_action('admin_post_ss_contract_pdf_save',[self::class,'save_action']);
         add_action('admin_post_ss_contract_pdf_load',[self::class,'load_action']);
         add_action('admin_post_ss_contract_pdf_prefill',[self::class,'prefill_action']);
+        add_action('admin_post_ss_contract_pdf_normalize',[self::class,'normalize_action']);
     }
     public static function register(): void {
         $caps=array_fill_keys(['edit_post','read_post','delete_post','edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','delete_private_posts','delete_published_posts','delete_others_posts','edit_private_posts','edit_published_posts','create_posts','read'],'manage_options');
@@ -71,17 +72,18 @@ final class PdfDrafts {
         // This is merely format screening; it is NOT a parser, malware scan, nor verification of page count.
         $n=strlen($source);return $n>=32&&$n<=self::MAX_BYTES&&preg_match('/^%PDF-[12]\.[0-9](?:\r|\n)/D',$source)===1&&preg_match('/%%EOF\s*$/D',substr($source,-1024))===1;
     }
-    private static function save_record(int $business,int $parent,string $source,string $layout,?array $prefill=null): ?int {
+    private static function save_record(int $business,int $parent,string $source,string $layout,?array $prefill=null,?array $normalization=null): ?int {
         if(!self::permitted()||!self::ready()||!self::plausible_pdf($source))return null;
         $owner=Plugin::mapping($business);if(!$owner)return null;
-        if($parent){$p=self::manifest($parent);if(!$p||$p['owner']!==$owner)return null;}
+        if($parent){$p=self::manifest($parent);if(!$p||$p['owner']!==$owner||$p['variant']!=='source')return null;}
+        if($normalization!==null&&(!$parent||$prefill!==null))return null;
         $sha=hash('sha256',$source);$clean=self::validate_layout($layout,$sha);if(!$clean)return null;
         $normalized=wp_json_encode($clean);if(!is_string($normalized))return null;
         $prefillJson=null;
         if($prefill!==null){$values=FieldValues::validate($clean['fields'],'prefill',$prefill);$prefillJson=$values===null?null:wp_json_encode($values);if(!is_string($prefillJson)||strlen($prefillJson)>self::MAX_LAYOUT)return null;}
         $id=wp_insert_post(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>'Private PDF design draft'],true);
         if(is_wp_error($id)||!$id)return null;$id=(int)$id;
-        $manifest=['version'=>2,'owner'=>$owner,'parent'=>$parent,'actor'=>get_current_user_id(),'created_utc'=>gmdate('c'),'state'=>'draft','source_sha256'=>$sha,'layout_sha256'=>hash('sha256',$normalized),'source_bytes'=>strlen($source),'chunks'=>(int)ceil(strlen($source)/self::CHUNK),'declared_pages'=>$clean['pages'],'fields'=>count($clean['fields']),'prefill_state'=>$prefillJson===null?'unfilled':'validated','prefill_sha256'=>$prefillJson===null?null:hash('sha256',$prefillJson)];
+        $manifest=['version'=>3,'owner'=>$owner,'parent'=>$parent,'actor'=>get_current_user_id(),'created_utc'=>gmdate('c'),'state'=>'draft','source_sha256'=>$sha,'layout_sha256'=>hash('sha256',$normalized),'source_bytes'=>strlen($source),'chunks'=>(int)ceil(strlen($source)/self::CHUNK),'declared_pages'=>$clean['pages'],'fields'=>count($clean['fields']),'prefill_state'=>$prefillJson===null?'unfilled':'validated','prefill_sha256'=>$prefillJson===null?null:hash('sha256',$prefillJson),'variant'=>$normalization===null?'source':'raster_derivative','normalization'=>$normalization];
         $ok=true;
         try{
             foreach(str_split($source,self::CHUNK) as $i=>$chunk){$part='chunk_'.$i;$sealed=self::seal($chunk,$id,$part);if($sealed===null||!add_post_meta($id,'_ss_pdf_'.$part,$sealed,true)){$ok=false;break;}}
@@ -101,23 +103,47 @@ final class PdfDrafts {
     public static function save_prefill(int $draft,array $submitted): ?int {
         // Only an owner-confirmed immutable revision may be prefilled; existing source and layout
         // are loaded and revalidated server-side, never accepted as new caller-supplied bytes.
-        $r=self::load($draft);if(!$r)return null;
+        $r=self::load($draft);if(!$r||$r['manifest']['variant']!=='source')return null;
         if(!array_filter($r['layout']['fields'],static fn($f)=>$f['role']==='prefill'))return null;
         $values=FieldValues::validate($r['layout']['fields'],'prefill',$submitted);
         if($values===null)return null;
         $layout=wp_json_encode($r['layout']);if(!is_string($layout))return null;
         return self::save_record($r['manifest']['owner']['business'],$draft,$r['source'],$layout,$values);
     }
+
+    public static function normalize_record(int $sourceId,array $jpegPages): ?int {
+        if(!CanonicalPdf::ready())return null;
+        $original=self::load($sourceId);
+        if(!$original||$original['manifest']['variant']!=='source'||count($jpegPages)!==$original['manifest']['declared_pages'])return null;
+        $canonical=CanonicalPdf::normalize($jpegPages);
+        if(!$canonical||!CanonicalPdf::valid_geometry($canonical['geometry'],$original['manifest']['declared_pages']))return null;
+        // This is a distinct new review-required document, not the original PDF or a faithful-conversion certificate.
+        $layout=$original['layout'];$layout['pdfSha256']=hash('sha256',$canonical['pdf']);$layoutJson=wp_json_encode($layout);
+        if(!is_string($layoutJson))return null;
+        $provenance=['mode'=>'owner-rendered-static-raster-144dpi-v1','state'=>'review_required','origin_record'=>$sourceId,'origin_source_sha256'=>$original['manifest']['source_sha256'],'origin_layout_sha256'=>$original['manifest']['layout_sha256'],'geometry'=>$canonical['geometry']];
+        return self::save_record($original['manifest']['owner']['business'],$sourceId,$canonical['pdf'],$layoutJson,null,$provenance);
+    }
     public static function manifest(int $id): ?array {
         if(!self::permitted()||!self::ready()||!self::own($id))return null;
         $sealed=self::one($id,self::META);$raw=$sealed===null?null:self::open($sealed,$id,'manifest',4096);$m=$raw===null?null:self::json($raw);
-        if(!$m||!in_array($m['version']??null,[1,2],true)||($m['state']??null)!=='draft'||!is_array($m['owner']??null)||!is_int($m['owner']['business']??null)||!is_int($m['owner']['user']??null)||Plugin::mapping($m['owner']['business'])!==$m['owner']||!is_int($m['source_bytes']??null)||$m['source_bytes']<32||$m['source_bytes']>self::MAX_BYTES||!is_int($m['chunks']??null)||$m['chunks']!==(int)ceil($m['source_bytes']/self::CHUNK)||!is_string($m['source_sha256']??null)||!is_string($m['layout_sha256']??null)||!is_int($m['declared_pages']??null)||!is_int($m['fields']??null)||!is_string($m['created_utc']??null))return null;
+        if(!$m||!in_array($m['version']??null,[1,2,3],true)||($m['state']??null)!=='draft'||!is_array($m['owner']??null)||!is_int($m['owner']['business']??null)||!is_int($m['owner']['user']??null)||Plugin::mapping($m['owner']['business'])!==$m['owner']||!is_int($m['source_bytes']??null)||$m['source_bytes']<32||$m['source_bytes']>self::MAX_BYTES||!is_int($m['chunks']??null)||$m['chunks']!==(int)ceil($m['source_bytes']/self::CHUNK)||!is_string($m['source_sha256']??null)||!is_string($m['layout_sha256']??null)||!is_int($m['declared_pages']??null)||!is_int($m['fields']??null)||!is_string($m['created_utc']??null))return null;
         if($m['version']===1){$m['prefill_state']='unfilled';$m['prefill_sha256']=null;}
         elseif(!in_array($m['prefill_state']??null,['unfilled','validated'],true)||!array_key_exists('prefill_sha256',$m)||($m['prefill_state']==='validated'&&(!is_string($m['prefill_sha256'])||!preg_match('/^[a-f0-9]{64}$/D',$m['prefill_sha256'])))||($m['prefill_state']==='unfilled'&&$m['prefill_sha256']!==null))return null;
+        if($m['version']<3){$m['variant']='source';$m['normalization']=null;}
+        elseif(!in_array($m['variant']??null,['source','raster_derivative'],true)||!array_key_exists('normalization',$m))return null;
+        if($m['variant']==='source'&&$m['normalization']!==null)return null;
+        if($m['variant']==='raster_derivative'){
+            $n=$m['normalization'];
+            if(!is_array($n)||count($n)!==6||($n['mode']??null)!=='owner-rendered-static-raster-144dpi-v1'||($n['state']??null)!=='review_required'||!is_int($n['origin_record']??null)||$n['origin_record']<1||$n['origin_record']!==($m['parent']??null)||!is_string($n['origin_source_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$n['origin_source_sha256'])||!is_string($n['origin_layout_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$n['origin_layout_sha256'])||!is_array($n['geometry']??null)||!CanonicalPdf::valid_geometry($n['geometry'],$m['declared_pages'])||$m['prefill_state']!=='unfilled')return null;
+        }
         return $m;
     }
     public static function load(int $id): ?array {
         $m=self::manifest($id);if(!$m)return null;$source='';
+        if($m['variant']==='raster_derivative'){
+            $n=$m['normalization'];$origin=self::manifest($n['origin_record']);
+            if(!$origin||$origin['variant']!=='source'||$origin['owner']!==$m['owner']||$origin['source_sha256']!==$n['origin_source_sha256']||$origin['layout_sha256']!==$n['origin_layout_sha256']||$origin['declared_pages']!==$m['declared_pages'])return null;
+        }
         for($i=0;$i<$m['chunks'];$i++){$part='chunk_'.$i;$sealed=self::one($id,'_ss_pdf_'.$part);$chunk=$sealed===null?null:self::open($sealed,$id,$part,self::CHUNK);if($chunk===null)return null;$source.=$chunk;}
         if(strlen($source)!==$m['source_bytes']||!hash_equals($m['source_sha256'],hash('sha256',$source))||!self::plausible_pdf($source))return null;
         $sealed=self::one($id,'_ss_pdf_layout');$layout=$sealed===null?null:self::open($sealed,$id,'layout',self::MAX_LAYOUT);
@@ -151,7 +177,7 @@ final class PdfDrafts {
     public static function load_action(): void {
         self::request('ss_contract_pdf_load');$id=self::number('draft');$draft=$id?self::load($id):null;
         if(!$draft)wp_send_json_error(['message'=>'Draft unavailable.'],404);
-        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout'],'prefill'=>$draft['prefill']]);
+        wp_send_json_success(['id'=>$id,'business'=>$draft['manifest']['owner']['business'],'source'=>base64_encode($draft['source']),'layout'=>$draft['layout'],'prefill'=>$draft['prefill'],'variant'=>$draft['manifest']['variant'],'normalization'=>$draft['manifest']['normalization']]);
     }
 
     public static function prefill_action(): void {
@@ -162,9 +188,28 @@ final class PdfDrafts {
         if(!$revision)wp_send_json_error(['message'=>'Prefill rejected. Required, role and field-type validation must pass.'],400);
         wp_send_json_success(['id'=>$revision,'message'=>'Validated prefill saved as a new private draft revision. Not issued or signed.']);
     }
+
+    public static function normalize_action(): void {
+        self::request('ss_contract_pdf_normalize');
+        if(!CanonicalPdf::ready())wp_send_json_error(['message'=>'Server GD JPEG normalization unavailable.'],503);
+        $source=self::number('draft');$f=$_FILES['pages']??null;
+        if(!$source||self::scalar('confirm')!=='1'||!is_array($f)||!is_array($f['tmp_name']??null)||!is_array($f['error']??null)||!is_array($f['size']??null))wp_send_json_error(['message'=>'Confirm the new derivative and provide rendered pages.'],400);
+        $count=count($f['tmp_name']);
+        if($count<1||$count>CanonicalPdf::MAX_PAGES||array_keys($f['tmp_name'])!==range(0,$count-1)||array_keys($f['error'])!==range(0,$count-1)||array_keys($f['size'])!==range(0,$count-1))wp_send_json_error(['message'=>'Invalid rendered page count.'],400);
+        $pages=[];$total=0;
+        foreach($f['tmp_name']as $i=>$path){
+            $size=$f['size'][$i];if(!is_string($path)||$f['error'][$i]!==UPLOAD_ERR_OK||!is_int($size)||$size<32||($total+=$size)>CanonicalPdf::MAX_INPUT_BYTES||!is_uploaded_file($path))wp_send_json_error(['message'=>'Rendered pages exceed limits or upload failed.'],400);
+            $bytes=file_get_contents($path,false,null,0,CanonicalPdf::MAX_INPUT_BYTES+1);
+            if(!is_string($bytes)||strlen($bytes)!==$size)wp_send_json_error(['message'=>'Rendered page unavailable.'],400);
+            $pages[]=$bytes;
+        }
+        $revision=self::normalize_record($source,$pages);
+        if(!$revision)wp_send_json_error(['message'=>'Raster derivative rejected. Check saved source, dimensions, page count and size.'],400);
+        wp_send_json_success(['id'=>$revision,'message'=>'New private raster derivative saved. Review required; not issued or signed.']);
+    }
     public static function render(): void {
         if(!self::permitted())return;
-        echo '<div class="ss-cd-toolbar" data-cd-storage data-cd-endpoint="'.esc_url(admin_url('admin-post.php')).'" data-cd-save-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_save')).'" data-cd-load-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_load')).'" data-cd-prefill-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_prefill')).'" data-cd-enabled="'.(self::ready()?'1':'0').'">';
+        echo '<div class="ss-cd-toolbar" data-cd-storage data-cd-endpoint="'.esc_url(admin_url('admin-post.php')).'" data-cd-save-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_save')).'" data-cd-load-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_load')).'" data-cd-prefill-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_prefill')).'" data-cd-normalize-nonce="'.esc_attr(wp_create_nonce('ss_contract_pdf_normalize')).'" data-cd-normalize-ready="'.(CanonicalPdf::ready()?'1':'0').'" data-cd-enabled="'.(self::ready()?'1':'0').'">';
         if(!self::ready()){echo '<p>Encrypted private draft storage is not configured. Local layout export remains available.</p></div>';return;}
         echo '<label>Choose mapped customer <select data-cd-business-picker><option value="">Select a customer</option>';
         if(class_exists('SparkSprint_Customers')){
@@ -174,8 +219,8 @@ final class PdfDrafts {
             }
         }
         echo '</select></label><label>Mapped business ID (or enter older customer ID) <input data-cd-business type="number" min="1" step="1"></label><label><input data-cd-consent type="checkbox"> Save this source PDF and layout as an encrypted private draft</label><button data-cd-save type="button" class="button" disabled>Save private revision</button><span data-cd-revision>New revision</span><label>Reopen private revision <select data-cd-reopen><option value="">Choose a revision</option>';
-        foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','update_post_meta_cache'=>false])as $id){$m=self::manifest((int)$id);wp_cache_delete((int)$id,'post_meta');if(!$m)continue;echo '<option value="'.esc_attr((string)$id).'">'.esc_html('#'.$id.' · business '.$m['owner']['business'].' · '.$m['created_utc']).'</option>';}
-        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Local viewer: 20 MiB. Server private storage: 5 MiB per source (hosting upload limits may be lower). Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div><div class="ss-cd-panel" data-cd-prefill-panel hidden><h3>Owner prefill values (private draft)</h3><p>Save a new immutable revision of the exact stored layout. These are draft values, not signatures.</p><div data-cd-prefill-fields></div><label><input type="checkbox" data-cd-prefill-confirm> I confirm these values for the saved layout.</label><button type="button" class="button" data-cd-saveprefill disabled>Save validated prefill revision</button></div>';
+        foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>20,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','update_post_meta_cache'=>false])as $id){$m=self::manifest((int)$id);wp_cache_delete((int)$id,'post_meta');if(!$m)continue;echo '<option value="'.esc_attr((string)$id).'">'.esc_html('#'.$id.' · '.($m['variant']==='raster_derivative'?'Raster derivative, review required':'Source draft').' · business '.$m['owner']['business'].' · '.$m['created_utc']).'</option>';}
+        echo '</select></label><button data-cd-load type="button" class="button">Reopen draft</button><p>Local viewer: 20 MiB. Server private storage: 5 MiB per source (hosting upload limits may be lower). Drafts cannot be issued or signed. Page count comes from the browser; source screening is not malware validation.</p></div><div class="ss-cd-panel" data-cd-normalize-panel hidden><h3>Create a new static raster derivative (review required)</h3><p>This converts an owner-rendered copy to a new image-only PDF; it may lose selectable text, annotations, accessibility and original page dimensions. Original bytes remain private and unchanged. No issue or signing.</p><p>Maximum 12 pages, 1800 pixels per dimension, 3 MP per page, 18 MP total, 5 MiB input and output. Server GD JPEG support required.</p><label><input type="checkbox" data-cd-normalize-confirm> I understand this is a distinct new review-required PDF, not the original.</label><button type="button" class="button" data-cd-normalize disabled>Create private raster derivative</button></div><div class="ss-cd-panel" data-cd-canonical-notice hidden><h3>New canonical raster derivative — review required</h3><p>Not a faithful-conversion certificate. Not issued or signed. The layout overlay is a read-only placement guide and is not included in the image-only PDF.</p><p data-cd-canonical-detail></p><button type="button" class="button" data-cd-download-canonical>Download exact canonical PDF</button></div><div class="ss-cd-panel" data-cd-prefill-panel hidden><h3>Owner prefill values (private draft)</h3><p>Save a new immutable revision of the exact stored layout. These are draft values, not signatures.</p><div data-cd-prefill-fields></div><label><input type="checkbox" data-cd-prefill-confirm> I confirm these values for the saved layout.</label><button type="button" class="button" data-cd-saveprefill disabled>Save validated prefill revision</button></div>';
     }
 }
 PdfDrafts::boot();

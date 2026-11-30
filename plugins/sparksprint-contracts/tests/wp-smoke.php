@@ -94,6 +94,19 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfDrafts::save_prefill($prefill,['owner-prefill'=>'Changed'])===null&&\SparkSprint\Contracts\PdfDrafts::load($prefill)===null,'Customer cannot prefill or access owner draft');wp_set_current_user($admin);
     $redesign=\SparkSprint\Contracts\PdfDrafts::save($posts[0],$prefill,$pdf,wp_json_encode($layout));$posts[]=$redesign;
     $assert($redesign>0&&\SparkSprint\Contracts\PdfDrafts::load($redesign)['prefill']===null,'Ordinary design revision clears stale prefill');
+    $im=imagecreatetruecolor(101,150);imagefill($im,0,0,imagecolorallocate($im,100,120,140));ob_start();imagejpeg($im,null,90);$jpeg=ob_get_clean();unset($im);
+    $derived=\SparkSprint\Contracts\PdfDrafts::normalize_record($prefill,[$jpeg]);$assert($derived>0,'Owner creates private review-required raster derivative from existing source');$posts[]=$derived;
+    $canon=\SparkSprint\Contracts\PdfDrafts::load($derived);$original=\SparkSprint\Contracts\PdfDrafts::load($prefill);
+    $assert($canon&&$canon['manifest']['variant']==='raster_derivative'&&$canon['manifest']['normalization']['state']==='review_required'&&$canon['manifest']['normalization']['origin_record']===$prefill&&$canon['manifest']['normalization']['origin_source_sha256']===$original['manifest']['source_sha256'],'Immutable derivative provenance points to exact source');
+    $assert($canon['manifest']['source_sha256']!==$original['manifest']['source_sha256']&&$canon['layout']['pdfSha256']===$canon['manifest']['source_sha256']&&$canon['layout']['fields']===$original['layout']['fields']&&$canon['prefill']===null&&$original['source']===$pdf,'New canonical hash and placement layout; original and prefill remain separate');
+    $assert(\SparkSprint\Contracts\PdfDrafts::normalize_record($prefill,[$jpeg,$jpeg])===null,'Rendered page count must equal saved layout declaration');
+    $derived2=\SparkSprint\Contracts\PdfDrafts::normalize_record($prefill,[$jpeg]);$assert($derived2>0,'Repeated synthetic normalization');$posts[]=$derived2;
+    $assert(\SparkSprint\Contracts\PdfDrafts::load($derived2)['source']===$canon['source'],'Repeated exact raster input produces same bytes');
+    $assert(\SparkSprint\Contracts\PdfDrafts::save($posts[0],$derived,$pdf,wp_json_encode($layout))===null&&\SparkSprint\Contracts\PdfDrafts::save_prefill($derived,['owner-prefill'=>'Changed'])===null&&\SparkSprint\Contracts\PdfDrafts::normalize_record($derived,[$jpeg])===null,'Canonical derivative is read-only and cannot silently become a new design or prefill');
+    $assert(\SparkSprint\Contracts\Plugin::sales_agreement($derived,$posts[0])===null,'Canonical raster is not an executed sales agreement');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfDrafts::load($derived)===null&&\SparkSprint\Contracts\PdfDrafts::normalize_record($prefill,[$jpeg])===null,'Mapped customer cannot access or create owner-only derivative');
+    wp_set_current_user($admin);
+
 
 
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
