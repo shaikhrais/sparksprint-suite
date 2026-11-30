@@ -36,3 +36,50 @@
 .ss-tabler-scope .ss-backend-group.card{border-radius:var(--tblr-card-border-radius,.5rem)}
 @media(max-width:782px){.ss-portal.ss-tabler-scope .ss-portal__workspace-layout{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.ss-tabler-scope *{scroll-behavior:auto}}
+
+/* Shared inner-page layout: scoped to ERP and existing portal roles only.
+   No controls are moved, removed, renamed or submitted by the adapter. */
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory){
+ box-sizing:border-box;max-width:1440px;margin:0 auto 24px;padding:clamp(16px,2.2vw,28px);
+ background:var(--ssui-surface,#fff);border:1px solid var(--ssui-line,#e6e7e9);
+ border-radius:8px;box-shadow:0 1px 2px #1824330a;min-width:0;
+}
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>h1{
+ margin:0 0 10px;padding:0;font-size:24px;line-height:1.35
+}
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>h2{
+ margin:24px 0 10px;font-size:18px;line-height:1.4
+}
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>p{line-height:1.6;max-width:88ch}
+.ss-tabler-scope .ss-inner-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;
+ align-items:start;padding:20px;margin:14px 0 24px;max-width:100%;min-width:0;
+ border:1px solid var(--ssui-line,#e6e7e9);border-radius:8px;background:var(--ssui-surface,#fff);
+}
+.ss-tabler-scope .ss-inner-form>*{grid-column:1/-1;min-width:0;margin:0}
+.ss-tabler-scope .ss-inner-form>.ss-inner-field{grid-column:auto}
+.ss-tabler-scope .ss-inner-form>.ss-inner-wide{grid-column:1/-1}
+.ss-tabler-scope .ss-inner-field>label,.ss-tabler-scope label.ss-inner-field{
+ display:block;font-size:13px;font-weight:600;color:var(--ssui-ink,#182433);line-height:1.5
+}
+.ss-tabler-scope .ss-inner-field :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){
+ display:block;width:100%;min-width:0;max-width:100%;margin:6px 0 0;min-height:38px;
+ border-radius:6px;font-size:14px
+}
+.ss-tabler-scope .ss-inner-field textarea{min-height:104px;resize:vertical}
+.ss-tabler-scope .ss-inner-form>:is(button,input[type=submit],.button){justify-self:start;max-width:100%;white-space:normal}
+.ss-tabler-scope .ss-inner-form .description{color:var(--ssui-muted,#64748b);font-weight:400}
+body.ss-backend-ui #wpbody-content .wrap .form-table{margin:12px 0 20px}
+body.ss-backend-ui #wpbody-content .wrap .form-table th{width:clamp(160px,22%,240px);vertical-align:top;padding-top:17px}
+body.ss-backend-ui #wpbody-content .wrap .form-table td :is(input.regular-text,textarea,select){max-width:100%}
+body.ss-backend-ui #wpbody-content .wrap .widefat:not(.wp-list-table){border-collapse:separate;border-spacing:0}
+body.ss-backend-ui #wpbody-content .wrap .widefat:not(.wp-list-table) tbody tr:hover{background:#f8fafc}
+.ss-portal.ss-tabler-scope .ss-portal__workspace-content .ss-inner-form{background:#fff}
+@media(max-width:782px){
+ body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory){margin:0 0 16px;padding:14px;max-width:100%}
+ .ss-tabler-scope .ss-inner-form{grid-template-columns:minmax(0,1fr);padding:14px;gap:14px}
+ body.ss-backend-ui #wpbody-content .wrap .form-table th{width:auto;padding-top:12px}
+}
+@media(min-width:1200px){
+ body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>.ss-inner-form{max-width:1024px}
+}
