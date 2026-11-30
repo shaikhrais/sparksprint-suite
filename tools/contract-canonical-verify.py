@@ -152,3 +152,77 @@ with tempfile.TemporaryDirectory() as directory:
     assert outside < 1000, "Unexpected new signature ink outside assigned rectangles"
 
 print("PASS: independent Poppler signed test exact evidence/output hashes, preserved page geometry and untouched page, visible marks in both assigned rectangles.")
+
+# Separate scalar test preserves the previous exact two-signature fixture.
+scalar_frozen = root / "Fictional-Scalar-Canonical-Test.pdf"
+scalar_signed = root / "Fictional-Scalar-Flattened-Signed-Test.pdf"
+scalar_audit = json.loads((root / "Fictional-Scalar-Flattened-Signed-Test-Audit.json").read_text())
+se = scalar_audit["evidence"]
+ss = se["snapshot"]
+assert sha(compact(se)) == scalar_audit["evidence_sha256"]
+assert sha(compact(ss)) == se["snapshot_sha256"]
+assert sha(scalar_frozen.read_bytes()) == ss["canonical_sha256"]
+assert sha(scalar_signed.read_bytes()) == se["final_pdf_sha256"]
+assert se["final_pdf_sha256"] != ss["canonical_sha256"]
+assert [e["event"] for e in se["events"]] == ["issued", "client_signed", "agency_signed"]
+scalar_fields = {f["name"]: f for f in ss["fields"]["scalars"]}
+assert len(scalar_fields) == 6
+client_event, agency_event = se["events"][1:]
+assert client_event["field_values"] == {
+    scalar_fields["Fictional client project"]["field_id"]: "Project Alpha",
+    scalar_fields["Fictional client decision"]["field_id"]: False,
+}
+assert agency_event["field_values"] == {
+    scalar_fields["Fictional agency amount"]["field_id"]: "125.50",
+    scalar_fields["Fictional agency initials"]["field_id"]: "FA",
+}
+assert agency_event["system_values"] == {
+    scalar_fields["Final UTC date"]["field_id"]: agency_event["timestamp_utc"][:10],
+    scalar_fields["Final UTC time"]["field_id"]: agency_event["timestamp_utc"][11:19],
+}
+for filename in (scalar_frozen, scalar_signed):
+    info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
+    assert re.search(r"^Pages:\s+2\s*$", info, re.M)
+    assert re.search(r"^Form:\s+none\s*$", info, re.M | re.I)
+    assert not re.search(r"^JavaScript:\s+yes", info, re.M)
+    assert b"0 embedded files" in run("pdfdetach", "-list", str(filename))
+    assert not run("pdftotext", str(filename), "-").strip()
+    for i, g in enumerate(ss["geometry"], 1):
+        match = re.search(rf"^Page\s+{i}\s+size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts", info, re.M)
+        assert match and float(match[1]) == g["width_pt_x2"] / 2 and float(match[2]) == g["height_pt_x2"] / 2
+with tempfile.TemporaryDirectory() as directory:
+    d = Path(directory)
+    for filename, prefix, geom in ((scalar_frozen, "frozen", ss["geometry"]), (scalar_signed, "signed", se["final_geometry"])):
+        run("pdfimages", "-j", str(filename), str(d / (prefix + "-jpeg")))
+        files = sorted(d.glob(prefix + "-jpeg-*.jpg"))
+        assert len(files) == 2
+        for image, g in zip(files, geom):
+            assert sha(image.read_bytes()) == g["jpeg_sha256"]
+        run("pdftoppm", "-r", "144", str(filename), str(d / prefix))
+    before = sorted(d.glob("frozen-*.ppm"))
+    after = sorted(d.glob("signed-*.ppm"))
+    assert len(before) == len(after) == 2
+    descriptors = [ss["fields"]["client"], ss["fields"]["agency"]] + ss["fields"]["scalars"]
+    for page_index, (a, b) in enumerate(zip(before, after), 1):
+        w, h, original = ppm_rgb(a)
+        w2, h2, final = ppm_rgb(b)
+        assert (w, h) == (w2, h2) == (ss["geometry"][page_index - 1]["width_px"], ss["geometry"][page_index - 1]["height_px"])
+        rects = [f for f in descriptors if f["rect"]["page"] == page_index]
+        for field in rects:
+            rect = field["rect"]
+            ink = 0
+            for y in range(rect["y"], rect["y"] + rect["height"]):
+                for x in range(rect["x"], rect["x"] + rect["width"]):
+                    offset = (y * w + x) * 3
+                    ink += navy(final, offset) and not navy(original, offset)
+            assert ink > (30 if field.get("type") == "checkbox" else 80), "Missing visible scalar/signature mark: " + field["field_id"]
+        outside = 0
+        for y in range(h):
+            for x in range(w):
+                if any(f["rect"]["x"] - 12 <= x < f["rect"]["x"] + f["rect"]["width"] + 12 and f["rect"]["y"] - 12 <= y < f["rect"]["y"] + f["rect"]["height"] + 12 for f in rects):
+                    continue
+                offset = (y * w + x) * 3
+                outside += navy(final, offset) and not navy(original, offset)
+        assert outside < 1000, "Unexpected scalar ink outside assigned rectangles"
+
+print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in eight assigned rectangles, unchanged canonical geometry.")

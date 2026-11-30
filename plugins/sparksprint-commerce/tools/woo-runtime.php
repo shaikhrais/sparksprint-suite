@@ -22,9 +22,16 @@ require_once ABSPATH.'wp-admin/includes/user.php';
     $admin=get_user_by('login','ss_ci_admin');$assert($admin,'Isolated CI administrator exists');
     wp_set_current_user($admin->ID);
     $assert(\SparkSprint\Commerce\WooReconciliation::available()&&function_exists('wc_create_order'),'Genuine installed WooCommerce CRUD available');
-    $assert(defined('WC_VERSION')&&WC_VERSION==='11.3.1'&&get_option('woocommerce_version')===WC_VERSION
-        &&class_exists('WC_Install')&&method_exists('WC_Install','get_missing_base_tables')
-        &&WC_Install::get_missing_base_tables()===[],'Fresh independent process sees actual complete native WooCommerce schema');
+    $assert(defined('WC_VERSION')&&WC_VERSION==='11.3.1'&&class_exists('WC_Install')
+        &&method_exists('WC_Install','get_missing_base_tables'),'Fresh process loads exact WooCommerce vendor schema API');
+    $missing=WC_Install::get_missing_base_tables();
+    $safe=static function($v){return is_scalar($v)&&preg_match('/^[A-Za-z0-9._-]{1,40}$/D',(string)$v)?(string)$v:'unset-or-redacted';};
+    $names=array_map(static function($name){return is_string($name)&&preg_match('/^ssci_[A-Za-z0-9_]{1,80}$/D',$name)?$name:'redacted-table';},array_values($missing));
+    echo 'Fresh native schema; code='.$safe(WC_VERSION).'; installed='.$safe(get_option('woocommerce_version'))
+        .'; db='.$safe(get_option('woocommerce_db_version')).'; hpos='.$safe(get_option('woocommerce_custom_orders_table_enabled'))
+        .'; sync='.$safe(get_option('woocommerce_custom_orders_table_data_sync_enabled')).'; missing='.count($missing).' ['.implode(',',$names)."]\n";
+    $assert(get_option('woocommerce_version')===WC_VERSION&&is_string(get_option('woocommerce_db_version'))
+        &&get_option('woocommerce_db_version')!==''&&$missing===[],'Fresh independent process sees actual complete native WooCommerce schema');
     $suffix=substr(str_replace('-','',wp_generate_uuid4()),0,12);
     $users=[];$posts=[];$orders=[];
     $invoke=static function($action,array $fields){

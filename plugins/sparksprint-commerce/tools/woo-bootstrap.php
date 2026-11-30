@@ -1,6 +1,8 @@
 <?php
 /** Isolated WooCommerce native installation, never use on a production store. */
 if(PHP_SAPI!=='cli'||getenv('GITHUB_ACTIONS')!=='true')exit(2);
+$phase=$argv[1]??'activate';
+if(!in_array($phase,['activate','finalize'],true))exit(2);
 $root=realpath((string)getenv('SS_CI_WP_ROOT'));
 $temp=realpath((string)getenv('RUNNER_TEMP'));
 if(!$root||!$temp||strpos($root,$temp.DIRECTORY_SEPARATOR)!==0||!is_file($root.'/wp-load.php'))exit(2);
@@ -28,7 +30,8 @@ if($version!=='11.3.1'){fwrite(STDERR,"WooCommerce pinned version mismatch.\n");
 // that hook creates it. WordPress may return unexpected_output *after* activation.
 // We accept only the exact known initial missing-table warning, only if activation
 // really completed, and separately require Woo's native schema/version checks below.
-$result=activate_plugin($plugin,'',false,false);
+if($phase==='finalize'&&!is_plugin_active($plugin)){fwrite(STDERR,"WooCommerce is not active before fresh finalize.\n");exit(3);}
+$result=$phase==='activate'?activate_plugin($plugin,'',false,false):null;
 if(is_wp_error($result)){
     $code=(string)$result->get_error_code();
     $safe_code=preg_match('/^[a-z0-9_]+$/D',$code)?$code:'unrecognized';
@@ -48,16 +51,54 @@ if(!is_plugin_active($plugin)||!class_exists('WC_Install')||!function_exists('WC
     fwrite(STDERR,"Woo activation did not produce the expected native runtime.\n");exit(3);
 }
 
-// Use Woo's own schema inspection API, not substitute/test-defined database tables.
+// Woo's schema list is dynamic: on a normal fresh plugin boot the HPOS controller
+// and feature registry may add tables that did not appear during activation.
+// Finalize in a separate normal request before requiring another fresh strict fixture.
+$safe_scalar=static function($value): string {
+    if(is_bool($value))return $value?'true':'false';
+    return is_scalar($value)&&preg_match('/^[A-Za-z0-9._-]{1,40}$/D',(string)$value)?(string)$value:'unset-or-redacted';
+};
+$diagnose=static function(string $label,array $missing)use($safe_scalar): void {
+    $names=array_map(static function($name){
+        return is_string($name)&&preg_match('/^ssci_[A-Za-z0-9_]{1,80}$/D',$name)?$name:'redacted-table';
+    },array_values($missing));
+    echo $label.'; code='.$safe_scalar(defined('WC_VERSION')?WC_VERSION:null)
+        .'; installed='.$safe_scalar(get_option('woocommerce_version'))
+        .'; db='.$safe_scalar(get_option('woocommerce_db_version'))
+        .'; hpos='.$safe_scalar(get_option('woocommerce_custom_orders_table_enabled'))
+        .'; sync='.$safe_scalar(get_option('woocommerce_custom_orders_table_data_sync_enabled'))
+        .'; missing='.count($missing).' ['.implode(',',$names)."]\n";
+};
 $missing=WC_Install::get_missing_base_tables();
-if($missing||get_option('woocommerce_version')!==$version){
-    echo 'Woo native installation needs completion; missing base table count: '.count($missing)."\n";
+$diagnose('Woo native schema '.$phase.' before',$missing);
+if(get_option('woocommerce_version')!==$version||!is_string(get_option('woocommerce_db_version'))||get_option('woocommerce_db_version')===''){
+    // Only the vendor installer can complete options/version and roles.
     WC_Install::install();
 }
 $missing=WC_Install::get_missing_base_tables();
+if($missing){
+    // Official Woo status-tool equivalent: create/repair its actual database schema.
+    if(!method_exists('WC_Install','verify_base_tables'))exit(4);
+    WC_Install::verify_base_tables(true,true);
+    $missing=WC_Install::get_missing_base_tables();
+}
+if($phase==='finalize'&&$missing){
+    // The native Woo CLI uses DataSynchronizer::create_database_tables for HPOS.
+    // Use only if the official checker still identifies its actual core order tables.
+    $hpos_tables=array_map(static function($suffix)use($wpdb){return $wpdb->prefix.$suffix;},
+        ['wc_orders','wc_order_addresses','wc_order_operational_data','wc_orders_meta']);
+    if(array_intersect($hpos_tables,array_values($missing))){
+        $synchronizer=wc_get_container()->get(\Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class);
+        if(!method_exists($synchronizer,'create_database_tables'))exit(4);
+        $synchronizer->create_database_tables();
+        WC_Install::verify_base_tables(true,false);
+        $missing=WC_Install::get_missing_base_tables();
+    }
+}
+$diagnose('Woo native schema '.$phase.' after',$missing);
 if($missing||get_option('woocommerce_version')!==$version
     ||!is_string(get_option('woocommerce_db_version'))||get_option('woocommerce_db_version')===''){
-    fwrite(STDERR,'Woo native installation incomplete; missing base table count: '.count($missing)."\n");exit(4);
+    fwrite(STDERR,"Woo native installation incomplete.\n");exit(4);
 }
 // The plugin's official check accounts for HPOS settings; these common tables are
 // independently confirmed because native order/item CRUD depends on them.

@@ -130,6 +130,7 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await placement('Client signature',70);await placement('Agency signature',82);
  await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
  await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ const twoSignatureSource=await designer.locator('[data-cd-reopen]').inputValue();
  await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();
  await waitCanonical(owner,designer,'signing');
  const [frozenDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
@@ -180,6 +181,71 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  assert.equal(await clientTest.locator('input[name=action][value=ss_pdf_sign_advance]').count(),0);
  await other.reload();assert.equal(await testFind(other).count(),0);
  console.log('PASS: disposable canonical PDF test issue, mapped customer review/sign, separate owner countersign, exact immutable flattened test PDF and audit download.');
+ // Separate scalar fixture; do not change or reopen the prior executed two-signature record.
+ await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
+ await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
+ async function addScalar(type,role,name,x,y){
+  await designer.locator('[data-cd-role]').selectOption(role);
+  await designer.locator('[data-cd-palette]').getByRole('button',{name:type.replaceAll('-',' '),exact:true}).click();
+  await designer.locator('[data-cd-name]').fill(name);await designer.locator('[data-cd-name]').blur();
+  for(const [key,value] of [['x',String(x)],['width','40'],['y',String(y)],['height','7']]){
+   await designer.locator('[data-cd-'+key+']').fill(value);await designer.locator('[data-cd-'+key+']').blur();
+  }
+ }
+ await addScalar('text','client','Fictional client project',8,45);
+ await addScalar('checkbox','client','Fictional client decision',53,45);
+ await addScalar('currency','agency','Fictional agency amount',8,57);
+ await addScalar('initials','agency','Fictional agency initials',53,57);
+ await addScalar('system-date','system','Final UTC date',8,69);
+ await addScalar('system-time','system','Final UTC time',53,69);
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();await waitCanonical(owner,designer,'scalar');
+ const [scalarCanonicalDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
+ const scalarCanonicalPath=path.join(out,'Fictional-Scalar-Canonical-Test.pdf');await scalarCanonicalDownload.saveAs(scalarCanonicalPath);
+ const scalarId=await designer.locator('[data-cd-reopen]').inputValue(),scalarNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
+ const scalarReadback=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:scalarId,_wpnonce:scalarNonce}});
+ assert.equal(scalarReadback.status(),200);const scalarDraft=(await scalarReadback.json()).data;assert.equal(scalarDraft.test_signing.eligible,true,scalarDraft.test_signing.reason);
+ const scalarFields=Object.fromEntries(scalarDraft.layout.fields.map(field=>[field.name,field.id]));
+ const scalarIssue=designer.locator('[data-cd-test-issue]');await scalarIssue.waitFor();await scalarIssue.locator('[name=review]').check();await submit(owner,scalarIssue.getByRole('button',{name:'Issue disposable PDF signing test'}));
+ const scalarRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await scalarRecord.waitFor();const scalarTitle=await scalarRecord.locator('h3').innerText();
+ const scalarFind=p=>p.locator('.ss-pdf-signing-record').filter({has:p.getByRole('heading',{name:scalarTitle,exact:true})});
+ await client.reload();await other.reload();let scalarClient=scalarFind(client);await scalarClient.waitFor();assert.equal(await scalarFind(other).count(),0);
+ const [scalarClientSource]=await Promise.all([client.waitForEvent('download'),scalarClient.getByRole('button',{name:'Download exact frozen canonical test PDF'}).click()]);
+ const scalarClientPath=path.join(out,'Fictional-Scalar-Client-Canonical-Test.pdf');await scalarClientSource.saveAs(scalarClientPath);assert.deepEqual(fs.readFileSync(scalarClientPath),fs.readFileSync(scalarCanonicalPath));
+ const scalarClientForm=scalarClient.locator('form').filter({has:client.locator('input[name=action][value=ss_pdf_sign_advance]')});
+ assert.equal(await scalarClientForm.locator('[name^="values["]').count(),2);
+ const valueField=(form,label)=>form.locator('[name="values['+scalarFields[label]+']"]');
+ await valueField(scalarClientForm,'Fictional client project').fill('Project Alpha');
+ await valueField(scalarClientForm,'Fictional client decision').selectOption('0');
+ await scalarClientForm.locator('[name=name]').fill('Fictional Scalar Client');for(const name of ['review','econsent','authority'])await scalarClientForm.locator('[name='+name+']').check();
+ await scalarClientForm.scrollIntoViewIfNeeded();await snap(client,'contract-scalar-client-fields');await submit(client,scalarClientForm.getByRole('button',{name:'Sign disposable PDF test'}));
+ await scalarFind(client).getByText(/State: client_signed/).waitFor();
+ await owner.goto(url);const scalarOwner=scalarFind(owner),scalarOwnerForm=scalarOwner.locator('form').filter({has:owner.locator('input[name=action][value=ss_pdf_sign_advance]')});
+ assert.equal(await scalarOwnerForm.locator('[name^="values["]').count(),2);
+ await valueField(scalarOwnerForm,'Fictional agency amount').fill('125.50');
+ await valueField(scalarOwnerForm,'Fictional agency initials').fill('FA');
+ await scalarOwnerForm.locator('[name=name]').fill('Fictional Scalar Agency');for(const name of ['review','econsent','authority'])await scalarOwnerForm.locator('[name='+name+']').check();
+ await scalarOwnerForm.scrollIntoViewIfNeeded();await snap(owner,'contract-scalar-agency-fields');await submit(owner,scalarOwnerForm.getByRole('button',{name:'Countersign disposable PDF test'}));
+ await client.reload();scalarClient=scalarFind(client);await scalarClient.getByText(/State: executed/).waitFor();
+ await scalarClient.scrollIntoViewIfNeeded();await snap(client,'contract-scalar-executed');
+ const [scalarSigned]=await Promise.all([client.waitForEvent('download'),scalarClient.getByRole('button',{name:'Download flattened signed test PDF'}).click()]);
+ const scalarSignedPath=path.join(out,'Fictional-Scalar-Flattened-Signed-Test.pdf');await scalarSigned.saveAs(scalarSignedPath);
+ const [scalarAudit]=await Promise.all([client.waitForEvent('download'),scalarClient.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);
+ const scalarAuditPath=path.join(out,'Fictional-Scalar-Flattened-Signed-Test-Audit.json');await scalarAudit.saveAs(scalarAuditPath);
+ const scalarEvidence=JSON.parse(fs.readFileSync(scalarAuditPath,'utf8')).evidence;
+ const scalarClientEvent=scalarEvidence.events[1],scalarOwnerEvent=scalarEvidence.events[2];
+ assert.deepEqual(scalarClientEvent.field_values,{[scalarFields['Fictional client project']]:'Project Alpha',[scalarFields['Fictional client decision']]:false});
+ assert.deepEqual(scalarOwnerEvent.field_values,{[scalarFields['Fictional agency amount']]:'125.50',[scalarFields['Fictional agency initials']]:'FA'});
+ assert.deepEqual(scalarOwnerEvent.system_values,{[scalarFields['Final UTC date']]:scalarOwnerEvent.timestamp_utc.slice(0,10),[scalarFields['Final UTC time']]:scalarOwnerEvent.timestamp_utc.slice(11,19)});
+ assert.equal(scalarEvidence.snapshot.canonical_sha256,crypto.createHash('sha256').update(fs.readFileSync(scalarCanonicalPath)).digest('hex'));
+ assert.equal(scalarEvidence.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(scalarSignedPath)).digest('hex'));
+ await other.reload();assert.equal(await scalarFind(other).count(),0);
+ assert.equal(await testFind(client).getByText(/State: executed/).count(),1,'Original two-signature fixture preserved');
+ console.log('PASS: separate browser scalar form workflow, exact role values, explicit false checkbox, server UTC system values and flattened audit copy.');
+ 
  
  
  

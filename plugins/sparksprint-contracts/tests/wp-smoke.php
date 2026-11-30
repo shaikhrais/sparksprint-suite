@@ -142,6 +142,30 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($execution)===$signed,'Mapped client gets exact same signed copy');
     wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($execution)===null,'Other account cannot download signed test');
     wp_set_current_user($admin);
+    // Additional scalar execution fixture; original two-signature record remains independent.
+    $scalarLayout=$sigLayout;
+    $scalarLayout['fields'][]=['id'=>'client-check','type'=>'checkbox','name'=>'Client decision','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.1,'width'=>.7,'height'=>.07];
+    $scalarLayout['fields'][]=['id'=>'agency-currency','type'=>'currency','name'=>'Agency amount','role'=>'agency','page'=>1,'required'=>true,'x'=>.1,'y'=>.2,'width'=>.7,'height'=>.07];
+    $scalarLayout['fields'][]=['id'=>'system-date','type'=>'system-date','name'=>'Executed UTC date','role'=>'system','page'=>1,'required'=>true,'x'=>.1,'y'=>.3,'width'=>.7,'height'=>.07];
+    $scalarLayout['fields'][]=['id'=>'system-time','type'=>'system-time','name'=>'Executed UTC time','role'=>'system','page'=>1,'required'=>true,'x'=>.1,'y'=>.4,'width'=>.7,'height'=>.07];
+    $scalarSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($scalarLayout));$assert($scalarSource>0,'Scalar source draft');$posts[]=$scalarSource;
+    $scalarDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($scalarSource,[$sigJpeg]);$assert($scalarDerived>0,'Scalar canonical derivative');$posts[]=$scalarDerived;
+    $sc=\SparkSprint\Contracts\PdfDrafts::load($scalarDerived);$assert(\SparkSprint\Contracts\PdfSigner::issue_metadata($scalarDerived,$sc)['eligible']===true,'Supported role-scoped scalar layout eligible');
+    $scalarExecution=\SparkSprint\Contracts\PdfSigner::create($scalarDerived,$sc['manifest']['source_sha256'],$sc['manifest']['layout_sha256'],true);$assert($scalarExecution>0,'Owner issues distinct scalar test');$posts[]=$scalarExecution;
+    $scalarHash=\SparkSprint\Contracts\PdfSigner::access_descriptor($scalarExecution)['snapshot_sha256'];
+    wp_set_current_user($users[0]);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($scalarExecution,'client',$scalarHash,'Fictional Client',true,true,true,[]),'Required client scalar missing');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($scalarExecution,'client',$scalarHash,'Fictional Client',true,true,true,['client-check'=>false,'agency-currency'=>'12.00']),'Client cannot submit agency scalar');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($scalarExecution,'client',$scalarHash,'Fictional Client',true,true,true,['client-check'=>false,'system-date'=>'2000-01-01']),'Client cannot submit system date');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($scalarExecution,'client',$scalarHash,'Fictional Client',true,true,true,['client-check'=>false]),'Explicit false client choice retained');
+    wp_set_current_user($admin);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($scalarExecution,'agency',$scalarHash,'Fictional Agency',true,true,true,['agency-currency'=>'12.345']),'Invalid currency rejected');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($scalarExecution,'agency',$scalarHash,'Fictional Agency',true,true,true,['agency-currency'=>'12.50']),'Agency scalar and signature accepted separately');
+    $scalarCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($scalarExecution);$sa=json_decode($scalarCopy['json'],true)['evidence'];$event=$sa['events'][2];
+    $assert($sa['events'][1]['field_values']===['client-check'=>false]&&$event['field_values']===['agency-currency'=>'12.50'],'Exact Boolean and decimal retained in immutable evidence');
+    $assert($event['system_values']===['system-date'=>substr($event['timestamp_utc'],0,10),'system-time'=>substr($event['timestamp_utc'],11,8)],'System values exactly derived from final UTC event');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($scalarExecution)===$scalarCopy,'Mapped client gets exact scalar signed copy');wp_set_current_user($admin);
+
 
 
 

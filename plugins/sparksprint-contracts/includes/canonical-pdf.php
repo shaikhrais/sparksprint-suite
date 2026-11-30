@@ -90,17 +90,65 @@ final class CanonicalPdf {
         return ['page'=>$f['page'],'x'=>$x,'y'=>$y,'width'=>$endX-$x,'height'=>$endY-$y];
     }
     public static function signing_fields(array $layout,array $geometry): ?array {
-        if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])!==2)return null;
-        $fields=[];
+        if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])<2||count($layout['fields'])>30)return null;
+        $fields=[];$scalars=[];$rects=[];$ids=[];
         foreach($layout['fields']as $f){
-            if(!is_array($f)||($f['type']??null)!=='signature'||($f['required']??null)!==true||!in_array($f['role']??null,['client','agency'],true)||isset($fields[$f['role']])||!is_string($f['id']??null))return null;
+            if(!is_array($f)||!is_string($f['id']??null)||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_bool($f['required']??null))return null;
+            $ids[$f['id']]=true;$type=$f['type']??null;$role=$f['role']??null;
             $rect=self::rect($f,$geometry);if(!$rect)return null;
-            $fields[$f['role']]=['field_id'=>$f['id'],'rect'=>$rect];
+            foreach($rects as $other)if($rect['page']===$other['page']&&$rect['x']<$other['x']+$other['width']&&$other['x']<$rect['x']+$rect['width']&&$rect['y']<$other['y']+$other['height']&&$other['y']<$rect['y']+$rect['height'])return null;
+            $rects[]=$rect;
+            if($type==='signature'){
+                if($f['required']!==true||!in_array($role,['client','agency'],true)||isset($fields[$role]))return null;
+                $fields[$role]=['field_id'=>$f['id'],'rect'=>$rect];continue;
+            }
+            $system=in_array($type,['system-date','system-time'],true);
+            if($system){if($role!=='system')return null;}
+            elseif(!in_array($role,['client','agency'],true)||!in_array($type,['text','number','currency','percentage','date','time','initials','checkbox'],true))return null;
+            $name=$f['name']??$type;
+            if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
+            $minimal=['text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
+            if(!self::fits($minimal,$rect))return null;
+            $scalars[]=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];
         }
-        if(!isset($fields['client'],$fields['agency'])||$fields['client']['field_id']===$fields['agency']['field_id'])return null;
-        $a=$fields['client']['rect'];$b=$fields['agency']['rect'];
-        if($a['page']===$b['page']&&$a['x']<$b['x']+$b['width']&&$b['x']<$a['x']+$a['width']&&$a['y']<$b['y']+$b['height']&&$b['y']<$a['y']+$a['height'])return null;
-        return ['client'=>$fields['client'],'agency'=>$fields['agency']];
+        if(!isset($fields['client'],$fields['agency']))return null;
+        $out=['client'=>$fields['client'],'agency'=>$fields['agency']];
+        if($scalars)$out['scalars']=$scalars; // Preserve existing two-signature snapshot format.
+        return $out;
+    }
+    private static function fits(string $text,array $rect): bool {
+        return $text!==''&&preg_match('/^[\x20-\x7E]+$/D',$text)===1&&2*imagefontwidth(5)*strlen($text)+8<=$rect['width']&&2*imagefontheight(5)+8<=$rect['height'];
+    }
+    private static function display_scalar(string $type,$value): ?string {
+        if($type==='checkbox')return is_bool($value)?($value?'[X]':'[ ]'):null;
+        if(!is_string($value))return null;
+        if($type==='percentage')return $value.'%';
+        if(in_array($type,['system-date','system-time'],true))return $value.' UTC';
+        return $value;
+    }
+    /** Normalize only submitted values owned by this signer and verify renderer fit. */
+    public static function scalar_values(array $fields,string $role,array $submitted): ?array {
+        if(!in_array($role,['client','agency'],true)||count($submitted)>28)return null;
+        $descriptors=[];$schema=[];
+        foreach($fields['scalars']??[]as $f)if($f['role']===$role){
+            $id=$f['field_id'];$descriptors[$id]=$f;$schema[]=['id'=>$id,'type'=>$f['type'],'role'=>$role,'required'=>$f['required']];
+        }
+        if(!$schema)return $submitted===[]?[]:null;
+        $clean=FieldValues::validate($schema,$role,$submitted);if($clean===null)return null;
+        foreach($clean as $id=>$value){$f=$descriptors[$id];$text=self::display_scalar($f['type'],$value);if($text===null||!self::fits($text,$f['rect']))return null;}
+        return $clean;
+    }
+    /** System values are derived exclusively from the final recorded UTC event. */
+    public static function system_values(array $fields,string $timestamp): ?array {
+        if(!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$/D',$timestamp))return null;
+        $date=\DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP',$timestamp);if(!$date||$date->format('c')!==$timestamp)return null;
+        $values=[];
+        foreach($fields['scalars']??[]as $f)if($f['role']==='system'){
+            $v=$f['type']==='system-date'?substr($timestamp,0,10):($f['type']==='system-time'?substr($timestamp,11,8):null);
+            if($v===null||!self::fits($v.' UTC',$f['rect']))return null;
+            $values[$f['field_id']]=$v;
+        }
+        return $values;
     }
     public static function signing_name($value,array $field): ?string {
         if(!is_string($value))return null;$name=trim($value);
@@ -110,17 +158,27 @@ final class CanonicalPdf {
         return $name;
     }
     /** Fixed visible ASCII typed marks; no arbitrary submitted PDF, font, image or script. */
-    public static function render_signed(string $canonical,array $geometry,array $layout,array $names): ?array {
+    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null): ?array {
         if(!self::ready())return null;
         $fields=self::signing_fields($layout,$geometry);$pages=self::recognize($canonical,$geometry);
         if(!$fields||!$pages||count($names)!==2)return null;
         foreach(['client','agency']as $role){$value=self::signing_name($names[$role]??null,$fields[$role]);if($value===null)return null;$names[$role]=$value;}
+        if(array_diff(array_keys($values),['client','agency']))return null;
+        $normalized=[];
+        foreach(['client','agency']as $role){$v=$values[$role]??[];if(!is_array($v))return null;$clean=self::scalar_values($fields,$role,$v);if($clean===null)return null;$normalized[$role]=$clean;}
+        $hasSystem=(bool)array_filter($fields['scalars']??[],static fn($f)=>$f['role']==='system');
+        $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp):[];
+        if($system===null||($hasSystem&&$systemTimestamp===null))return null;$normalized['system']=$system;
         foreach($pages as $i=>&$page){
-            $marks=[];foreach($fields as $role=>$f)if($f['rect']['page']===$i+1)$marks[$role]=$f['rect'];
+            $marks=[];foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
+            foreach($fields['scalars']??[]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$normalized[$f['role']])){
+                $text=self::display_scalar($f['type'],$normalized[$f['role']][$f['field_id']]);
+                if($text===null||!self::fits($text,$f['rect']))return null;$marks[]=['rect'=>$f['rect'],'text'=>$text];
+            }
             if(!$marks)continue;
             $im=@imagecreatefromstring($page['jpeg']);if(!$im||imagesx($im)!==$page['width']||imagesy($im)!==$page['height'])return null;
-            foreach($marks as $role=>$r){
-                $text='/s/ '.$names[$role];$tw=imagefontwidth(5)*strlen($text);$th=imagefontheight(5);
+            foreach($marks as $marked){
+                $r=$marked['rect'];$text=$marked['text'];$tw=imagefontwidth(5)*strlen($text);$th=imagefontheight(5);
                 $mark=imagecreatetruecolor($tw,$th);if(!$mark)return null;
                 $white=imagecolorallocate($mark,255,255,255);$ink=imagecolorallocate($mark,12,35,95);
                 if(!imagefill($mark,0,0,$white)||!imagestring($mark,5,0,0,$text,$ink)||!imagecopyresized($im,$mark,$r['x']+4,$r['y']+4,0,0,$tw*2,$th*2,$tw,$th))return null;

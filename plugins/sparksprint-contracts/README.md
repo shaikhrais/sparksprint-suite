@@ -1,4 +1,4 @@
-# SparkSprint Contracts 0.2.4 — staging candidate only
+# SparkSprint Contracts 0.2.7 — staging candidate only
 
 Adds a separate private Contracts and Offers submenu inside existing Proposals, using existing SparkSprint Customers + Portal identities, not another login. Sixteen seed templates (eight services × agreement/non-binding offer). Complete and legally review the exact text, remove draft notices and placeholders; owner issues to one mapped business. Client logs in and can decline, review a nonbinding offer, or personally sign a completed agreement after authority and voluntary electronic-signing attestations. Owner countersigns separately. The exact document SHA-256 and actor/timestamp/signature records are retained; no signature is auto-generated and later changes require a new record. Print/save an executed copy using the browser. A typed name with audit history is not a certified digital signature, independent proof of identity, or guarantee of enforceability.
 
@@ -77,3 +77,28 @@ The execution snapshot freezes canonical and layout SHA-256, source provenance, 
 The signer sees the exact canonical download and placement descriptions, not an integrated interactive recipient PDF form viewer. Raster conversion and marks are lossy and may remove/obscure meaningful content, and the output is not an accessible PDF, certificate-based signature, trusted timestamp, independent identity verification or legal guarantee. No multi-field forms, graphical signatures, images, options, arbitrary PDF imports or certificate APIs are supported in this path. PDF mark visibility/placement, equivalent accessible signed document alternatives, independent security review, retention/recovery/rotation, expiry/revocation/decline workflows, independent legal review and genuine provider identity/authorization must be completed before a separate production design is approved. The normal text contract workflow remains independent; these disposable test records deliberately do not qualify as executed sales agreements or trigger live business workflows.
 
 Acceptance fixtures exercise the actual isolated two-party test workflow and verify final SHA/evidence, unchanged original, exact downloaded canonical bytes, wrong account/role/hash/consent rejection, duplicate signature denial, renderer restrictions and independent Poppler output geometry. The CI-only readback verifies both visible marks inside their respective rectangles, untouched page bytes and exact embedded JPEG hashes. A passing fictional test is not proof of readiness for real signatures.
+
+
+## 0.2.7: Constrained scalar field execution (disposable test only)
+
+The hard local-loopback test-only flag remains unchanged. In addition to exactly one required typed signature for each of the client and agency roles, this candidate accepts up to 28 additional fields (30 total) using a narrow fixed raster renderer. The existing two-signature-only record shape and workflow remain unchanged.
+
+| Supported field | Assigned role | Value rules |
+| --- | --- | --- |
+| Text | Client or agency | Single-line printable ASCII, normalized and must fit the field |
+| Number | Client or agency | Exact decimal string, at most 12 integral digits and 6 fractional digits |
+| Currency | Client or agency | Exact decimal string, at most 2 fractional digits; no currency code or conversion inferred |
+| Percentage | Client or agency | Exact bounded 0–100 decimal string, up to 3 fractional digits, visible percent suffix |
+| Date | Client or agency | Valid calendar date, YYYY-MM-DD |
+| Time | Client or agency | Valid 24-hour HH:MM, no implied time zone |
+| Initials | Client or agency | Bounded single-line ASCII initials, must fit |
+| Checkbox | Client or agency | Explicit Yes/No Boolean; false is a valid submitted value, not missing |
+| System date/time | System only | Final countersign event UTC date and HH:MM:SS; generated on server and rendered with UTC suffix |
+
+Every field requires a non-overlapping rectangle of at least the renderer's minimum geometry; type-specific minimum text fit is checked at issuance and exact value fit at submission. The owner reviews the new canonical derivative and all field placements. Only the assigned party can enter its values; required values must be present, optional values may be omitted, unknown or other-role values fail closed. System values are not accepted from any submitted form, and are derived exclusively from the final agency countersignature event's UTC timestamp. Exact decimal representations and explicit false are retained, never coerced to floats or inferred.
+
+The encrypted immutable snapshot contains the exact field IDs, role, type, names, required rules, rectangles, source/layout hashes and page geometry. Each signing event retains only that party's validated scalar values, plus separately generated system values on final execution. The final fixed raster copy renders those values and visible typed-signature marks inside their approved rectangles, with exact PDF/hash/evidence readback. A scalar-aware audit schema version identifies this extension. No real communications or payment triggers are attached.
+
+**Remaining unsupported types and constraints:** graphic signatures, images/stamps, uploaded attachments, radio/select options, calculated fields, prefill values on the derivative, signer-specific signing date/time fields, multiline/address/email/phone/company/title special schemas and non-ASCII values. Some of these exist in the initial layout palette or private prefill workspace but are not executable in this renderer. Images and arbitrary attachments require a separately reviewed upload/normalization/retention pipeline; option and calculated fields require explicit and validated schemas. System-signing timestamps remain a separate design because no signer association is encoded. The raster is lossy, image-only and not accessible; no production issue/sign, legal certification or genuine business workflow activation is authorized.
+
+Synthetic acceptance includes every supported scalar type at PHP renderer level, required/role/system-forgery/overflow/Unicode rejection, preserved two-signature fixture, a distinct browser workflow with client and agency fields, explicit false checkbox, exact currency, initials, server UTC fields, and independently rendered Poppler pixel checks in all assigned rectangles. These are test candidates pending exact CI acceptance.

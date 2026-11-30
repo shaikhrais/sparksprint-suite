@@ -1,6 +1,7 @@
 <?php
 define('ABSPATH',__DIR__);
 require dirname(__DIR__).'/includes/canonical-pdf.php';
+require dirname(__DIR__).'/includes/field-values.php';
 use SparkSprint\Contracts\CanonicalPdf;
 $assert=static function($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS: $label\n";};
 $assert(CanonicalPdf::ready(),'GD RGB JPEG support available in disposable CI');
@@ -40,3 +41,37 @@ $unsupported=$layout;$unsupported['fields'][0]['type']='text';$assert(CanonicalP
 $overlap=$layout;$overlap['fields'][1]['y']=.72;$assert(CanonicalPdf::signing_fields($overlap,$base['geometry'])===null,'Overlapping signatures denied');
 $assert(CanonicalPdf::signing_name(str_repeat('A',80),$fields['client'])===null,'Unrenderable long signature fails closed');
 $assert(CanonicalPdf::signing_name('Fictional 😀',$fields['client'])===null,'Unsupported Unicode signature fails closed');
+// Preserve the preceding two-signature fixture; exercise every supported scalar type separately.
+$scalarLayout=$layout;
+$spec=[
+ ['client-text','text','client','Project Alpha'],['client-number','number','client','12.5'],
+ ['client-currency','currency','client','123.45'],['client-percent','percentage','client','15.5'],
+ ['client-date','date','client','2026-11-30'],['client-time','time','client','12:30'],
+ ['client-initials','initials','client','AB'],['client-check','checkbox','client',false],
+ ['agency-text','text','agency','Approved'],['system-utc-date','system-date','system',null],
+ ['system-utc-time','system-time','system',null],
+];
+$clientValues=[];$agencyValues=[];
+foreach($spec as $i=>[$id,$type,$role,$value]){
+    $scalarLayout['fields'][]=['id'=>$id,'type'=>$type,'name'=>$id,'role'=>$role,'required'=>true,'page'=>1,'x'=>$i%2===0?.05:.5,'y'=>.04+.1*intdiv($i,2),'width'=>.4,'height'=>.08];
+    if($role==='client')$clientValues[$id]=$value;elseif($role==='agency')$agencyValues[$id]=$value;
+}
+$scalarFields=CanonicalPdf::signing_fields($scalarLayout,$base['geometry']);
+$assert($scalarFields!==null&&count($scalarFields['scalars'])===11,'All supported scalar descriptors fit nonoverlapping canonical rectangles');
+$assert(CanonicalPdf::scalar_values($scalarFields,'client',$clientValues)===$clientValues,'Required scalar formats, exact decimal and explicit false checkbox validated');
+$assert(CanonicalPdf::scalar_values($scalarFields,'agency',$agencyValues)===$agencyValues,'Agency values separately scoped');
+$badValues=$clientValues;unset($badValues['client-check']);$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Required checkbox omission rejected');
+$badValues=$clientValues+['agency-text'=>'Wrong actor'];$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Other signer values rejected');
+$badValues=$clientValues+['system-utc-date'=>'2001-01-01'];$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Forged system time rejected');
+$badValues=$clientValues;$badValues['client-text']='Unicode é';$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Unrenderable Unicode rejected');
+$badValues=$clientValues;$badValues['client-text']=str_repeat('A',90);$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Oversized scalar text rejected');
+$badValues=$clientValues;$badValues['client-date']='2026-02-30';$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Impossible date rejected');
+$badValues=$clientValues;$badValues['client-currency']='12.345';$assert(CanonicalPdf::scalar_values($scalarFields,'client',$badValues)===null,'Currency excessive precision rejected');
+$clock='2026-11-30T18:07:00+00:00';$system=CanonicalPdf::system_values($scalarFields,$clock);
+$assert($system===['system-utc-date'=>'2026-11-30','system-utc-time'=>'18:07:00'],'System values derived only from final UTC event');
+$scalarOutput=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalarLayout,$names,['client'=>$clientValues,'agency'=>$agencyValues],$clock);
+$assert($scalarOutput!==null&&$scalarOutput===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalarLayout,$names,['client'=>$clientValues,'agency'=>$agencyValues],$clock),'Deterministic signed output with scalar marks');
+$assert(CanonicalPdf::recognize($scalarOutput['pdf'],$scalarOutput['geometry'])!==null,'Scalar output exact canonical static object graph');
+$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalarLayout,$names,['client'=>$clientValues,'agency'=>$agencyValues],null)===null,'System fields cannot render without authoritative event time');
+$unsupported=$scalarLayout;$unsupported['fields'][2]['type']='image';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Image scalar unsupported');
+$unsupported=$scalarLayout;$unsupported['fields'][2]['type']='dropdown';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Option field unsupported');
