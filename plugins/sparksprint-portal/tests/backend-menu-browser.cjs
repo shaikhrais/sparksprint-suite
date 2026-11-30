@@ -134,6 +134,12 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                     if(u.searchParams.get('page')==='sparksprint-leads'){
                         const form=tab.locator('form').filter({has:tab.locator('input[name=action][value=sparksprint_lead_create]')});
                         assert.equal(await form.count(),1,'original native lead form preserved');
+                        await form.locator('.ss-inner-field').first().waitFor();
+                        assert.equal(await form.locator('.ss-inner-field').count(),8,'all lead fields aligned');
+                        const geometry=await form.locator('.ss-inner-field').evaluateAll(fields=>fields.slice(0,2).map(el=>({x:el.offsetLeft,y:el.offsetTop,width:el.offsetWidth})));
+                        assert(geometry[0].x<geometry[1].x&&Math.abs(geometry[0].y-geometry[1].y)<3,'desktop lead fields align in two columns');
+                        assert(Math.abs(geometry[0].width-geometry[1].width)<3,'equal field widths');
+
                         assert(await form.getByRole('button',{name:'Add lead',exact:true}).isVisible(),'native lead submit action visible');
                         assert(await tab.getByText('Permission is unknown until separately verified',{exact:false}).isVisible(),'essential permission guidance remains visible');
                         await tab.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-module-leads-desktop.png'),fullPage:true,animations:'disabled'});
@@ -154,7 +160,7 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                 assert.equal(await p.locator('body.ss-backend-ui').count(),0,'core page body marker must remain absent '+native);
                 assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),0,'core page stylesheet must remain absent '+native);
                 assert.equal(await p.locator('#ss-erp-admin-sidebar').count(),0,'native recovery has no ERP shell');
-                assert(await p.locator('#adminmenu > li > a').first().isVisible(),'native menu link restored '+native);
+                assert(await p.locator('#adminmenu > li > a').first().isVisible(),'native menu restored');
             }
             await p.setViewportSize({width:390,height:844});
             await p.goto(origin+root,{waitUntil:'domcontentloaded'});
