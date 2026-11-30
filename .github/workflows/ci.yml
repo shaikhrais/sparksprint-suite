@@ -16,6 +16,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd ffmpeg
+      - name: Build central Tabler assets
+        run: bash tools/tabler-build/build.sh
       - name: Build verified Manager bundle
         run: |
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
@@ -69,6 +71,7 @@ jobs:
           sudo apt-get install -y php-cli php-mysql php-zip php-mbstring php-xml php-gd php-curl
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-7.1.5.zip -o "$RUNNER_TEMP/wordpress.zip"
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
+          bash tools/tabler-build/build.sh
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
           python3 tools/package.py "$RUNNER_TEMP/sparksprint-packages"
           python3 tools/install-test-packages.py "$RUNNER_TEMP/wordpress" "$RUNNER_TEMP/sparksprint-packages"
@@ -120,6 +123,7 @@ jobs:
           SS_ADMIN_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/admin-partial-nav-browser.cjs
           node tools/dashboard-screenshots.cjs
           node plugins/sparksprint-portal/tests/backend-menu-browser.cjs
+          node tools/tabler-review-pdf.cjs
           node plugins/sparksprint-website-manager/tests/screenshot-browser.cjs
           node tools/portal-feedback-browser.cjs
           node tools/creative-delivery-browser.cjs
