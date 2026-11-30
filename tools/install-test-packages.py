@@ -15,10 +15,10 @@ source=Path(__file__).resolve().parents[1]
 if root!=runner/'wordpress' or packages!=runner/'sparksprint-packages' or not (root/'wp-load.php').is_file() or (root/'wp-config.php').exists():
     raise SystemExit('A fresh disposable WordPress tree and its CI packages are required')
 manifest=json.loads((packages/'manifest.json').read_text())
-assert isinstance(manifest,list) and len(manifest)==34
+assert isinstance(manifest,list) and len(manifest)==35
 expected={p.name for p in (source/'plugins').iterdir() if (p/(p.name+'.php')).is_file() and p.name!='sparksprint-clarity-consent'}
 expected.add('sparksprint-agency')
-assert len(expected)==34 and len({r['module'] for r in manifest})==34 and {r['module'] for r in manifest}==expected
+assert len(expected)==35 and len({r['module'] for r in manifest})==35 and {r['module'] for r in manifest}==expected
 for row in manifest:
     slug=row['module']; version=row['version']; name=row['archive']
     assert re.fullmatch(r'sparksprint-[a-z-]+',slug) and re.fullmatch(r'[0-9]+(?:\.[0-9]+)+',version)
@@ -49,4 +49,4 @@ for row in manifest:
         assert entry in names
     testdir=source/kind/slug/'tests'
     if testdir.is_dir():shutil.copytree(testdir,target/slug/'tests')
-print('Installed and read back 34 exact package archives in disposable WordPress. Test fixtures overlaid separately.')
+print('Installed and read back 35 exact package archives in disposable WordPress. Test fixtures overlaid separately.')
