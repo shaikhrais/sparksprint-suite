@@ -372,3 +372,29 @@ for($y=0;$y<184;$y++)for($x=0;$x<303;$x++)imagesetpixel($noise,$x,$y,(mt_rand(0,
 ob_start();imagepng($noise);$noisePng=ob_get_clean();
 $bounded=\SparkSprint\Contracts\ImageValue::normalize_rgba($noisePng);
 $assert($bounded&&$bounded['source_width']===303&&$bounded['width']<303&&$bounded['normalized_bytes']<=16384,'Deterministic bounded downscale handles large transparent inputs');
+
+// Pinned offline Allura style adoption for fictional own typed marks only.
+require_once dirname(__DIR__).'/includes/script-value.php';
+$assert(\SparkSprint\Contracts\ScriptValue::ready(),'Pinned bundled Allura TTF, OFL and GD FreeType available');
+$scriptLayout=$layout;$scriptLayout['fields'][0]['allow_script']=true;$scriptLayout['fields'][0]['allow_drawn']=true;
+$scriptLayout['fields'][]=['id'=>'script-init','type'=>'initials','role'=>'client','name'=>'Fictional initials style','required'=>true,'page'=>1,'x'=>.1,'y'=>.2,'width'=>.4,'height'=>.12,'allow_script'=>true];
+$scriptFields=CanonicalPdf::signing_fields($scriptLayout,$colored['geometry']);
+$assert($scriptFields!==null&&$scriptFields['script_types']===['client'=>['signature'=>true,'initials'=>true]],'Owner explicitly allows pinned style only for own role and mark kind');
+$sp=CanonicalPdf::placement_values($scriptFields,'client',$names['client'],'FC',['client-sign','script-init']);
+$sa=CanonicalPdf::placement_values($scriptFields,'agency',$names['agency'],null,['agency-sign']);
+$style=CanonicalPdf::script_adoptions($scriptFields,'client',$sp,['signature'=>'allura-v1','initials'=>'allura-v1']);
+$assert($style!==null&&$style['signature']['text']===$names['client']&&$style['initials']['text']==='FC'&&$style['signature']['font_sha256']===\SparkSprint\Contracts\ScriptValue::FONT_SHA256,'Pinned script style binds exact own typed value and font digest');
+$assert(CanonicalPdf::script_adoptions($scriptFields,'agency',$sa,['signature'=>'allura-v1'])===null,'Other role cannot adopt unapproved script style');
+$assert(CanonicalPdf::script_adoptions($scriptFields,'client',$sp,['signature'=>'arbitrary-font'])===null,'Arbitrary style or font denied');
+$assert(CanonicalPdf::script_adoptions($scriptFields,'client',[],['signature'=>'allura-v1'])===null,'No script adoption without explicit selected placement');
+$drawConflict=CanonicalPdf::drawing_adoptions($scriptFields,'client',$sp,['signature'=>$strokes]);
+$assert($drawConflict&&CanonicalPdf::script_adoptions($scriptFields,'client',$sp,['signature'=>'allura-v1'],$drawConflict)===null,'Drawn and script appearance are mutually exclusive for same kind');
+$bad=$style;$bad['signature']['font_sha256']=str_repeat('0',64);$assert(!CanonicalPdf::validate_scripts($scriptFields,'client',$sp,$bad),'Changed pinned font digest denied');
+$bad=$style;$bad['signature']['sha256']=str_repeat('0',64);$assert(!CanonicalPdf::validate_scripts($scriptFields,'client',$sp,$bad),'Changed adoption digest denied');
+$scriptOut=CanonicalPdf::render_signed($colored['pdf'],$colored['geometry'],$scriptLayout,$names,[],null,null,null,[],[],['client'=>$sp,'agency'=>$sa],[],['client'=>$style,'agency'=>[]]);
+$assert($scriptOut!==null&&$scriptOut===CanonicalPdf::render_signed($colored['pdf'],$colored['geometry'],$scriptLayout,$names,[],null,null,null,[],[],['client'=>$sp,'agency'=>$sa],[],['client'=>$style,'agency'=>[]]),'Deterministic pinned FreeType script rendering');
+$scriptPages=CanonicalPdf::recognize($scriptOut['pdf'],$scriptOut['geometry']);$im=imagecreatefromstring($scriptPages[0]['jpeg']);$r=$scriptFields['client']['rect'];
+$pixel=imagecolorat($im,$r['x']+2,$r['y']+2);$assert(abs((($pixel>>16)&255)-200)<32&&abs((($pixel>>8)&255)-180)<32&&abs(($pixel&255)-120)<32,'Script mark preserves untouched colored background');
+$navy=0;for($y=$r['y'];$y<$r['y']+$r['height'];$y++)for($x=$r['x'];$x<$r['x']+$r['width'];$x++){$rgb=imagecolorat($im,$x,$y);$red=($rgb>>16)&255;$green=($rgb>>8)&255;$blue=$rgb&255;if($red<100&&$green<130&&$blue>$red+15)$navy++;}
+$assert($navy>30,'Visible anti-aliased Allura ink inside approved rectangle');
+$assert(!isset($drawFields['script_types']),'Previously issued drawn records do not gain script permission');

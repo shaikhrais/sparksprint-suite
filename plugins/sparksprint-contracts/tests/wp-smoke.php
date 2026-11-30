@@ -315,5 +315,23 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $dc=\SparkSprint\Contracts\PdfSigner::signed_copy($drawExecution);$de=json_decode($dc['json'],true)['evidence'];
     $assert($de['schema']==='sparksprint-disposable-drawn-placement-v6'&&$de['events'][1]['drawing_adoption']['signature']['strokes']===$strokes&&$de['events'][1]['drawing_adoption']['signature']['sha256']===hash('sha256',json_encode($strokes))&&$de['events'][1]['typed_name']==='Fictional Client'&&!isset($de['events'][2]['drawing_adoption']),'Exact own drawn points, hash, typed identity and role event retained');
 
+    // Explicit pinned handwritten-font appearance, no real signature.
+    $styleLayout=$sigLayout;$styleLayout['fields'][0]['allow_script']=true;
+    $styleLayout['fields'][]=['id'=>'style-init','type'=>'initials','name'=>'Fictional initials style','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.2,'width'=>.4,'height'=>.12,'allow_script'=>true];
+    $styleSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($styleLayout));$assert($styleSource>0,'Pinned script appearance source draft');$posts[]=$styleSource;
+    $styleDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($styleSource,[$sigJpeg]);$assert($styleDerived>0,'Pinned script canonical derivative');$posts[]=$styleDerived;
+    $sd2=\SparkSprint\Contracts\PdfDrafts::load($styleDerived);$styleExecution=\SparkSprint\Contracts\PdfSigner::create($styleDerived,$sd2['manifest']['source_sha256'],$sd2['manifest']['layout_sha256'],true);$assert($styleExecution>0,'Owner issues script-permitted record');$posts[]=$styleExecution;
+    $sth=\SparkSprint\Contracts\PdfSigner::access_descriptor($styleExecution)['snapshot_sha256'];
+    wp_set_current_user($users[0]);ob_start();\SparkSprint\Contracts\PdfSigner::portal('customer');$stylePortal=ob_get_clean();
+    $assert(str_contains($stylePortal,'data-ss-script-kind="signature"')&&str_contains($stylePortal,'data-ss-script-kind="initials"'),'Mapped signer sees permitted script options');
+    $pstyle=['selected'=>['client-sign','style-init'],'initials'=>'FC'];$styles=['signature'=>'allura-v1','initials'=>'allura-v1'];
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($styleExecution,'client',$sth,'Fictional Client',true,true,true,[],null,null,null,[],$styles),'Script style alone cannot place required mark');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($styleExecution,'client',$sth,'Fictional Client',true,true,true,[],null,null,$pstyle,[],$styles),'Own typed identity, style and explicit positions accepted together');
+    wp_set_current_user($admin);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($styleExecution,'agency',$sth,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null],[],['signature'=>'allura-v1']),'Unapproved agency script denied');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($styleExecution,'agency',$sth,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null]),'Agency independently confirms own plain typed mark');
+    $styleCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($styleExecution);$styleAudit=json_decode($styleCopy['json'],true)['evidence'];
+    $assert($styleAudit['schema']==='sparksprint-disposable-allura-placement-v7'&&$styleAudit['events'][1]['script_adoption']['signature']['text']==='Fictional Client'&&$styleAudit['events'][1]['script_adoption']['initials']['text']==='FC'&&$styleAudit['events'][1]['script_adoption']['signature']['font_sha256']===\SparkSprint\Contracts\ScriptValue::FONT_SHA256&&!isset($styleAudit['events'][2]['script_adoption']),'Exact adopted script text/font/hash evidence, actual role isolation');
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

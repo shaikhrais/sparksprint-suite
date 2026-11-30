@@ -61,7 +61,7 @@ final class PdfDrafts {
             $keys=['id','type','name','role','page','x','y','width','height','required'];
             $extra=in_array($f['type']??null,['radio','dropdown'],true)?'options':(($f['type']??null)==='calculated'?'inputs':(in_array($f['type']??null,['signing-date','signing-time'],true)?'signer':(in_array($f['type']??null,['signature','initials','name'],true)?'confirm_placement':null)));
             if($extra!==null&&array_key_exists($extra,$f))$keys[]=$extra;
-            if(array_key_exists('allow_drawn',$f)&&in_array($f['type']??null,['signature','initials'],true))$keys[]='allow_drawn';
+            foreach(['allow_drawn','allow_script']as $flag)if(array_key_exists($flag,$f)&&in_array($f['type']??null,['signature','initials'],true))$keys[]=$flag;
             if(!self::exact_keys($f,$keys))return null;
             if(!is_string($f['id'])||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_string($f['type'])||!in_array($f['type'],self::FIELD_TYPES,true)||!is_string($f['role'])||!in_array($f['role'],self::ROLES,true)||!is_string($f['name'])||trim($f['name'])===''||strlen($f['name'])>320||!preg_match('/^[^\p{C}]{1,80}$/uD',$f['name'])||!is_bool($f['required'])||!is_int($f['page'])||$f['page']<1||$f['page']>$layout['pages'])return null;
             $system=in_array($f['type'],['reference','system-date','system-time','signing-date','signing-time','calculated'],true);
@@ -83,9 +83,9 @@ final class PdfDrafts {
                     if(count(array_unique($v,SORT_STRING))!==count($v))return null;$normalized[$extra]=$v;
                 }
             }
-            if(array_key_exists('allow_drawn',$f)){
-                if($f['allow_drawn']!==true||!in_array($f['type'],['signature','initials'],true)||!in_array($f['role'],['client','agency'],true))return null;
-                $normalized['allow_drawn']=true;
+            foreach(['allow_drawn','allow_script']as $flag)if(array_key_exists($flag,$f)){
+                if($f[$flag]!==true||!in_array($f['type'],['signature','initials'],true)||!in_array($f['role'],['client','agency'],true))return null;
+                $normalized[$flag]=true;
             }
             $fields[]=$normalized;
         }

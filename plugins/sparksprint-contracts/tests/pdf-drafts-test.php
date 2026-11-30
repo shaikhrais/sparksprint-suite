@@ -49,3 +49,6 @@ $draw=$explicit;$draw['fields'][0]['allow_drawn']=true;
 $assert($validate($draw)===$draw,'Exact drawing permission and explicit confirmation independently persist');
 $bad=$draw;$bad['fields'][0]['type']='name';$assert(!$validate($bad),'Name cannot be drawn');
 $bad=$draw;$bad['fields'][0]['allow_drawn']=false;$assert(!$validate($bad),'False drawing opt-in flag denied');
+$script=$draw;$script['fields'][0]['allow_script']=true;$assert($validate($script)===$script,'Exact independent script and drawn permission persist');
+$bad=$script;$bad['fields'][0]['type']='name';$assert(!$validate($bad),'Name field cannot adopt script signature style');
+$bad=$script;$bad['fields'][0]['allow_script']='allura';$assert(!$validate($bad),'Nonboolean script permission denied');

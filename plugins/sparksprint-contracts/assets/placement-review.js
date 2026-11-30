@@ -38,6 +38,22 @@ function paint(canvas,strokes,fit=false){
  if(fit){const b=drawBounds(strokes);if(!b)return;const w=b.maxX-b.minX,h=b.maxY-b.minY;sx=sy=Math.min((canvas.width-12)/w,(canvas.height-12)/h);if(sx<=0)return;ox=(canvas.width-w*sx)/2;oy=(canvas.height-h*sy)/2;mx=b.minX;my=b.minY;}
  for(const stroke of strokes){if(!stroke.length)continue;c.beginPath();c.moveTo(ox+(stroke[0][0]-mx)*sx,oy+(stroke[0][1]-my)*sy);for(const p of stroke.slice(1))c.lineTo(ox+(p[0]-mx)*sx,oy+(p[1]-my)*sy);c.stroke();}
 }
+const ALLURA_SHA='9c142b2e515832c0dfc4ff8b8ea18f40314943bf937b72e2b23c4661bac14cc6';
+let alluraPromise=null;
+function ensureAllura(){
+ if(alluraPromise)return alluraPromise;
+ alluraPromise=(async()=>{
+  const url=new URL('vendor/fonts/Allura-Regular.ttf',assetBase);if(url.origin!==location.origin||!crypto.subtle||typeof FontFace!=='function')throw Error('Local font verification unavailable.');
+  const response=await fetch(url,{credentials:'same-origin',redirect:'error',cache:'no-store'});
+  if(!response.ok||!response.body||Number(response.headers.get('content-length')||0)>262144)throw Error('Pinned font unavailable.');
+  const reader=response.body.getReader(),chunks=[];let n=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;if(!value||(n+=value.byteLength)>262144)throw Error('Pinned font size exceeded.');chunks.push(value);}}
+  catch(e){await reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
+  const bytes=new Uint8Array(n);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  if(hex(await crypto.subtle.digest('SHA-256',bytes))!==ALLURA_SHA)throw Error('Pinned font hash mismatch.');
+  const face=new FontFace('SSAllura',bytes);await face.load();document.fonts.add(face);return true;
+ })();return alluraPromise;
+}
 function init(){
  document.querySelectorAll('[data-ss-placement-group]').forEach(group=>{
   if(group.dataset.ready)return;group.dataset.ready='1';
@@ -45,7 +61,7 @@ function init(){
   const viewer=group.querySelector('[data-ss-viewer]'),q=k=>viewer?.querySelector('[data-ss-viewer-'+k+']'),load=q('load'),viewStatus=q('status'),canvas=q('canvas'),overlay=q('overlay'),source=article?.querySelector('[data-ss-canonical-download]');
   if(!next||!status||!form)return;
   const typed=form.elements.namedItem('name'),initials=form.elements.namedItem('initials_once');
-  let doc=null,g=null,page=1,sequence=0,pending=null,loading=false,failed=false;const adopted=new Map();
+  let doc=null,g=null,page=1,sequence=0,pending=null,loading=false,failed=false;const adopted=new Map(),scripts=new Map(),drawResetters=new Map(),scriptResetters=new Map();
   function value(input){return (input.dataset.ssMarkType==='initials'?initials?.value:typed?.value)?.trim()||'';}
   function valueValid(input){
    const v=value(input);return input.dataset.ssMarkType!=='initials'?v.length>=2&&v.length<=80&&/^[A-Za-z0-9 .,'-]+$/.test(v)&&/[A-Za-z]/.test(v):v.length>=1&&v.length<=20&&/^[A-Za-z0-9 .'-]+$/.test(v)&&/[A-Za-z]/.test(v);
@@ -60,6 +76,8 @@ function init(){
    if(overlay)for(const button of overlay.querySelectorAll('[data-ss-viewer-field]')){
     const input=inputs.find(i=>i.value===button.dataset.ssViewerField);if(!input)continue;
     button.setAttribute('aria-pressed',String(input.checked));button.textContent=input.checked?(input.dataset.ssMarkType==='signature'?'/s/ ':'')+value(input):'Place '+input.dataset.ssMarkType;
+    button.classList.remove('ss-sign-script-mark');
+    if(input.checked&&scripts.has(input.dataset.ssMarkType)){button.textContent=value(input);button.classList.add('ss-sign-script-mark');button.setAttribute('aria-label','Selected own Allura '+input.dataset.ssMarkType+': '+input.dataset.ssMarkName);continue;}
     const strokes=adopted.get(input.dataset.ssMarkType);
     if(input.checked&&strokes){const preview=document.createElement('canvas');preview.width=Math.max(100,Number(input.dataset.ssMarkWidth));preview.height=Math.max(38,Number(input.dataset.ssMarkHeight));preview.className='ss-sign-drawn-preview';preview.setAttribute('aria-hidden','true');button.replaceChildren(preview);button.setAttribute('aria-label','Selected own drawn '+input.dataset.ssMarkType+': '+input.dataset.ssMarkName);paint(preview,strokes,true);}
     else button.setAttribute('aria-label',(input.required?'Required ':'Optional ')+input.dataset.ssMarkType+': '+input.dataset.ssMarkName);
@@ -118,12 +136,31 @@ function init(){
     loading=false;if(await render(1))viewStatus.textContent='Exact frozen PDF SHA-256 verified. Click only your assigned locked placements.';
    }catch(e){fail(String(e.message||e));}
   }
+  const clearKind=kind=>{for(const input of inputs)if(input.dataset.ssMarkType===kind)input.checked=false;refresh();};
+  for(const pad of group.querySelectorAll('[data-ss-script-kind]')){
+   const kind=pad.dataset.ssScriptKind,hidden=pad.querySelector('[data-ss-script-value]'),adopt=pad.querySelector('[data-ss-script-adopt]'),reset=pad.querySelector('[data-ss-script-reset]'),sample=pad.querySelector('[data-ss-script-sample]'),scriptStatus=pad.querySelector('[data-ss-script-status]');
+   if(!['signature','initials'].includes(kind)||!hidden||!adopt||!reset||!sample||!scriptStatus)continue;
+   const ownInput=kind==='signature'?typed:initials,assigned=inputs.find(i=>i.dataset.ssMarkType===kind);
+   const sync=()=>{sample.textContent=ownInput?.value?.trim()||'Type your own name or initials';};
+   const clear=()=>{scripts.delete(kind);hidden.value='';clearKind(kind);scriptStatus.textContent='Plain typed mark selected. Explicitly confirm each field again.';sync();};
+   scriptResetters.set(kind,clear);sync();adopt.disabled=true;
+   ensureAllura().then(()=>{if(!failed){adopt.disabled=false;scriptStatus.textContent='Verified local Allura font. Plain typed mark selected by default.';}}).catch(()=>{scriptStatus.textContent='Pinned Allura font verification failed; use the plain typed mark.';});
+   ownInput?.addEventListener('input',()=>{const wasAdopted=scripts.has(kind);if(wasAdopted){clear();scriptStatus.textContent='Typed value changed. Adopt the script appearance again if wanted.';}else sync();});
+   adopt.addEventListener('click',()=>{
+    if(failed||!assigned||!valueValid(assigned)){scriptStatus.textContent='Type your own valid identity first.';ownInput?.focus();return;}
+    // Adopting a script appearance and a physical drawing for the same kind is mutually exclusive.
+    if(adopted.has(kind))drawResetters.get(kind)?.();
+    scripts.set(kind,value(assigned));hidden.value='allura-v1';clearKind(kind);scriptStatus.textContent='Allura appearance adopted for this exact typed value. Confirm every assigned field explicitly.';
+   });
+   reset.addEventListener('click',()=>{if(!failed){if(adopted.has(kind))drawResetters.get(kind)?.();clear();}});
+  }
   for(const pad of group.querySelectorAll('[data-ss-draw-kind]')){
    const kind=pad.dataset.ssDrawKind,drawCanvas=pad.querySelector('[data-ss-draw-canvas]'),hidden=pad.querySelector('[data-ss-draw-value]'),adopt=pad.querySelector('[data-ss-draw-adopt]'),reset=pad.querySelector('[data-ss-draw-reset]'),drawStatus=pad.querySelector('[data-ss-draw-status]');
    if(!['signature','initials'].includes(kind)||!drawCanvas||!hidden||!adopt||!reset||!drawStatus)continue;
    let strokes=[],active=null;
    const clearConfirmations=()=>{for(const input of inputs)if(input.dataset.ssMarkType===kind)input.checked=false;refresh();};
    const clearAdoption=()=>{adopted.delete(kind);hidden.value='';clearConfirmations();};
+   drawResetters.set(kind,()=>{clearAdoption();drawStatus.textContent='Drawn adoption cleared; select an appearance and reconfirm each field.';});
    const point=e=>{const r=drawCanvas.getBoundingClientRect();return [Math.max(0,Math.min(DRAW_W,Math.round((e.clientX-r.left)/r.width*DRAW_W))),Math.max(0,Math.min(DRAW_H,Math.round((e.clientY-r.top)/r.height*DRAW_H)))];};
    const total=()=>strokes.reduce((n,s)=>n+s.length,0);
    drawCanvas.addEventListener('pointerdown',e=>{
@@ -136,9 +173,9 @@ function init(){
    const done=e=>{if(active!==e.pointerId)return;active=null;if(strokes[strokes.length-1]?.length<2)strokes.pop();paint(drawCanvas,strokes);};
    drawCanvas.addEventListener('pointerup',done);drawCanvas.addEventListener('pointercancel',done);
    adopt.addEventListener('click',()=>{if(failed||active!==null)return;if(!drawBounds(strokes)){drawStatus.textContent='Draw a bounded nonempty fictional mark before adopting.';return;}
-    const copy=JSON.parse(JSON.stringify(strokes));adopted.set(kind,copy);hidden.value=JSON.stringify(copy);clearConfirmations();drawStatus.textContent='Own fictional drawn '+kind+' adopted for this record. Explicitly confirm every assigned field again.';
+    if(scripts.has(kind))scriptResetters.get(kind)?.();const copy=JSON.parse(JSON.stringify(strokes));adopted.set(kind,copy);hidden.value=JSON.stringify(copy);clearConfirmations();drawStatus.textContent='Own fictional drawn '+kind+' adopted for this record. Explicitly confirm every assigned field again.';
    });
-   reset.addEventListener('click',()=>{if(failed)return;active=null;strokes=[];clearAdoption();paint(drawCanvas,strokes);drawStatus.textContent='Cleared. Typed mark selected; confirm each field again.';});
+   reset.addEventListener('click',()=>{if(failed)return;if(scripts.has(kind))scriptResetters.get(kind)?.();active=null;strokes=[];clearAdoption();paint(drawCanvas,strokes);drawStatus.textContent='Cleared. Typed mark selected; confirm each field again.';});
   }
   if(load&&viewStatus&&canvas&&overlay){load.onclick=open;q('prev').onclick=()=>render(page-1);q('next').onclick=()=>render(page+1);}
   next.addEventListener('click',async()=>{

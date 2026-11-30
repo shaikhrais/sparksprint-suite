@@ -120,6 +120,8 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do if curl -fsS 'http://127.0.0.1:8088/?ss_portal=1' >/dev/null; then break; fi; sleep 1; done
+          node tools/contract-training-registration-browser.cjs
+          python3 tools/contract-training-registration-verify.py
           node tools/contract-simple-application-browser.cjs
           python3 tools/contract-simple-application-verify.py
           node tools/contract-application-browser.cjs
@@ -168,6 +170,8 @@ jobs:
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-SparkSprint-Full-Application-Layout.json
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-SparkSprint-Simple-Application-Audit.json
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-SparkSprint-Simple-Application-Layout.json
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-SparkSprint-Training-Registration-Audit.json
+            ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-SparkSprint-Training-Registration-Layout.json
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Decorative-*-Text-Preview.txt
             ${{ runner.temp }}/sparksprint-dashboard-screenshots/Fictional-Decorative-*-Text-Final.txt
           if-no-files-found: error
