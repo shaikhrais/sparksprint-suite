@@ -362,6 +362,74 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  }
  await other.reload();assert.equal(await decorativeFind(other).count(),0);await snap(client,'contract-decorative-executed');
  console.log('PASS: separate fictional decorative image and stamp staging, exact labelled preview hashes, role-specific approvals and signed PDF evidence.');
+ // Admin-only palette drag, duplicate, and multiple locked signing fields.
+ await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
+ await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
+ await designer.locator('[data-cd-role]').selectOption('client');
+ const dragButton=designer.locator('[data-cd-palette-type=signature]');await dragButton.scrollIntoViewIfNeeded();
+ const db=await dragButton.boundingBox(),ov=await designer.locator('[data-cd-overlay]').boundingBox();assert(db&&ov);
+ const targetX=ov.x+ov.width*.1,targetY=ov.y+ov.height*.12;
+ assert(targetY>=0&&targetY<1000,'Drag target not visible');
+ await owner.mouse.move(db.x+db.width/2,db.y+db.height/2);await owner.mouse.down();await owner.mouse.move(targetX,targetY,{steps:12});await owner.mouse.up();
+ const draggedId=await designer.locator('[data-cd-field-id]').inputValue();assert(draggedId);
+ assert(Math.abs(Number(await designer.locator('[data-cd-x]').inputValue())-10)<2);assert(Math.abs(Number(await designer.locator('[data-cd-y]').inputValue())-12)<2);
+ await designer.locator('[data-cd-name]').fill('Client signature second');await designer.locator('[data-cd-name]').blur();
+ await designer.locator('[data-cd-width]').fill('40');await designer.locator('[data-cd-width]').blur();
+ await designer.locator('[data-cd-height]').fill('7');await designer.locator('[data-cd-height]').blur();
+ await designer.locator('[data-cd-duplicate]').click();const duplicateId=await designer.locator('[data-cd-field-id]').inputValue();assert.notEqual(duplicateId,draggedId);
+ await designer.locator('[data-cd-name]').fill('Client signature third');await designer.locator('[data-cd-name]').blur();
+ for(const [key,value] of [['x','8'],['y','25']]){await designer.locator('[data-cd-'+key+']').fill(value);await designer.locator('[data-cd-'+key+']').blur();}
+ await addScalar('signature','agency','Agency signature second',53,12);
+ await addScalar('initials','client','Client initials one',8,42);
+ await addScalar('initials','client','Client initials two',8,55);
+ await addScalar('initials','agency','Agency initials one',53,42);
+ await addScalar('initials','agency','Agency initials two',53,55);
+ await snap(owner,'contract-multiple-placement-designer');
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();await waitCanonical(owner,designer,'multiple-placement');
+ const [multiCanonicalDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
+ const multiCanonicalPath=path.join(out,'Fictional-Multi-Canonical-Test.pdf');await multiCanonicalDownload.saveAs(multiCanonicalPath);
+ const multiId=await designer.locator('[data-cd-reopen]').inputValue(),multiNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
+ const multiReadback=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:multiId,_wpnonce:multiNonce}});
+ assert.equal(multiReadback.status(),200);const multiDraft=(await multiReadback.json()).data;assert.equal(multiDraft.test_signing.eligible,true,multiDraft.test_signing.reason+' '+JSON.stringify(multiDraft.layout.fields));
+ assert.equal(multiDraft.layout.fields.length,9);
+ const multiIssue=designer.locator('[data-cd-test-issue]');await multiIssue.waitFor();await multiIssue.locator('[name=review]').check();await submit(owner,multiIssue.getByRole('button',{name:'Issue disposable PDF signing test'}));
+ const multiRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await multiRecord.waitFor();const multiTitle=await multiRecord.locator('h3').innerText();
+ const multiFind=p=>p.locator('.ss-pdf-signing-record').filter({has:p.getByRole('heading',{name:multiTitle,exact:true})});
+ await client.reload();await other.reload();assert.equal(await multiFind(other).count(),0);assert.equal(await client.locator('#ss-contract-designer').count(),0);
+ const multiExpected={};
+ async function clickPlacements(p,role){
+  const record=multiFind(p),form=record.locator('form').filter({has:p.locator('input[name=action][value=ss_pdf_sign_advance]')});
+  const group=form.locator('[data-ss-placement-group]');await group.waitFor();
+  const fields=multiDraft.layout.fields.filter(x=>x.role===role&&['signature','initials'].includes(x.type));
+  const name=role==='client'?'Fictional Client One':'Fictional Agency One',initials=role==='client'?'FC':'FA';multiExpected[role]={};
+  await form.locator('[name=name]').fill(name);await form.locator('[name=initials_once]').fill(initials);
+  assert.equal(await group.locator('input[name="placement_ids[]"]').count(),fields.length);
+  assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),0);
+  for(const field of fields){
+   await group.locator('[data-ss-next-placement]').click();
+   await group.locator('input[name="placement_ids[]"][value="'+field.id+'"]').check();
+   multiExpected[role][field.id]=field.type==='signature'?name:initials;
+  }
+  assert.equal(await group.locator('input[name="placement_ids[]"]:checked').count(),fields.length);
+  for(const key of ['review','econsent','authority'])await form.locator('[name='+key+']').check();
+  await snap(p,'contract-multiple-placement-'+role);
+  await submit(p,form.getByRole('button',{name:role==='client'?'Sign disposable PDF test':'Countersign disposable PDF test'}));
+ }
+ await clickPlacements(client,'client');await multiFind(client).getByText(/State: client_signed/).waitFor();
+ await owner.goto(url);await clickPlacements(owner,'agency');await client.reload();const multiClient=multiFind(client);await multiClient.getByText(/State: executed/).waitFor();
+ const [multiSigned]=await Promise.all([client.waitForEvent('download'),multiClient.getByRole('button',{name:'Download flattened signed test PDF'}).click()]);const multiSignedPath=path.join(out,'Fictional-Multi-Flattened-Signed-Test.pdf');await multiSigned.saveAs(multiSignedPath);
+ const [multiAudit]=await Promise.all([client.waitForEvent('download'),multiClient.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);const multiAuditPath=path.join(out,'Fictional-Multi-Flattened-Signed-Test-Audit.json');await multiAudit.saveAs(multiAuditPath);
+ const multiEnvelope=JSON.parse(fs.readFileSync(multiAuditPath,'utf8')),me=multiEnvelope.evidence;
+ assert.equal(me.schema,'sparksprint-disposable-explicit-placement-v5');assert.equal(multiEnvelope.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(me)).digest('hex'));
+ assert.deepEqual(me.events[1].placement_values,multiExpected.client);assert.deepEqual(me.events[2].placement_values,multiExpected.agency);
+ assert.equal(me.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(multiSignedPath)).digest('hex'));
+ await other.reload();assert.equal(await multiFind(other).count(),0);
+ console.log('PASS: owner pointer drag onto PDF page, new-ID duplication and explicit locked signer-specific multiple signature/initial placements, exact audit and output.');
+
 
  
  

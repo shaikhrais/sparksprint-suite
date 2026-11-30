@@ -248,5 +248,30 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::final_attachment($attExecution,'client')===$normalized,'Client authorized final attachment exact same bytes');
     wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::final_attachment($attExecution,'client')===null,'Unrelated account cannot download final attachment');wp_set_current_user($admin);
 
+    // Same-role extra signature and two initials require every explicit placement; no auto fill.
+    $multiLayout=$sigLayout;
+    $multiLayout['fields'][]=['id'=>'extra-client','type'=>'signature','name'=>'Second client signature','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.1,'width'=>.8,'height'=>.08];
+    $multiLayout['fields'][]=['id'=>'initial-first','type'=>'initials','name'=>'Client initials first','role'=>'client','page'=>1,'required'=>true,'x'=>.1,'y'=>.3,'width'=>.3,'height'=>.08];
+    $multiLayout['fields'][]=['id'=>'initial-second','type'=>'initials','name'=>'Client initials second','role'=>'client','page'=>1,'required'=>true,'x'=>.5,'y'=>.3,'width'=>.3,'height'=>.08,'confirm_placement'=>true];
+    $multiSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($multiLayout));$assert($multiSource>0,'Multi-placement source draft');$posts[]=$multiSource;
+    $multiDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($multiSource,[$sigJpeg]);$assert($multiDerived>0,'Multi-placement canonical derivative');$posts[]=$multiDerived;
+    $md=\SparkSprint\Contracts\PdfDrafts::load($multiDerived);$multiExecution=\SparkSprint\Contracts\PdfSigner::create($multiDerived,$md['manifest']['source_sha256'],$md['manifest']['layout_sha256'],true);$assert($multiExecution>0,'Owner issues explicit multi-placement test');$posts[]=$multiExecution;
+    $mh=\SparkSprint\Contracts\PdfSigner::access_descriptor($multiExecution)['snapshot_sha256'];
+    wp_set_current_user($users[0]);
+    ob_start();\SparkSprint\Contracts\Designer::render();$customerDesigner=ob_get_clean();
+    $assert($customerDesigner===''&&\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($multiLayout))===null,'Customer has no designer edit controls and cannot save a draft');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true),'No automatic multi-placement from typed name alone');
+    $confirm=['selected'=>['client-sign','extra-client','initial-first','initial-second'],'initials'=>'FC'];
+    $missing=$confirm;$missing['selected']=array_slice($confirm['selected'],0,3);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true,[],null,null,$missing),'Missing exact required initials placement denied');
+    $wrong=$confirm;$wrong['selected'][]='agency-sign';$assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true,[],null,null,$wrong),'Agency placement cannot be confirmed by client');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'client',$mh,'Fictional Client',true,true,true,[],null,null,$confirm),'Client explicitly confirms every required placement using own typed name and initials once');
+    wp_set_current_user($admin);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'agency',$mh,'Fictional Agency',true,true,true),'Agency own explicit placement confirmation required');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($multiExecution,'agency',$mh,'Fictional Agency',true,true,true,[],null,null,['selected'=>['agency-sign'],'initials'=>null]),'Agency explicitly confirms own placement');
+    $mc=\SparkSprint\Contracts\PdfSigner::signed_copy($multiExecution);$me=json_decode($mc['json'],true)['evidence'];
+    $assert($me['schema']==='sparksprint-disposable-explicit-placement-v5'&&$me['events'][1]['placement_values']===['client-sign'=>'Fictional Client','extra-client'=>'Fictional Client','initial-first'=>'FC','initial-second'=>'FC']&&$me['events'][2]['placement_values']===['agency-sign'=>'Fictional Agency'],'Exact confirmed field IDs and mark values in immutable evidence');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($multiExecution)===$mc,'Mapped signer receives identical multi-placement signed document');wp_set_current_user($admin);
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

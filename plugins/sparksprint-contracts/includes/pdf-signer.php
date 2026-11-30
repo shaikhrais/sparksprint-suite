@@ -91,6 +91,9 @@ final class PdfSigner {
             if($i===0){if(($e['reviewed']??null)!==true||$e['actor']===$s['owner']['user'])return null;continue;}
             $role=$i===1?'client':'agency';
             if(($e['field_id']??null)!==$s['fields'][$role]['field_id']||!is_string($e['typed_name']??null)||CanonicalPdf::signing_name($e['typed_name']??null,$s['fields'][$role])!==($e['typed_name']??null)||($e['reviewed']??null)!==true||($e['electronic_consent']??null)!==true||($e['authority_attested']??null)!==true||($role==='client'&&$e['actor']!==$s['owner']['user'])||($role==='agency'&&$e['actor']===$s['owner']['user']))return null;
+            if(isset($s['fields']['placements'])){
+                if(!is_array($e['placement_values']??null)||!CanonicalPdf::validate_placement_values($s['fields'],$role,$e['typed_name'],$e['placement_values']))return null;
+            }elseif(array_key_exists('placement_values',$e))return null;
             $image=$e['image_review']??null;$descriptor=$images[$role]??null;
             if($descriptor){
                 if($image===null){if($descriptor['required']||array_key_exists('image_review',$e))return null;}
@@ -129,7 +132,7 @@ final class PdfSigner {
         if(($m['variant']??null)!=='raster_derivative'){$base['reason']='Only a reviewed canonical derivative can be issued in this disposable test.';return $base;}
         if(!isset($m['owner']['user'])||$m['owner']['user']===get_current_user_id()){$base['reason']='Client and agency must be distinct accounts.';return $base;}
         $geometry=$m['normalization']['geometry']??null;
-        if(!is_array($geometry)||!is_array($draft['layout']??null)||!CanonicalPdf::signing_fields($draft['layout'],$geometry)){$base['reason']='Two required signatures plus only supported nonoverlapping adequately sized scalar fields are required.';return $base;}
+        if(!is_array($geometry)||!is_array($draft['layout']??null)||!CanonicalPdf::signing_fields($draft['layout'],$geometry)){$base['reason']='At least one required signature per role and only supported nonoverlapping adequately sized placements are required.';return $base;}
         if(!is_string($draft['source']??null)||!CanonicalPdf::recognize($draft['source'],$geometry)){$base['reason']='Canonical PDF recognition failed.';return $base;}
         $base['eligible']=true;$base['reason']='Eligible for disposable test issue after explicit review.';return $base;
     }
@@ -227,7 +230,7 @@ final class PdfSigner {
         $item=$r['events'][$role==='client'?1:2]['attachment_review']??null;
         return is_array($item)?$item['review']['text']:null;
     }
-    public static function advance(int $id,string $role,string $digest,$name,bool $review,bool $consent,bool $authority,array $values=[],?array $imageApproval=null,?array $attachmentApproval=null): bool {
+    public static function advance(int $id,string $role,string $digest,$name,bool $review,bool $consent,bool $authority,array $values=[],?array $imageApproval=null,?array $attachmentApproval=null,?array $placementApproval=null): bool {
         if(!$review||!$consent||!$authority||!self::access_descriptor($id))return false;
         $entry=self::record($id);if(!$entry)return false;$r=$entry['record'];$s=$r['snapshot'];
         if(!hash_equals($r['snapshot_sha256'],$digest)||$s['expires']<time())return false;
@@ -236,6 +239,12 @@ final class PdfSigner {
         elseif($role==='agency'){if(!$admin||$actor===$s['owner']['user']||$r['state']!=='client_signed')return false;}
         else return false;
         $typed=CanonicalPdf::signing_name($name,$s['fields'][$role]);$clean=CanonicalPdf::scalar_values($s['fields'],$role,$values);if($typed===null||$clean===null)return false;
+        $placements=null;
+        if(isset($s['fields']['placements'])){
+            if(!is_array($placementApproval)||!is_array($placementApproval['selected']??null)||count($placementApproval)!==2||!array_key_exists('initials',$placementApproval))return false;
+            $placements=CanonicalPdf::placement_values($s['fields'],$role,$typed,$placementApproval['initials'],$placementApproval['selected']);
+            if($placements===null)return false;
+        }elseif($placementApproval!==null)return false;
         $document=PdfDrafts::execution_document($id);if(!$document||CanonicalPdf::signing_fields($document['layout'],$s['geometry'])!==$s['fields'])return false;
         $image=null;$descriptor=$s['fields']['images'][$role]??null;$pending=$r['pending_image']??null;
         if($descriptor){
@@ -257,6 +266,7 @@ final class PdfSigner {
             $event['field_values']=$clean;
             if($role==='agency'){$system=CanonicalPdf::system_values($s['fields'],$timestamp,$r['events'][1]['field_values']+$clean,$r['events'][1]['timestamp_utc'],$s['execution_id']??null);if($system===null)return false;if($system)$event['system_values']=$system;}
         }
+        if($placements!==null)$event['placement_values']=$placements;
         if($image)$event['image_review']=$image;if($attachment)$event['attachment_review']=$attachment;
         $next['events'][]=$event;
         $copy=null;
@@ -267,7 +277,7 @@ final class PdfSigner {
             $attachmentReviews=[];
             if(isset($r['events'][1]['attachment_review']))$attachmentReviews['client']=$r['events'][1]['attachment_review']['review'];
             if($attachment)$attachmentReviews['agency']=$attachment['review'];
-            $output=CanonicalPdf::render_signed($document['source'],$s['geometry'],$document['layout'],['client'=>$r['events'][1]['typed_name'],'agency'=>$typed],['client'=>$r['events'][1]['field_values']??[],'agency'=>$clean],$timestamp,$r['events'][1]['timestamp_utc'],$s['execution_id']??null,$imageReviews,$attachmentReviews);
+            $output=CanonicalPdf::render_signed($document['source'],$s['geometry'],$document['layout'],['client'=>$r['events'][1]['typed_name'],'agency'=>$typed],['client'=>$r['events'][1]['field_values']??[],'agency'=>$clean],$timestamp,$r['events'][1]['timestamp_utc'],$s['execution_id']??null,$imageReviews,$attachmentReviews,isset($s['fields']['placements'])?['client'=>$r['events'][1]['placement_values'],'agency'=>$placements]:[]);
             if(!$output||$output['fields']!==$s['fields'])return false;
             $copy=self::store_output($id,$output);if(!$copy)return false;$next['copy']=$copy;
         }
@@ -288,7 +298,7 @@ final class PdfSigner {
             if(isset($auditEvent['image_review']['review']['jpeg_base64']))unset($auditEvent['image_review']['review']['jpeg_base64']);
             if(isset($auditEvent['attachment_review']['review']['text']))unset($auditEvent['attachment_review']['review']['text']);
         }unset($auditEvent);
-        $evidence=['schema'=>isset($r['snapshot']['fields']['attachments'])?'sparksprint-disposable-plain-text-attachment-v4':(isset($r['snapshot']['fields']['images'])?'sparksprint-disposable-decorative-raster-signature-v3':(isset($r['snapshot']['fields']['scalars'])?'sparksprint-disposable-raster-scalar-signature-v2':'sparksprint-disposable-raster-typed-signature-v1')),'record_id'=>$id,'snapshot'=>$r['snapshot'],'snapshot_sha256'=>$r['snapshot_sha256'],'events'=>$auditEvents,'final_pdf_sha256'=>$c['sha256'],'final_geometry'=>$c['geometry'],'limitations'=>'Disposable test only; lossy raster derivative; account-attested typed names, not certificate-based digital signatures or legal certification.'];
+        $evidence=['schema'=>isset($r['snapshot']['fields']['placements'])?'sparksprint-disposable-explicit-placement-v5':(isset($r['snapshot']['fields']['attachments'])?'sparksprint-disposable-plain-text-attachment-v4':(isset($r['snapshot']['fields']['images'])?'sparksprint-disposable-decorative-raster-signature-v3':(isset($r['snapshot']['fields']['scalars'])?'sparksprint-disposable-raster-scalar-signature-v2':'sparksprint-disposable-raster-typed-signature-v1'))),'record_id'=>$id,'snapshot'=>$r['snapshot'],'snapshot_sha256'=>$r['snapshot_sha256'],'events'=>$auditEvents,'final_pdf_sha256'=>$c['sha256'],'final_geometry'=>$c['geometry'],'limitations'=>'Disposable test only; lossy raster derivative; account-attested typed names, not certificate-based digital signatures or legal certification.'];
         $digest=self::digest($evidence);$json=$digest===null?null:self::encode(['evidence'=>$evidence,'evidence_sha256'=>$digest],JSON_PRETTY_PRINT);
         return $json===null?null:['pdf'=>$bytes,'json'=>$json."\n",'sha256'=>$c['sha256']];
     }
@@ -302,7 +312,7 @@ final class PdfSigner {
         wp_safe_redirect(current_user_can('manage_options')?admin_url('admin.php?page='.Plugin::PAGE):add_query_arg('ss_portal','1',home_url('/')),303);exit;
     }
     public static function issue_action(): void {
-        self::require_request('ss_pdf_sign_issue');if(!self::create(self::id('derivative'),self::scalar('canonical_sha256'),self::scalar('layout_sha256'),self::scalar('review')==='1'))wp_die('Test issue rejected. Two required signatures and only supported nonoverlapping scalar fields with exact reviewed bytes are permitted.','Contracts',['response'=>400]);self::redirect();
+        self::require_request('ss_pdf_sign_issue');if(!self::create(self::id('derivative'),self::scalar('canonical_sha256'),self::scalar('layout_sha256'),self::scalar('review')==='1'))wp_die('Test issue rejected. At least one required signature per role and supported nonoverlapping placements with exact reviewed bytes are required.','Contracts',['response'=>400]);self::redirect();
     }
 
     private static function submitted_values(int $id,string $role): ?array {
@@ -366,7 +376,14 @@ final class PdfSigner {
         if(isset($_POST['image_review_sha256'])||isset($_POST['image_preview_sha256'])||isset($_POST['image_approved']))$imageApproval=['review_sha256'=>self::scalar('image_review_sha256'),'preview_sha256'=>self::scalar('image_preview_sha256'),'approved'=>self::scalar('image_approved')==='1'];
         $attachmentApproval=null;
         if(isset($_POST['attachment_review_sha256'])||isset($_POST['attachment_preview_sha256'])||isset($_POST['attachment_approved']))$attachmentApproval=['review_sha256'=>self::scalar('attachment_review_sha256'),'preview_sha256'=>self::scalar('attachment_preview_sha256'),'approved'=>self::scalar('attachment_approved')==='1'];
-        if($values===null||!self::advance($id,$role,self::scalar('snapshot_sha256'),self::scalar('name'),self::scalar('review')==='1',self::scalar('econsent')==='1',self::scalar('authority')==='1',$values,$imageApproval,$attachmentApproval))wp_die('Test signature rejected. Check assigned fields, value format and fit, role, consent, exact document and expiry.','Contracts',['response'=>409]);self::redirect();
+        $placementApproval=null;
+        if(isset($_POST['placement_ids'])||isset($_POST['initials_once'])){
+            $selected=$_POST['placement_ids']??null;$initials=$_POST['initials_once']??null;
+            if(!is_array($selected)||count($selected)>30||array_values($selected)!==$selected||($initials!==null&&!is_string($initials)))wp_die('Invalid placement selection.','Contracts',['response'=>400]);
+            $ids=[];foreach($selected as $v){if(!is_string($v))wp_die('Invalid placement ID.','Contracts',['response'=>400]);$ids[]=wp_unslash($v);}
+            $placementApproval=['selected'=>$ids,'initials'=>$initials===null?null:trim(wp_unslash($initials))];
+        }
+        if($values===null||!self::advance($id,$role,self::scalar('snapshot_sha256'),self::scalar('name'),self::scalar('review')==='1',self::scalar('econsent')==='1',self::scalar('authority')==='1',$values,$imageApproval,$attachmentApproval,$placementApproval))wp_die('Test signature rejected. Check assigned fields, value format and fit, role, consent, exact document and expiry.','Contracts',['response'=>409]);self::redirect();
     }
     public static function download_action(): void {
         $id=self::id('execution');self::require_request('ss_pdf_download_'.$id);
@@ -380,7 +397,7 @@ final class PdfSigner {
     }
     public static function issue_control(): void {
         if(!self::ready()||!current_user_can('manage_options'))return;
-        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" data-cd-test-issue hidden><h4>Disposable test only (not available in production)</h4><p>One required client signature and one agency signature, plus additional supported required or optional scalar fields, all in nonoverlapping adequately sized rectangles. Other field types are rejected.</p><input type="hidden" name="action" value="ss_pdf_sign_issue"><input type="hidden" name="derivative" data-cd-sign-derivative><input type="hidden" name="canonical_sha256" data-cd-sign-pdfhash><input type="hidden" name="layout_sha256" data-cd-sign-layouthash">';
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" data-cd-test-issue hidden><h4>Disposable test only (not available in production)</h4><p>At least one required client signature and one agency signature, plus explicitly confirmed extra signature/initials placements and supported required or optional fields, all in nonoverlapping adequately sized rectangles. Other field types are rejected.</p><input type="hidden" name="action" value="ss_pdf_sign_issue"><input type="hidden" name="derivative" data-cd-sign-derivative><input type="hidden" name="canonical_sha256" data-cd-sign-pdfhash><input type="hidden" name="layout_sha256" data-cd-sign-layouthash">';
         wp_nonce_field('ss_pdf_sign_issue');echo '<label><input type="checkbox" name="review" value="1" required> I reviewed every page of this exact new canonical test PDF and its signature placements.</label><button>Issue disposable PDF signing test</button></form>';
     }
     private static function download_form(int $id,string $kind,string $label): void {
@@ -415,13 +432,15 @@ final class PdfSigner {
         echo '<p>The downloaded canonical document is the exact frozen signing-test source, but is a raster image-only PDF. It is not an accessible-text document; the following captions describe field roles, locations and required status. Review with an appropriate accessible equivalent before any real-signing design.</p>';
         self::download_form($id,'canonical','Download exact frozen canonical test PDF');
         if(isset($s['execution_id']))echo '<p>System signing-test record reference: <code>'.esc_html(CanonicalPdf::reference($s['execution_id'])).'</code></p>';
-        foreach(['client','agency']as $role){$f=$s['fields'][$role];echo '<p>'.esc_html(ucfirst($role).' typed signature placement: page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels at 144 DPI').'</p>';}
+        if(isset($s['fields']['placements']))foreach($s['fields']['placements']as $group)foreach($group as $f)echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';
+        else foreach(['client','agency']as $role){$f=$s['fields'][$role];echo '<p>'.esc_html(ucfirst($role).' typed signature placement: page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels at 144 DPI').'</p>';}
         foreach($s['fields']['images']??[]as $f)echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · decorative '.$f['type'].' (not signature) · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';
         foreach($s['fields']['attachments']??[]as $f)echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · plain-text attachment fingerprint · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';
         $scalarById=[];
         foreach($s['fields']['scalars']??[]as $f){$scalarById[$f['field_id']]=$f;echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';if(isset($f['options']))echo '<p>Approved choices: '.esc_html(implode(' | ',$f['options'])).'</p>';if(isset($f['signer']))echo '<p>UTC signing event: '.esc_html($f['signer']).'</p>';if(isset($f['inputs']))echo '<p>Sum of required number IDs: '.esc_html(implode(' + ',$f['inputs'])).'</p>';}
         foreach($r['events']as $e)if(isset($e['typed_name'])){
             echo '<p>'.esc_html($e['event'].' · '.$e['typed_name'].' · '.$e['timestamp_utc']).'</p>';
+            if(isset($e['placement_values']))foreach($e['placement_values']as $fieldId=>$mark)echo '<p>'.esc_html('Explicitly confirmed '.$fieldId.': '.$mark).'</p>';
             if(isset($e['attachment_review']))echo '<p>Plain-text attachment approved; fingerprint '.esc_html(TextAttachment::reference($e['attachment_review']['review'])).'; SHA-256: <code>'.esc_html($e['attachment_review']['preview_sha256']).'</code></p>';
             if(isset($e['image_review']))echo '<p>Decorative preview approved (not signature); SHA-256: <code>'.esc_html($e['image_review']['preview_sha256']).'</code></p>';
             foreach(($e['field_values']??[])+($e['system_values']??[])as $fieldId=>$value){$f=$scalarById[$fieldId]??null;if(!$f)continue;echo '<p>'.esc_html($f['name'].': '.(is_bool($value)?($value?'Yes':'No'):$value).(in_array($f['type'],['system-date','system-time','signing-date','signing-time'],true)?' UTC':'')).'</p>';}
@@ -472,7 +491,18 @@ final class PdfSigner {
                 echo '<input type="hidden" name="attachment_review_sha256" value="'.esc_attr($textStage['review_sha256']).'"><input type="hidden" name="attachment_preview_sha256" value="'.esc_attr($textStage['preview_sha256']).'"><label><input type="checkbox" name="attachment_approved" value="1" required> I downloaded and reviewed this exact plain-text attachment, and approve its separate immutable retention, sharing with both authorized signers and fingerprint in the PDF.</label>';
             }
             foreach($s['fields']['scalars']??[]as $field)if($field['role']===$role)self::scalar_control($field);
-            echo '<label>Full typed test name (ASCII, must fit field) <input type="text" name="name" maxlength="80" required></label><label><input type="checkbox" name="review" value="1" required> I opened and reviewed the exact frozen canonical test PDF and signature placement voluntarily.</label><label><input type="checkbox" name="econsent" value="1" required> I consent to this disposable electronic signing test.</label><label><input type="checkbox" name="authority" value="1" required> I attest authority for this fictional test role.</label><button>'.($admin?'Countersign disposable PDF test':'Sign disposable PDF test').'</button></form>';
+            echo '<label>Full typed test name (ASCII, must fit field) <input type="text" name="name" maxlength="80" required></label>';
+            if(isset($s['fields']['placements'])){
+                $group=$s['fields']['placements'][$role];$initials=array_filter($group,static fn($f)=>$f['type']==='initials');$requiredInitials=array_filter($initials,static fn($f)=>$f['required']);
+                if($initials)echo '<label>Type your own initials once (ASCII) <input type="text" name="initials_once" maxlength="20"'.($requiredInitials?' required':'').'></label>';
+                wp_enqueue_script('ss-contract-placement-review',plugins_url('assets/placement-review.js',dirname(__DIR__).'/sparksprint-contracts.php'),[],'0.2.14',true);
+                echo '<fieldset data-ss-placement-group><legend>Explicitly confirm your assigned signature and initials placements</legend><p>Download and review the exact frozen PDF. Match each page and location below, then select only the positions you intend to place your own typed mark. No placement is preselected or reused from another record.</p><button type="button" data-ss-next-placement>Next required placement</button><p role="status" data-ss-placement-status></p>';
+                foreach($group as $f){
+                    $caption=$f['name'].' · '.$f['type'].' · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels';
+                    echo '<label><input type="checkbox" name="placement_ids[]" value="'.esc_attr($f['field_id']).'"'.($f['required']?' required':'').'> '.esc_html($caption).'</label>';
+                }echo '</fieldset>';
+            }
+            echo '<label><input type="checkbox" name="review" value="1" required> I opened and reviewed the exact frozen canonical test PDF and signature placement voluntarily.</label><label><input type="checkbox" name="econsent" value="1" required> I consent to this disposable electronic signing test.</label><label><input type="checkbox" name="authority" value="1" required> I attest authority for this fictional test role.</label><button>'.($admin?'Countersign disposable PDF test':'Sign disposable PDF test').'</button></form>';
         }
         echo '</article>';
     }

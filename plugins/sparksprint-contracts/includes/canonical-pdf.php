@@ -91,16 +91,23 @@ final class CanonicalPdf {
     }
     public static function signing_fields(array $layout,array $geometry): ?array {
         if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])<2||count($layout['fields'])>30)return null;
-        $fields=[];$scalars=[];$images=[];$attachments=[];$rects=[];$ids=[];
+        $fields=[];$scalars=[];$images=[];$attachments=[];$rects=[];$ids=[];$placementGroups=['client'=>[],'agency'=>[]];$signatureCounts=['client'=>0,'agency'=>0];$initialCounts=['client'=>0,'agency'=>0];$explicit=false;
         foreach($layout['fields']as $f){
             if(!is_array($f)||!is_string($f['id']??null)||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_bool($f['required']??null))return null;
             $ids[$f['id']]=true;$type=$f['type']??null;$role=$f['role']??null;
+            if(array_key_exists('confirm_placement',$f)){
+                if($f['confirm_placement']!==true||!in_array($type,['signature','initials'],true))return null;$explicit=true;
+            }
             $rect=self::rect($f,$geometry);if(!$rect)return null;
             foreach($rects as $other)if($rect['page']===$other['page']&&$rect['x']<$other['x']+$other['width']&&$other['x']<$rect['x']+$rect['width']&&$rect['y']<$other['y']+$other['height']&&$other['y']<$rect['y']+$rect['height'])return null;
             $rects[]=$rect;
             if($type==='signature'){
-                if($f['required']!==true||!in_array($role,['client','agency'],true)||isset($fields[$role]))return null;
-                $fields[$role]=['field_id'=>$f['id'],'rect'=>$rect];continue;
+                if(!in_array($role,['client','agency'],true)||!self::fits('/s/ AA',$rect))return null;
+                $name=$f['name']??$type;if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
+                $signatureCounts[$role]++;
+                $placementGroups[$role][]=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];
+                if($f['required']&&!isset($fields[$role]))$fields[$role]=['field_id'=>$f['id'],'rect'=>$rect];
+                continue;
             }
             if(in_array($type,['image','stamp'],true)){
                 if(!class_exists(ImageValue::class)||!ImageValue::ready()||!in_array($role,['client','agency'],true)||isset($images[$role])||!ImageValue::valid_rect($rect))return null;
@@ -137,6 +144,7 @@ final class CanonicalPdf {
             }
             $minimal=['reference'=>'SS-PDF-9999999999','name'=>'A','company'=>'A','title'=>'A','email'=>'a@b.co','phone'=>'1234567','address'=>'A','multiline'=>'A','signing-date'=>'2000-01-01 UTC','signing-time'=>'00:00:00 UTC','radio'=>'A','dropdown'=>'A','calculated'=>'-5000000','text'=>'A','number'=>'0','currency'=>'0','percentage'=>'0%','date'=>'2000-01-01','time'=>'00:00','initials'=>'A','checkbox'=>'[ ]','system-date'=>'2000-01-01 UTC','system-time'=>'00:00:00 UTC'][$type];
             if(!self::fits($minimal,$rect))return null;
+            if($type==='initials'){$initialCounts[$role]++;$placementGroups[$role][]=$descriptor;}
             $scalars[]=$descriptor;
         }
         $numberIds=[];
@@ -144,6 +152,11 @@ final class CanonicalPdf {
         foreach($scalars as $f)if($f['type']==='calculated')foreach($f['inputs'] as $id)if(!isset($numberIds[$id]))return null;
         if(!isset($fields['client'],$fields['agency']))return null;
         $out=['client'=>$fields['client'],'agency'=>$fields['agency']];
+        $multi=max($signatureCounts)>1||$explicit;
+        if($multi){
+            $out['placements']=$placementGroups;
+            $scalars=array_values(array_filter($scalars,static fn($f)=>$f['type']!=='initials'));
+        }
         if($scalars)$out['scalars']=$scalars;if($images)$out['images']=$images;if($attachments)$out['attachments']=$attachments; // Preserve existing two-signature snapshot format.
         return $out;
     }
@@ -151,6 +164,30 @@ final class CanonicalPdf {
         return $text!==''&&preg_match('/^[\x20-\x7E]+$/D',$text)===1&&2*imagefontwidth(5)*strlen($text)+8<=$rect['width']&&2*imagefontheight(5)+8<=$rect['height'];
     }
     /** Same fixed single-line geometry for legacy marks; bounded line breaks only for explicit multiline types. */
+    /** Confirm each exact assigned placement explicitly; normalized map follows frozen field order. */
+    public static function placement_values(array $fields,string $role,string $typed,$initials,array $selected): ?array {
+        $group=$fields['placements'][$role]??null;
+        if(!is_array($group)||!in_array($role,['client','agency'],true)||array_values($selected)!==$selected||count($selected)>30)return null;
+        $ids=[];foreach($selected as $id){if(!is_string($id)||isset($ids[$id]))return null;$ids[$id]=true;}
+        $out=[];$initialUsed=false;
+        foreach($group as $field){
+            $id=$field['field_id'];if(!isset($ids[$id])){if($field['required'])return null;continue;}
+            unset($ids[$id]);
+            if($field['type']==='signature'){$v=self::signing_name($typed,$field);if($v===null||$v!==$typed)return null;}
+            elseif($field['type']==='initials'){
+                if(!is_string($initials)||strlen($initials)>20||trim($initials)!==$initials||!preg_match("/^[A-Za-z0-9 .'-]{1,20}$/D",$initials)||!preg_match('/[A-Za-z]/',$initials)||!self::fits($initials,$field['rect']))return null;
+                $v=$initials;$initialUsed=true;
+            }else return null;
+            $out[$id]=$v;
+        }
+        if($ids||(!$initialUsed&&$initials!==null&&$initials!==''))return null;
+        return $out;
+    }
+    public static function validate_placement_values(array $fields,string $role,string $typed,array $values): bool {
+        $initials=null;
+        foreach($fields['placements'][$role]??[]as $f)if($f['type']==='initials'&&array_key_exists($f['field_id'],$values)){$initials=$values[$f['field_id']];break;}
+        return self::placement_values($fields,$role,$typed,$initials,array_keys($values))===$values;
+    }
     private static function field_lines(string $text,array $rect,bool $multiline=false): ?array {
         if(!$multiline)return self::fits($text,$rect)?[$text]:null;
         $lines=explode("\n",$text);
@@ -218,7 +255,7 @@ final class CanonicalPdf {
         return $name;
     }
     /** Fixed visible ASCII marks and verified labelled decorative pixels; no arbitrary PDF, font, script or external URI. */
-    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null,?int $executionId=null,array $imageReviews=[],array $attachmentReviews=[]): ?array {
+    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null,?int $executionId=null,array $imageReviews=[],array $attachmentReviews=[],array $placementValues=[]): ?array {
         if(!self::ready())return null;
         $fields=self::signing_fields($layout,$geometry);$pages=self::recognize($canonical,$geometry);
         if(!$fields||!$pages||count($names)!==2)return null;
@@ -229,6 +266,10 @@ final class CanonicalPdf {
         $hasSystem=(bool)array_filter($fields['scalars']??[],static fn($f)=>$f['role']==='system');
         $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp,$normalized['client']+$normalized['agency'],$clientTimestamp,$executionId):[];
         if($system===null||($hasSystem&&$systemTimestamp===null))return null;$normalized['system']=$system;
+        if(isset($fields['placements'])){
+            if(array_diff(array_keys($placementValues),['client','agency']))return null;
+            foreach(['client','agency']as $role)if(!is_array($placementValues[$role]??null)||!self::validate_placement_values($fields,$role,$names[$role],$placementValues[$role]))return null;
+        }elseif($placementValues)return null;
         $previews=[];
         foreach($imageReviews as $role=>$review){
             $descriptor=$fields['images'][$role]??null;
@@ -244,7 +285,10 @@ final class CanonicalPdf {
         }
         foreach($fields['attachments']??[]as $role=>$descriptor)if($descriptor['required']&&!isset($attachmentMarks[$role]))return null;
         foreach($pages as $i=>&$page){
-            $marks=[];$imageMarks=[];foreach($previews as $role=>$png){$f=$fields['images'][$role];if($f['rect']['page']===$i+1)$imageMarks[]=['rect'=>$f['rect'],'png'=>$png];}foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
+            $marks=[];$imageMarks=[];foreach($previews as $role=>$png){$f=$fields['images'][$role];if($f['rect']['page']===$i+1)$imageMarks[]=['rect'=>$f['rect'],'png'=>$png];}if(isset($fields['placements'])){
+                foreach(['client','agency'] as $role)foreach($fields['placements'][$role]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$placementValues[$role]))
+                    $marks[]=['rect'=>$f['rect'],'text'=>($f['type']==='signature'?'/s/ ':'').$placementValues[$role][$f['field_id']]];
+            }else foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
             foreach($fields['scalars']??[]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$normalized[$f['role']])){
                 $text=self::display_scalar($f['type'],$normalized[$f['role']][$f['field_id']]);
                 $lines=$text===null?null:self::field_lines($text,$f['rect'],in_array($f['type'],['address','multiline'],true));

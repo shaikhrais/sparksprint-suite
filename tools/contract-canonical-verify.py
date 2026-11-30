@@ -359,3 +359,51 @@ with tempfile.TemporaryDirectory() as directory:
         assert ink > 80, "Missing printed text-attachment fingerprint"
 
 print("PASS: independent decorative PNG preview hashes, role/record-bound approvals, no embedded payload, visible labelled image/stamp and text attachment reference marks in final PDF.")
+
+# Multi-placement independent verification of every explicitly approved field.
+multi_frozen = root / "Fictional-Multi-Canonical-Test.pdf"
+multi_signed = root / "Fictional-Multi-Flattened-Signed-Test.pdf"
+multi_audit = json.loads((root / "Fictional-Multi-Flattened-Signed-Test-Audit.json").read_text())
+me = multi_audit["evidence"]
+ms = me["snapshot"]
+assert me["schema"] == "sparksprint-disposable-explicit-placement-v5"
+assert sha(compact(me)) == multi_audit["evidence_sha256"]
+assert sha(compact(ms)) == me["snapshot_sha256"]
+assert sha(multi_frozen.read_bytes()) == ms["canonical_sha256"]
+assert sha(multi_signed.read_bytes()) == me["final_pdf_sha256"]
+assert [e["event"] for e in me["events"]] == ["issued", "client_signed", "agency_signed"]
+for role, index, count in (("client", 1, 5), ("agency", 2, 4)):
+    fields = ms["fields"]["placements"][role]
+    assert len(fields) == count and all(f["role"] == role and f["required"] for f in fields)
+    expected = {f["field_id"]: me["events"][index]["typed_name"] if f["type"] == "signature" else ("FC" if role=="client" else "FA") for f in fields}
+    assert me["events"][index]["placement_values"] == expected
+for filename in (multi_frozen, multi_signed):
+    info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
+    assert re.search(r"^Pages:\s+2\s*$", info, re.M)
+    assert re.search(r"^Form:\s+none\s*$", info, re.M | re.I)
+    assert b"0 embedded files" in run("pdfdetach", "-list", str(filename))
+with tempfile.TemporaryDirectory() as directory:
+    d = Path(directory)
+    for filename, prefix, geom in ((multi_frozen, "frozen", ms["geometry"]), (multi_signed, "signed", me["final_geometry"])):
+        run("pdfimages", "-j", str(filename), str(d / (prefix + "-jpeg")))
+        files = sorted(d.glob(prefix + "-jpeg-*.jpg"))
+        assert len(files) == 2
+        for image, g in zip(files, geom):
+            assert sha(image.read_bytes()) == g["jpeg_sha256"]
+        run("pdftoppm", "-r", "144", str(filename), str(d / prefix))
+    before = sorted(d.glob("frozen-*.ppm"))
+    after = sorted(d.glob("signed-*.ppm"))
+    assert len(before) == len(after) == 2
+    all_fields = ms["fields"]["placements"]["client"] + ms["fields"]["placements"]["agency"]
+    for page, (a,b) in enumerate(zip(before,after),1):
+        w,h,original = ppm_rgb(a)
+        w2,h2,final = ppm_rgb(b)
+        assert (w,h)==(w2,h2)
+        for f in (f for f in all_fields if f["rect"]["page"]==page):
+            rect=f["rect"]; ink=0
+            for y in range(rect["y"],rect["y"]+rect["height"]):
+                for x in range(rect["x"],rect["x"]+rect["width"]):
+                    off=(y*w+x)*3
+                    ink += navy(final,off) and not navy(original,off)
+            assert ink > (30 if f["type"]=="initials" else 100), "Missing explicitly approved mark: "+f["field_id"]
+print("PASS: independent multi-placement signing PDF and exact evidence, all nine distinct role-assigned marks on two pages.")

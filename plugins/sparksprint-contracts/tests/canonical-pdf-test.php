@@ -263,3 +263,32 @@ foreach([[$inkFields['client']['rect'],3],[$inkFields['scalars'][0]['rect'],1]] 
     $pixel=imagecolorat($im,$x,$y);
     $assert(abs((($pixel>>16)&255)-200)<32&&abs((($pixel>>8)&255)-180)<32&&abs(($pixel&255)-120)<32,'Space inside printed mark retains colored source background within JPEG tolerance');
 }
+
+// Explicit multi-placement signatures and initials on distinct pages, same typed values only.
+$multiBase=CanonicalPdf::normalize([$jpeg(1000,1400,255,255,255),$jpeg(1000,1400,255,255,255)]);
+$multiLayout=$layout;$multiLayout['pages']=2;
+foreach([
+ ['client-extra','signature','client',true,.05,.08,.7],
+ ['agency-extra','signature','agency',false,.05,.22,.7],
+ ['client-init-a','initials','client',true,.05,.36,.3],
+ ['client-init-b','initials','client',true,.5,.36,.3],
+ ['agency-init','initials','agency',true,.05,.5,.3],
+]as [$id,$type,$role,$required,$x,$y,$w]){
+    $multiLayout['fields'][]=['id'=>$id,'name'=>$id,'type'=>$type,'role'=>$role,'required'=>$required,'page'=>2,'x'=>$x,'y'=>$y,'width'=>$w,'height'=>.08];
+}
+$multiFields=CanonicalPdf::signing_fields($multiLayout,$multiBase['geometry']);
+$assert($multiFields!==null&&count($multiFields['placements']['client'])===4&&count($multiFields['placements']['agency'])===3&&!isset($multiFields['scalars']),'Multiple signature and initials placements distinguished by role and frozen field IDs');
+$cids=['client-sign','client-extra','client-init-a','client-init-b'];$aids=['agency-sign','agency-init'];
+$cv=CanonicalPdf::placement_values($multiFields,'client',$names['client'],'FC',$cids);
+$av=CanonicalPdf::placement_values($multiFields,'agency',$names['agency'],'FA',$aids);
+$assert($cv===['client-sign'=>$names['client'],'client-extra'=>$names['client'],'client-init-a'=>'FC','client-init-b'=>'FC']&&$av===['agency-sign'=>$names['agency'],'agency-init'=>'FA'],'Same own typed name and initials per explicitly selected placement');
+$assert(CanonicalPdf::placement_values($multiFields,'client',$names['client'],'FC',array_slice($cids,0,3))===null,'Missing required assigned placement denied');
+$assert(CanonicalPdf::placement_values($multiFields,'client',$names['client'],'FC',array_merge($cids,['agency-extra']))===null,'Other role placement denied');
+$assert(CanonicalPdf::placement_values($multiFields,'client',$names['client'],'FC',array_merge($cids,['client-sign']))===null,'Duplicate placement confirmation denied');
+$bad=$cv;$bad['client-init-b']='FA';$assert(!CanonicalPdf::validate_placement_values($multiFields,'client',$names['client'],$bad),'Different initials within same signer record denied');
+$assert(CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$multiLayout,$names)===null,'No automatic multi-placement without explicit confirmations');
+$multiOut=CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$multiLayout,$names,[],null,null,null,[],[],['client'=>$cv,'agency'=>$av]);
+$assert($multiOut!==null&&$multiOut===CanonicalPdf::render_signed($multiBase['pdf'],$multiBase['geometry'],$multiLayout,$names,[],null,null,null,[],[],['client'=>$cv,'agency'=>$av]),'Deterministic exact multi-page explicit placement result');
+$legacy=$layout;$legacy['fields'][]=['id'=>'legacy-init-a','type'=>'initials','role'=>'client','name'=>'Initial A','required'=>true,'page'=>1,'x'=>.1,'y'=>.1,'width'=>.3,'height'=>.08];$legacy['fields'][]=['id'=>'legacy-init-b','type'=>'initials','role'=>'client','name'=>'Initial B','required'=>true,'page'=>1,'x'=>.5,'y'=>.1,'width'=>.3,'height'=>.08];
+$legacyFields=CanonicalPdf::signing_fields($legacy,$base['geometry']);$assert($legacyFields!==null&&!isset($legacyFields['placements'])&&count($legacyFields['scalars'])===2,'Existing one-signature multiple-initial scalar layouts unchanged');
+$legacy['fields'][3]['confirm_placement']=true;$opted=CanonicalPdf::signing_fields($legacy,$base['geometry']);$assert(isset($opted['placements'])&&!isset($opted['scalars']),'Explicit opt-in moves old placement design into new confirmation workflow only for new revision');

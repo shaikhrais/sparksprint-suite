@@ -40,3 +40,6 @@ $timestamp=$base;$timestamp['fields'][0]['type']='signing-date';$timestamp['fiel
 $assert($validate($timestamp)===$timestamp,'Signer timestamp binding persists unchanged');
 $bad=$timestamp;$bad['fields'][0]['signer']='prefill';$assert(!$validate($bad),'Unsupported signer event binding denied');
 $bad=$base;$bad['fields'][0]['signer']='client';$assert(!$validate($bad),'Signer event binding cannot attach to signature field');
+$explicit=$base;$explicit['fields'][0]['confirm_placement']=true;$assert($validate($explicit)===$explicit,'Explicit confirmation mode persists frozen field property');
+$bad=$explicit;$bad['fields'][0]['confirm_placement']=false;$assert(!$validate($bad),'False flag cannot ambiguously alter legacy schema');
+$bad=$explicit;$bad['fields'][0]['type']='text';$assert(!$validate($bad),'Non-mark field cannot opt into placement confirmation');
