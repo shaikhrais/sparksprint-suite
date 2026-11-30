@@ -157,10 +157,13 @@ async function verifyWrites(page,key) {
     assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device!=='desktop'),'Shared toolbar toggle not functional');
     await navToggle.click();
     assert(await page.locator('.ss-portal__menu').evaluate(el=>el.open)===(device==='desktop'),'Shared toolbar toggle did not restore');
-    assert(await page.locator('.ss-portal__sidebar').evaluate(el=>getComputedStyle(el).backgroundColor)==='rgb(23, 35, 54)','Original navy navigation theme not applied');
+    await page.locator('.ss-portal.ss-tabler-scope').waitFor({state:'visible'});
+    assert(await page.locator('#ss-tabler-core-css').count()===1,'Actual local Tabler CSS missing');
+    assert(await page.locator('.ss-portal').evaluate(el=>getComputedStyle(el).getPropertyValue('--tblr-primary').trim())==='#4632da','Tabler theme token');
 
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
+    if(device==='desktop')await page.screenshot({path:path.join(output,'tabler-review-'+key+'.png'),fullPage:false,animations:'disabled'});
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
     if(key==='administrator') {
