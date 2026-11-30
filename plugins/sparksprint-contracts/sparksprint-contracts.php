@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Contracts
  * Description: Private agency offer and contract drafts, authenticated signature workflow and communication evidence.
- * Version: 0.1.1
+ * Version: 0.2.0
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -13,6 +13,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/templates.php';
 require_once __DIR__.'/includes/communications.php';
 require_once __DIR__.'/includes/compliance.php';
+require_once __DIR__.'/includes/designer.php';
 
 final class Plugin {
     const TYPE='ss_contract_record';
@@ -164,6 +165,7 @@ final class Plugin {
         echo '<div class="wrap"><h1>Contracts and offers</h1><p>Drafts need independent review; offers are non-binding. No automatic email, signature or payment.</p><details><summary>Legal and compliance references (not legal advice)</summary><p>These laws inform the business-to-business workflow; applicability depends on jurisdiction and facts. Retaining a typed signature is not a certified digital signature or proof of legal enforceability.</p><ul>';
         foreach(Compliance::references() as [$name,$url,$summary])echo '<li><a href="'.esc_url($url).'" target="_blank" rel="noopener noreferrer">'.esc_html($name).'</a> — '.esc_html($summary).'</li>';
         echo '</ul></details>';
+        Designer::render();
         self::form(0,'create');
         echo '<p><label>Customer business ID <input type="number" min="1" name="business" required></label></p><p><label>Template <select name="template">';
         foreach(Templates::catalog() as $slug=>$t)echo '<option value="'.esc_attr($slug).'">'.esc_html($t['title']).'</option>';
