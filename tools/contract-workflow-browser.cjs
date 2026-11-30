@@ -286,6 +286,66 @@ Service recipient: Fictional Alpha Studio (nonexistent test company).
  await other.reload();assert.equal(await scalarFind(other).count(),0);
  assert.equal(await testFind(client).getByText(/State: executed/).count(),1,'Original two-signature fixture preserved');
  console.log('PASS: separate browser scalar form workflow, exact role values, explicit false checkbox, dropdown/radio choices, bounded integer sum, server UTC system values and flattened audit copy.');
+ // Decorative image and stamp use separate authenticated staging, exact server preview and explicit approval.
+ await owner.goto(url);designer=owner.locator('#ss-contract-designer');await designer.locator('summary').click();
+ await designer.locator('[data-cd-reopen]').selectOption(twoSignatureSource);await designer.locator('[data-cd-load]').click();
+ await designer.getByText('Matching encrypted private draft reopened.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-next]').click();await designer.getByText('Page 2 of 2',{exact:true}).waitFor();
+ await addScalar('image','client','Fictional decorative image',8,45,15);
+ await addScalar('stamp','agency','Fictional decorative stamp',53,45,15);
+ await designer.locator('[data-cd-consent]').check();await designer.locator('[data-cd-save]').click();
+ await designer.getByText('Encrypted private draft revision saved. Not issued or signed.',{exact:true}).waitFor();
+ await designer.locator('[data-cd-normalize-confirm]').check();await designer.locator('[data-cd-normalize]').click();await waitCanonical(owner,designer,'decorative');
+ const [decorativeCanonicalDownload]=await Promise.all([owner.waitForEvent('download'),designer.locator('[data-cd-download-canonical]').click()]);
+ const decorativeCanonicalPath=path.join(out,'Fictional-Decorative-Canonical-Test.pdf');await decorativeCanonicalDownload.saveAs(decorativeCanonicalPath);
+ const decorativeId=await designer.locator('[data-cd-reopen]').inputValue(),decorativeNonce=await designer.locator('[data-cd-storage]').getAttribute('data-cd-load-nonce');
+ const decorativeReadback=await owner.request.post(origin+'/wp-admin/admin-post.php',{form:{action:'ss_contract_pdf_load',draft:decorativeId,_wpnonce:decorativeNonce}});
+ assert.equal(decorativeReadback.status(),200);const decorativeDraft=(await decorativeReadback.json()).data;assert.equal(decorativeDraft.test_signing.eligible,true,decorativeDraft.test_signing.reason);
+ const decorativeIssue=designer.locator('[data-cd-test-issue]');await decorativeIssue.waitFor();await decorativeIssue.locator('[name=review]').check();await submit(owner,decorativeIssue.getByRole('button',{name:'Issue disposable PDF signing test'}));
+ const decorativeRecord=owner.locator('.ss-pdf-signing-record').filter({hasText:'State: issued'});await decorativeRecord.waitFor();const decorativeTitle=await decorativeRecord.locator('h3').innerText();
+ const decorativeFind=p=>p.locator('.ss-pdf-signing-record').filter({has:p.getByRole('heading',{name:decorativeTitle,exact:true})});
+ const artPage=await owner.context().newPage();await artPage.setViewportSize({width:100,height:100});
+ const imagePaths={};
+ for(const [role,color] of [['client','#12a850'],['agency','#a110d0']]){
+  await artPage.setContent('<html><body style="margin:0;background:'+color+'"></body></html>');
+  const file=path.join(out,'Fictional-Decorative-'+role+'-Source.png');await artPage.screenshot({path:file});imagePaths[role]=file;
+ }
+ await artPage.close();
+ await client.reload();await other.reload();assert.equal(await decorativeFind(other).count(),0);
+ const approvals={};
+ async function reviewDecorative(page,role){
+  let record=decorativeFind(page),stage=record.locator('[data-ss-image-stage]');await stage.waitFor();
+  await stage.locator('input[name=image]').setInputFiles(imagePaths[role]);await submit(page,stage.getByRole('button',{name:'Stage decorative preview'}));
+  record=decorativeFind(page);const preview=record.locator('[data-ss-image-preview]');
+  await preview.waitFor();const previewHash=await preview.locator('[name=preview_sha256]').inputValue(),reviewHash=await preview.locator('[name=review_sha256]').inputValue();
+  const [download]=await Promise.all([page.waitForEvent('download'),preview.getByRole('button',{name:'Download exact labelled decorative preview'}).click()]);
+  const previewPath=path.join(out,'Fictional-Decorative-'+role+'-Preview.png');await download.saveAs(previewPath);
+  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(previewPath)).digest('hex'),previewHash);
+  approvals[role]={reviewHash,previewHash,sourceHash:crypto.createHash('sha256').update(fs.readFileSync(imagePaths[role])).digest('hex')};
+  await page.reload();record=decorativeFind(page);const form=record.locator('form').filter({has:page.locator('input[name=action][value=ss_pdf_sign_advance]')});
+  assert.equal(await form.locator('[name=image_review_sha256]').inputValue(),reviewHash);assert.equal(await form.locator('[name=image_preview_sha256]').inputValue(),previewHash);
+  await form.locator('[name=image_approved]').check();
+  await form.locator('[name=name]').fill('Fictional '+role+' signer');for(const name of ['review','econsent','authority'])await form.locator('[name='+name+']').check();
+  await form.scrollIntoViewIfNeeded();await snap(page,'contract-decorative-'+role+'-review');
+  await submit(page,form.getByRole('button',{name:role==='client'?'Sign disposable PDF test':'Countersign disposable PDF test'}));
+ }
+ await reviewDecorative(client,'client');await decorativeFind(client).getByText(/State: client_signed/).waitFor();
+ await owner.goto(url);await reviewDecorative(owner,'agency');
+ await client.reload();const decorativeClient=decorativeFind(client);await decorativeClient.getByText(/State: executed/).waitFor();
+ const [decorativeSigned]=await Promise.all([client.waitForEvent('download'),decorativeClient.getByRole('button',{name:'Download flattened signed test PDF'}).click()]);
+ const decorativeSignedPath=path.join(out,'Fictional-Decorative-Flattened-Signed-Test.pdf');await decorativeSigned.saveAs(decorativeSignedPath);
+ const [decorativeAudit]=await Promise.all([client.waitForEvent('download'),decorativeClient.getByRole('button',{name:'Download signed test evidence JSON'}).click()]);
+ const decorativeAuditPath=path.join(out,'Fictional-Decorative-Flattened-Signed-Test-Audit.json');await decorativeAudit.saveAs(decorativeAuditPath);
+ const decorativeEnvelope=JSON.parse(fs.readFileSync(decorativeAuditPath,'utf8')),de=decorativeEnvelope.evidence;
+ assert.equal(de.schema,'sparksprint-disposable-decorative-raster-signature-v3');
+ assert.equal(decorativeEnvelope.evidence_sha256,crypto.createHash('sha256').update(JSON.stringify(de)).digest('hex'));
+ assert.equal(de.final_pdf_sha256,crypto.createHash('sha256').update(fs.readFileSync(decorativeSignedPath)).digest('hex'));
+ for(const [i,role] of [[1,'client'],[2,'agency']]){
+  const ev=de.events[i].image_review,expected=approvals[role];assert.equal(ev.approved,true);assert.equal(ev.review_sha256,expected.reviewHash);assert.equal(ev.preview_sha256,expected.previewHash);assert.equal(ev.review.image.source_sha256,expected.sourceHash);assert.equal(ev.review.role,role);assert.equal(ev.review.jpeg_base64,undefined);
+ }
+ await other.reload();assert.equal(await decorativeFind(other).count(),0);await snap(client,'contract-decorative-executed');
+ console.log('PASS: separate fictional decorative image and stamp staging, exact labelled preview hashes, role-specific approvals and signed PDF evidence.');
+
  
  
  

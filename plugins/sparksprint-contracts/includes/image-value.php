@@ -2,7 +2,7 @@
 namespace SparkSprint\Contracts;
 defined('ABSPATH') || exit;
 
-/** Isolated image normalization component; no upload route, persistence or signing authorization. */
+/** Bounded decorative image normalization, used only by the disposable test-only signer. */
 final class ImageValue {
     const MAX_INPUT=262144;
     const MAX_DIMENSION=512;
@@ -12,6 +12,13 @@ final class ImageValue {
     const MAX_REVIEW_JPEG=16384;
     const LABEL='DECORATIVE IMAGE - NOT SIGNATURE';
 
+    public static function ready(): bool {
+        if(!function_exists('gd_info')||!class_exists('finfo'))return false;$gd=gd_info();return !empty($gd['PNG Support'])&&!empty($gd['JPEG Support']);
+    }
+    public static function valid_rect(array $rect): bool {return self::rect($rect)===$rect;}
+    public static function matches(array $review,array $descriptor,string $snapshot,string $role,int $actor): bool {
+        return self::review_digest($review)!==null&&($review['snapshot_sha256']??null)===$snapshot&&($review['field_id']??null)===($descriptor['field_id']??null)&&($review['type']??null)===($descriptor['type']??null)&&($review['role']??null)===$role&&($descriptor['role']??null)===$role&&($review['actor']??null)===$actor&&($review['rect']??null)===($descriptor['rect']??null);
+    }
     public static function normalize(string $source): ?array {
         if(strlen($source)<32||strlen($source)>self::MAX_INPUT||!function_exists('gd_info')||!class_exists('finfo'))return null;
         $gd=gd_info();
@@ -60,7 +67,7 @@ final class ImageValue {
     private static function verified_jpeg(array $review): ?string {
         $data=$review['image']??null;$b64=$review['jpeg_base64']??null;
         if(!is_array($data)||count($data)!==7||!is_string($b64)||strlen($b64)>4*(int)ceil(self::MAX_REVIEW_JPEG/3))return null;
-        $jpeg=base64_decode($b64,true);if(!is_string($jpeg)||base64_encode($jpeg)!==$b64||strlen($jpeg)!==($data['normalized_bytes']??null)||!is_string($data['normalized_sha256']??null)||!hash_equals($data['normalized_sha256'],hash('sha256',$jpeg)))return null;
+        $jpeg=base64_decode($b64,true);if(!is_string($jpeg)||strlen($jpeg)<32||strlen($jpeg)>self::MAX_REVIEW_JPEG||base64_encode($jpeg)!==$b64||strlen($jpeg)!==($data['normalized_bytes']??null)||!is_string($data['normalized_sha256']??null)||!hash_equals($data['normalized_sha256'],hash('sha256',$jpeg)))return null;
         if(!is_string($data['source_sha256']??null)||!preg_match('/^[a-f0-9]{64}$/D',$data['source_sha256'])||!in_array($data['source_mime']??null,['image/png','image/jpeg'],true)||!is_int($data['source_bytes']??null)||$data['source_bytes']<32||$data['source_bytes']>self::MAX_INPUT)return null;
         $info=@getimagesizefromstring($jpeg);
         if(!$info||$info[2]!==IMAGETYPE_JPEG||($info['channels']??null)!==3||($info['bits']??null)!==8||$info[0]!==($data['width']??null)||$info[1]!==($data['height']??null)||$info[0]<16||$info[1]<16||$info[0]>self::MAX_DIMENSION||$info[1]>self::MAX_DIMENSION)return null;

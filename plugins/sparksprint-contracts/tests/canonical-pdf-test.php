@@ -73,11 +73,11 @@ $scalarOutput=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalar
 $assert($scalarOutput!==null&&$scalarOutput===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalarLayout,$names,['client'=>$clientValues,'agency'=>$agencyValues],$clock),'Deterministic signed output with scalar marks');
 $assert(CanonicalPdf::recognize($scalarOutput['pdf'],$scalarOutput['geometry'])!==null,'Scalar output exact canonical static object graph');
 $assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$scalarLayout,$names,['client'=>$clientValues,'agency'=>$agencyValues],null)===null,'System fields cannot render without authoritative event time');
-$unsupported=$scalarLayout;$unsupported['fields'][2]['type']='image';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Image scalar unsupported');
+$unsupported=$scalarLayout;$unsupported['fields'][2]['type']='image';$unsupported['fields'][2]['role']='system';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Image cannot be a system scalar');
 $unsupported=$scalarLayout;$unsupported['fields'][2]['type']='dropdown';$assert(CanonicalPdf::signing_fields($unsupported,$base['geometry'])===null,'Option field unsupported');
 
 // Isolated image preprocessing only. Image/stamp execution remains denied.
-require dirname(__DIR__).'/includes/image-value.php';
+require_once dirname(__DIR__).'/includes/image-value.php';
 $png=static function(int $w,int $h):string{
     $im=imagecreatetruecolor($w,$h);$green=imagecolorallocate($im,24,148,53);imagefill($im,0,0,$green);
     ob_start();imagepng($im);return ob_get_clean();
@@ -208,3 +208,28 @@ $bad=$refLayout;$bad['fields'][2]['width']=.15;$assert(CanonicalPdf::signing_fie
 $refOut=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$refLayout,$names,[],$clock,null,12345);
 $assert($refOut!==null&&$refOut===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$refLayout,$names,[],$clock,null,12345),'Exact deterministic reference PDF');
 $assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$refLayout,$names,[],$clock,null,12346)['pdf']!==$refOut['pdf'],'Different allocated IDs produce different reference marks');
+
+// Test-only image/stamp field renderer. Required decorative images do not replace typed signatures.
+$imageLayout=$layout;
+$imageLayout['fields'][]=['id'=>'client-art','name'=>'Fictional artwork','type'=>'image','role'=>'client','required'=>true,'page'=>1,'x'=>.05,'y'=>.1,'width'=>.4,'height'=>.15];
+$imageLayout['fields'][]=['id'=>'agency-art','name'=>'Fictional decorative stamp','type'=>'stamp','role'=>'agency','required'=>false,'page'=>1,'x'=>.55,'y'=>.1,'width'=>.4,'height'=>.15];
+$imageFields=CanonicalPdf::signing_fields($imageLayout,$base['geometry']);
+$assert($imageFields!==null&&count($imageFields['images'])===2,'One decorative image/stamp per role; typed signatures remain mandatory');
+$clientImage=\SparkSprint\Contracts\ImageValue::prepare($png(120,80),$imageFields['images']['client'],str_repeat('d',64),'client',123);
+$agencyImage=\SparkSprint\Contracts\ImageValue::prepare($jpeg(100,80,190,60,30),$imageFields['images']['agency'],str_repeat('d',64),'agency',456);
+$assert($clientImage&&$agencyImage,'Independent role-bound decorated image review objects');
+$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$imageLayout,$names)===null,'Required decorative image cannot be missing');
+$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$imageLayout,$names,[],null,null,null,['client'=>$agencyImage])===null,'Wrong-role image rejected');
+$imgOut=CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$imageLayout,$names,[],null,null,null,['client'=>$clientImage,'agency'=>$agencyImage]);
+$assert($imgOut!==null&&$imgOut===CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$imageLayout,$names,[],null,null,null,['client'=>$clientImage,'agency'=>$agencyImage]),'Exact deterministic decorative raster output');
+$assert(CanonicalPdf::render_signed($base['pdf'],$base['geometry'],$imageLayout,$names,[],null,null,null,['client'=>$clientImage])!==null,'Optional decorative stamp may be omitted');
+$bad=$imageLayout;$bad['fields'][3]['role']='client';$assert(CanonicalPdf::signing_fields($bad,$base['geometry'])===null,'Multiple decorative fields for one role denied');
+$pages=CanonicalPdf::recognize($imgOut['pdf'],$imgOut['geometry']);$im=imagecreatefromstring($pages[0]['jpeg']);$r=$imageFields['images']['client']['rect'];
+$pixel=imagecolorat($im,$r['x']+intdiv($r['width'],2),$r['y']+intdiv($r['height'],2)+10);
+$assert(abs((($pixel>>16)&255)-24)<20&&abs((($pixel>>8)&255)-148)<20&&abs(($pixel&255)-53)<20,'Final PDF contains visible client decorative pixels within exact rectangle');
+$navy=0;
+for($y=$r['y'];$y<$r['y']+24;$y++)for($x=$r['x'];$x<$r['x']+$r['width'];$x++){
+    $rgb=imagecolorat($im,$x,$y);$red=($rgb>>16)&255;$green=($rgb>>8)&255;$blue=$rgb&255;
+    if($red<100&&$green<130&&$blue>$red+15)$navy++;
+}
+$assert($navy>30,'Burned-in decorative not-signature caption visible above image pixels');

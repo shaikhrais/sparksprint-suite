@@ -91,7 +91,7 @@ final class CanonicalPdf {
     }
     public static function signing_fields(array $layout,array $geometry): ?array {
         if(!self::valid_geometry($geometry,count($geometry))||($layout['pages']??null)!==count($geometry)||!is_array($layout['fields']??null)||count($layout['fields'])<2||count($layout['fields'])>30)return null;
-        $fields=[];$scalars=[];$rects=[];$ids=[];
+        $fields=[];$scalars=[];$images=[];$rects=[];$ids=[];
         foreach($layout['fields']as $f){
             if(!is_array($f)||!is_string($f['id']??null)||!preg_match('/^(?![0-9]+$)[A-Za-z0-9_-]{1,80}$/D',$f['id'])||isset($ids[$f['id']])||!is_bool($f['required']??null))return null;
             $ids[$f['id']]=true;$type=$f['type']??null;$role=$f['role']??null;
@@ -101,6 +101,11 @@ final class CanonicalPdf {
             if($type==='signature'){
                 if($f['required']!==true||!in_array($role,['client','agency'],true)||isset($fields[$role]))return null;
                 $fields[$role]=['field_id'=>$f['id'],'rect'=>$rect];continue;
+            }
+            if(in_array($type,['image','stamp'],true)){
+                if(!class_exists(ImageValue::class)||!ImageValue::ready()||!in_array($role,['client','agency'],true)||isset($images[$role])||!ImageValue::valid_rect($rect))return null;
+                $name=$f['name']??$type;if(!is_string($name)||trim($name)===''||strlen($name)>320)return null;
+                $images[$role]=['field_id'=>$f['id'],'role'=>$role,'type'=>$type,'name'=>$name,'required'=>$f['required'],'rect'=>$rect];continue;
             }
             $system=in_array($type,['system-date','system-time','calculated','signing-date','signing-time','reference'],true);
             if($system){if($role!=='system')return null;}
@@ -134,7 +139,7 @@ final class CanonicalPdf {
         foreach($scalars as $f)if($f['type']==='calculated')foreach($f['inputs'] as $id)if(!isset($numberIds[$id]))return null;
         if(!isset($fields['client'],$fields['agency']))return null;
         $out=['client'=>$fields['client'],'agency'=>$fields['agency']];
-        if($scalars)$out['scalars']=$scalars; // Preserve existing two-signature snapshot format.
+        if($scalars)$out['scalars']=$scalars;if($images)$out['images']=$images; // Preserve existing two-signature snapshot format.
         return $out;
     }
     private static function fits(string $text,array $rect): bool {
@@ -207,8 +212,8 @@ final class CanonicalPdf {
         if(!is_array($rect)||!isset($rect['width'],$rect['height'])||2*imagefontwidth(5)*strlen('/s/ '.$name)+8>$rect['width']||2*imagefontheight(5)+8>$rect['height'])return null;
         return $name;
     }
-    /** Fixed visible ASCII typed marks; no arbitrary submitted PDF, font, image or script. */
-    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null,?int $executionId=null): ?array {
+    /** Fixed visible ASCII marks and verified labelled decorative pixels; no arbitrary PDF, font, script or external URI. */
+    public static function render_signed(string $canonical,array $geometry,array $layout,array $names,array $values=[],?string $systemTimestamp=null,?string $clientTimestamp=null,?int $executionId=null,array $imageReviews=[]): ?array {
         if(!self::ready())return null;
         $fields=self::signing_fields($layout,$geometry);$pages=self::recognize($canonical,$geometry);
         if(!$fields||!$pages||count($names)!==2)return null;
@@ -219,14 +224,21 @@ final class CanonicalPdf {
         $hasSystem=(bool)array_filter($fields['scalars']??[],static fn($f)=>$f['role']==='system');
         $system=$hasSystem&&$systemTimestamp!==null?self::system_values($fields,$systemTimestamp,$normalized['client']+$normalized['agency'],$clientTimestamp,$executionId):[];
         if($system===null||($hasSystem&&$systemTimestamp===null))return null;$normalized['system']=$system;
+        $previews=[];
+        foreach($imageReviews as $role=>$review){
+            $descriptor=$fields['images'][$role]??null;
+            if(!$descriptor||!is_array($review)||!is_string($review['snapshot_sha256']??null)||!is_int($review['actor']??null)||!ImageValue::matches($review,$descriptor,$review['snapshot_sha256'],$role,$review['actor']))return null;
+            $preview=ImageValue::preview($review);if(!$preview)return null;$previews[$role]=$preview['png'];
+        }
+        foreach($fields['images']??[]as $role=>$descriptor)if($descriptor['required']&&!isset($previews[$role]))return null;
         foreach($pages as $i=>&$page){
-            $marks=[];foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
+            $marks=[];$imageMarks=[];foreach($previews as $role=>$png){$f=$fields['images'][$role];if($f['rect']['page']===$i+1)$imageMarks[]=['rect'=>$f['rect'],'png'=>$png];}foreach(['client','agency']as $role){$f=$fields[$role];if($f['rect']['page']===$i+1)$marks[]=['rect'=>$f['rect'],'text'=>'/s/ '.$names[$role]];}
             foreach($fields['scalars']??[]as $f)if($f['rect']['page']===$i+1&&array_key_exists($f['field_id'],$normalized[$f['role']])){
                 $text=self::display_scalar($f['type'],$normalized[$f['role']][$f['field_id']]);
                 $lines=$text===null?null:self::field_lines($text,$f['rect'],in_array($f['type'],['address','multiline'],true));
                 if(!$lines)return null;$marks[]=['rect'=>$f['rect'],'text'=>$text,'lines'=>$lines];
             }
-            if(!$marks)continue;
+            if(!$marks&&!$imageMarks)continue;
             $im=@imagecreatefromstring($page['jpeg']);if(!$im||imagesx($im)!==$page['width']||imagesy($im)!==$page['height'])return null;
             foreach($marks as $marked){
                 $r=$marked['rect'];$lines=$marked['lines']??[$marked['text']];
@@ -237,6 +249,11 @@ final class CanonicalPdf {
                 foreach($lines as $iLine=>$line)if(!imagestring($mark,5,0,$iLine*(imagefontheight(5)+2),$line,$ink))return null;
                 if(!imagecopyresized($im,$mark,$r['x']+4,$r['y']+4,0,0,$tw*2,$th*2,$tw,$th))return null;
                 unset($mark);
+            }
+            foreach($imageMarks as $marked){
+                $r=$marked['rect'];$img=@imagecreatefromstring($marked['png']);
+                if(!$img||imagesx($img)!==$r['width']||imagesy($img)!==$r['height']||!imagecopy($im,$img,$r['x'],$r['y'],0,0,$r['width'],$r['height']))return null;
+                unset($img);
             }
             $level=ob_get_level();if(!ob_start())return null;
             try{$ok=@imagejpeg($im,null,self::JPEG_QUALITY);$jpeg=ob_get_contents();}

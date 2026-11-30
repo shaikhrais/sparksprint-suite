@@ -243,3 +243,69 @@ with tempfile.TemporaryDirectory() as directory:
         assert outside < 1000, "Unexpected scalar ink outside assigned rectangles"
 
 print("PASS: independent Poppler scalar output, exact role values and server UTC evidence, visible marks in twenty-five assigned rectangles, unchanged canonical geometry.")
+
+# Decorative image and stamp: independently read exact preview evidence and final raster,
+# without trusting browser screenshots or introducing external image processing.
+import struct
+decorative_frozen = root / "Fictional-Decorative-Canonical-Test.pdf"
+decorative_signed = root / "Fictional-Decorative-Flattened-Signed-Test.pdf"
+decorative_audit = json.loads((root / "Fictional-Decorative-Flattened-Signed-Test-Audit.json").read_text())
+de = decorative_audit["evidence"]
+ds = de["snapshot"]
+assert de["schema"] == "sparksprint-disposable-decorative-raster-signature-v3"
+assert sha(compact(de)) == decorative_audit["evidence_sha256"]
+assert sha(compact(ds)) == de["snapshot_sha256"]
+assert sha(decorative_frozen.read_bytes()) == ds["canonical_sha256"]
+assert sha(decorative_signed.read_bytes()) == de["final_pdf_sha256"]
+assert [event["event"] for event in de["events"]] == ["issued", "client_signed", "agency_signed"]
+for index, role in ((1, "client"), (2, "agency")):
+    entry = de["events"][index]["image_review"]
+    review = entry["review"]
+    field = ds["fields"]["images"][role]
+    rect = field["rect"]
+    assert entry["approved"] is True and review["rect"] == rect
+    assert review["snapshot_sha256"] == de["snapshot_sha256"] and review["role"] == role
+    assert review["field_id"] == field["field_id"] and review["actor"] == de["events"][index]["actor"]
+    assert "jpeg_base64" not in review
+    source = root / f"Fictional-Decorative-{role}-Source.png"
+    preview = root / f"Fictional-Decorative-{role}-Preview.png"
+    assert sha(source.read_bytes()) == review["image"]["source_sha256"]
+    preview_bytes = preview.read_bytes()
+    assert sha(preview_bytes) == entry["preview_sha256"]
+    assert preview_bytes[:8] == b"\x89PNG\r\n\x1a\n"
+    assert struct.unpack(">II", preview_bytes[16:24]) == (rect["width"], rect["height"])
+for filename in (decorative_frozen, decorative_signed):
+    info = run("pdfinfo", "-f", "1", "-l", "2", str(filename)).decode()
+    assert re.search(r"^Pages:\s+2\s*$", info, re.M)
+    assert re.search(r"^Form:\s+none\s*$", info, re.M | re.I)
+    assert not re.search(r"^JavaScript:\s+yes", info, re.M)
+    assert b"0 embedded files" in run("pdfdetach", "-list", str(filename))
+with tempfile.TemporaryDirectory() as directory:
+    d = Path(directory)
+    for filename, prefix, geom in ((decorative_frozen, "frozen", ds["geometry"]), (decorative_signed, "signed", de["final_geometry"])):
+        run("pdfimages", "-j", str(filename), str(d / (prefix + "-jpeg")))
+        images = sorted(d.glob(prefix + "-jpeg-*.jpg"))
+        assert len(images) == 2
+        for image, g in zip(images, geom):
+            assert sha(image.read_bytes()) == g["jpeg_sha256"]
+        run("pdftoppm", "-r", "144", str(filename), str(d / prefix))
+    before = sorted(d.glob("frozen-*.ppm"))
+    after = sorted(d.glob("signed-*.ppm"))
+    assert len(before) == len(after) == 2
+    for role in ("client", "agency"):
+        rect = ds["fields"]["images"][role]["rect"]
+        i = rect["page"] - 1
+        w, h, original = ppm_rgb(before[i])
+        w2, h2, final = ppm_rgb(after[i])
+        assert (w, h) == (w2, h2)
+        art, label = 0, 0
+        for y in range(rect["y"], rect["y"] + rect["height"]):
+            for x in range(rect["x"], rect["x"] + rect["width"]):
+                off = (y * w + x) * 3
+                r, g, b = final[off:off + 3]
+                colored = (g > 120 and r < 80 and b < 130) if role == "client" else (r > 100 and g < 80 and b > 140)
+                art += colored
+                label += y < rect["y"] + 24 and navy(final, off)
+        assert art > 500, "Decorative source hue missing in assigned rectangle"
+        assert label > 40, "Not-signature label missing from top of assigned rectangle"
+print("PASS: independent decorative PNG preview hashes, role/record-bound approvals, no embedded payload, visible labelled image/stamp marks in final PDF.")

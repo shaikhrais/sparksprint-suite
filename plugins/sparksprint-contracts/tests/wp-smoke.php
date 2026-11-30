@@ -185,5 +185,38 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETI
     $assert($refEvidence['record_id']===$refExecution&&$refEvidence['snapshot']['execution_id']===$refExecution&&$refEvidence['snapshot_sha256']===$rh&&$refEvidence['events'][2]['system_values']===['record-ref'=>'SS-PDF-'.$refExecution],'Exact allocated execution ID frozen and rendered as system reference');
     wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($refExecution)===null,'Unrelated account denied reference evidence');wp_set_current_user($admin);
 
+    // Decorative image/stamp preview, exact approval and atomic state transition.
+    $imageLayout=$sigLayout;
+    $imageLayout['fields'][]=['id'=>'client-art','type'=>'image','name'=>'Fictional artwork','role'=>'client','page'=>1,'required'=>true,'x'=>.05,'y'=>.1,'width'=>.4,'height'=>.15];
+    $imageLayout['fields'][]=['id'=>'agency-art','type'=>'stamp','name'=>'Fictional stamp','role'=>'agency','page'=>1,'required'=>false,'x'=>.55,'y'=>.1,'width'=>.4,'height'=>.15];
+    $imageSource=\SparkSprint\Contracts\PdfDrafts::save($posts[0],0,$pdf,wp_json_encode($imageLayout));$assert($imageSource>0,'Decorative source draft');$posts[]=$imageSource;
+    $imageDerived=\SparkSprint\Contracts\PdfDrafts::normalize_record($imageSource,[$sigJpeg]);$assert($imageDerived>0,'Decorative canonical derivative');$posts[]=$imageDerived;
+    $imaged=\SparkSprint\Contracts\PdfDrafts::load($imageDerived);$imageExecution=\SparkSprint\Contracts\PdfSigner::create($imageDerived,$imaged['manifest']['source_sha256'],$imaged['manifest']['layout_sha256'],true);$assert($imageExecution>0,'Owner issues decorative test');$posts[]=$imageExecution;
+    $ih=\SparkSprint\Contracts\PdfSigner::access_descriptor($imageExecution)['snapshot_sha256'];
+    $makePng=static function($r,$g,$b){$im=imagecreatetruecolor(120,80);imagefill($im,0,0,imagecolorallocate($im,$r,$g,$b));ob_start();imagepng($im);return ob_get_clean();};
+    $imgA=$makePng(24,148,53);$imgB=$makePng(180,60,30);
+    wp_set_current_user($users[1]);$assert(!\SparkSprint\Contracts\PdfSigner::stage_image($imageExecution,'client',$ih,'client-art',$imgA),'Other account cannot stage decorative review');
+    wp_set_current_user($users[0]);
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($imageExecution,'client',$ih,'Fictional Client',true,true,true),'Required decorative review missing');
+    $assert(!\SparkSprint\Contracts\PdfSigner::stage_image($imageExecution,'client',$ih,'agency-art',$imgA),'Client cannot stage agency field');
+    $assert(\SparkSprint\Contracts\PdfSigner::stage_image($imageExecution,'client',$ih,'client-art',$imgA),'Client stages exact private decorative review');
+    $staged=\SparkSprint\Contracts\PdfSigner::staged_image_descriptor($imageExecution,'client');$approval=['review_sha256'=>$staged['review_sha256'],'preview_sha256'=>$staged['preview_sha256'],'approved'=>true];
+    $assert(!$staged['viewed']&&!\SparkSprint\Contracts\PdfSigner::advance($imageExecution,'client',$ih,'Fictional Client',true,true,true,[],$approval),'Preview must be downloaded before approval');
+    $preview=\SparkSprint\Contracts\PdfSigner::preview_image($imageExecution,'client',$staged['review_sha256'],$staged['preview_sha256']);
+    $assert(is_string($preview)&&hash('sha256',$preview)===$staged['preview_sha256'],'Exact labelled preview downloaded and SHA verified');
+    $assert(\SparkSprint\Contracts\PdfSigner::stage_image($imageExecution,'client',$ih,'client-art',$imgB),'Replacement staged without signature');
+    $assert(!\SparkSprint\Contracts\PdfSigner::advance($imageExecution,'client',$ih,'Fictional Client',true,true,true,[],$approval),'Stale reviewed image approval rejected');
+    $staged=\SparkSprint\Contracts\PdfSigner::staged_image_descriptor($imageExecution,'client');$approval=['review_sha256'=>$staged['review_sha256'],'preview_sha256'=>$staged['preview_sha256'],'approved'=>true];
+    $preview=\SparkSprint\Contracts\PdfSigner::preview_image($imageExecution,'client',$staged['review_sha256'],$staged['preview_sha256']);
+    $assert(is_string($preview)&&\SparkSprint\Contracts\PdfSigner::advance($imageExecution,'client',$ih,'Fictional Client',true,true,true,[],$approval),'Exact preview consent atomically consumed with typed signature');
+    wp_set_current_user($admin);
+    $assert(\SparkSprint\Contracts\PdfSigner::stage_image($imageExecution,'agency',$ih,'agency-art',$imgA),'Agency stages optional decorative stamp');
+    $assert(\SparkSprint\Contracts\PdfSigner::discard_image($imageExecution,'agency',$ih),'Agency may discard optional staged stamp');
+    $assert(\SparkSprint\Contracts\PdfSigner::advance($imageExecution,'agency',$ih,'Fictional Agency',true,true,true),'Optional discarded stamp omitted with agency signature');
+    $imgCopy=\SparkSprint\Contracts\PdfSigner::signed_copy($imageExecution);$imgAudit=json_decode($imgCopy['json'],true)['evidence'];$imageEvent=$imgAudit['events'][1]['image_review'];
+    $assert($imgAudit['schema']==='sparksprint-disposable-decorative-raster-signature-v3'&&$imageEvent['approved']===true&&$imageEvent['preview_downloaded']===true&&$imageEvent['review_sha256']===$approval['review_sha256']&&$imageEvent['preview_sha256']===$approval['preview_sha256']&&$imageEvent['review']['image']['source_sha256']===hash('sha256',$imgB)&&!isset($imageEvent['review']['jpeg_base64'])&&!isset($imgAudit['events'][2]['image_review']),'Exact review audit hashes and approved role, no normalized binary exposed');
+    wp_set_current_user($users[1]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($imageExecution)===null,'Unrelated account cannot download decorative copy');
+    wp_set_current_user($users[0]);$assert(\SparkSprint\Contracts\PdfSigner::signed_copy($imageExecution)===$imgCopy,'Mapped client gets exact signed decorative copy');wp_set_current_user($admin);
+
   }finally{wp_set_current_user($admin);foreach(array_reverse($posts)as $p)wp_delete_post($p,true);foreach($users as $u)wp_delete_user($u);}
 })();

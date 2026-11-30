@@ -16,6 +16,8 @@ final class PdfSigner {
         add_action('admin_post_ss_pdf_sign_issue',[self::class,'issue_action']);
         add_action('admin_post_ss_pdf_sign_advance',[self::class,'advance_action']);
         add_action('admin_post_ss_pdf_sign_download',[self::class,'download_action']);
+        add_action('admin_post_ss_pdf_image_stage',[self::class,'stage_image_action']);
+        add_action('admin_post_ss_pdf_image_preview',[self::class,'preview_image_action']);
         add_action('sparksprint_portal_dashboard',[self::class,'portal']);
     }
     public static function register(): void {
@@ -44,6 +46,10 @@ final class PdfSigner {
     private static function digest(array $data): ?string {$raw=self::encode($data);return $raw===null?null:hash('sha256',$raw);}
     private static function hash_value($s): bool {return is_string($s)&&preg_match('/^[a-f0-9]{64}$/D',$s)===1;}
     private static function one(int $id,string $key): ?string {$rows=get_post_meta($id,$key,false);return count($rows)===1&&is_string($rows[0])?$rows[0]:null;}
+    private static function review_entry($item,array $descriptor,string $snapshot,string $role,int $actor): ?array {
+        if(!is_array($item)||!is_array($item['review']??null)||!self::hash_value($item['review_sha256']??null)||!self::hash_value($item['preview_sha256']??null)||!ImageValue::matches($item['review'],$descriptor,$snapshot,$role,$actor))return null;
+        $preview=ImageValue::preview($item['review']);return $preview&&$preview['review_sha256']===$item['review_sha256']&&$preview['preview_sha256']===$item['preview_sha256']?$preview:null;
+    }
     private static function record(int $id): ?array {
         if(!self::ready())return null;
         $p=get_post($id);if(!$p||$p->post_type!==self::TYPE||$p->post_status!=='private'||$p->post_password!=='')return null;
@@ -53,12 +59,27 @@ final class PdfSigner {
         if(!is_array($r)||($r['version']??null)!==1||!is_array($s)||!self::hash_value($r['snapshot_sha256']??null)||self::digest($s)!==$r['snapshot_sha256']||!in_array($state,['issued','client_signed','executed'],true)||!is_int($s['derivative_id']??null)||$s['derivative_id']<1||!is_array($s['owner']??null)||!is_int($s['owner']['business']??null)||Plugin::mapping($s['owner']['business'])!==$s['owner']||!self::hash_value($s['canonical_sha256']??null)||!self::hash_value($s['layout_sha256']??null)||!is_int($s['expires']??null)||!is_array($s['fields']??null)||!isset($s['fields']['client'],$s['fields']['agency'])||!is_array($s['geometry']??null)||!CanonicalPdf::valid_geometry($s['geometry'],count($s['geometry']))||!is_array($events)||array_values($events)!==$events||count($events)!==['issued'=>1,'client_signed'=>2,'executed'=>3][$state])return null;
         $hasReference=CanonicalPdf::has_reference($s['fields']);
         if($hasReference?(!isset($s['execution_id'])||$s['execution_id']!==$id||CanonicalPdf::reference($id)===null):array_key_exists('execution_id',$s))return null;
+        $images=$s['fields']['images']??[];
+        if(isset($s['fields']['images'])){
+            if(!is_array($images)||!$images||count($images)>2||array_diff(array_keys($images),['client','agency'])||!array_key_exists('pending_image',$r))return null;
+            $stage=$r['pending_image'];
+            if($stage!==null){
+                $role=$state==='issued'?'client':($state==='client_signed'?'agency':'');
+                $actor=$stage['review']['actor']??null;
+                if(!is_array($stage)||!is_int($actor)||!isset($images[$role])||!is_int($stage['expires']??null)||!is_bool($stage['viewed']??null)||($role==='client'&&$actor!==$s['owner']['user'])||($role==='agency'&&$actor===$s['owner']['user'])||!self::review_entry($stage,$images[$role],$r['snapshot_sha256'],$role,$actor))return null;
+            }
+        }elseif(array_key_exists('pending_image',$r))return null;
         $expected=['issued','client_signed','agency_signed'];
         foreach($events as $i=>$e){
             if(!is_array($e)||($e['event']??null)!==$expected[$i]||($e['snapshot_sha256']??null)!==$r['snapshot_sha256']||!is_int($e['actor']??null)||$e['actor']<1||!is_string($e['timestamp_utc']??null)||!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$/D',$e['timestamp_utc'])||($i>0&&strcmp($e['timestamp_utc'],$events[$i-1]['timestamp_utc'])<0))return null;
             if($i===0){if(($e['reviewed']??null)!==true||$e['actor']===$s['owner']['user'])return null;continue;}
             $role=$i===1?'client':'agency';
             if(($e['field_id']??null)!==$s['fields'][$role]['field_id']||!is_string($e['typed_name']??null)||CanonicalPdf::signing_name($e['typed_name']??null,$s['fields'][$role])!==($e['typed_name']??null)||($e['reviewed']??null)!==true||($e['electronic_consent']??null)!==true||($e['authority_attested']??null)!==true||($role==='client'&&$e['actor']!==$s['owner']['user'])||($role==='agency'&&$e['actor']===$s['owner']['user']))return null;
+            $image=$e['image_review']??null;$descriptor=$images[$role]??null;
+            if($descriptor){
+                if($image===null){if($descriptor['required']||array_key_exists('image_review',$e))return null;}
+                elseif(($image['approved']??null)!==true||($image['preview_downloaded']??null)!==true||!self::review_entry($image,$descriptor,$r['snapshot_sha256'],$role,$e['actor']))return null;
+            }elseif(array_key_exists('image_review',$e))return null;
             if(isset($s['fields']['scalars'])){
                 if(!is_array($e['field_values']??null)||CanonicalPdf::scalar_values($s['fields'],$role,$e['field_values'])!==$e['field_values'])return null;
                 $system=$role==='agency'?CanonicalPdf::system_values($s['fields'],$e['timestamp_utc'],$events[1]['field_values']+$e['field_values'],$events[1]['timestamp_utc'],$s['execution_id']??null):[];
@@ -105,7 +126,8 @@ final class PdfSigner {
         }
         $digest=self::digest($snapshot);if(!$digest){wp_delete_post($id,true);return null;}
         $r=['version'=>1,'snapshot'=>$snapshot,'snapshot_sha256'=>$digest,'state'=>'issued','events'=>[['event'=>'issued','actor'=>get_current_user_id(),'timestamp_utc'=>gmdate('c'),'snapshot_sha256'=>$digest,'reviewed'=>true]],'copy'=>null];
-        $raw=self::encode($r);$cipher=$raw===null?null:self::seal($id,'record',$raw);
+        if(isset($fields['images']))$r['pending_image']=null;
+        $raw=self::encode($r);$cipher=$raw===null||strlen($raw)>128000?null:self::seal($id,'record',$raw);
         if(!$cipher||!add_post_meta($id,self::META,$cipher,true)||!add_post_meta($id,self::CUSTOMER,(string)$m['owner']['user'],true)){wp_delete_post($id,true);return null;}
         return $id;
     }
@@ -118,7 +140,42 @@ final class PdfSigner {
         }catch(\Throwable $e){self::discard_slot($id,$slot,$count);return null;}
         return ['slot'=>$slot,'bytes'=>strlen($bytes),'sha256'=>hash('sha256',$bytes),'geometry'=>$output['geometry']];
     }
-    public static function advance(int $id,string $role,string $digest,$name,bool $review,bool $consent,bool $authority,array $values=[]): bool {
+    private static function stage_role(array $r,string $role): bool {
+        $s=$r['snapshot'];$actor=get_current_user_id();$admin=current_user_can('manage_options');
+        return isset($s['fields']['images'][$role])&&$s['expires']>=time()&&(($role==='client'&&!$admin&&$actor===$s['owner']['user']&&$r['state']==='issued')||($role==='agency'&&$admin&&$actor!==$s['owner']['user']&&$r['state']==='client_signed'));
+    }
+    private static function replace_record(int $id,array $entry,array $next): bool {
+        $raw=self::encode($next);$sealed=$raw===null||strlen($raw)>128000?null:self::seal($id,'record',$raw);
+        return $sealed!==null&&(bool)update_post_meta($id,self::META,$sealed,$entry['cipher']);
+    }
+    public static function stage_image(int $id,string $role,string $digest,string $field,string $source): bool {
+        if(!self::access_descriptor($id))return false;$entry=self::record($id);if(!$entry)return false;$r=$entry['record'];
+        if(!self::stage_role($r,$role)||!hash_equals($r['snapshot_sha256'],$digest))return false;
+        $descriptor=$r['snapshot']['fields']['images'][$role];if($descriptor['field_id']!==$field)return false;
+        $existing=$r['pending_image']??null;if($existing&&$existing['expires']>=time()&&$existing['review']['actor']!==get_current_user_id())return false;
+        $review=ImageValue::prepare($source,$descriptor,$digest,$role,get_current_user_id());$preview=$review?ImageValue::preview($review):null;
+        if(!$preview)return false;
+        $r['pending_image']=['review'=>$review,'review_sha256'=>$preview['review_sha256'],'preview_sha256'=>$preview['preview_sha256'],'expires'=>min(time()+900,$r['snapshot']['expires']),'viewed'=>false];
+        return self::replace_record($id,$entry,$r);
+    }
+    public static function discard_image(int $id,string $role,string $digest): bool {
+        if(!self::access_descriptor($id))return false;$entry=self::record($id);if(!$entry)return false;$r=$entry['record'];
+        if(!self::stage_role($r,$role)||!hash_equals($r['snapshot_sha256'],$digest)||!$r['pending_image']||$r['pending_image']['review']['actor']!==get_current_user_id())return false;
+        $r['pending_image']=null;return self::replace_record($id,$entry,$r);
+    }
+    public static function staged_image_descriptor(int $id,string $role): ?array {
+        if(!self::access_descriptor($id))return null;$entry=self::record($id);if(!$entry)return null;$r=$entry['record'];$p=$r['pending_image']??null;
+        if(!self::stage_role($r,$role)||!$p||$p['review']['actor']!==get_current_user_id())return null;
+        return ['review_sha256'=>$p['review_sha256'],'preview_sha256'=>$p['preview_sha256'],'expires'=>$p['expires'],'viewed'=>$p['viewed']];
+    }
+    public static function preview_image(int $id,string $role,string $reviewHash,string $previewHash): ?string {
+        if(!self::access_descriptor($id))return null;$entry=self::record($id);if(!$entry)return null;$r=$entry['record'];$p=$r['pending_image']??null;
+        if(!self::stage_role($r,$role)||!$p||$p['expires']<time()||$p['review']['actor']!==get_current_user_id()||!hash_equals($p['review_sha256'],$reviewHash)||!hash_equals($p['preview_sha256'],$previewHash))return null;
+        $preview=self::review_entry($p,$r['snapshot']['fields']['images'][$role],$r['snapshot_sha256'],$role,get_current_user_id());if(!$preview)return null;
+        if(!$p['viewed']){$r['pending_image']['viewed']=true;if(!self::replace_record($id,$entry,$r))return null;}
+        return $preview['png'];
+    }
+    public static function advance(int $id,string $role,string $digest,$name,bool $review,bool $consent,bool $authority,array $values=[],?array $imageApproval=null): bool {
         if(!$review||!$consent||!$authority||!self::access_descriptor($id))return false;
         $entry=self::record($id);if(!$entry)return false;$r=$entry['record'];$s=$r['snapshot'];
         if(!hash_equals($r['snapshot_sha256'],$digest)||$s['expires']<time())return false;
@@ -128,20 +185,31 @@ final class PdfSigner {
         else return false;
         $typed=CanonicalPdf::signing_name($name,$s['fields'][$role]);$clean=CanonicalPdf::scalar_values($s['fields'],$role,$values);if($typed===null||$clean===null)return false;
         $document=PdfDrafts::execution_document($id);if(!$document||CanonicalPdf::signing_fields($document['layout'],$s['geometry'])!==$s['fields'])return false;
-        $next=$r;$next['state']=$role==='client'?'client_signed':'executed';$timestamp=gmdate('c');
+        $image=null;$descriptor=$s['fields']['images'][$role]??null;$pending=$r['pending_image']??null;
+        if($descriptor){
+            if($pending){
+                if($pending['expires']<time()||$pending['viewed']!==true||$pending['review']['actor']!==$actor||$imageApproval!==['review_sha256'=>$pending['review_sha256'],'preview_sha256'=>$pending['preview_sha256'],'approved'=>true]||!self::review_entry($pending,$descriptor,$digest,$role,$actor))return false;
+                $image=['review'=>$pending['review'],'review_sha256'=>$pending['review_sha256'],'preview_sha256'=>$pending['preview_sha256'],'approved'=>true,'preview_downloaded'=>true];
+            }elseif($descriptor['required']||$imageApproval!==null)return false;
+        }elseif($imageApproval!==null)return false;
+        $next=$r;if(isset($s['fields']['images']))$next['pending_image']=null;$next['state']=$role==='client'?'client_signed':'executed';$timestamp=gmdate('c');
         $event=['event'=>$role.'_signed','actor'=>$actor,'timestamp_utc'=>$timestamp,'snapshot_sha256'=>$digest,'field_id'=>$s['fields'][$role]['field_id'],'typed_name'=>$typed,'reviewed'=>true,'electronic_consent'=>true,'authority_attested'=>true];
         if(isset($s['fields']['scalars'])){
             $event['field_values']=$clean;
             if($role==='agency'){$system=CanonicalPdf::system_values($s['fields'],$timestamp,$r['events'][1]['field_values']+$clean,$r['events'][1]['timestamp_utc'],$s['execution_id']??null);if($system===null)return false;if($system)$event['system_values']=$system;}
         }
+        if($image)$event['image_review']=$image;
         $next['events'][]=$event;
         $copy=null;
         if($role==='agency'){
-            $output=CanonicalPdf::render_signed($document['source'],$s['geometry'],$document['layout'],['client'=>$r['events'][1]['typed_name'],'agency'=>$typed],['client'=>$r['events'][1]['field_values']??[],'agency'=>$clean],$timestamp,$r['events'][1]['timestamp_utc'],$s['execution_id']??null);
+            $imageReviews=[];
+            if(isset($r['events'][1]['image_review']))$imageReviews['client']=$r['events'][1]['image_review']['review'];
+            if($image)$imageReviews['agency']=$image['review'];
+            $output=CanonicalPdf::render_signed($document['source'],$s['geometry'],$document['layout'],['client'=>$r['events'][1]['typed_name'],'agency'=>$typed],['client'=>$r['events'][1]['field_values']??[],'agency'=>$clean],$timestamp,$r['events'][1]['timestamp_utc'],$s['execution_id']??null,$imageReviews);
             if(!$output||$output['fields']!==$s['fields'])return false;
             $copy=self::store_output($id,$output);if(!$copy)return false;$next['copy']=$copy;
         }
-        $raw=self::encode($next);$cipher=$raw===null?null:self::seal($id,'record',$raw);
+        $raw=self::encode($next);$cipher=$raw===null||strlen($raw)>128000?null:self::seal($id,'record',$raw);
         if(!$cipher||!update_post_meta($id,self::META,$cipher,$entry['cipher'])){
             if($copy)self::discard_slot($id,$copy['slot'],(int)ceil($copy['bytes']/self::CHUNK));
             return false;
@@ -153,7 +221,9 @@ final class PdfSigner {
         if(!$r||$r['state']!=='executed'||!PdfDrafts::execution_document($id))return null;$c=$r['copy'];$bytes='';
         for($i=0;$i<(int)ceil($c['bytes']/self::CHUNK);$i++){$key=self::copy_key($c['slot'],$i);$sealed=self::one($id,$key);$chunk=$sealed===null?null:self::unseal($id,$key,$sealed,self::CHUNK);if($chunk===null)return null;$bytes.=$chunk;}
         if(strlen($bytes)!==$c['bytes']||!hash_equals($c['sha256'],hash('sha256',$bytes))||!CanonicalPdf::recognize($bytes,$c['geometry']))return null;
-        $evidence=['schema'=>isset($r['snapshot']['fields']['scalars'])?'sparksprint-disposable-raster-scalar-signature-v2':'sparksprint-disposable-raster-typed-signature-v1','record_id'=>$id,'snapshot'=>$r['snapshot'],'snapshot_sha256'=>$r['snapshot_sha256'],'events'=>$r['events'],'final_pdf_sha256'=>$c['sha256'],'final_geometry'=>$c['geometry'],'limitations'=>'Disposable test only; lossy raster derivative; account-attested typed names, not certificate-based digital signatures or legal certification.'];
+        $auditEvents=$r['events'];
+        foreach($auditEvents as &$auditEvent)if(isset($auditEvent['image_review']['review']['jpeg_base64']))unset($auditEvent['image_review']['review']['jpeg_base64']);unset($auditEvent);
+        $evidence=['schema'=>isset($r['snapshot']['fields']['images'])?'sparksprint-disposable-decorative-raster-signature-v3':(isset($r['snapshot']['fields']['scalars'])?'sparksprint-disposable-raster-scalar-signature-v2':'sparksprint-disposable-raster-typed-signature-v1'),'record_id'=>$id,'snapshot'=>$r['snapshot'],'snapshot_sha256'=>$r['snapshot_sha256'],'events'=>$auditEvents,'final_pdf_sha256'=>$c['sha256'],'final_geometry'=>$c['geometry'],'limitations'=>'Disposable test only; lossy raster derivative; account-attested typed names, not certificate-based digital signatures or legal certification.'];
         $digest=self::digest($evidence);$json=$digest===null?null:self::encode(['evidence'=>$evidence,'evidence_sha256'=>$digest],JSON_PRETTY_PRINT);
         return $json===null?null:['pdf'=>$bytes,'json'=>$json."\n",'sha256'=>$c['sha256']];
     }
@@ -184,9 +254,30 @@ final class PdfSigner {
         }
         return $values;
     }
+    public static function stage_image_action(): void {
+        $id=self::id('execution');self::require_request('ss_pdf_image_'.$id);
+        $role=self::scalar('role');$digest=self::scalar('snapshot_sha256');
+        if(self::scalar('operation')==='discard'){
+            if(!self::discard_image($id,$role,$digest))wp_die('Decorative image discard rejected.','Contracts',['response'=>409]);
+            self::redirect();
+        }
+        if(self::scalar('operation')!==''&&self::scalar('operation')!=='stage')wp_die('Unknown decorative operation.','Contracts',['response'=>400]);
+        $upload=$_FILES['image']??null;
+        if(!is_array($upload)||($upload['error']??null)!==UPLOAD_ERR_OK||!is_int($upload['size']??null)||$upload['size']<32||$upload['size']>ImageValue::MAX_INPUT||!is_string($upload['tmp_name']??null)||!is_uploaded_file($upload['tmp_name']))wp_die('Choose a bounded local PNG or JPEG.','Contracts',['response'=>400]);
+        $bytes=@file_get_contents($upload['tmp_name'],false,null,0,ImageValue::MAX_INPUT+1);
+        if(!is_string($bytes)||strlen($bytes)!==$upload['size']||!self::stage_image($id,$role,$digest,self::scalar('field_id'),$bytes))wp_die('Decorative image staging rejected.','Contracts',['response'=>409]);
+        self::redirect();
+    }
+    public static function preview_image_action(): void {
+        $id=self::id('execution');self::require_request('ss_pdf_image_preview_'.$id);
+        $png=self::preview_image($id,self::scalar('role'),self::scalar('review_sha256'),self::scalar('preview_sha256'));
+        if($png===null)wp_die('Decorative review unavailable or expired.','Contracts',['response'=>404]);
+        nocache_headers();header('Cache-Control: private, no-store, max-age=0');header('X-Content-Type-Options: nosniff');header('Content-Type: image/png');header('Content-Disposition: attachment; filename="sparksprint-decorative-test-preview.png"');echo $png;exit;
+    }
     public static function advance_action(): void {
-        $id=self::id('execution');self::require_request('ss_pdf_sign_'.$id);$role=self::scalar('role');$values=self::submitted_values($id,$role);
-        if($values===null||!self::advance($id,$role,self::scalar('snapshot_sha256'),self::scalar('name'),self::scalar('review')==='1',self::scalar('econsent')==='1',self::scalar('authority')==='1',$values))wp_die('Test signature rejected. Check assigned fields, value format and fit, role, consent, exact document and expiry.','Contracts',['response'=>409]);self::redirect();
+        $id=self::id('execution');self::require_request('ss_pdf_sign_'.$id);$role=self::scalar('role');$values=self::submitted_values($id,$role);$imageApproval=null;
+        if(isset($_POST['image_review_sha256'])||isset($_POST['image_preview_sha256'])||isset($_POST['image_approved']))$imageApproval=['review_sha256'=>self::scalar('image_review_sha256'),'preview_sha256'=>self::scalar('image_preview_sha256'),'approved'=>self::scalar('image_approved')==='1'];
+        if($values===null||!self::advance($id,$role,self::scalar('snapshot_sha256'),self::scalar('name'),self::scalar('review')==='1',self::scalar('econsent')==='1',self::scalar('authority')==='1',$values,$imageApproval))wp_die('Test signature rejected. Check assigned fields, value format and fit, role, consent, exact document and expiry.','Contracts',['response'=>409]);self::redirect();
     }
     public static function download_action(): void {
         $id=self::id('execution');self::require_request('ss_pdf_download_'.$id);
@@ -236,18 +327,38 @@ final class PdfSigner {
         self::download_form($id,'canonical','Download exact frozen canonical test PDF');
         if(isset($s['execution_id']))echo '<p>System signing-test record reference: <code>'.esc_html(CanonicalPdf::reference($s['execution_id'])).'</code></p>';
         foreach(['client','agency']as $role){$f=$s['fields'][$role];echo '<p>'.esc_html(ucfirst($role).' typed signature placement: page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels at 144 DPI').'</p>';}
+        foreach($s['fields']['images']??[]as $f)echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · decorative '.$f['type'].' (not signature) · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';
         $scalarById=[];
         foreach($s['fields']['scalars']??[]as $f){$scalarById[$f['field_id']]=$f;echo '<p>'.esc_html($f['name'].' · '.$f['role'].' · '.$f['type'].' · '.($f['required']?'required':'optional').' · page '.$f['rect']['page'].'; x '.$f['rect']['x'].', y '.$f['rect']['y'].', width '.$f['rect']['width'].', height '.$f['rect']['height'].' pixels').'</p>';if(isset($f['options']))echo '<p>Approved choices: '.esc_html(implode(' | ',$f['options'])).'</p>';if(isset($f['signer']))echo '<p>UTC signing event: '.esc_html($f['signer']).'</p>';if(isset($f['inputs']))echo '<p>Sum of required number IDs: '.esc_html(implode(' + ',$f['inputs'])).'</p>';}
         foreach($r['events']as $e)if(isset($e['typed_name'])){
             echo '<p>'.esc_html($e['event'].' · '.$e['typed_name'].' · '.$e['timestamp_utc']).'</p>';
+            if(isset($e['image_review']))echo '<p>Decorative preview approved (not signature); SHA-256: <code>'.esc_html($e['image_review']['preview_sha256']).'</code></p>';
             foreach(($e['field_values']??[])+($e['system_values']??[])as $fieldId=>$value){$f=$scalarById[$fieldId]??null;if(!$f)continue;echo '<p>'.esc_html($f['name'].': '.(is_bool($value)?($value?'Yes':'No'):$value).(in_array($f['type'],['system-date','system-time','signing-date','signing-time'],true)?' UTC':'')).'</p>';}
         }
         if($r['state']==='executed'){
             echo '<p>Signed test copy SHA-256: <code>'.esc_html($r['copy']['sha256']).'</code></p>';self::download_form($id,'signed','Download flattened signed test PDF');self::download_form($id,'audit','Download signed test evidence JSON');
         }elseif($s['expires']>=time()&&((!$admin&&$r['state']==='issued')||($admin&&$r['state']==='client_signed'))){
             $role=$admin?'agency':'client';
+            $imageField=$s['fields']['images'][$role]??null;$staged=null;
+            if($imageField){
+                $staged=self::staged_image_descriptor($id,$role);
+                echo '<section data-ss-decorative-review><h4>Decorative image / stamp (not a signature)</h4><p>Upload only fictional authorized decorative artwork. It will be flattened with an explicit not-signature label; no authority or authenticity is established. Max 256 KiB PNG/JPEG, 16–512 pixels each axis, 16 KiB normalized JPEG. Preview expires after 15 minutes.</p>';
+                echo '<form method="post" enctype="multipart/form-data" action="'.esc_url(admin_url('admin-post.php')).'" data-ss-image-stage><input type="hidden" name="action" value="ss_pdf_image_stage"><input type="hidden" name="execution" value="'.esc_attr((string)$id).'"><input type="hidden" name="role" value="'.esc_attr($role).'"><input type="hidden" name="snapshot_sha256" value="'.esc_attr($r['snapshot_sha256']).'"><input type="hidden" name="field_id" value="'.esc_attr($imageField['field_id']).'">';
+                wp_nonce_field('ss_pdf_image_'.$id);
+                echo '<label>'.esc_html($imageField['name']).' <input type="file" name="image" accept="image/png,image/jpeg" required></label><button>Stage decorative preview</button></form>';
+                if($staged){
+                    echo '<p>'.($staged['expires']<time()?'Expired: discard or replace before signing. ':'Preview valid until '.esc_html(gmdate('Y-m-d H:i:s',$staged['expires'])).' UTC. ').'Preview SHA-256: <code>'.esc_html($staged['preview_sha256']).'</code></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'" data-ss-image-preview><input type="hidden" name="action" value="ss_pdf_image_preview"><input type="hidden" name="execution" value="'.esc_attr((string)$id).'"><input type="hidden" name="role" value="'.esc_attr($role).'"><input type="hidden" name="review_sha256" value="'.esc_attr($staged['review_sha256']).'"><input type="hidden" name="preview_sha256" value="'.esc_attr($staged['preview_sha256']).'">';
+                    wp_nonce_field('ss_pdf_image_preview_'.$id);echo '<button>Download exact labelled decorative preview</button></form>';
+                    echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" data-ss-image-discard><input type="hidden" name="action" value="ss_pdf_image_stage"><input type="hidden" name="operation" value="discard"><input type="hidden" name="execution" value="'.esc_attr((string)$id).'"><input type="hidden" name="role" value="'.esc_attr($role).'"><input type="hidden" name="snapshot_sha256" value="'.esc_attr($r['snapshot_sha256']).'">';
+                    wp_nonce_field('ss_pdf_image_'.$id);echo '<button>Discard staged preview</button></form>';
+                }elseif($imageField['required'])echo '<p>Required decorative preview must be staged and downloaded before signing.</p>';
+                echo '</section>';
+            }
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_pdf_sign_advance"><input type="hidden" name="execution" value="'.esc_attr((string)$id).'"><input type="hidden" name="role" value="'.esc_attr($role).'"><input type="hidden" name="snapshot_sha256" value="'.esc_attr($r['snapshot_sha256']).'">';
             wp_nonce_field('ss_pdf_sign_'.$id);
+            if($staged){
+                echo '<input type="hidden" name="image_review_sha256" value="'.esc_attr($staged['review_sha256']).'"><input type="hidden" name="image_preview_sha256" value="'.esc_attr($staged['preview_sha256']).'"><label><input type="checkbox" name="image_approved" value="1" required> I downloaded and reviewed this exact labelled decorative preview, and explicitly approve its placement. It is not a signature or authority stamp.</label>';
+            }
             foreach($s['fields']['scalars']??[]as $field)if($field['role']===$role)self::scalar_control($field);
             echo '<label>Full typed test name (ASCII, must fit field) <input type="text" name="name" maxlength="80" required></label><label><input type="checkbox" name="review" value="1" required> I opened and reviewed the exact frozen canonical test PDF and signature placement voluntarily.</label><label><input type="checkbox" name="econsent" value="1" required> I consent to this disposable electronic signing test.</label><label><input type="checkbox" name="authority" value="1" required> I attest authority for this fictional test role.</label><button>'.($admin?'Countersign disposable PDF test':'Sign disposable PDF test').'</button></form>';
         }
