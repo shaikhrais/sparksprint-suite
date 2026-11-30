@@ -69,6 +69,19 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             await firstDirectoryLink.focus();
             assert.equal(await firstDirectoryLink.evaluate(node=>document.activeElement===node),true,'directory links are actual keyboard-focusable anchors');
 
+            const sidebar=p.locator('#ss-erp-admin-sidebar');
+            await sidebar.waitFor({state:'visible'});
+            assert.equal(await sidebar.locator('[data-ss-erp-group]').count(),7,'seven Tabler sidebar groups');
+            assert(!(await p.locator('#adminmenumain').isVisible()),'native sidebar visually replaced');
+            assert(await sidebar.getByRole('link',{name:'Native WordPress / recovery'}).isVisible(),'native recovery accessible');
+            const toggle=p.locator('#ss-erp-admin-header [data-ss-erp-toggle]');
+            await toggle.click();assert(!(await sidebar.isVisible()),'desktop sidebar collapsed');
+            await toggle.click();assert(await sidebar.isVisible(),'desktop sidebar expanded');
+            await sidebar.locator('#ss-erp-search').fill('contracts');
+            assert(await sidebar.getByRole('link',{name:'Contracts and offers'}).isVisible(),'search opens applicable nested module');
+            assert(!(await sidebar.getByRole('link',{name:'Lead management',exact:true}).isVisible()),'search filters unrelated branches');
+            await sidebar.locator('#ss-erp-search').fill('');
+            await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-shell-desktop.png'),fullPage:false,animations:'disabled'});
             const menus=await topSlugs(p);
             assert(menus.includes('sparksprint-backend'),'central top menu');
             for (const slug of ['sparksprint-leads','sparksprint-proposals','sparksprint-sales','sparksprint-reporting','sparksprint-content','sparksprint-commerce','ss-mail'])
@@ -79,6 +92,8 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             const links=await p.locator('#ss-backend-directory .ss-backend-group a[data-ss-native]').evaluateAll(nodes=>nodes.map(a=>({label:a.textContent,href:a.href})));
             assert(links.length>=40,'expected grouped registered native modules');
             const urls=links.map(l=>new URL(l.href).pathname + new URL(l.href).search);
+            const shellRoutes=await sidebar.locator('[data-ss-erp-route]').evaluateAll(nodes=>nodes.map(a=>a.href));
+            for(const item of links)assert(shellRoutes.includes(item.href),'canonical route absent from ERP sidebar '+item.label);
             for(const route of ['/wp-admin/admin.php?page=sparksprint-leads','/wp-admin/admin.php?page=sparksprint-proposal-review','/wp-admin/admin.php?page=sparksprint-contracts','/wp-admin/admin.php?page=ss-mailboxes','/wp-admin/admin.php?page=ss-mail-tasks','/wp-admin/tools.php?page=sparksprint-website-manager','/wp-admin/options-general.php?page=sparksprint-seo','/wp-admin/edit.php?post_type=ss_customer_business','/wp-admin/edit.php?post_type=ss_customer_business&page=ss-customer-onboarding','/wp-admin/edit.php?post_type=ss_delivery_task'])
                 assert(urls.includes(route),'canonical directory link missing: '+route);
             await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-menu-desktop.png'),fullPage:true,animations:'disabled'});
@@ -114,6 +129,8 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                     await assertCleanAdmin(tab,item.label,u.searchParams.get('page')==='sparksprint-leads'?'SparkSprint Leads':null);
                     assert.equal(await tab.locator('body.ss-backend-ui').count(),1,'registered native module scope missing '+item.label);
                     assert.equal(await tab.locator('#sparksprint-backend-ui-css').count(),1,'native module styles missing '+item.label);
+                    await tab.locator('#ss-erp-admin-sidebar').waitFor({state:'visible'});
+                    assert.equal(await tab.locator('#ss-erp-admin-sidebar [aria-current=page]').count(),1,'active sidebar route '+item.label);
                     if(u.searchParams.get('page')==='sparksprint-leads'){
                         const form=tab.locator('form').filter({has:tab.locator('input[name=action][value=sparksprint_lead_create]')});
                         assert.equal(await form.count(),1,'original native lead form preserved');
@@ -136,11 +153,20 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
                 assert(core&&core.ok(),'native core recovery page '+native);
                 assert.equal(await p.locator('body.ss-backend-ui').count(),0,'core page body marker must remain absent '+native);
                 assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),0,'core page stylesheet must remain absent '+native);
+                assert.equal(await p.locator('#ss-erp-admin-sidebar').count(),0,'native recovery has no ERP shell');
+                assert(await p.locator('#adminmenumain').isVisible(),'native menu restored');
             }
             await p.setViewportSize({width:390,height:844});
             await p.goto(origin+root,{waitUntil:'domcontentloaded'});
             await p.locator('#ss-backend-directory').waitFor();
             assert.equal(await p.locator('.ss-backend-grid').evaluate(node=>getComputedStyle(node).gridTemplateColumns.trim().split(' ').length),1,'mobile single-column directory cards');
+            await p.locator('body.ss-erp-shell-ready').waitFor();
+            assert(!(await p.locator('#ss-erp-admin-sidebar').isVisible()),'mobile menu initially closed');
+            await p.locator('#ss-erp-admin-header [data-ss-erp-toggle]').click();
+            await p.locator('#ss-erp-admin-sidebar').waitFor({state:'visible'});
+            await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-shell-mobile-open.png'),fullPage:false,animations:'disabled'});
+            await p.keyboard.press('Escape');
+            assert(!(await p.locator('#ss-erp-admin-sidebar').isVisible()),'mobile Escape closes menu');
             await p.screenshot({path:path.join(process.env.SS_SCREENSHOT_DIR,'backend-menu-mobile.png'),fullPage:true,animations:'disabled'});
             const mobileGeometry=await p.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:innerWidth,overflow:[...document.querySelectorAll('#ss-backend-directory, #ss-backend-directory *')].map(el=>({tag:el.tagName,cls:el.className,right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(x=>x.right>innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,8)}));
             assert(mobileGeometry.page<=mobileGeometry.viewport+1,'mobile native directory should not overflow: '+JSON.stringify(mobileGeometry));
