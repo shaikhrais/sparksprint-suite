@@ -44,6 +44,8 @@ async function assertCleanAdmin(page, label, expectedTitle=null) {
             assert(r && r.ok(),'root directory HTTP status');
             await p.locator('#ss-backend-directory').waitFor({state:'visible'});
             await assertCleanAdmin(p,'consolidated directory');
+            await p.locator('#wpbody-content.ss-tabler-scope').waitFor();
+            assert.equal(await p.locator('#ss-tabler-core-css').count(),1,'actual shared Tabler CSS');
             assert.equal(await p.locator('body.ss-backend-ui').count(),1,'registered directory body marker');
             assert.equal(await p.locator('#sparksprint-backend-ui-css').count(),1,'scoped local stylesheet loaded');
             assert.equal(await p.locator('#sparksprint-ui-tokens-css').count(),1,'shared original design tokens loaded');
