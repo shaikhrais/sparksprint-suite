@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 if (!class_exists('SparkSprint_Manager')) throw new RuntimeException('Activate Manager on isolated staging.');
 $catalog = SparkSprint_Manager::catalog();
 $checks = array(
-    count($catalog) === 25,
+    count($catalog) === 29,
     SparkSprint_Manager::classify(false,false,'','','6.6','8.2') === 'Not installed',
     SparkSprint_Manager::classify(true,false,'6.6','7.4','6.6','8.2') === 'Installed, inactive',
     SparkSprint_Manager::classify(true,true,'6.6','7.4','6.6','8.2') === 'Active (runtime not tested)',

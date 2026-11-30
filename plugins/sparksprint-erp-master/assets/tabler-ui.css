@@ -1,0 +1,38 @@
+/* SparkSprint integration layer, loaded after original compatibility styles.
+   Official Tabler classes/variables supply visual primitives; existing module markup remains accessible. */
+.ss-tabler-scope{
+ --tblr-primary:#4632da;--tblr-primary-rgb:70,50,218;
+ --ssui-brand:var(--tblr-primary);--ssui-brand-hover:#3523b9;--ssui-brand-soft:#eeebff;
+ --ssui-bg:var(--tblr-bg-surface-secondary,#f4f6fa);--ssui-ink:var(--tblr-body-color,#182433);
+ --ssui-surface:var(--tblr-bg-surface,#fff);--ssui-line:var(--tblr-border-color,#e6e7e9);
+ --ssui-radius-sm:var(--tblr-border-radius,.25rem);--ssui-radius:var(--tblr-border-radius,.375rem);
+ --ssui-radius-lg:var(--tblr-border-radius-lg,.5rem);--ssui-shadow:0 1px 2px rgba(24,36,51,.04);
+ --ssui-font:var(--tblr-font-sans-serif,system-ui,sans-serif);
+}
+.ss-portal.ss-tabler-scope .ss-portal__workspace-layout{grid-template-columns:248px minmax(0,1fr)}
+.ss-portal.ss-tabler-scope .ss-portal__sidebar{background:var(--tblr-bg-surface,#fff);color:var(--ssui-ink);border-right:1px solid var(--ssui-line);padding:14px 12px;scrollbar-color:#cdd4dd transparent}
+.ss-portal.ss-tabler-scope .ss-portal__sidebar .ss-portal__menu>summary{background:var(--ssui-bg);color:var(--ssui-ink)}
+.ss-portal.ss-tabler-scope .ss-portal__app-brand{color:var(--ssui-ink);padding:10px 8px 14px}
+.ss-portal.ss-tabler-scope .ss-portal__app-brand img{background:transparent;padding:0}
+.ss-portal.ss-tabler-scope .ss-portal__app-account{background:var(--ssui-bg);border:1px solid var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__app-account strong,.ss-portal.ss-tabler-scope .ss-portal__role-badge{color:var(--ssui-ink)}
+.ss-portal.ss-tabler-scope .ssui-user-mark{background:var(--ssui-brand-soft);color:var(--ssui-brand)}
+.ss-portal.ss-tabler-scope .ss-portal__app-account .ss-portal__button{background:white;color:var(--ssui-ink);border:1px solid var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__skip,.ss-portal.ss-tabler-scope .ss-portal__view-nav a{color:var(--ssui-muted)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-group,.ss-portal.ss-tabler-scope .ss-portal__view-nav{border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__side-nav h2{color:var(--ssui-muted);font-size:10px}
+.ss-portal.ss-tabler-scope .ss-portal__side-nav li a,.ss-portal.ss-tabler-scope .ss-portal__menu-icon{color:var(--ssui-ink)}
+.ss-portal.ss-tabler-scope .ss-portal__side-nav li a:hover,.ss-portal.ss-tabler-scope .ss-portal__side-nav li a[aria-current=page],.ss-portal.ss-tabler-scope .ss-portal__view-nav a[aria-current=page]{background:var(--ssui-brand-soft);color:var(--ssui-brand);box-shadow:none}
+.ss-portal.ss-tabler-scope .ss-portal__nav-origin,.ss-portal.ss-tabler-scope .ss-portal__disabled,.ss-portal.ss-tabler-scope .ss-portal__disabled small{color:var(--ssui-muted);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-search label{color:var(--ssui-muted)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-search input[type=search]{background:#fff;color:var(--ssui-ink);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-search input::placeholder{color:var(--ssui-muted)}
+.ss-portal.ss-tabler-scope .ssui-toolbar{min-height:56px;box-shadow:none}
+.ss-portal.ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__card,.ss-portal__workflow-card,.ssui-panel){border-radius:var(--tblr-card-border-radius,var(--ssui-radius));box-shadow:var(--ssui-shadow);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ssui-btn.btn-primary,.ss-portal.ss-tabler-scope .ssrd-button.btn-primary{background:var(--tblr-primary);border-color:var(--tblr-primary);color:white}
+.ss-portal.ss-tabler-scope .ssui-btn.btn-outline-secondary{background:white;color:var(--ssui-ink);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ssrd-kpi h3{font-size:12px;font-weight:600}
+.ss-portal.ss-tabler-scope .ssrd-kpi strong{font-weight:600}
+.ss-tabler-scope .ss-backend-group.card{border-radius:var(--tblr-card-border-radius,.5rem)}
+@media(max-width:782px){.ss-portal.ss-tabler-scope .ss-portal__workspace-layout{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.ss-tabler-scope *{scroll-behavior:auto}}

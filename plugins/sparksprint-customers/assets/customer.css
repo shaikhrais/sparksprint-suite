@@ -20,3 +20,14 @@
     .ss-customer-profile dl { display: block; }
     .ss-customer-profile dd { margin-bottom: .8rem; }
 }
+.ss-brand-profile {display:grid;gap:1rem;color:#27334d}
+.ss-brand-profile form {display:grid;gap:1rem}
+.ss-brand-profile label {display:grid;gap:.35rem;font-weight:650}
+.ss-brand-profile input,.ss-brand-profile textarea {max-width:100%;box-sizing:border-box}
+.ss-brand-profile textarea {width:100%;min-height:80px;padding:.7rem;border:1px solid #cbd5e1;border-radius:8px}
+.ss-brand-profile input[type=color] {width:70px;height:40px;cursor:pointer}
+.ss-brand-profile button {background:#4632da;color:#fff;border:0;border-radius:8px;padding:.8rem 1.1rem;cursor:pointer}
+.ss-brand-logo {max-width:220px;max-height:140px;object-fit:contain}
+.ss-brand-palette {display:flex;flex-wrap:wrap;gap:.7rem}
+.ss-brand-palette span {display:flex;align-items:center;gap:.45rem}
+.ss-brand-palette i {display:block;width:24px;height:24px;border:1px solid #94a3b8;border-radius:5px}

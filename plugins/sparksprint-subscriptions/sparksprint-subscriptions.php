@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Subscriptions
  * Description: Private manual recurring-service register and renewal review dates. Does not collect or initiate payments.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,16 +12,19 @@
 namespace SparkSprint\Subscriptions;
 defined('ABSPATH') || exit;
 require_once __DIR__ . '/includes/class-record.php';
+require_once __DIR__ . '/includes/class-renewal.php';
 
 final class Plugin {
     private const CAP = 'manage_options';
     private const PAGE = 'sparksprint-subscriptions';
     private const SCHEMA = 'ss_subscriptions_schema';
-    private static function table(): string {
+    public static function table(): string {
         global $wpdb;
         return $wpdb->prefix . 'sparksprint_subscriptions';
     }
     public static function boot(): void {
+        Renewal::boot();
+        add_action('admin_init',[self::class,'upgrade']);
         add_action('admin_menu', [self::class,'menu']);
         add_action('admin_post_ss_subscription_save', [self::class,'save']);
     }
@@ -40,6 +43,9 @@ final class Plugin {
             cycle varchar(16) NOT NULL,
             review_date date NOT NULL,
             status varchar(16) NOT NULL,
+            business_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            owner_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            renewal_data longtext NULL,
             revision bigint(20) unsigned NOT NULL DEFAULT 1,
             created_at datetime NOT NULL,
             created_by bigint(20) unsigned NOT NULL,
@@ -47,19 +53,26 @@ final class Plugin {
             updated_by bigint(20) unsigned NOT NULL,
             PRIMARY KEY  (id),
             UNIQUE KEY reference (reference),
-            KEY review_status (status, review_date)
+            KEY review_status (status, review_date),
+            KEY customer_owner (business_id, owner_id)
         ) $charset;");
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table))) !== $table) {
             wp_die('Subscription storage creation failed.');
         }
-        update_option(self::SCHEMA,'1',false);
+        $columns=$wpdb->get_col("SHOW COLUMNS FROM $table");
+        if(!is_array($columns)||array_diff(['business_id','owner_id','renewal_data'],$columns))wp_die('Subscription renewal storage upgrade failed.');
+        update_option(self::SCHEMA,'2',false);
+    }
+    public static function storage_ready(): bool {return (string)get_option(self::SCHEMA)==='2';}
+    public static function upgrade(): void {
+        if(current_user_can(self::CAP)&&(string)get_option(self::SCHEMA)==='1')self::install(false);
     }
     public static function menu(): void {
         add_menu_page('SparkSprint Subscriptions','Subscriptions',self::CAP,self::PAGE,[self::class,'screen'],'dashicons-calendar-alt');
     }
     private static function guard(): void {
         if (!current_user_can(self::CAP)) { wp_die('Access denied.', '', ['response'=>403]); }
-        if ((string)get_option(self::SCHEMA) !== '1') { wp_die('Subscription storage is not ready. Reactivate on staging.'); }
+        if (!self::storage_ready()) { wp_die('Subscription storage is not ready. Reactivate on staging.'); }
     }
     private static function field(string $name): string {
         $value = $_POST[$name] ?? '';
@@ -69,10 +82,10 @@ final class Plugin {
     private static function id($value): int {
         return is_string($value) && preg_match('/\A[1-9][0-9]{0,18}\z/D',$value) && (string)(int)$value === $value ? (int)$value : 0;
     }
-    private static function url(array $args=[]): string {
+    public static function url(array $args=[]): string {
         return add_query_arg(array_merge(['page'=>self::PAGE],$args),admin_url('admin.php'));
     }
-    private static function find(int $id): ?object {
+    public static function find(int $id): ?object {
         global $wpdb;
         $table=self::table();
         return $wpdb->get_row($wpdb->prepare("SELECT * FROM $table WHERE id = %d",$id)) ?: null;
@@ -164,15 +177,16 @@ final class Plugin {
             submit_button('Save private subscription');
             echo '</form>';
         } else { echo '<p>Cancelled record retained read-only.</p>'; }
+        if($row) Renewal::admin_panel($row);
         $page=max(1,self::id($_GET['paged'] ?? '1'));
         $offset=($page-1)*30;
         if ($page>1000000) {wp_die('Invalid page.');}
         $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM $table ORDER BY review_date ASC,id DESC LIMIT 31 OFFSET %d",$offset));
-        echo '<h2>Renewal review register</h2><table class="widefat striped"><thead><tr><th>Reference</th><th>Customer</th><th>Plan</th><th>Price / cycle</th><th>Review date</th><th>Status</th><th>Review</th></tr></thead><tbody>';
+        echo '<h2>Renewal review register</h2><table class="widefat striped"><thead><tr><th>Reference</th><th>Customer</th><th>Plan</th><th>Price / cycle</th><th>Review date</th><th>Status</th><th>Service renewal</th><th>Review</th></tr></thead><tbody>';
         foreach (array_slice($rows ?: [],0,30) as $r) {
-            echo '<tr><td>'.esc_html($r->reference).'</td><td>'.esc_html($r->customer_ref).'</td><td>'.esc_html($r->plan).'</td><td>'.esc_html('CAD '.Record::decimal((int)$r->amount_cents).' / '.$r->cycle).'</td><td>'.esc_html($r->review_date).'</td><td>'.esc_html($r->status).'</td><td><a href="'.esc_url(self::url(['edit'=>$r->id])).'">Open</a></td></tr>';
+            echo '<tr><td>'.esc_html($r->reference).'</td><td>'.esc_html($r->customer_ref).'</td><td>'.esc_html($r->plan).'</td><td>'.esc_html('CAD '.Record::decimal((int)$r->amount_cents).' / '.$r->cycle).'</td><td>'.esc_html($r->review_date).'</td><td>'.esc_html($r->status).'</td><td>'.esc_html(Renewal::summary($r)).'</td><td><a href="'.esc_url(self::url(['edit'=>$r->id])).'">Open</a></td></tr>';
         }
-        if (!$rows) { echo '<tr><td colspan="7">No records on this page.</td></tr>'; }
+        if (!$rows) { echo '<tr><td colspan="8">No records on this page.</td></tr>'; }
         echo '</tbody></table>';
         if ($page>1) { echo '<p><a href="'.esc_url(self::url(['paged'=>$page-1])).'">Previous page</a></p>'; }
         if (count($rows ?: [])>30) { echo '<p><a href="'.esc_url(self::url(['paged'=>$page+1])).'">Next page</a></p>'; }

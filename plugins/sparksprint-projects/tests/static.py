@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 src=Path(__file__).resolve().parents[1].joinpath('sparksprint-projects.php').read_text()
+review=Path(__file__).resolve().parents[1].joinpath("acceptance.php").read_text()
 checks={
  'project and task records': all(x in src for x in ["'ss_delivery_project'", "'ss_delivery_task'"]),
  'private and no public query': " 'public' => false" in src and "'publicly_queryable' => false" in src,
@@ -13,7 +14,12 @@ checks={
  'validation of scope and due dates': "sanitize_textarea_field(" in src and "self::valid_date($due)" in src,
  'status allow-list': "in_array($status, self::statuses(" in src,
  'output escaping': all(x in src for x in ['esc_textarea(', 'esc_html(', 'esc_attr(', 'esc_url(']),
- 'no automatic actions or frontend': not re.search(r'\b(?:wp_mail|wp_remote_post|wp_remote_get|curl_exec|add_shortcode|register_rest_route)\s*\(', src),
+ 'private customer-safe review type': all(x in review for x in ("'ss_delivery_review'","'show_ui'=>false","'show_in_rest'=>false","'can_export'=>false","private_storage")),
+ 'dedicated customer mapping and immutable project binding': all(x in review for x in ("current_business_id","exact_assigned_user","assigned_ids","self::mapping","add_option($lock","self::owned")),
+ 'exact version and fingerprint decision': all(x in review for x in ("hash_equals","$last['sequence']!==$expected","update_post_meta($id,self::META,wp_slash($next),$r)","$confirm!==true","review_open")),
+ 'explicit onboarding and delivery review': all(x in review for x in ("brief","brand","access","delivery","self::ready","Submit exact revision","not a contract signature")),
+ 'native role and nonce forms': all(x in review for x in ("admin_post_","wp_verify_nonce","REQUEST_METHOD","sparksprint_portal_dashboard","wp_nonce_field")),
+ 'no automatic actions or frontend': not re.search(r'\b(?:wp_mail|wp_remote_post|wp_remote_get|curl_exec|add_shortcode|register_rest_route)\s*\(', src+review),
 }
 for key,value in checks.items(): print(f"{'PASS' if value else 'FAIL'}: {key}")
 assert all(checks.values())

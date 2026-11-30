@@ -9,6 +9,7 @@ $GLOBALS['opts'] = array();
 $GLOBALS['network'] = array();
 $GLOBALS['errors'] = array();
 function add_action( ...$args ) {}
+function add_filter( ...$args ) {}
 function get_option( $key, $default = false ) { return $GLOBALS['opts'][$key] ?? $default; }
 function get_site_option( $key, $default = false ) { return $GLOBALS['network'][$key] ?? $default; }
 function is_multisite() { return ! empty( $GLOBALS['network'] ); }
@@ -41,4 +42,6 @@ expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'active Site 
 $GLOBALS['opts']['active_plugins'] = array();
 $GLOBALS['network']['active_sitewide_plugins'] = array( 'google-site-kit/google-site-kit.php' => time() );
 expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'network-active Site Kit blocks activation' );
+expect( ! SparkSprint_SiteKit_Consent::enabled(), 'Site Kit consent bridge disabled when consent API unavailable' );
+expect( 'existing' === SparkSprint_SiteKit_Consent::consent_type('existing'), 'disabled bridge leaves existing consent type untouched' );
 echo "Synthetic settings checks complete. Full WordPress integration not tested.\n";

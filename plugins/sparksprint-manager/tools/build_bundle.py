@@ -24,6 +24,7 @@ MODULES = (
     "content", "customers", "leads", "mail", "notifications", "partners", "portal",
     "projects", "proposals", "reporting", "sales", "seo", "services",
     "subscriptions", "support", "team", "voip", "workflows",
+    "kanban", "email-automation", "messaging", "meta-leads",
 )
 MATERIAL = {".php", ".css", ".js"}
 MAX_ARCHIVE = 2 * 1024 * 1024
@@ -58,7 +59,13 @@ def module_archive(folder, php):
         if not p.is_file() or p.suffix in {".md", ".py", ".cjs"}:
             continue
         if p.suffix not in MATERIAL:
-            raise RuntimeError(f"Unknown installable file: {p}")
+            # The service landing page ships only its named original WebP design boards.
+            approved_social_images = {"01-healthcare-concept.webp", "02-restaurant-concept.webp", "03-real-estate-concept.webp", "04-retail-concept.webp", "05-professional-concept.webp", "hero-social.webp"}
+            if not (slug == "sparksprint-services" and rel.parent.as_posix() == "assets/social" and rel.name in approved_social_images and 16 <= p.stat().st_size <= 250000):
+                raise RuntimeError(f"Unknown installable file: {p}")
+            image_header = p.read_bytes()[:16]
+            if image_header[:4] != b"RIFF" or image_header[8:12] != b"WEBP":
+                raise RuntimeError(f"Invalid WebP material: {p}")
         if not all(re.fullmatch(r"[A-Za-z0-9_.-]+", s) and s not in {".", ".."} for s in rel.parts):
             raise RuntimeError(f"Invalid archive member path: {p}")
         data = p.read_bytes()
