@@ -118,3 +118,6 @@ The sign-in view uses one soft card with native WordPress login and reset links.
 
 ### 0.8.7 — full-demo family catalogue
 Owner-only kitchen sink contains 53 original native family examples, nine card patterns, six chart samples and 31 dashboard widget reference patterns. Some advanced framework-specific features use simpler native equivalents; trading actions are excluded. This is a local demo, not the 510 original vendor source files, and not a business data endpoint. No form submission or external transport.
+
+### 0.8.8 — complex local UI examples
+Search, filtering, numeric/text sorting and pagination; three-step intake preview; formatted text controls and plain-text paste; keyboard-operable Kanban movement; chart period updates; milestone checklist progress. These are original, local-only examples with no submission, persistence or provider connection.

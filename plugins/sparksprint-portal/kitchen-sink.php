@@ -1,6 +1,7 @@
 <?php
 /** Original HTML5 component showcase, not vendor code. No records or outbound requests. */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/advanced-components.php';
 final class SparkSprint_Kitchen_Sink {
     static function examples(): array {
         return [
@@ -113,6 +114,6 @@ final class SparkSprint_Kitchen_Sink {
             foreach($widgets as $name=>$kind)echo '<article class="ssui-panel ssks-example" data-ssks-widget><h3>'.esc_html($name).'</h3>'.self::widget_preview($kind).'</article>';
             echo '</div>';
         }
-        echo '</section>';
+        SparkSprint_Advanced_UI::render(); echo '</section>';
     }
 }
