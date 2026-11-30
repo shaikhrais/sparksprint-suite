@@ -121,6 +121,12 @@
     // Existing chrome/menu stays in place. Only current classes/attributes may change;
     // capability/menu inventory differences require a fresh native load.
     function menuChanges(root) {
+        const prevShell=document.getElementById('ss-erp-admin-sidebar'), nextShell=root.querySelector('#ss-erp-admin-sidebar');
+        if(!!prevShell!==!!nextShell)return null;
+        if(prevShell){
+            const inventory=el=>Array.from(el.querySelectorAll('a[data-ss-erp-route]')).map(a=>[a.getAttribute('href'),a.textContent.trim()]);
+            if(JSON.stringify(inventory(prevShell))!==JSON.stringify(inventory(nextShell)))return null;
+        }
         const prev=document.getElementById('adminmenu'), next=root.querySelector('#adminmenu');
         if (!prev || !next) return null;
         const a=Array.from(prev.querySelectorAll('li,a')), b=Array.from(next.querySelectorAll('li,a'));
