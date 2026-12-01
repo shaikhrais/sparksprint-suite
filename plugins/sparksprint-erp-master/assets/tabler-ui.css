@@ -107,3 +107,23 @@ body.ss-backend-ui #wpbody-content .wrap .ss-tabler-field:focus,
 body.ss-backend-ui #wpbody-content .wrap .ss-tabler-field:disabled,
 .ss-portal.ss-tabler-scope .ss-tabler-field:disabled{background-color:var(--tblr-bg-surface-secondary,#f4f6fa);opacity:.75}
 body.ss-backend-ui #wpbody-content .wrap .ss-inner-form>.ss-inner-field:has(input[name=title]){grid-column:1/-1}
+
+/* Shared transition manager: non-blocking delayed skeleton/progress feedback, no layout shift. */
+.ss-transition-indicator{
+ position:fixed;inset:auto 18px 18px auto;z-index:1100;pointer-events:none;
+ width:112px;padding:12px;display:grid;gap:6px;border-radius:10px;
+ background:#fff;border:1px solid #e6e7e9;box-shadow:0 8px 24px #18243318;
+}
+.ss-transition-indicator span{display:block;height:6px;border-radius:6px;background:#e8e5fb;overflow:hidden}
+.ss-transition-indicator span:nth-child(2){width:76%}
+.ss-transition-indicator span:nth-child(3){width:54%}
+.ss-transition-indicator span::after{content:"";display:block;width:45%;height:100%;border-radius:inherit;background:#6855df;animation:ss-transition-progress 1.15s ease-in-out infinite alternate}
+.ss-transition-indicator span:nth-child(2)::after{animation-delay:120ms}
+.ss-transition-indicator span:nth-child(3)::after{animation-delay:240ms}
+@keyframes ss-transition-progress{from{transform:translateX(-10%);opacity:.45}to{transform:translateX(125%);opacity:.9}}
+@media(prefers-reduced-motion:no-preference){
+ .ss-tabler-scope :is(.btn,.nav-link,.ss-tabler-field){transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease,color 140ms ease}
+ .ss-tabler-scope :is(.card,.ssui-panel){transition:box-shadow 180ms ease,border-color 180ms ease}
+}
+@media(prefers-reduced-motion:reduce){.ss-transition-indicator span::after{animation:none;transform:none;opacity:.7}}
+@media(max-width:600px){.ss-transition-indicator{right:10px;bottom:10px;width:90px}}

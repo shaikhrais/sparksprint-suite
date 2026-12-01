@@ -63,3 +63,47 @@ document.addEventListener('DOMContentLoaded',enhance);
 document.addEventListener('ss-portal-content-ready',enhance);
 if(document.readyState!=='loading')enhance();
 })();
+
+/* Shared transition manager: presentation only; navigation and form submission stay authoritative. */
+(function(){
+'use strict';
+const selector='#ss-portal-content,body.ss-backend-ui #wpbody-content';
+let root=null, observer=null, timer=0, indicator=null, animation=null;
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+function hide(){
+ clearTimeout(timer);timer=0;
+ if(indicator){indicator.remove();indicator=null;}
+}
+function sync(){
+ if(!root?.isConnected||root.getAttribute('aria-busy')!=='true'){hide();return;}
+ if(timer||indicator)return;
+ timer=setTimeout(()=>{
+  timer=0;
+  if(!root?.isConnected||root.getAttribute('aria-busy')!=='true')return;
+  indicator=document.createElement('div');
+  indicator.className='ss-transition-indicator';indicator.setAttribute('aria-hidden','true');
+  for(let i=0;i<3;i++){const line=document.createElement('span');indicator.append(line);}
+  document.body.append(indicator);
+ },120);
+}
+function bind(reveal=false){
+ const next=document.querySelector(selector);
+ if(root!==next){
+  observer?.disconnect();hide();animation?.cancel();root=next;
+  if(!root)return;
+  observer=new MutationObserver(sync);
+  observer.observe(root,{attributes:true,attributeFilter:['aria-busy']});
+ }
+ sync();
+ if(reveal&&root&&!reduced.matches&&typeof root.animate==='function'){
+  animation?.cancel();
+  animation=root.animate([{opacity:.88},{opacity:1}],{duration:180,easing:'cubic-bezier(.2,.7,.2,1)'});
+ }
+}
+document.addEventListener('ss-portal-content-ready',()=>bind(true));
+document.addEventListener('DOMContentLoaded',()=>bind());
+window.addEventListener('pagehide',()=>{hide();animation?.cancel();});
+window.addEventListener('pageshow',()=>bind());
+reduced.addEventListener?.('change',()=>{if(reduced.matches)animation?.cancel();});
+if(document.readyState!=='loading')bind();
+})();
