@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Mail
  * Description: Private Hostinger mailbox workspace, staff assignment registry, scoped Inbox/Sent and independently enabled manual staff sending.
- * Version: 0.2.5
+ * Version: 0.2.6
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -13,6 +13,7 @@ require_once __DIR__.'/includes/provider-vault.php';
 require_once __DIR__.'/includes/hostinger-api.php';
 require_once __DIR__.'/includes/mail-tasks.php';
 require_once __DIR__.'/includes/staff-send.php';
+require_once __DIR__.'/includes/form-notifications.php';
 final class SparkSprint_Mail {
     const PAGE = 'ss-mail';
     const IMAP = '{imap.hostinger.com:993/imap/ssl/validate-cert}';
@@ -25,6 +26,7 @@ final class SparkSprint_Mail {
         SparkSprint_Hostinger_Mail_API::boot();
         SparkSprint_Mail_Tasks::boot();
         SparkSprint_Staff_Mail_Send::boot();
+        SparkSprint_Form_Notifications::boot();
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_mail_preview',array(__CLASS__,'preview'));
         add_action('admin_post_ss_mail_send',array(__CLASS__,'send'));

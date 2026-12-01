@@ -218,8 +218,23 @@ final class SparkSprint_Hostinger_Mail_API {
         $r=self::exact_connection($address,true);if(!$r)return false;
         $payload=['to'=>[$draft['to']],'subject'=>$draft['subject'],'text'=>$draft['body']];
         if(isset($draft['source'])){$thread=self::threaded_source($address,$draft['source'],$draft['to']);if(!$thread)return false;$payload=array_merge($payload,$thread);}
+        return self::post_payload($address,$r,$payload,true);
+    }
+    /** Internal website form notifications always target the site's configured administrator. */
+    static function send_form_notice($kind,$text) {
+        if(!class_exists('SparkSprint_Form_Notifications')||!SparkSprint_Form_Notifications::dispatching()||!in_array($kind,['footer','article','contact','enquiry'],true))return false;
+        $address=self::SYSTEM_SENDER;$to=SparkSprint_Mail::address(get_option('admin_email',''));
+        $text=SparkSprint_Mail::clean_body($text);if(!$to||$text===''||!self::connected($address))return false;
+        $r=self::record($address);$id=self::identity(self::get($address,'/me'),$address);
+        if(!$r||!$id||$r['order']!==$id['order']||$r['resource']!==$id['resource']||self::record($address)!==$r)return false;
+        $subjects=['footer'=>'Website newsletter signup','article'=>'Article newsletter signup','contact'=>'Website contact enquiry','enquiry'=>'Website popup enquiry'];
+        return self::post_payload($address,$r,['to'=>[$to],'subject'=>$subjects[$kind],'text'=>$text],false);
+    }
+    private static function post_payload($address,$r,$payload,$staff) {
         $token=self::token($address);$body=json_encode($payload);
-        if(!$token||!is_string($body)||!self::staff_send_enabled($address)||!self::allowed($address,true)||self::record($address)!==$r)return false;
+        if(!$token||!is_string($body)||self::record($address)!==$r)return false;
+        if($staff){if(!self::staff_send_enabled($address)||!self::allowed($address,true))return false;}
+        elseif($address!==self::SYSTEM_SENDER||!SparkSprint_Form_Notifications::dispatching()||!self::connected($address))return false;
         // Test fixture cannot reach network; only the fixed single mailbox send route.
         $path='/mailboxes/'.$r['resource'].'/send';
         if(self::fixture_mode()){

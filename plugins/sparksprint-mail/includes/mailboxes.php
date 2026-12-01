@@ -190,8 +190,8 @@ final class SparkSprint_Mailboxes {
     public static function workspace_assets() {
         if(($_GET['ss_mail_workspace']??null)!=='1'||!self::staff(get_current_user_id()))return;
         $file=dirname(__DIR__).'/sparksprint-mail.php';
-        wp_enqueue_style('ss-mail-workspace',plugins_url('assets/mail-workspace.css',$file),array(),'0.2.5');
-        wp_enqueue_script('ss-mail-workspace',plugins_url('assets/mail-workspace.js',$file),array(),'0.2.5',true);
+        wp_enqueue_style('ss-mail-workspace',plugins_url('assets/mail-workspace.css',$file),array(),'0.2.6');
+        wp_enqueue_script('ss-mail-workspace',plugins_url('assets/mail-workspace.js',$file),array(),'0.2.6',true);
     }
     public static function workspace_read($address,$folder,$message_uid) {
         $uid=get_current_user_id();$address=self::normalize($address);

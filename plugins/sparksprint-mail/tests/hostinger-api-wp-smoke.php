@@ -116,6 +116,21 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $assert(ss_smoke_mail_action('ss_mail_api_connection',['operation'=>'disconnect','mailbox'=>$a])==='saved','Owner disconnects locally');
         $before=count($requests);
         $assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false&&count($requests)===$before,'Disconnected mailbox makes no requests');
+        $assert(SparkSprint_Hostinger_Mail_API::connect($info,true),'Owner verifies system sender exact connection');
+        add_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10,4);
+        wp_set_current_user(0);
+        $count=count($send_calls);
+        $assert(!SparkSprint_Hostinger_Mail_API::send_form_notice('footer','Forged direct dispatch')&&count($send_calls)===$count,'System sender is not a generic public API');
+        $fields=[['type'=>'email','value'=>'visitor@example.invalid'],['type'=>'text','value'=>'Ignored newsletter field']];
+        $assert(SparkSprint_Form_Notifications::send('footer',$fields)&&count($send_calls)===$count+1,'Validated form action uses exact system sender without user login');
+        $sent=$send_calls[$count];
+        $assert($sent[0]===$info&&$sent[1]==='/mailboxes/ACFixtureInfo/send'&&$sent[2]['to']===[get_option('admin_email')]&&strpos($sent[2]['text'],'visitor@example.invalid')!==false&&strpos($sent[2]['text'],'Ignored newsletter field')===false,'Recipient is owner only, visitor address is body text, no extra fields');
+        $assert(!SparkSprint_Form_Notifications::send('unknown',$fields)&&!SparkSprint_Form_Notifications::send('footer',[['type'=>'email','value'=>"bad\nheader"]]),'Unknown form kind and invalid email denied');
+        remove_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10);
+        delete_transient('ss_form_rate_footer');
+        $ip=$_SERVER['REMOTE_ADDR']??'';if(!is_string($ip)||!filter_var($ip,FILTER_VALIDATE_IP))$ip='unknown';
+        delete_transient('ss_form_rate_'.substr(hash_hmac('sha256','footer|'.$ip,wp_salt('nonce')),0,40));
+
     }finally{
         wp_set_current_user($admin);remove_filter('ss_hostinger_mail_api_fixture',$fixture,10);
         foreach([$a,$b,$info] as $address){delete_option(SparkSprint_Hostinger_Mail_API::OPTION_PREFIX.hash('sha256',$address));delete_option('ss_mail_api_staff_send_'.hash('sha256',$address));}

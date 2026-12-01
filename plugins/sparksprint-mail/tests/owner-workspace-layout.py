@@ -21,6 +21,6 @@ class MailOwnerLayout(unittest.TestCase):
             self.assertIn(marker,screen)
         self.assertNotRegex(screen,r'\b(?:wp_mail|wp_remote_get|curl_exec|imap_open|wp_schedule_event)\s*\(')
     def test_version(self):
-        self.assertIn('Version: 0.2.5',src)
-        self.assertIn('Mail Suite 0.2.5',(root/'README.md').read_text())
+        self.assertIn('Version: 0.2.6',src)
+        self.assertIn('Mail Suite 0.2.6',(root/'README.md').read_text())
 if __name__=='__main__': unittest.main(verbosity=2)
