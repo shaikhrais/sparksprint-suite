@@ -129,3 +129,19 @@ try {
 
 require __DIR__.'/preferences-store-wp-smoke.php';
 require __DIR__.'/rehearsal-queue-store-wp-smoke.php';
+
+$assert(SparkSprint_Newsletter::install(),'Newsletter private table created');
+$nmail='newsletter-'.wp_generate_uuid4().'@example.test';
+$nk=hash('sha256',$nmail);
+$nfields=['email'=>['type'=>'email','value'=>$nmail],'ss_newsletter_consent'=>['type'=>'checkbox','value'=>'1']];
+try{
+    $assert(SparkSprint_Newsletter::email(['email'=>$nfields['email']])===''&&SparkSprint_Newsletter::email($nfields)===$nmail,'Explicit newsletter opt-in required');
+    $assert(SparkSprint_Newsletter::record('footer',$nfields),'Newsletter consent saved');
+    $nt=SparkSprint_Newsletter::table();
+    $n=$wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE email_key=%s',$nt,$nk),ARRAY_A);
+    $assert($n&&$n['source']==='footer'&&$n['consent_version']===SparkSprint_Newsletter::VERSION,'Exact source and version retained');
+    $wpdb->update($nt,['withdrawn_at'=>'2026-12-01 00:00:00'],['id'=>$n['id']]);
+    $assert(SparkSprint_Newsletter::record('article',$nfields),'Duplicate newsletter signup safely handled');
+    $n=$wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE email_key=%s',$nt,$nk),ARRAY_A);
+    $assert($n['source']==='footer'&&!empty($n['withdrawn_at']),'Duplicate cannot overwrite consent or undo withdrawal');
+}finally{$wpdb->delete(SparkSprint_Newsletter::table(),['email_key'=>$nk]);}

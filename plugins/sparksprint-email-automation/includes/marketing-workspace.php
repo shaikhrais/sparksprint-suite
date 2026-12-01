@@ -161,7 +161,7 @@ final class SparkSprint_Email_Marketing_Workspace {
         ));
     }
     public static function nav($active='flows'){
-        echo '<nav class="ss-ea-tabs" aria-label="Email marketing sections"><a class="button '.($active==='flows'?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Visual automations</a> <a class="button '.($active==='marketing'?'button-primary':'').'" href="'.esc_url(self::url()).'">Marketing workspace</a> <a class="button '.($active==='preferences'?'button-primary':'').'" href="'.esc_url(self::url(array('workspace'=>'preferences'))).'">Consent &amp; preferences</a></nav>';
+        echo '<nav class="ss-ea-tabs" aria-label="Email marketing sections"><a class="button '.($active==='flows'?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Visual automations</a> <a class="button '.($active==='marketing'?'button-primary':'').'" href="'.esc_url(self::url()).'">Marketing workspace</a> <a class="button '.($active==='preferences'?'button-primary':'').'" href="'.esc_url(self::url(array('workspace'=>'preferences'))).'">Consent &amp; preferences</a> <a class="button '.($active==='newsletter'?'button-primary':'').'" href="'.esc_url(self::url(array('workspace'=>'newsletter'))).'">Newsletter subscribers</a></nav>';
     }
     private static function field($name,$value,$label){
         echo '<label>'.esc_html($label).'<input type="text" name="'.esc_attr($name).'" maxlength="120" value="'.esc_attr($value).'" required></label>';
