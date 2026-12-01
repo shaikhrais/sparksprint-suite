@@ -140,7 +140,13 @@ try{
     $nt=SparkSprint_Newsletter::table();
     $n=$wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE email_key=%s',$nt,$nk),ARRAY_A);
     $assert($n&&$n['source']==='footer'&&$n['consent_version']===SparkSprint_Newsletter::VERSION,'Exact source and version retained');
-    $wpdb->update($nt,['withdrawn_at'=>'2026-12-01 00:00:00'],['id'=>$n['id']]);
+    $token=SparkSprint_Newsletter::unsubscribe_token($n['id'],$n['email_key']);
+    $assert(SparkSprint_Newsletter::unsubscribe_row($token)!==null,'Private unsubscribe link resolves its own subscriber');
+    $assert(empty($wpdb->get_var($wpdb->prepare('SELECT withdrawn_at FROM %i WHERE id=%d',$nt,$n['id']))),'Link lookup does not withdraw consent');
+    $assert(SparkSprint_Newsletter::unsubscribe_record($token),'Explicit unsubscribe recorded');
+    $first=$wpdb->get_var($wpdb->prepare('SELECT withdrawn_at FROM %i WHERE id=%d',$nt,$n['id']));
+    $assert(!empty($first)&&SparkSprint_Newsletter::unsubscribe_record($token),'Repeat withdrawal is idempotent');
+    $assert($first===$wpdb->get_var($wpdb->prepare('SELECT withdrawn_at FROM %i WHERE id=%d',$nt,$n['id'])),'Original withdrawal timestamp preserved');
     $assert(SparkSprint_Newsletter::record('article',$nfields),'Duplicate newsletter signup safely handled');
     $n=$wpdb->get_row($wpdb->prepare('SELECT * FROM %i WHERE email_key=%s',$nt,$nk),ARRAY_A);
     $assert($n['source']==='footer'&&!empty($n['withdrawn_at']),'Duplicate cannot overwrite consent or undo withdrawal');

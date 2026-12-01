@@ -10,6 +10,8 @@ final class SparkSprint_Newsletter {
         add_action('elementor_pro/forms/actions/register',[__CLASS__,'register']);
         add_action('admin_post_ss_newsletter_setup',[__CLASS__,'setup']);
         add_action('admin_post_ss_newsletter_suppress',[__CLASS__,'suppress']);
+        add_action('admin_post_ss_newsletter_unsubscribe',[__CLASS__,'unsubscribe']);
+        add_action('admin_post_nopriv_ss_newsletter_unsubscribe',[__CLASS__,'unsubscribe']);
     }
     static function table(){global $wpdb;return $wpdb->prefix.'ss_newsletter_subscribers';}
     static function ready(){return get_option(self::SCHEMA)==='1'&&!is_multisite();}
@@ -76,6 +78,40 @@ final class SparkSprint_Newsletter {
         global $wpdb;$t=self::table();$ok=$wpdb->query($wpdb->prepare('UPDATE %i SET withdrawn_at=%s WHERE id=%d AND withdrawn_at IS NULL',$t,current_time('mysql',true),$id));
         self::back($ok===false?'failed':'withdrawn');
     }
+    // Opaque, subscriber-specific links; no email address is exposed and GET never changes consent.
+    static function unsubscribe_token($id,$key){
+        $id=(int)$id;
+        if($id<1||!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key))return '';
+        return $id.'.'.hash_hmac('sha256','ss-newsletter-unsubscribe-v1|'.$id.'|'.$key,wp_salt('auth'));
+    }
+    static function unsubscribe_row($token){
+        if(!self::ready()||!is_string($token)||!preg_match('/^([1-9][0-9]{0,17})\.([a-f0-9]{64})$/D',$token,$m))return null;
+        global $wpdb;$t=self::table();
+        $row=$wpdb->get_row($wpdb->prepare('SELECT id,email_key FROM %i WHERE id=%d',$t,(int)$m[1]),ARRAY_A);
+        return is_array($row)&&hash_equals(self::unsubscribe_token($row['id'],$row['email_key']),$token)?$row:null;
+    }
+    static function unsubscribe_record($token){
+        $row=self::unsubscribe_row($token);
+        if(!$row)return false;
+        global $wpdb;$t=self::table();
+        return $wpdb->query($wpdb->prepare('UPDATE %i SET withdrawn_at=%s WHERE id=%d AND withdrawn_at IS NULL',$t,current_time('mysql',true),(int)$row['id']))!==false;
+    }
+    static function unsubscribe(){
+        nocache_headers();header('Referrer-Policy: no-referrer');header('X-Robots-Tag: noindex, nofollow');header('X-Content-Type-Options: nosniff');
+        $method=$_SERVER['REQUEST_METHOD']??'';
+        if(!in_array($method,['GET','POST'],true))wp_die('Method not allowed','',['response'=>405]);
+        $src=$method==='POST'?$_POST:$_GET;
+        $token=isset($src['token'])&&is_string($src['token'])?wp_unslash($src['token']):'';
+        if($method==='POST'){
+            $ok=($src['confirm']??'')==='1'&&self::unsubscribe_record($token);
+            wp_die($ok?'Your newsletter unsubscribe request has been recorded.':'This unsubscribe link could not be validated. Contact Spark Sprint Media Inc. for assistance.','Newsletter preferences',['response'=>$ok?200:400]);
+        }
+        // Email scanners may follow links. Only an explicit confirmation POST suppresses.
+        $valid=self::unsubscribe_row($token);
+        if(!$valid)wp_die('This unsubscribe link could not be validated. Contact Spark Sprint Media Inc. for assistance.','Newsletter preferences',['response'=>400]);
+        $html='<h1>Unsubscribe from the SparkSprint newsletter</h1><p>Confirm below to stop newsletter messages. This does not change your existing service or enquiry records.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_newsletter_unsubscribe"><input type="hidden" name="token" value="'.esc_attr($token).'"><button type="submit" name="confirm" value="1">Confirm unsubscribe</button></form>';
+        wp_die($html,'Newsletter preferences',['response'=>200]);
+    }
     static function register($r){
         if(!class_exists('\\ElementorPro\\Modules\\Forms\\Classes\\Action_Base'))return;
         require_once __DIR__.'/newsletter-action.php';$r->register(new SparkSprint_Newsletter_Action());
@@ -90,12 +126,12 @@ final class SparkSprint_Newsletter {
         }else{
             global $wpdb;$t=self::table();
             $total=(int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i',$t));$withdrawn=(int)$wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM %i WHERE withdrawn_at IS NOT NULL',$t));
-            $rows=$wpdb->get_results($wpdb->prepare('SELECT id,email,source,consent_at,consent_version,withdrawn_at FROM %i ORDER BY id DESC LIMIT 200',$t),ARRAY_A);
+            $rows=$wpdb->get_results($wpdb->prepare('SELECT id,email,email_key,source,consent_at,consent_version,withdrawn_at FROM %i ORDER BY id DESC LIMIT 200',$t),ARRAY_A);
             echo '<p><strong>Recorded:</strong> '.esc_html($total).' · <strong>Withdrawn:</strong> '.esc_html($withdrawn).' · Showing latest 200 (not a send list).</p><table class="widefat striped"><thead><tr><th>Email</th><th>Source</th><th>Consent UTC / version</th><th>Status</th><th>Action</th></tr></thead><tbody>';
             foreach((array)$rows as $row){
                 echo '<tr><td>'.esc_html($row['email']).'</td><td>'.esc_html(self::SOURCES[$row['source']]??'Unknown').'</td><td>'.esc_html($row['consent_at'].' / '.$row['consent_version']).'</td><td>'.esc_html($row['withdrawn_at']?'Withdrawn '.$row['withdrawn_at']:'Recorded (not verified for sending)').'</td><td>';
                 if(!$row['withdrawn_at']){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_newsletter_suppress"><input type="hidden" name="subscriber" value="'.(int)$row['id'].'">';wp_nonce_field('ss_newsletter_suppress');echo '<label><input type="checkbox" name="confirm" value="1" required> Record withdrawal</label> <button class="button">Suppress</button></form>';}
-                echo '</td></tr>';
+                $link=add_query_arg(['action'=>'ss_newsletter_unsubscribe','token'=>self::unsubscribe_token($row['id'],$row['email_key'])],admin_url('admin-post.php'));echo '<a class="button" href="'.esc_url($link).'" rel="noreferrer noopener" target="_blank">Unsubscribe link (private preview)</a>';echo '</td></tr>';
             }
             echo '</tbody></table>';
         }
