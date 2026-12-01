@@ -48,7 +48,8 @@ async function login(context, username, url, expectedRole) {
         const a = await login(alphaContext, fixture.alpha, portal, /Customer/);
         await a.goto(portal,{waitUntil:'domcontentloaded'}); // Native login redirects to the current identity's portal.
         await appearance(section(a), 'Mapped customer monthly artwork panel');
-        assert.equal(await a.locator('a[href="#ss-portal-content-approval"]').count(),1,'Actual sidebar links to artwork workspace');
+        assert.equal(await a.locator('.ss-portal__side-nav a[href="#ss-portal-content-approval"]').count(),1,'Actual sidebar links to artwork workspace');
+        assert.equal(await a.locator('#ss-portal-guided-actions a[href="#ss-portal-content-approval"]').count(),1,'Guided customer journey links to the same artwork workspace');
         await appearance(article(a,fixture.approval.title),'Own approval artwork');
         await appearance(article(a,fixture.revision.title),'Own revision artwork');
         assert.equal(await article(a,fixture.approval.title).getByText(fixture.approval.caption,{exact:true}).count(),0,'Internal agency brief never shown in the new customer variant UI');
