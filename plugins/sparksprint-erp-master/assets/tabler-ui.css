@@ -127,3 +127,41 @@ body.ss-backend-ui #wpbody-content .wrap .ss-inner-form>.ss-inner-field:has(inpu
 }
 @media(prefers-reduced-motion:reduce){.ss-transition-indicator span::after{animation:none;transform:none;opacity:.7}}
 @media(max-width:600px){.ss-transition-indicator{right:10px;bottom:10px;width:90px}}
+
+/* Expressive motion tokens. Brief, bounded movement; no extra requests or libraries.
+   Cards and data stay readable during entrance; functional controls never wait for motion. */
+.ss-tabler-scope{
+ --ss-motion-fast:140ms;--ss-motion-normal:240ms;--ss-motion-expressive:340ms;
+ --ss-motion-ease:cubic-bezier(.2,0,.38,.9);
+ --ss-motion-enter:cubic-bezier(0,0,.3,1);
+ --ss-motion-pop:cubic-bezier(.23,1.35,.42,1);
+}
+@keyframes ss-motion-card{from{opacity:.68}to{opacity:1}}
+@keyframes ss-motion-chart{from{opacity:.45;transform:scaleX(.94)}to{opacity:1;transform:scaleX(1)}}
+@keyframes ss-motion-icon{0%{transform:scale(.88)}65%{transform:scale(1.09)}100%{transform:scale(1)}}
+@keyframes ss-motion-dialog{from{opacity:.65;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes ss-motion-backdrop{from{opacity:.2}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card){
+  animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter) backwards;
+ }
+ .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card):nth-child(3n+2){animation-delay:30ms}
+ .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card):nth-child(3n){animation-delay:60ms}
+ .ss-tabler-scope :is(.ssadv-chart-bars meter,.ssrd-card progress,.ssrd-card meter){
+  transform-origin:left center;animation:ss-motion-chart var(--ss-motion-expressive) var(--ss-motion-enter) backwards;
+ }
+ .ss-tabler-scope :is(.ssrd-kpi-symbol,.ssui-user-mark){animation:ss-motion-icon var(--ss-motion-expressive) var(--ss-motion-pop)}
+ .ss-tabler-scope :is(dialog[open],.ssui-panel dialog[open]){animation:ss-motion-dialog var(--ss-motion-normal) var(--ss-motion-enter)}
+ .ss-tabler-scope dialog[open]::backdrop{animation:ss-motion-backdrop var(--ss-motion-normal) var(--ss-motion-ease)}
+ .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button,.ss-erp-category-link):not(:disabled):not([aria-disabled=true]){transition:transform var(--ss-motion-fast) var(--ss-motion-ease),background-color var(--ss-motion-fast) ease,border-color var(--ss-motion-fast) ease,color var(--ss-motion-fast) ease}
+ .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button):not(:disabled):not([aria-disabled=true]):active{transform:scale(.98)}
+ .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action) .ssui-icon{transition:transform var(--ss-motion-fast) var(--ss-motion-pop)}
+ @media(hover:hover) and (pointer:fine){
+  .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-erp-guide-step):hover{border-color:var(--ssui-brand,#4632da);box-shadow:0 6px 18px #1824330d}
+  .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action):hover .ssui-icon{transform:translateY(-1px) rotate(-4deg) scale(1.08)}
+ }
+}
+@media print{
+ .ss-tabler-scope *,.ss-tabler-scope *::before,.ss-tabler-scope *::after{animation:none!important;transition:none!important}
+ .ss-transition-indicator{display:none!important}
+}
