@@ -1,6 +1,7 @@
 <?php
 defined('ABSPATH') || exit;
 require_once __DIR__.'/owner-widgets.php';
+require_once __DIR__.'/visual-widgets.php';
 
 /** Unknown is deliberately distinct from zero. */
 function ssrd_admin_value($value, $money = false): string {
@@ -75,11 +76,11 @@ function sparksprint_dashboard_admin(): string {
 
     } finally { $wpdb->suppress_errors($previous); }
     $url = static function($page) { return esc_url(admin_url($page)); };
-    $kpi = static function($label,$value,$path,$money=false,$note='',$icon='doc') use ($url) {
+    $kpi = static function($label,$value,$path,$money=false,$note='',$icon='doc',$ratio='') use ($url) {
         $unavailable=$value===null;
         $symbol=class_exists('SparkSprint_Portal_UI')?SparkSprint_Portal_UI::icon($icon,20):'';
         $arrow=class_exists('SparkSprint_Portal_UI')?SparkSprint_Portal_UI::icon('external',16):'↗';
-        return '<article class="ssrd-kpi ssrd-kpi--overview'.($unavailable?' ssrd-kpi--unknown':'').'"><div class="ssrd-kpi-head"><span class="ssrd-kpi-symbol">'.$symbol.'</span><h3>'.esc_html($label).'</h3><a class="ssrd-kpi-action" href="'.$url($path).'" aria-label="'.esc_attr('Open '.$label.' records').'" title="'.esc_attr('Open '.$label.' records').'">'.$arrow.'</a></div><strong>'.esc_html(ssrd_admin_value($value,$money)).'</strong>'.($note!==''?'<small class="ssrd-kpi-note">'.esc_html($note).'</small>':'').'</article>';
+        return '<article class="ssrd-kpi ssrd-kpi--overview'.($unavailable?' ssrd-kpi--unknown':'').'"><div class="ssrd-kpi-head"><span class="ssrd-kpi-symbol">'.$symbol.'</span><h3>'.esc_html($label).'</h3><a class="ssrd-kpi-action" href="'.$url($path).'" aria-label="'.esc_attr('Open '.$label.' records').'" title="'.esc_attr('Open '.$label.' records').'">'.$arrow.'</a></div><strong>'.esc_html(ssrd_admin_value($value,$money)).'</strong>'.($note!==''?'<small class="ssrd-kpi-note">'.esc_html($note).'</small>':'').$ratio.'</article>';
     };
     $history=[];
     foreach(ssrd_chart_months(wp_date('Y-m')) as $month) {
@@ -105,7 +106,7 @@ function sparksprint_dashboard_admin(): string {
     if($unknown)echo '<p class="ssrd-note">'.(int)$unknown.' of '.count($sources).' sources unavailable; no zero count inferred.</p>';
     echo '</section><div class="ssrd-grid ssrd-kpi-grid">';
     echo $kpi('CRM leads',$pipeline===null?null:array_sum($pipeline),'admin.php?page=sparksprint-leads',false,'All time','growth');
-    echo $kpi('Won leads',$pipeline['Won']??null,'admin.php?page=sparksprint-leads',false,'Not verified payments','check');
+    echo $kpi('Won leads',$pipeline['Won']??null,'admin.php?page=sparksprint-leads',false,'Not verified payments','check',$pipeline===null?'':ssrd_visual_ratio((int)($pipeline['Won']??0),(int)array_sum($pipeline),'Won leads share'));
     echo $kpi('Active customer profiles',$customers,'edit.php?post_type=ss_customer_business',false,'','users');
     echo $kpi('Recurring subscriptions',$mrr,'admin.php?page=sparksprint-subscriptions',true,'Monthly equivalent · not collected cash','money');
     echo $kpi('Calls logged today',$calls,'admin.php?page=sparksprint-sales',false,'','phone');

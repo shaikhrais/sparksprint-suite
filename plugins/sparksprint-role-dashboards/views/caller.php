@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__.'/visual-widgets.php';
 
 /** The caller dashboard must never inherit administrator/manager preview privileges. */
 function sparksprint_dashboard_caller_allowed() {
@@ -79,7 +80,7 @@ function sparksprint_dashboard_caller() {
         'My logged calls · 7 UTC days'=>$activity_ok?(string)(int)$activity->total:'Unavailable',
         'My logged minutes · 7 UTC days'=>$activity_ok?number_format_i18n(((int)$activity->seconds)/60,1):'Unavailable'
     ) as $label=>$value) {
-        echo '<article class="ssrd-kpi"><h3>'.esc_html($label).'</h3><strong>'.esc_html($value).'</strong></article>';
+        echo '<article class="ssrd-kpi">'.ssrd_visual_metric_head($label).'<strong>'.esc_html($value).'</strong>'.($label==='Open assignments'?ssrd_visual_ratio((int)$summary->open_count,(int)$summary->total,'Open assignments share'):'').'</article>';
     }
     echo '</div></section><section class="ssrd-card"><h2>Call outcomes · 7 UTC days</h2>';
     if(!$breakdown_ok) echo '<p role="status">Outcome data unavailable.</p>';

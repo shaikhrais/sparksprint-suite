@@ -43,3 +43,5 @@ The existing delivery dashboard projects the same authorized task list into a cu
 The disposable WordPress fixture validates real counts, priority order, scope and existing work-log behavior. Standalone logic fixtures validate malformed due dates, closed-task exclusions, foreign actor denial and reassignment revocation.
 
 The owner sees only positive due CRM follow-up, blocked workflow task and unresolved support exceptions from the existing KPI sources, with missing sources explicitly identified. Sales manager first-action advice and bounded latest-20 permission-review/opt-out counters use existing query results; caller advice uses its existing assigned due/open counts. No extra DB queries or outbound actions are introduced. Customer review guidance remains in the existing Portal guide rather than adding an unverified aggregate of unshared records.
+
+0.2.13: Shared HTML5 metric icons, accessible measured-share progress, multi-color KPI and daily focus cards, owner journey timeline, and styled account portfolio metrics. No fabricated data, new provider requests or authorization changes. Missing ratios remain absent when no denominator is available.

@@ -78,9 +78,9 @@ function ssrd_owner_journey_routes(): array {
 }
 function ssrd_owner_widget_journey(): void {
     if(!current_user_can('manage_options'))return;
-    echo '<section class="ssrd-card" aria-label="Customer journey"><div class="ssrd-panel-heading"><h2>Customer journey</h2></div><div class="ssrd-table-wrap"><table class="ssrd-table"><tbody>';
+    echo '<section class="ssrd-card ssrd-visual-timeline" aria-label="Customer journey"><div class="ssrd-panel-heading"><h2>Customer journey</h2></div><p class="ssrd-note">Workflow sequence, not completed stages.</p><ol class="ssrd-journey">';
     foreach(ssrd_owner_journey_routes() as [$label,$module,$route]){
-        echo '<tr><th scope="row">'.esc_html($label).'</th><td>'.(class_exists($module)?'<a href="'.esc_url(admin_url($route)).'">Open records</a>':'Not available').'</td></tr>';
+        echo '<li><span class="ssrd-journey-marker" aria-hidden="true"></span><strong>'.esc_html($label).'</strong>'.(class_exists($module)?'<a href="'.esc_url(admin_url($route)).'">Open records</a>':'<span>Not available</span>').'</li>';
     }
-    echo '</tbody></table></div></section>';
+    echo '</ol></section>';
 }

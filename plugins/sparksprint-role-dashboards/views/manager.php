@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__.'/visual-widgets.php';
 
 /** Existing Sales manager capability is the authorization boundary. */
 function ssrd_manager_authorized() {
@@ -120,8 +121,8 @@ function sparksprint_dashboard_manager() {
         array('Activity logs (7 days)', $data['activity_count'], 'Manually logged'),
         array('Logged duration (7 days)', round($data['activity_seconds']/60,1), 'Minutes')
     ) as $item) {
-        printf('<article class="ssrd-kpi"><h3>%s</h3><strong>%s</strong>%s%s</article>',
-            esc_html($item[0]), esc_html((string)$item[1]), $item[2]!==''?'<small>'.esc_html($item[2]).'</small>':'', $item[3] ?? '');
+        printf('<article class="ssrd-kpi">%s<strong>%s</strong>%s%s</article>',
+            ssrd_visual_metric_head($item[0]), esc_html((string)$item[1]), $item[2]!==''?'<small>'.esc_html($item[2]).'</small>':'', $item[3] ?? '');
     }
     echo '</div><section class="ssrd-card"><h2>Assignment status</h2><p class="ssrd-note">Sales assignments, not the Leads CRM pipeline.</p><div class="ssrd-bars">';
     $max=max(1,...array_values($data['stages']));

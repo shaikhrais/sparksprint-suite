@@ -147,9 +147,9 @@ final class SparkSprint_Account_Management {
         $total=$summary['totals'];
         echo '<section class="ss-portal__card ss-portal__account-summary" aria-label="Account portfolio summary"><h3>'.($admin?'Portfolio overview':'My portfolio overview').'</h3>';
         if($summary['limited'])echo '<p role="status">Summary limited to the first '.self::SUMMARY_LIMIT.' eligible records. Refine the customer list for individual records.</p>';
-        echo '<dl><dt>Managed customer records</dt><dd>'.(int)$total['count'].'</dd><dt>Active services</dt><dd>'.(int)$total['active'].'</dd>';
+        echo '<dl><div class="ss-portal__portfolio-metric"><dt>Managed customer records</dt><dd>'.(int)$total['count'].'</dd></div><div class="ss-portal__portfolio-metric"><dt>Active services</dt><dd>'.(int)$total['active'].'</dd></div>';
         foreach(['due'=>'Follow-ups due','unscheduled'=>'Unscheduled','at_risk'=>'At risk'] as $key=>$label)
-            echo '<dt>'.esc_html($label).'</dt><dd><a href="'.esc_url(add_query_arg('ss_account_queue',$key,$url).'#ss-account-management').'">'.(int)$total[$key].'</a></dd>';
+            echo '<div class="ss-portal__portfolio-metric"><dt>'.esc_html($label).'</dt><dd><a href="'.esc_url(add_query_arg('ss_account_queue',$key,$url).'#ss-account-management').'">'.(int)$total[$key].'</a></dd></div>';
         echo '</dl><p><a class="btn btn-primary" href="'.esc_url(add_query_arg('ss_account_queue','priority',$url).'#ss-account-management').'">Open priority customer queue</a></p>';
         if($admin) {
             $groups=$summary['managers'];$people=[];

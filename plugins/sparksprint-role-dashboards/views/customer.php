@@ -4,6 +4,7 @@
  * authenticated account mapping. Never infer ownership from free-text labels.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/visual-widgets.php';
 
 function sparksprint_dashboard_customer(): string {
     // Check the real signed-in role, not a preview selection or URL parameter.
@@ -43,9 +44,9 @@ function sparksprint_dashboard_customer(): string {
     $status = esc_html($profile['status']);
     $service = $profile['service'] !== '' ? esc_html($profile['service']) : 'Not specified';
     $html = '<section aria-label="Customer service overview"><div class="ssrd-grid">'
-        . '<article class="ssrd-kpi"><h3>Business</h3><strong class="ssrd-kpi-text">' . $business . '</strong><small>Read-only profile</small></article>'
-        . '<article class="ssrd-kpi"><h3>Service status</h3><p><span class="ssrd-badge">' . $status . '</span></p></article>'
-        . '<article class="ssrd-kpi"><h3>Current service</h3><strong class="ssrd-kpi-text">' . $service . '</strong></article>'
+         . '<article class="ssrd-kpi">'.ssrd_visual_metric_head('Business','users').'<strong class="ssrd-kpi-text">' . $business . '</strong><small>Read-only profile</small></article>'
+         . '<article class="ssrd-kpi">'.ssrd_visual_metric_head('Service status','check').'<p><span class="ssrd-badge">' . $status . '</span></p></article>'
+         . '<article class="ssrd-kpi">'.ssrd_visual_metric_head('Current service','folder').'<strong class="ssrd-kpi-text">' . $service . '</strong></article>'
         . '</div><p class="ssrd-note">Request profile corrections through support.</p></section>'
         . '<details class="ssrd-card ssrd-privacy"><summary>Privacy and unshared records</summary>'
         . '<p>Only shared records and your portal requests are visible. No account-specific totals or progress are fabricated.</p>'

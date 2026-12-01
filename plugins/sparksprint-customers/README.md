@@ -76,3 +76,5 @@ WordPress references: [Roles and capabilities](https://developer.wordpress.org/p
 ### Assigned-account renewal follow-up (0.4.6)
 
 Customer cards also use the existing Subscriptions status-only account projection. It shows active/paused service counts, overdue reviews, due-today reviews, next upcoming date, and review response counts. Historical snapshots and partial evidence are explicit; an unavailable module is not displayed as zero. The card never displays amounts, plans, subscription IDs or notes, and never treats an elapsed review date as contract expiry or payment due. No communication, charge or service-state update is triggered.
+
+0.4.7: Account portfolio metrics use semantic grouped description list cards. Existing filtered links, owner/assigned customer boundaries and all record queries are unchanged.

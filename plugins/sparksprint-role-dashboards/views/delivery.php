@@ -1,5 +1,6 @@
 <?php
 defined('ABSPATH') || exit;
+require_once __DIR__.'/visual-widgets.php';
 function ssrd_delivery_user(): int {
     if (!is_user_logged_in() || !class_exists('SparkSprint_Portal')) return 0;
     $user=wp_get_current_user();
@@ -161,7 +162,7 @@ function sparksprint_dashboard_delivery(): string {
         $html.='<div class="ssrd-daily-stat"><strong>'.(int)$daily[$key].'</strong><span>'.esc_html($label).'</span></div>';
     $html.='</div><p><a href="#ssrd-delivery-queue">Open priority task queue</a></p></section>';
     $html.='<div class="ssrd-grid">';
-    foreach($counts as $status=>$n)$html.='<article class="ssrd-kpi"><h3>'.esc_html(ucwords(str_replace('_',' ',$status))).'</h3><strong>'.(int)$n.'</strong><progress max="'.max(1,count($records)).'" value="'.(int)$n.'"></progress></article>';
+    foreach($counts as $status=>$n)$html.='<article class="ssrd-kpi">'.ssrd_visual_metric_head(ucwords(str_replace('_',' ',$status)),'folder').'<strong>'.(int)$n.'</strong>'.ssrd_visual_ratio((int)$n,count($records),'Task stage share').'</article>';
     $html.='</div><div class="ssrd-card ssrd-table-wrap" id="ssrd-delivery-queue"><p class="ssrd-note">Overdue, due today, blocked and review work appear first within the visible assignments.</p><table class="ssrd-table"><thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Update</th><th>Work log</th></tr></thead><tbody>';
     $allowed=['todo'=>['in_progress','blocked'],'in_progress'=>['blocked','review'],'blocked'=>['in_progress']];
     foreach($records as $record){
