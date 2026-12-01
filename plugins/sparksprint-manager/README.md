@@ -32,3 +32,5 @@ Local tests:
 - `python tests/bundle_check.py /path/to/sparksprint-manager-0.2.3.zip`
 
 Actual WordPress staging testing remains required: test admin and unauthorized requests, nonce rejection, exact staged host/HTTPS/explicit opt-in rejection, production lock, manifest or archive hash mismatch, existing directory block, a missing single module installs inactive, existing module reinstallation blocked, filesystem error fails closed, and activation separately via standard Plugins screen. Check no unexpected third-party hooks execute outbound actions; confirm no live production changes.
+
+The Manager permits the exact named non-executable email design JSON fixtures shipped by Email Automation (one campaign blueprint catalog and twelve template specifications). The build validates their bounded UTF-8 JSON structure and rejects unknown JSON files, duplicate keys, malformed JSON, missing required assets and unexpected paths. The Email Automation PHP fixture suite separately validates detailed template/catalog semantics. This does not make arbitrary JSON or uploads installable.
