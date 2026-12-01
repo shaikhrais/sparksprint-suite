@@ -1,6 +1,7 @@
 <?php
 // Validate shipped blank templates through the production draft schema, not signing.
 define('ABSPATH',__DIR__);
+function add_action(...$args){}
 require dirname(__DIR__).'/includes/pdf-drafts.php';
 use SparkSprint\Contracts\PdfDrafts;
 $base=dirname(__DIR__).'/assets/templates';
