@@ -8,4 +8,62 @@ The CSS is a small browser-native interpretation of these guidelines, not a repl
 
 ## Motion Settings
 
-On supported ERP pages, use Motion settings near the top of the content area to choose fast, normal or relaxed speed and independently toggle the seven animation groups. The preference is stored only in local browser storage; it has no effect on accounts, access or actions. Reset restores defaults. OS reduced-motion takes priority. Turning loading motion off retains static progress feedback.
+On supported ERP pages, use Motion settings near the top of the content area to choose fast, normal or relaxed speed and independently toggle the 15 animation groups. The preference is stored only in local browser storage; it has no effect on accounts, access or actions. Reset restores defaults. OS reduced-motion takes priority. Turning loading motion off retains static progress feedback.
+
+## Component assignment catalog
+
+- Accordion: disclosures
+- Alert: feedback
+- App bar: navigation
+- Autocomplete: forms
+- Avatars: media
+- Backdrop: dialogs
+- Badges: badges
+- Bottom navigation: navigation
+- Box: layout
+- Breadcrumbs: navigation
+- Button group: buttons
+- Buttons: buttons
+- Cards: cards
+- Checkboxes: forms
+- Chips: badges
+- Container: layout
+- Dialogs: dialogs
+- Dividers: layout
+- Drawers: disclosures
+- Floating action button: buttons
+- Grid: layout
+- Grid legacy: layout
+- Image list: media
+- Links: navigation
+- Lists: tables
+- Masonry: layout
+- Menus: disclosures
+- Modal: dialogs
+- Number field: forms
+- Pagination: navigation
+- Paper: cards
+- Popover: disclosures
+- Popper: disclosures
+- Progress: charts
+- Radio buttons: forms
+- Rating: forms
+- Selects: forms
+- Skeleton: loading
+- Slider: forms
+- Snackbars: feedback
+- Speed dial: disclosures
+- Stack: layout
+- Steppers: tables
+- Switches: forms
+- Table: tables
+- Tabs: navigation
+- Text fields: forms
+- Timeline: tables
+- Toggle button: buttons
+- Tooltips: feedback
+- Transfer list: forms
+- Transitions: page
+- Typography: layout
+
+These are group assignments for the 53 kitchen-sink families, not a claim that every individual object across all plugins was inspected. Shared controls use state feedback; native tooltips, fields and document content are never replaced or artificially delayed.

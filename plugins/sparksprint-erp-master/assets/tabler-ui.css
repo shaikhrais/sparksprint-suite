@@ -181,7 +181,7 @@ html[data-ss-motion-icons=off] .ss-tabler-scope :is(.ssrd-kpi-symbol,.ssui-user-
 html:is([data-ss-motion-all=off],[data-ss-motion-icons=off]) .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action):hover .ssui-icon{transform:none}
 html[data-ss-motion-dialogs=off] .ss-tabler-scope dialog[open],
 html[data-ss-motion-dialogs=off] .ss-tabler-scope dialog[open]::backdrop{animation:none!important}
-html[data-ss-motion-buttons=off] .ss-tabler-scope :is(.btn,.nav-link,.ss-tabler-field,.ssui-icon-button,.ss-erp-category-link){transition:none!important}
+html[data-ss-motion-buttons=off] .ss-tabler-scope :is(.btn,.ssui-icon-button){transition:none!important}
 html:is([data-ss-motion-all=off],[data-ss-motion-buttons=off]) .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button):active{transform:none}
 .ss-motion-settings{display:block;width:fit-content;max-width:100%;margin:8px 0 12px auto;font:14px/1.45 system-ui,sans-serif;color:#182433}
 .ss-motion-settings summary{cursor:pointer;display:block;background:#4632da;color:white;border-radius:10px;padding:10px 14px;font-weight:650;box-shadow:0 3px 12px #18243326;text-align:center}
@@ -193,3 +193,38 @@ html:is([data-ss-motion-all=off],[data-ss-motion-buttons=off]) .ss-tabler-scope 
 .ss-motion-settings__body select{margin-left:auto;max-width:70%;font:inherit}
 .ss-motion-settings__body button{font:inherit;background:#f1efff;color:#3523b9;border:1px solid #dfdafa;border-radius:6px;padding:7px 12px;cursor:pointer}
 @media print{.ss-motion-settings{display:none!important}}
+
+/* Additional shared component-family assignments, no animated layout dimensions. */
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-forms=off]) .ss-tabler-scope :is(input,select,textarea).ss-tabler-field{transition:border-color var(--ss-motion-fast) ease,box-shadow var(--ss-motion-fast) ease,background-color var(--ss-motion-fast) ease}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-tables=off]) .ss-tabler-scope :is(.ssui-table,.ssrd-table,.wp-list-table,.ssks-list,.ssks-timeline,.ssks-steps){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-navigation=off]) .ss-tabler-scope :is(.ss-portal__side-nav a,.ssui-tabs button,.ssks-bottom a,.ssks-group button,.ss-erp-category-link){transition:background-color var(--ss-motion-fast) ease,color var(--ss-motion-fast) ease,border-color var(--ss-motion-fast) ease}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-feedback=off]) .ss-tabler-scope :is(.ssui-alert,.ssks-alert,.notice,.ssks-output[role=status]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-disclosures=off]) .ss-tabler-scope details:not(.ss-motion-settings)[open] > :not(summary){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-media=off]) .ss-tabler-scope :is(.ssks-media,.ssks-avatar){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-layout=off]) .ss-tabler-scope :is(.ssks-box,.ssks-minigrid,.ssks-flexgrid,.ssks-stack,.ssks-masonry,.ssks-display){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-badges=off]) .ss-tabler-scope :is(.ssui-badge,.ssrd-badge,.ss-erp-guide-badge){animation:ss-motion-card var(--ss-motion-fast) var(--ss-motion-enter)}
+}
+html[data-ss-motion-forms=off] .ss-tabler-scope .ss-tabler-field{transition:none!important}
+html[data-ss-motion-navigation=off] .ss-tabler-scope :is(.ss-portal__side-nav a,.ssui-tabs button,.ssks-bottom a,.ssks-group button,.ss-erp-category-link){transition:none!important}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-charts=off]) .ss-tabler-scope :is(.ssks-library svg[role=img],.ssks-mini-card progress,.ssks-example meter,.ssks-example progress){animation:ss-motion-card var(--ss-motion-expressive) var(--ss-motion-enter)}
+}
+
+/* Every kitchen-sink family receives its group assignment, including native controls. */
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-disclosures=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Accordion"],[data-ssks-family="Drawers"],[data-ssks-family="Menus"],[data-ssks-family="Popover"],[data-ssks-family="Popper"],[data-ssks-family="Speed dial"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-feedback=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Alert"],[data-ssks-family="Snackbars"],[data-ssks-family="Tooltips"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-navigation=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="App bar"],[data-ssks-family="Bottom navigation"],[data-ssks-family="Breadcrumbs"],[data-ssks-family="Links"],[data-ssks-family="Pagination"],[data-ssks-family="Tabs"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-forms=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Autocomplete"],[data-ssks-family="Checkboxes"],[data-ssks-family="Number field"],[data-ssks-family="Radio buttons"],[data-ssks-family="Rating"],[data-ssks-family="Selects"],[data-ssks-family="Slider"],[data-ssks-family="Switches"],[data-ssks-family="Text fields"],[data-ssks-family="Transfer list"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-media=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Avatars"],[data-ssks-family="Image list"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-dialogs=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Backdrop"],[data-ssks-family="Dialogs"],[data-ssks-family="Modal"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-badges=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Badges"],[data-ssks-family="Chips"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-layout=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Box"],[data-ssks-family="Container"],[data-ssks-family="Dividers"],[data-ssks-family="Grid"],[data-ssks-family="Grid legacy"],[data-ssks-family="Masonry"],[data-ssks-family="Stack"],[data-ssks-family="Typography"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-buttons=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Button group"],[data-ssks-family="Buttons"],[data-ssks-family="Floating action button"],[data-ssks-family="Toggle button"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-cards=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Cards"],[data-ssks-family="Paper"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-tables=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Lists"],[data-ssks-family="Steppers"],[data-ssks-family="Table"],[data-ssks-family="Timeline"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-charts=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Progress"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-loading=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Skeleton"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-page=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Transitions"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+}

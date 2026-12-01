@@ -1,7 +1,7 @@
 /* Local device-only motion preferences. No account data, network requests or permissions. */
 (function(){
 'use strict';
-const key='sparksprint.motion.v1',groups=['page','cards','charts','icons','dialogs','loading','buttons'];
+const key='sparksprint.motion.v1',groups=['page','cards','charts','icons','dialogs','loading','buttons','forms','tables','navigation','feedback','disclosures','media','layout','badges'];
 const defaults=()=>({enabled:true,speed:'normal',...Object.fromEntries(groups.map(g=>[g,true]))});
 function normalize(value){const result=defaults();if(!value||typeof value!=='object'||Array.isArray(value))return result;
  if(typeof value.enabled==='boolean')result.enabled=value.enabled;
@@ -34,7 +34,7 @@ function render(){
  for(const [value,label] of [['fast','Fast (0.7× duration)'],['normal','Normal'],['relaxed','Relaxed (1.4× duration)']]){const option=make('option',label);option.value=value;speed.append(option);}
  speed.value=prefs.speed;row.append(speed);body.append(row);
  speed.addEventListener('change',()=>{prefs.speed=speed.value;save();});
- for(const [group,label] of [['page','Page transitions'],['cards','Cards and widgets'],['charts','Charts and meters'],['icons','Icons'],['dialogs','Dialogs'],['loading','Loading animation'],['buttons','Button and field feedback']])toggle(group,label);
+ for(const [group,label] of [['page','Page transitions'],['cards','Cards and widgets'],['charts','Charts and meters'],['icons','Icons'],['dialogs','Dialogs'],['loading','Loading animation'],['buttons','Button feedback'],['forms','Form fields and selection'],['tables','Tables and lists'],['navigation','Navigation and tabs'],['feedback','Alerts and notifications'],['disclosures','Accordions and menus'],['media','Media and image tiles'],['layout','Layout and typography'],['badges','Badges and chips']])toggle(group,label);
  const reset=make('button','Reset defaults');reset.type='button';reset.addEventListener('click',()=>{prefs=defaults();speed.value=prefs.speed;for(const [name,input] of Object.entries(fields))input.checked=prefs[name];save();});body.append(reset);
  const toolbar=root.querySelector('.ssui-toolbar');
  if(toolbar)toolbar.after(panel);else root.prepend(panel);
