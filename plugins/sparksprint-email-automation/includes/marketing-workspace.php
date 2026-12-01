@@ -119,12 +119,12 @@ final class SparkSprint_Email_Marketing_Workspace {
                 $lead=self::id(self::input('lead'));
                 if($lead){
                     if(!class_exists('SparkSprint_Notifications')||!is_callable(array('SparkSprint_Notifications','blocked'))||self::has_tag_rule($asset['data']['rules']))throw new InvalidArgumentException('Authoritative suppression or tag evidence unavailable.');
-                    $ctx=SparkSprint_Email_Automation::read_context($lead);
+                    $ctx=SparkSprint_Email_Automation::read_context($lead,$asset['data']['purpose']);
                     if(is_wp_error($ctx))throw new InvalidArgumentException('Lead context unavailable.');
                     global $wpdb;
-                    $record=$wpdb->get_row($wpdb->prepare('SELECT source,reply_consent FROM %i WHERE id=%d',SparkSprint_Leads::table(),$lead),ARRAY_A);
+                    $record=$wpdb->get_row($wpdb->prepare('SELECT source FROM %i WHERE id=%d',SparkSprint_Leads::table(),$lead),ARRAY_A);
                     if(!$record)throw new InvalidArgumentException('Lead source unavailable.');
-                    $ctx['source']=(string)$record['source'];$ctx['reply_consent']=(int)$record['reply_consent'];$ctx['tags']=array();
+                    $ctx['source']=(string)$record['source'];$ctx['tags']=array();
                 }else{
                     $ctx=SparkSprint_Email_Automation::sample_context(self::input('sample_stage'));$ctx['id']=1;$ctx['sample']=true;
                     $ctx['source']='Website request';$ctx['tags']=array('Synthetic');$ctx['reply_consent']=1;
@@ -161,7 +161,7 @@ final class SparkSprint_Email_Marketing_Workspace {
         ));
     }
     public static function nav($active='flows'){
-        echo '<nav class="ss-ea-tabs" aria-label="Email marketing sections"><a class="button '.($active==='flows'?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Visual automations</a> <a class="button '.($active==='marketing'?'button-primary':'').'" href="'.esc_url(self::url()).'">Marketing workspace</a></nav>';
+        echo '<nav class="ss-ea-tabs" aria-label="Email marketing sections"><a class="button '.($active==='flows'?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Visual automations</a> <a class="button '.($active==='marketing'?'button-primary':'').'" href="'.esc_url(self::url()).'">Marketing workspace</a> <a class="button '.($active==='preferences'?'button-primary':'').'" href="'.esc_url(self::url(array('workspace'=>'preferences'))).'">Consent &amp; preferences</a></nav>';
     }
     private static function field($name,$value,$label){
         echo '<label>'.esc_html($label).'<input type="text" name="'.esc_attr($name).'" maxlength="120" value="'.esc_attr($value).'" required></label>';

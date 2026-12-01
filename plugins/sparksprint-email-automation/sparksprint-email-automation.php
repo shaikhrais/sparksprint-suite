@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Email Automation
  * Description: Independent private email workflow draft builder and consent-aware rehearsals. Never sends or schedules email.
- * Version: 0.2.3
+ * Version: 0.2.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -15,10 +15,13 @@ require_once __DIR__.'/includes/campaign-catalog.php';
 require_once __DIR__.'/includes/execution-planner.php';
 require_once __DIR__.'/includes/campaign-reporting.php';
 require_once __DIR__.'/includes/engagement-timeline.php';
+require_once __DIR__.'/includes/preferences-store.php';
+require_once __DIR__.'/includes/preferences-admin.php';
+require_once __DIR__.'/includes/rehearsal-queue-store.php';
 require_once __DIR__.'/includes/marketing-workspace.php';
 
 final class SparkSprint_Email_Automation {
-    const VERSION='0.2.3';
+    const VERSION='0.2.4';
     const SCHEMA_VERSION='0.1.0';
     const CAP='manage_options';
     const PAGE='ss-email-automation';
@@ -34,6 +37,8 @@ final class SparkSprint_Email_Automation {
         add_action('admin_post_ss_ea_approve',array(__CLASS__,'approve'));
         register_activation_hook(__FILE__,array(__CLASS__,'install'));
         SparkSprint_Email_Marketing_Workspace::boot();
+        SparkSprint_Email_Preferences_Admin::boot();
+        add_action('admin_post_ss_ea_preferences_setup',array(__CLASS__,'setup_preferences'));
     }
     public static function flows() { global $wpdb; return $wpdb->prefix.'ss_email_flows'; }
     public static function runs() { global $wpdb; return $wpdb->prefix.'ss_email_runs'; }
@@ -78,6 +83,8 @@ final class SparkSprint_Email_Automation {
                 wp_die('Could not initialize private email automation storage.');
         }
         update_option(self::SCHEMA,self::SCHEMA_VERSION,false);
+        $prefs=SparkSprint_Email_Preferences_Store::install($network);
+        if(is_wp_error($prefs))wp_die('Could not initialize private preference ledger.');
     }
 
     public static function triggers() { return array('manual'=>'Manual enrollment (rehearsal)','lead_created'=>'Lead created','lead_status_changed'=>'Lead status changed','consent_recorded'=>'Marketing consent recorded','consultation_booked'=>'Consultation booked'); }
@@ -173,21 +180,25 @@ final class SparkSprint_Email_Automation {
     public static function digest($value) { return hash('sha256',wp_json_encode($value)); }
     private static function now() { return gmdate('Y-m-d H:i:s'); }
 
+    public static function setup_preferences(){
+        if(!current_user_can(self::CAP)||is_multisite()||($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('Access denied.','',array('response'=>403));
+        check_admin_referer('ss_ea_preferences_setup');
+        if(!isset($_POST['confirm'])||$_POST['confirm']!=='1')wp_die('Confirmation required.','',array('response'=>400));
+        $r=SparkSprint_Email_Preferences_Store::install(false);
+        wp_safe_redirect(add_query_arg(array('page'=>self::PAGE,'workspace'=>'preferences','result'=>is_wp_error($r)?'unavailable':'recorded'),admin_url('admin.php')),303);exit;
+    }
     // CRM adapter reads only the internal ID, stage and consent evidence. No email/contact address
     // ever enters this module; no third-party or outbound API is used.
-    public static function read_context($id) {
-        if (!is_int($id)||$id<1||!class_exists('SparkSprint_Leads')||!is_callable(array('SparkSprint_Leads','table')))
+    public static function read_context($id,$purpose='marketing') {
+        if (!is_int($id)||$id<1||!class_exists('SparkSprint_Leads')||!defined('SparkSprint_Leads::CONSENT_VERSION'))
             return new WP_Error('crm_missing','CRM module or lead unavailable.');
         global $wpdb;
-        $row=$wpdb->get_row($wpdb->prepare('SELECT id,status,marketing_consent,consent_version,consent_at,opted_out FROM %i WHERE id=%d',SparkSprint_Leads::table(),$id),ARRAY_A);
-        if (!$row || (int)$row['id']!==$id) return new WP_Error('crm_missing','CRM module or lead unavailable.');
-        $suppressed=false;
-        if (class_exists('SparkSprint_Notifications')&&is_callable(array('SparkSprint_Notifications','blocked'))) {
-            $suppressed=SparkSprint_Notifications::blocked('lead-'.$id,'email');
-        }
-        return array('id'=>$id,'stage'=>(string)$row['status'],'marketing'=>(int)$row['marketing_consent'],
-            'consent_version'=>(string)$row['consent_version'],'consent_at'=>(string)$row['consent_at'],
-            'optout'=>(int)$row['opted_out'],'suppressed'=>(bool)$suppressed,'sample'=>false);
+        $row=$wpdb->get_row($wpdb->prepare('SELECT id,status FROM %i WHERE id=%d',SparkSprint_Leads::table(),$id),ARRAY_A);
+        if ($wpdb->last_error!==''||!$row||(int)$row['id']!==$id) return new WP_Error('crm_missing','CRM module or lead unavailable.');
+        $snapshot=SparkSprint_Email_Preferences_Store::read_snapshot($id,$purpose,SparkSprint_Leads::CONSENT_VERSION,time());
+        if(is_wp_error($snapshot))return $snapshot;
+        $snapshot['stage']=(string)$row['status'];$snapshot['sample']=false;
+        return $snapshot;
     }
     public static function sample_context($stage='New') {
         if (!in_array($stage,self::stages(),true)) $stage='New';
@@ -377,6 +388,7 @@ final class SparkSprint_Email_Automation {
     public static function screen() {
         if (!current_user_can(self::CAP)) wp_die('Access denied.','',array('response'=>403));
         if (get_option(self::SCHEMA)!==self::SCHEMA_VERSION||is_multisite()) {echo '<div class="wrap"><h1>Email Automation</h1><p>Private storage unavailable.</p></div>';return;}
+        if(isset($_GET['workspace'])&&is_string($_GET['workspace'])&&wp_unslash($_GET['workspace'])==='preferences'){SparkSprint_Email_Marketing_Workspace::nav('preferences');if(get_option(SparkSprint_Email_Preferences_Store::OPTION)!==SparkSprint_Email_Preferences_Store::SCHEMA_VERSION){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_preferences_setup">';wp_nonce_field('ss_ea_preferences_setup');echo '<label><input type="checkbox" name="confirm" value="1" required> Set up private preference storage</label> <button class="button button-primary">Initialize storage</button></form>';}SparkSprint_Email_Preferences_Admin::screen();return;}
         if(isset($_GET['workspace'])&&is_string($_GET['workspace'])&&wp_unslash($_GET['workspace'])==='marketing'){SparkSprint_Email_Marketing_Workspace::screen();return;}
         global $wpdb;
         $flows=$wpdb->get_results($wpdb->prepare('SELECT id,title,trigger_key,parent_id,created_at FROM %i ORDER BY id DESC LIMIT 50',self::flows()),ARRAY_A);

@@ -41,7 +41,11 @@ $create_lead=static function($suffix)use($token,&$crm_ids,$wpdb,$assert){
     $assert($result==='created','Synthetic consented CRM fixture created');
     $id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE email_key=%s',SparkSprint_Leads::table(),hash('sha256',$mail)));
     if($id)$crm_ids[]=$id;
-    $assert($id>0,'Synthetic CRM internal ID available');return $id;
+    $assert($id>0,'Synthetic CRM internal ID available');
+    $proof=SparkSprint_Email_Preferences_Store::verified_crm_evidence($id,'marketing',SparkSprint_Leads::CONSENT_VERSION,time());
+    $assert(!is_wp_error($proof),'Synthetic CRM marketing evidence verified');
+    $grant=SparkSprint_Email_Preferences_Store::append_verified_crm_grant($id,'marketing',SparkSprint_Leads::CONSENT_VERSION,$proof['evidence_digest']);
+    $assert(!is_wp_error($grant),'Synthetic preference ledger grant recorded');return $id;
 };
 try {
     $assert(current_user_can('manage_options') && get_option(SparkSprint_Email_Automation::SCHEMA)===SparkSprint_Email_Automation::SCHEMA_VERSION,'Actual administrator and automation schema');
@@ -119,6 +123,9 @@ try {
     wp_set_current_user($admin);$_POST=$old_post;$_REQUEST=$old_req;$_GET=$old_get;
     if($old_method===null)unset($_SERVER['REQUEST_METHOD']);else $_SERVER['REQUEST_METHOD']=$old_method;
     foreach(array_unique($flow_ids) as $id)if($id){$wpdb->delete(SparkSprint_Email_Automation::runs(),array('flow_id'=>$id));$wpdb->delete(SparkSprint_Email_Automation::flows(),array('id'=>$id));}
-    foreach($crm_ids as $id)$wpdb->delete(SparkSprint_Leads::table(),array('id'=>$id));
+    foreach($crm_ids as $id){$wpdb->delete(SparkSprint_Email_Preferences_Store::table(),array('lead_id'=>$id));$wpdb->delete(SparkSprint_Leads::table(),array('id'=>$id));}
     foreach(array_unique($asset_ids) as $id)if($id)wp_delete_post($id,true);
 }
+
+require __DIR__.'/preferences-store-wp-smoke.php';
+require __DIR__.'/rehearsal-queue-store-wp-smoke.php';
