@@ -95,15 +95,16 @@ function bind(reveal=false){
   observer.observe(root,{attributes:true,attributeFilter:['aria-busy']});
  }
  sync();
- if(reveal&&root&&!reduced.matches&&typeof root.animate==='function'){
+ if(reveal&&root&&!reduced.matches&&document.documentElement?.dataset.ssMotionPage!=='off'&&document.documentElement?.dataset.ssMotionAll!=='off'&&typeof root.animate==='function'){
   animation?.cancel();
-  animation=root.animate([{opacity:.88},{opacity:1}],{duration:180,easing:'cubic-bezier(.2,.7,.2,1)'});
+  animation=root.animate([{opacity:.88},{opacity:1}],{duration:Math.round(180*({fast:.7,normal:1,relaxed:1.4}[document.documentElement?.dataset.ssMotionSpeed]||1)),easing:'cubic-bezier(.2,.7,.2,1)'});
  }
 }
 document.addEventListener('ss-portal-content-ready',()=>bind(true));
 document.addEventListener('DOMContentLoaded',()=>bind());
 window.addEventListener('pagehide',()=>{hide();animation?.cancel();});
 window.addEventListener('pageshow',()=>bind());
+document.addEventListener('ss-motion-settings-changed',()=>{animation?.cancel();});
 reduced.addEventListener?.('change',()=>{if(reduced.matches)animation?.cancel();});
 if(document.readyState!=='loading')bind();
 })();

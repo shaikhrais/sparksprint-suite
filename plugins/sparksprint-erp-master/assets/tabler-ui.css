@@ -165,3 +165,32 @@ body.ss-backend-ui #wpbody-content .wrap .ss-inner-form>.ss-inner-field:has(inpu
  .ss-tabler-scope *,.ss-tabler-scope *::before,.ss-tabler-scope *::after{animation:none!important;transition:none!important}
  .ss-transition-indicator{display:none!important}
 }
+
+/* Device motion preferences. Off means static UI, never hidden or disabled data. */
+html[data-ss-motion-speed=fast] .ss-tabler-scope{--ss-motion-fast:98ms;--ss-motion-normal:168ms;--ss-motion-expressive:238ms}
+html[data-ss-motion-speed=relaxed] .ss-tabler-scope{--ss-motion-fast:196ms;--ss-motion-normal:336ms;--ss-motion-expressive:476ms}
+html[data-ss-motion-speed=fast] .ss-transition-indicator span::after{animation-duration:.805s}
+html[data-ss-motion-speed=relaxed] .ss-transition-indicator span::after{animation-duration:1.61s}
+html[data-ss-motion-all=off] .ss-tabler-scope *,
+html[data-ss-motion-all=off] .ss-tabler-scope *::before,
+html[data-ss-motion-all=off] .ss-tabler-scope *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html:is([data-ss-motion-all=off],[data-ss-motion-loading=off]) .ss-transition-indicator span::after{animation:none;transform:none;opacity:.7}
+html[data-ss-motion-cards=off] .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card){animation:none!important;transition:none!important}
+html[data-ss-motion-charts=off] .ss-tabler-scope :is(.ssadv-chart-bars meter,.ssrd-card progress,.ssrd-card meter){animation:none!important}
+html[data-ss-motion-icons=off] .ss-tabler-scope :is(.ssrd-kpi-symbol,.ssui-user-mark,.ssui-icon){animation:none!important;transition:none!important}
+html:is([data-ss-motion-all=off],[data-ss-motion-icons=off]) .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action):hover .ssui-icon{transform:none}
+html[data-ss-motion-dialogs=off] .ss-tabler-scope dialog[open],
+html[data-ss-motion-dialogs=off] .ss-tabler-scope dialog[open]::backdrop{animation:none!important}
+html[data-ss-motion-buttons=off] .ss-tabler-scope :is(.btn,.nav-link,.ss-tabler-field,.ssui-icon-button,.ss-erp-category-link){transition:none!important}
+html:is([data-ss-motion-all=off],[data-ss-motion-buttons=off]) .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button):active{transform:none}
+.ss-motion-settings{position:fixed;right:16px;bottom:16px;z-index:1200;font:14px/1.45 system-ui,sans-serif;color:#182433;max-width:calc(100vw - 32px)}
+.ss-motion-settings summary{cursor:pointer;display:block;background:#4632da;color:white;border-radius:10px;padding:10px 14px;font-weight:650;box-shadow:0 3px 12px #18243326;text-align:center}
+.ss-motion-settings summary:focus-visible{outline:3px solid #9085ff;outline-offset:2px}
+.ss-motion-settings__body{position:absolute;right:0;bottom:48px;width:min(300px,calc(100vw - 32px));box-sizing:border-box;max-height:min(65vh,420px);overflow:auto;padding:16px;background:#fff;border:1px solid #e0e4ea;border-radius:12px;box-shadow:0 8px 28px #18243326}
+.ss-motion-settings__body p{margin:6px 0 12px;color:#536276;font-size:12px}
+.ss-motion-settings__body label{display:flex;gap:8px;align-items:center;margin:8px 0;justify-content:flex-start}
+.ss-motion-settings__body input{accent-color:#4632da;flex:none}
+.ss-motion-settings__body select{margin-left:auto;max-width:70%;font:inherit}
+.ss-motion-settings__body button{font:inherit;background:#f1efff;color:#3523b9;border:1px solid #dfdafa;border-radius:6px;padding:7px 12px;cursor:pointer}
+.ss-transition-indicator{bottom:64px}
+@media print{.ss-motion-settings{display:none!important}}
