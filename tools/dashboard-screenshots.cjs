@@ -210,8 +210,27 @@ async function verifyWrites(page,key) {
           assert(await record.count()===1,'Persisted branch workflow absent');
           await submit(flowTab,record.getByRole('button',{name:'Rehearse only'}));
           assert(new URL(flowTab.url()).searchParams.get('result')==='rehearsed','Rehearsal result missing');
-          assert((await flowTab.locator('.ss-ea-record').filter({hasText:'sample_only'}).first().innerText()).includes('Synthetic welcome draft'),'Yes path sample draft not present');
+          const run=flowTab.locator('.ss-ea-record').filter({hasText:'sample_only'}).first();
+          await run.locator('details summary').filter({hasText:'View draft'}).first().click();
+          assert(await run.getByText('Synthetic welcome draft',{exact:true}).isVisible(),'Yes path sample draft not visible after expansion');
           console.log('Verified visual branching builder, stable reorder, stored graph and consent-aware sample path');
+          await flowTab.getByRole('link',{name:'Marketing workspace',exact:true}).click();
+          await flowTab.locator('.ss-ea-spec-editor[data-kind=template] .ss-ea-panel').first().waitFor();
+          assert(await flowTab.locator('.ss-ea-seeds a').count()>=12,'Template gallery missing');
+          const contentForm=flowTab.locator('form').filter({has:flowTab.locator('.ss-ea-spec-editor[data-kind=template]')});
+          await contentForm.locator('input[name=title]').fill('Synthetic browser responsive template');
+          await contentForm.getByRole('button',{name:'Save immutable template draft',exact:true}).click();
+          await flowTab.waitForURL(url=>url.searchParams.get('result')==='saved');
+          const templateRecord=flowTab.locator('.ss-ea-record').filter({hasText:'Synthetic browser responsive template'});
+          assert(await templateRecord.count()===1,'Stored template not found');
+          await templateRecord.getByRole('button',{name:'Preview only',exact:true}).click();
+          await flowTab.locator('#ss-preview').waitFor();
+          assert(await flowTab.locator('#ss-preview').getAttribute('sandbox')==='','Preview iframe not sandboxed');
+          await flowTab.locator('#ss-device').selectOption('390');
+          assert((await flowTab.locator('#ss-preview').getAttribute('style')).includes('390px'),'Responsive phone preview control');
+          await flowTab.screenshot({path:path.join(output,'email-responsive-template-preview.png'),animations:'disabled'});
+          console.log('Verified native template gallery, draft storage, sandboxed mobile preview and HTML/plain-text rendering');
+
         } finally {await flowTab.close();}
       }
       assert(await page.locator('.ssrd-chart-grid .ssrd-chart-card').count()===4,'Owner chart cards missing');

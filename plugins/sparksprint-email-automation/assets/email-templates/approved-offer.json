@@ -1,0 +1,31 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#173b55",
+    "background": "#eef3f7",
+    "text": "#172f42"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Approved offer",
+  "subject": "A limited offer for your selected service",
+  "preheader": "A limited offer for your selected service",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "A limited offer for your selected service"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, if this service fits your needs, use {{approved_coupon_code}} for {{approved_discount}} on {{eligible_service}} until {{expiry_date}}. Terms: {{approved_offer_terms}}. No automatic renewal at the discounted rate unless expressly included."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ]
+}

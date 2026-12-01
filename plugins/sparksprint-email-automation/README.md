@@ -1,4 +1,4 @@
-# SparkSprint Email Automation 0.1.1
+# SparkSprint Email Automation 0.2.0
 Independent WordPress administrator-only automation **draft builder and dry-run reviewer**. No actual email delivery, contact enrollment listener, live timer, external provider, scheduled job, HTTP request, marketing campaign launch or task creation. This is not an ActiveCampaign account or a complete sending platform. The UI exposes reorderable trigger, condition, wait, draft-email and internal task suggestion cards, plus explicit yes/no branch, forward jump, and end nodes.
 
 ## Architecture
@@ -22,3 +22,12 @@ Canadian commercial electronic messages generally require prior consent, sender 
 Activate only in disposable/test WordPress before considering an owner-approved staging install. Use administrator account. Create flow, simulate sample, view audit offsets and blocked conditions, review one synthetic CRM opted-in lead, withdraw its consent and verify existing approval is rejected. Verify nonce and ordinary user rejection and that no outgoing request occurs. Revisions remain separate and prior runs are not silently modified. Deactivation does not remove records. No automatic cleanup or destructive uninstall; retention policy and consent/opt-out consolidation need owner review before live customer data is entered.
 
 The rehearsal analytics panel counts latest 50 sample, reviewed, blocked and pending runs. It is not send/open/click analytics. A separate consent-safe delivery release must implement and verify enrollment events, actual timers, unsubscribe endpoint and suppression reconciliation, approved recipients/content, provider idempotency and delivery analytics; no campaign transport is enabled by this revision.
+
+
+## Marketing workspace (0.2.0 candidate)
+
+The existing Email Automation module now includes a separate Marketing workspace tab. It stores private immutable revisions for responsive templates, audience segment rules, linked campaign drafts and discount proposals. It has a structured block editor and advanced JSON view, a 12-template gallery, 18 campaign blueprints and 32 sample email steps, nested AND/OR audience rules, sandboxed desktop/tablet/mobile previews, and HTML/plain-text compilation. Draft assets are private, admin-only WordPress records. No real recipients, marketing lists or personal address fields are imported by the workspace. CRM stage/source one-lead previews and synthetic previews use explicit consent and suppression evidence; tags and topic preferences require authoritative source data and are not fabricated.
+
+The offline execution planner models immutable approvals, deterministic keys, lease/compare-and-swap requirements, waits, pause/resume/cancel, retries and synthetic receipts. It is intentionally not a durable WordPress queue or transport. The synthetic reporting engine deduplicates provider receipts and paid orders, calculates attribution/funnel and contribution from explicit evidence, and validates restricted discount drafts. Coupon proposals never generate WooCommerce coupon codes. All public template links/images are inert in the sandbox preview; HTML rendering does not establish mail-client compatibility.
+
+**Release gates remain open:** durable event enrollment and scheduling, real consent/preference endpoint and suppressions across sources, approved exact audience and message delivery, sender authentication, provider bounce/reply/complaint feedback, live conversion attribution, actual Gmail/Outlook/Apple Mail tests, multi-brand isolation and advanced experiments. Do not claim full 142-feature parity, actual sending, or production activation. The feature matrix is the backlog, not a completion report.

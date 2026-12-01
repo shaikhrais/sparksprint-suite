@@ -1,0 +1,31 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#173b55",
+    "background": "#eef3f7",
+    "text": "#172f42"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Onboarding",
+  "subject": "Welcome to your SparkSprint project",
+  "preheader": "Welcome to your SparkSprint project",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Welcome to your SparkSprint project"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, your confirmed order is ready for onboarding. Please complete your business brief in your private workspace. Your account manager will confirm next steps."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ]
+}

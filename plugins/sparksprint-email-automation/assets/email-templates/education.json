@@ -1,0 +1,36 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#173b55",
+    "background": "#eef3f7",
+    "text": "#172f42"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Education",
+  "subject": "Three simple ways to improve your website",
+  "preheader": "Three simple ways to improve your website",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Three simple ways to improve your website"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, this month's checklist: check mobile readability, ensure visitors can find contact details, and review the accuracy of your service pages. If you would like a review, visit sparksprint.ca."
+    },
+    {
+      "type": "cta",
+      "label": "Explore SparkSprint",
+      "url": "https://sparksprint.ca/"
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ]
+}

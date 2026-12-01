@@ -1,0 +1,31 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#173b55",
+    "background": "#eef3f7",
+    "text": "#172f42"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Audit progress",
+  "subject": "One priority for your website audit",
+  "preheader": "One priority for your website audit",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "One priority for your website audit"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, we're reviewing your site. A clear mobile experience and a visible contact path can help visitors take the next step. We will send the findings once verified."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+<?php
+defined('ABSPATH') || exit;
+
+/** Administrator-only draft assets. The workspace never sends mail or automatically enrolls contacts. */
+final class SparkSprint_Email_Marketing_Workspace {
+    const POST_TYPE='ss_ea_asset';
+    const MAX_JSON=60000;
+    const PAGE='ss-email-automation';
+    public static function boot(){
+        add_action('init',array(__CLASS__,'register'));
+        add_action('admin_post_ss_ea_asset_save',array(__CLASS__,'save'));
+        add_action('admin_post_ss_ea_asset_preview',array(__CLASS__,'preview'));
+    }
+    public static function register(){
+        $caps=array();
+        foreach(array('edit_post','read_post','delete_post','edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','delete_private_posts','delete_published_posts','delete_others_posts','edit_private_posts','edit_published_posts','create_posts') as $cap) $caps[$cap]='manage_options';
+        register_post_type(self::POST_TYPE,array('public'=>false,'publicly_queryable'=>false,'exclude_from_search'=>true,'show_ui'=>false,'show_in_menu'=>false,'show_in_rest'=>false,'rewrite'=>false,'query_var'=>false,'map_meta_cap'=>false,'capabilities'=>$caps,'supports'=>array('title','editor'),'can_export'=>false));
+    }
+    private static function guard($action){
+        if(!current_user_can('manage_options')||is_multisite())wp_die('Access denied','',array('response'=>403));
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('POST required','',array('response'=>405));
+        check_admin_referer($action);
+    }
+    private static function input($key){
+        return isset($_POST[$key])&&is_string($_POST[$key])?wp_unslash($_POST[$key]):'';
+    }
+    private static function id($value){
+        return is_string($value)&&preg_match('/^[1-9][0-9]{0,17}$/D',$value)?(int)$value:0;
+    }
+    private static function line($value,$max=120){
+        return is_string($value)&&strlen($value)<=$max&&!preg_match('/[\x00-\x1f\x7f]/',$value)?trim(sanitize_text_field($value)):'';
+    }
+    private static function url($args=array()){
+        return add_query_arg(array_merge(array('page'=>self::PAGE,'workspace'=>'marketing'),$args),admin_url('admin.php'));
+    }
+    public static function digest($data){
+        return hash('sha256',wp_json_encode($data,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE));
+    }
+    private static function parse($raw){
+        if(!is_string($raw)||strlen($raw)>self::MAX_JSON)throw new InvalidArgumentException('Draft is too large.');
+        $data=json_decode($raw,true,24);
+        if(!is_array($data)||json_last_error()!==JSON_ERROR_NONE)throw new InvalidArgumentException('Enter valid bounded JSON.');
+        return $data;
+    }
+    public static function normalize_asset($kind,$data){
+        if($kind==='template'){
+            return SparkSprint_Email_Template_Renderer::normalize($data);
+        }
+        if($kind==='segment'){
+            $result=SparkSprint_Email_Audience::normalize_segment($data);
+            if(is_wp_error($result)) throw new InvalidArgumentException($result->get_error_message());
+            return $result;
+        }
+        if($kind==='coupon'){
+            $quote=SparkSprint_Email_Campaign_Reporting::validate_coupon_draft($data,time());
+            if(empty($quote['ok']))throw new InvalidArgumentException('Coupon proposal failed restrictions or margin validation.');
+            return array('spec'=>$data,'quote'=>$quote);
+        }
+        if($kind==='campaign'){
+            $title=self::line($data['title']??'');
+            $template=self::id((string)($data['template']??''));
+            $segment=self::id((string)($data['segment']??''));
+            $flow=self::id((string)($data['flow']??''));
+            $t=self::get($template,'template');$s=self::get($segment,'segment');
+            $f=$flow?SparkSprint_Email_Automation::flow($flow):false;
+            if(!$title||!$t||!$s||!$f)throw new InvalidArgumentException('Choose an existing immutable template, segment and workflow revision.');
+            return array('title'=>$title,'template'=>$template,'template_digest'=>$t['digest'],'segment'=>$segment,'segment_digest'=>$s['digest'],'flow'=>$flow,'flow_digest'=>$f['digest'],'state'=>'draft_only');
+        }
+        throw new InvalidArgumentException('Unsupported draft type.');
+    }
+    public static function get($id,$kind=null){
+        if(!is_int($id)||$id<1)return false;
+        $post=get_post($id);
+        if(!$post||$post->post_type!==self::POST_TYPE||$post->post_status!=='private')return false;
+        $row=json_decode($post->post_content,true,24);
+        if(!is_array($row)||!isset($row['kind'],$row['data'],$row['digest'],$row['title'],$row['created_by'])||($kind!==null&&$row['kind']!==$kind)||!in_array($row['kind'],array('template','segment','campaign','coupon'),true))return false;
+        $payload=array('kind'=>$row['kind'],'title'=>$row['title'],'data'=>$row['data'],'parent'=>(int)($row['parent']??0),'created_by'=>(int)$row['created_by']);
+        if(!is_string($row['digest'])||!hash_equals($row['digest'],self::digest($payload)))return false;
+        $row['id']=(int)$post->ID;return $row;
+    }
+    public static function list_assets($kind=null){
+        $out=array();
+        $posts=get_posts(array('post_type'=>self::POST_TYPE,'post_status'=>'private','numberposts'=>100,'orderby'=>'ID','order'=>'DESC','suppress_filters'=>true));
+        foreach($posts as $post){$rec=self::get((int)$post->ID,$kind);if($rec)$out[]=$rec;}
+        return $out;
+    }
+    public static function save(){
+        self::guard('ss_ea_asset_save');
+        try{
+            $kind=self::input('kind');$title=self::line(self::input('title'));
+            $parent=self::id(self::input('parent')); 
+            if(!$title||($parent&&!self::get($parent,$kind)))throw new InvalidArgumentException('Invalid title or parent revision.');
+            if($kind==='campaign'){
+                $data=array('title'=>$title,'template'=>self::input('template'),'segment'=>self::input('segment'),'flow'=>self::input('flow'));
+            }else $data=self::parse(self::input('spec'));
+            $normalized=self::normalize_asset($kind,$data);
+            $payload=array('kind'=>$kind,'title'=>$title,'data'=>$normalized,'parent'=>$parent,'created_by'=>get_current_user_id());
+            $row=$payload+array('digest'=>self::digest($payload));
+            $json=wp_json_encode($row,JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);
+            if(!is_string($json)||strlen($json)>self::MAX_JSON)throw new InvalidArgumentException('Draft too large.');
+            $id=wp_insert_post(wp_slash(array('post_type'=>self::POST_TYPE,'post_status'=>'private','post_title'=>$title,'post_content'=>$json)),true);
+            if(is_wp_error($id)||!$id||!self::get($id,$kind))throw new RuntimeException('Draft storage failed.');
+            wp_safe_redirect(self::url(array('result'=>'saved','asset'=>(int)$id)),303);exit;
+        }catch(Throwable $e){
+            wp_safe_redirect(self::url(array('result'=>'invalid')),303);exit;
+        }
+    }
+    /** Preview only. This form never loads a recipient address or runs a delivery action. */
+    public static function preview(){
+        self::guard('ss_ea_asset_preview');$asset=self::get(self::id(self::input('asset')));
+        if(!$asset)wp_die('Draft unavailable','',array('response'=>404));
+        $kind=$asset['kind'];$result=array();
+        try{
+            if($kind==='template')$result=SparkSprint_Email_Template_Renderer::render($asset['data'],array(),true);
+            elseif($kind==='segment'){
+                $lead=self::id(self::input('lead'));
+                if($lead){
+                    if(!class_exists('SparkSprint_Notifications')||!is_callable(array('SparkSprint_Notifications','blocked'))||self::has_tag_rule($asset['data']['rules']))throw new InvalidArgumentException('Authoritative suppression or tag evidence unavailable.');
+                    $ctx=SparkSprint_Email_Automation::read_context($lead);
+                    if(is_wp_error($ctx))throw new InvalidArgumentException('Lead context unavailable.');
+                    global $wpdb;
+                    $record=$wpdb->get_row($wpdb->prepare('SELECT source,reply_consent FROM %i WHERE id=%d',SparkSprint_Leads::table(),$lead),ARRAY_A);
+                    if(!$record)throw new InvalidArgumentException('Lead source unavailable.');
+                    $ctx['source']=(string)$record['source'];$ctx['reply_consent']=(int)$record['reply_consent'];$ctx['tags']=array();
+                }else{
+                    $ctx=SparkSprint_Email_Automation::sample_context(self::input('sample_stage'));$ctx['id']=1;$ctx['sample']=true;
+                    $ctx['source']='Website request';$ctx['tags']=array('Synthetic');$ctx['reply_consent']=1;
+                }
+                $version=$lead&&defined('SparkSprint_Leads::CONSENT_VERSION')?SparkSprint_Leads::CONSENT_VERSION:'synthetic-v1';
+                $result=SparkSprint_Email_Audience::preview(array($ctx),$asset['data'],$version,time(),1);
+                if(is_wp_error($result))throw new InvalidArgumentException($result->get_error_message());
+            }else throw new InvalidArgumentException('Use the linked flow rehearsal separately.');
+        }catch(Throwable $e){wp_die(esc_html('Preview unavailable: '.$e->getMessage()),'',array('response'=>400));}
+        // Render a minimal private screen, not user-controlled HTML in the admin DOM.
+        nocache_headers();header('Content-Type: text/html; charset=UTF-8');
+        echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Draft preview</title><style>body{font:16px system-ui;background:#f0f4f8;margin:20px;color:#18334a}main{max-width:1100px;margin:auto}iframe{border:1px solid #bac9d8;width:100%;height:700px;display:block;margin:auto;background:white}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:16px}select{padding:8px}a{color:#1761a6}</style></head><body><main><a href="'.esc_url(self::url()).'">← Back to marketing workspace</a><h1>'.esc_html($asset['title']).'</h1><p>Draft preview only · no delivery</p>';
+        if($kind==='template'){
+            $html=(string)($result['html']??'');$text=(string)($result['text']??'');
+            echo '<p><strong>Subject:</strong> '.esc_html($result['subject']??'').'</p><label>Device <select id="ss-device"><option value="320">Small phone (320 px)</option><option value="390">Phone (390 px)</option><option value="768">Tablet (768 px)</option><option value="960" selected>Desktop (960 px)</option></select></label>';
+            echo '<iframe id="ss-preview" title="Sandboxed responsive email" sandbox="" referrerpolicy="no-referrer" style="max-width:960px" srcdoc="'.esc_attr($html).'"></iframe><h2>Plain text alternative</h2><pre>'.esc_html($text).'</pre>';
+            echo '<script>document.getElementById("ss-device").addEventListener("change",function(){var n=Number(this.value);if([320,390,768,960].indexOf(n)>=0){document.getElementById("ss-preview").style.maxWidth=n+"px";}});</script>';
+        }else echo '<h2>Audience eligibility rehearsal</h2><p>One internal lead or fictional sample only; no enrollment.</p><pre>'.esc_html(wp_json_encode($result,JSON_PRETTY_PRINT)).'</pre>';
+        echo '</main></body></html>';exit;
+    }
+    private static function has_tag_rule($group){
+        foreach($group['rules']??array() as $rule){
+            if(isset($rule['op'])&&self::has_tag_rule($rule))return true;
+            if(($rule['field']??'')==='tag')return true;
+        }
+        return false;
+    }
+    public static function example_template(){
+        return array('title'=>'Audit welcome','subject'=>'Welcome, {{first_name}}','preheader'=>'Your audit request','brand'=>array('name'=>'SparkSprint','primary'=>'#173b55','background'=>'#eef3f7','text'=>'#172f42'),'sender'=>array('name'=>'Spark Sprint Media Inc.','address'=>'PREVIEW ONLY - replace with verified mailing address','email'=>'info@sparksprint.ca'),'unsubscribe_url'=>'{{unsubscribe_url}}','blocks'=>array(
+            array('type'=>'heading','text'=>'Your website audit'),
+            array('type'=>'text','text'=>'Hello {{first_name}}, thank you for requesting an audit.'),
+            array('type'=>'cta','label'=>'View our services','url'=>'https://sparksprint.ca/services/'),
+            array('type'=>'separator'),array('type'=>'footer','text'=>'Marketing preferences')
+        ));
+    }
+    public static function nav($active='flows'){
+        echo '<nav class="ss-ea-tabs" aria-label="Email marketing sections"><a class="button '.($active==='flows'?'button-primary':'').'" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Visual automations</a> <a class="button '.($active==='marketing'?'button-primary':'').'" href="'.esc_url(self::url()).'">Marketing workspace</a></nav>';
+    }
+    private static function field($name,$value,$label){
+        echo '<label>'.esc_html($label).'<input type="text" name="'.esc_attr($name).'" maxlength="120" value="'.esc_attr($value).'" required></label>';
+    }
+    private static function json_form($kind,$spec,$edit=false){
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_save"><input type="hidden" name="kind" value="'.esc_attr($kind).'"><input type="hidden" name="parent" value="'.(int)($edit['id']??0).'">';
+        wp_nonce_field('ss_ea_asset_save');
+        self::field('title',$edit['title']??'',ucfirst($kind).' title');
+        echo '<div class="'.($kind==='coupon'?'ss-ea-coupon-spec':'ss-ea-spec-editor').'" data-kind="'.esc_attr($kind).'"><div class="ss-ea-editor-controls"></div><details class="ss-ea-json" open><summary>Advanced declarative specification</summary><label>JSON (no executable code)<textarea name="spec" rows="13" maxlength="'.self::MAX_JSON.'" required>'.esc_textarea(wp_json_encode($edit['data']??$spec,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).'</textarea></label>'.($kind==='coupon'?'':'<button class="button ss-ea-reload-editor" type="button">Load JSON into editor</button>').'</details><p class="ss-ea-spec-status" role="status"></p></div><button class="button button-primary">Save immutable '.esc_html($kind).' draft</button></form>';
+    }
+    private static function choose($name,$rows,$label){
+        echo '<label>'.esc_html($label).'<select name="'.esc_attr($name).'" required><option value="">Select revision</option>';
+        foreach($rows as $row)echo '<option value="'.(int)$row['id'].'">#'.(int)$row['id'].' · '.esc_html($row['title']).'</option>';
+        echo '</select></label>';
+    }
+    private static function synthetic_examples(){
+        echo '<h2>Execution and reporting rehearsal (fictional)</h2><p>These calculations exercise the offline planner; there is no background worker, transport or live data.</p>';
+        try{
+            $now=time();
+            $actions=array(array('type'=>'wait','seconds'=>3600),array('type'=>'draft_email','content_digest'=>hash('sha256','fictional welcome draft')),array('type'=>'end'));
+            $approval=SparkSprint_Email_Execution_Planner::approval('demo-only',1,SparkSprint_Email_Execution_Planner::content_digest($actions),array(1),1,$now);
+            $snap=array('campaign_id'=>'demo-only','version'=>1,'actions'=>$actions,'audience_digest'=>$approval['audience_digest']);
+            $job=SparkSprint_Email_Execution_Planner::enqueue($approval,$snap,1,'demo-event',$now);
+            $evidence=array('verified'=>true,'contact_id'=>1,'purpose'=>'marketing','observed_at'=>$now,'consent'=>true,'opt_out'=>false,'converted'=>false);
+            $job=SparkSprint_Email_Execution_Planner::transition($job,array('op'=>'claim','expected_revision'=>$job['revision'],'worker'=>'demo-only'),$evidence,$now);
+            $job=SparkSprint_Email_Execution_Planner::transition($job,array('op'=>'wait','expected_revision'=>$job['revision'],'lease'=>$job['lease']['token']),$evidence,$now);
+            echo '<p><strong>Mock execution:</strong> '.esc_html($job['status']).' · next fictional action after 1 hour. No scheduled event created.</p>';
+            $events=array();
+            foreach(array('sent','accepted','delivered','click') as $j=>$kind)$events[]=array('campaign_id'=>'demo-only','provider'=>'synthetic','event_id'=>'event-'.$j,'message_id'=>'message-1','recipient_key'=>'sample-1','variant_id'=>'a','type'=>$kind,'occurred_at'=>$now-10+$j,'provenance'=>'synthetic');
+            $config=array('campaign_id'=>'demo-only','mode'=>'synthetic','currency'=>'CAD','as_of'=>$now,'attribution_window_seconds'=>3600);
+            $report=SparkSprint_Email_Campaign_Reporting::summarize($events,array(),$config);
+            if(!empty($report['ok']))echo '<div class="ss-ea-metrics"><span>Fictional sent <b>'.(int)$report['summary']['events']['sent']['unique_messages'].'</b></span> <span>Fictional delivered <b>'.(int)$report['summary']['events']['delivered']['unique_messages'].'</b></span> <span>Fictional clicks <b>'.(int)$report['summary']['events']['click']['unique_messages'].'</b></span> <span>Fictional paid orders <b>'.(int)$report['summary']['attributed_orders'].'</b></span></div>';
+        }catch(Throwable $e){echo '<p>Offline rehearsal is unavailable.</p>';}
+    }
+    public static function screen(){
+        if(!current_user_can('manage_options')||is_multisite())wp_die('Access denied','',array('response'=>403));
+        echo '<div class="wrap ss-ea"><h1>Marketing workspace</h1>';
+        self::nav('marketing');
+        echo '<p><strong>Draft-only.</strong> Create reusable content, audience rules and campaign drafts. No contacts are enrolled and no mail is sent.</p>';
+        $result=isset($_GET['result'])&&is_string($_GET['result'])?sanitize_key(wp_unslash($_GET['result'])):'';
+        if($result==='saved')echo '<div class="notice notice-success"><p>Immutable draft saved.</p></div>';
+        if($result==='invalid')echo '<div class="notice notice-error"><p>Invalid draft or missing linked revision; no change saved.</p></div>';
+        $edit=isset($_GET['edit_asset'])&&is_string($_GET['edit_asset'])?self::get(self::id(wp_unslash($_GET['edit_asset']))):false;
+        $templates=self::list_assets('template');$segments=self::list_assets('segment');$campaigns=self::list_assets('campaign');$coupons=self::list_assets('coupon');
+        echo '<div class="ss-ea-metrics"><span>Templates <b>'.count($templates).'</b></span> <span>Segments <b>'.count($segments).'</b></span> <span>Campaign drafts <b>'.count($campaigns).'</b></span></div>';
+        echo '<h2>Responsive template designer</h2><p>Choose safe structured blocks, then preview HTML and plain text at four device widths.</p>';
+        $example=self::example_template();
+        $seed=isset($_GET['template_seed'])&&is_string($_GET['template_seed'])?sanitize_key(wp_unslash($_GET['template_seed'])):'';
+        echo '<div class="ss-ea-seeds" aria-label="Template gallery">';
+        foreach(glob(__DIR__.'/../assets/email-templates/*.json')?:array() as $file){
+            $key=basename($file,'.json');$data=json_decode(file_get_contents($file),true);
+            if(!is_array($data)||!isset($data['title']))continue;
+            echo '<a class="button" href="'.esc_url(self::url(array('template_seed'=>$key))).'">'.esc_html($data['title']).'</a> ';
+            if($key===$seed)$example=$data;
+        }
+        echo '</div>';
+        self::json_form('template',$example,$edit&&$edit['kind']==='template'?$edit:false);
+        echo '<h2>Audience rules</h2><p>Define a purpose and nested CRM filters. Preview one lead before linking a campaign. Permission and opt-outs fail closed.</p>';
+        $segment=array('purpose'=>'marketing','rules'=>array('op'=>'all','rules'=>array(array('field'=>'stage','operator'=>'is','value'=>'New'))));
+        self::json_form('segment',$segment,$edit&&$edit['kind']==='segment'?$edit:false);
+        echo '<h2>Create a campaign draft</h2><p>Freeze exact template, segment and visual flow revisions. This is not approval to send.</p>';
+        global $wpdb;$flows=$wpdb->get_results($wpdb->prepare('SELECT id,title FROM %i ORDER BY id DESC LIMIT 100',SparkSprint_Email_Automation::flows()),ARRAY_A);
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_save"><input type="hidden" name="kind" value="campaign">';
+        wp_nonce_field('ss_ea_asset_save');self::field('title','','Campaign title');
+        self::choose('template',$templates,'Content revision');self::choose('segment',$segments,'Audience revision');self::choose('flow',$flows?:array(),'Workflow revision');
+        echo '<button class="button button-primary">Save campaign draft</button></form>';
+        echo '<h2>Offer and discount proposal</h2><p>Validate expiry, scope, use limits and minimum contribution. This does not generate a coupon code or activate a discount.</p>';
+        $now=time();
+        $offer=array('discount_type'=>'percentage','discount_value'=>1000,'currency'=>'CAD','starts_at'=>$now+3600,'expires_at'=>$now+604800,'max_total_uses'=>10,'max_uses_per_customer'=>1,'no_stack'=>true,'eligible_service_ids'=>array('example-service'),'minimum_price_cents'=>59900,'maximum_direct_cost_cents'=>35000,'maximum_campaign_cost_per_sale_cents'=>1000,'minimum_contribution_cents'=>10000);
+        self::json_form('coupon',$offer);
+        echo '<h2>Saved draft assets</h2>';
+        foreach(array_merge($templates,$segments,$campaigns,$coupons) as $row){
+            echo '<section class="ss-ea-record"><strong>#'.(int)$row['id'].' · '.esc_html($row['kind']).' · '.esc_html($row['title']).'</strong><p>Revision fingerprint: <code>'.esc_html(substr($row['digest'],0,16)).'</code></p>';
+            if(in_array($row['kind'],array('template','segment'),true)){
+                echo '<p><a class="button" href="'.esc_url(self::url(array('edit_asset'=>$row['id']))).'">Edit as new revision</a></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_preview"><input type="hidden" name="asset" value="'.(int)$row['id'].'">';
+                wp_nonce_field('ss_ea_asset_preview');
+                if($row['kind']==='segment'){echo '<label>CRM lead ID (0 = fictional sample)<input type="number" name="lead" value="0" min="0"></label><label>Sample stage<select name="sample_stage">';foreach(SparkSprint_Email_Automation::stages() as $stage)echo '<option>'.esc_html($stage).'</option>';echo '</select></label>';}
+                echo '<button class="button">Preview only</button></form>';
+            }elseif($row['kind']==='coupon'){
+                $quote=$row['data']['quote'];
+                echo '<p>Draft only. Minimum-price example: discount '.esc_html($quote['currency']).' '.number_format_i18n($quote['discount_at_minimum_price_cents']/100,2).'; contribution '.number_format_i18n($quote['contribution_at_minimum_price_cents']/100,2).'. No code issued.</p>';
+            }else echo '<p>Content #'.(int)$row['data']['template'].' · Audience #'.(int)$row['data']['segment'].' · Workflow #'.(int)$row['data']['flow'].' · draft only</p>';
+            echo '</section>';
+        }
+        self::synthetic_examples();
+        echo '<h2>Campaign blueprint library</h2>';
+        foreach(SparkSprint_Email_Campaign_Catalog::all() as $item){
+            if(!is_array($item))continue;
+            echo '<section class="ss-ea-record"><h3>'.esc_html($item['title']??'Campaign blueprint').'</h3><p>'.esc_html(is_string($item['trigger']??null)?$item['trigger']:'').'</p><p>'.esc_html(is_string($item['timing']??null)?$item['timing']:'').'</p>';
+            foreach($item['steps']??array() as $step){if(is_array($step))echo '<details><summary>'.esc_html($step['label']??'Email draft').' · '.(int)($step['delay_hours']??0).' hours</summary><p><strong>'.esc_html($step['subject']??'').'</strong></p><pre>'.esc_html($step['body']??'').'</pre></details>';}
+            echo '</section>';
+        }
+        echo '</div>';
+    }
+}

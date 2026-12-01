@@ -1,0 +1,31 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#173b55",
+    "background": "#eef3f7",
+    "text": "#172f42"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Proposal follow-up",
+  "subject": "Any questions about your proposal?",
+  "preheader": "Any questions about your proposal?",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Any questions about your proposal?"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, have you had a chance to review the proposal? If scope, timeline or pricing needs clarification, reply and we can discuss the options. No pressure."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ]
+}

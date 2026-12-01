@@ -1,0 +1,36 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#173b55",
+    "background": "#eef3f7",
+    "text": "#172f42"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Checkout recovery",
+  "subject": "Need help completing your order?",
+  "preheader": "Need help completing your order?",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Need help completing your order?"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, your selected service may still be in your cart. If you want to continue, use {{approved_checkout_url}}. If you have questions about what is included, reply and we'll help."
+    },
+    {
+      "type": "cta",
+      "label": "Continue to checkout",
+      "url": "{{approved_checkout_url}}"
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ]
+}

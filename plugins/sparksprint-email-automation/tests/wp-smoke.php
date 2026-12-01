@@ -28,7 +28,7 @@ $action=static function($name,$payload,$nonce_action=null,$nonce_override=null)u
     }
 };
 $token=wp_generate_uuid4();$title='Synthetic flow '.$token;
-$flow_ids=array();$run_ids=array();$crm_ids=array();
+$flow_ids=array();$run_ids=array();$crm_ids=array();$asset_ids=array();
 $draft=array('type'=>'draft_email','subject'=>'Synthetic draft','body'=>'Synthetic body','sender'=>'Example Sender','contact'=>'Example contact details','unsubscribe'=>'Example opt-out instruction');
 $steps=array(array('type'=>'condition','stage'=>'New'),array('type'=>'wait','hours'=>'48'),$draft,array('type'=>'internal_task','task'=>'Review draft'));
 $latest_run=static function($flow)use($wpdb,&$run_ids){
@@ -51,6 +51,25 @@ try {
     $flow=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE title=%s ORDER BY id DESC LIMIT 1',SparkSprint_Email_Automation::flows(),$title));
     $flow_ids[]=$flow;$record=SparkSprint_Email_Automation::flow($flow);
     $assert($record && count($record['steps'])===4 && $record['steps'][1]['hours']===48,'Canonical workflow persisted and digest verifies');
+    if(!post_type_exists(SparkSprint_Email_Marketing_Workspace::POST_TYPE))SparkSprint_Email_Marketing_Workspace::register();
+    $save_asset=static function($kind,$title,$spec,$extra=array())use($action,$assert,&$asset_ids){
+        $payload=array_merge(array('kind'=>$kind,'title'=>$title,'parent'=>'0','spec'=>wp_json_encode($spec)), $extra);
+        $assert($action('ss_ea_asset_save',$payload)==='saved','Immutable '.$kind.' draft saved through admin handler');
+        $items=SparkSprint_Email_Marketing_Workspace::list_assets($kind);
+        foreach($items as $item){if($item['title']===$title){$asset_ids[]=$item['id'];return $item;}}
+        throw new RuntimeException('Saved asset missing');
+    };
+    $template=$save_asset('template',$title.' content',SparkSprint_Email_Marketing_Workspace::example_template());
+    $segment=$save_asset('segment',$title.' segment',array('purpose'=>'marketing','rules'=>array('op'=>'all','rules'=>array(array('field'=>'stage','operator'=>'is','value'=>'New')))));
+    $campaign=$save_asset('campaign',$title.' campaign',array(),array('template'=>(string)$template['id'],'segment'=>(string)$segment['id'],'flow'=>(string)$flow));
+    $assert($campaign['data']['state']==='draft_only'&&$campaign['data']['template_digest']===$template['digest']&&$campaign['data']['segment_digest']===$segment['digest']&&$campaign['data']['flow_digest']===$record['digest'],'Campaign locks exact linked revisions, no transport');
+    $render=SparkSprint_Email_Template_Renderer::render($template['data'],array(),true);
+    $assert(strpos($render['html'],'Your website audit')!==false&&strpos($render['text'],'Your website audit')!==false,'Safe responsive HTML and plaintext render from stored template');
+    $assert(count(SparkSprint_Email_Campaign_Catalog::all())>=18,'Campaign blueprint library available in actual activated module');
+    $old_workspace=$_GET;$_GET=array('workspace'=>'marketing');
+    ob_start();try{SparkSprint_Email_Automation::screen();$marketing=ob_get_contents();}finally{ob_end_clean();$_GET=$old_workspace;}
+    $assert(strpos($marketing,'Marketing workspace')!==false&&strpos($marketing,'Responsive template designer')!==false&&strpos($marketing,'Campaign blueprint library')!==false,'Actual administrator marketing workspace renders');
+
     $branch_payload=array('title'=>$title.' branch','trigger'=>'manual','parent'=>'0','steps'=>array(
         array('type'=>'branch','branch_stage'=>'New','yes'=>2,'no'=>4),$draft,array('type'=>'jump','target'=>5),array('type'=>'internal_task','task'=>'Review alternate path'),array('type'=>'end')));
     $assert($action('ss_ea_save',$branch_payload)==='saved','Branching workflow persisted through admin POST');
@@ -101,4 +120,5 @@ try {
     if($old_method===null)unset($_SERVER['REQUEST_METHOD']);else $_SERVER['REQUEST_METHOD']=$old_method;
     foreach(array_unique($flow_ids) as $id)if($id){$wpdb->delete(SparkSprint_Email_Automation::runs(),array('flow_id'=>$id));$wpdb->delete(SparkSprint_Email_Automation::flows(),array('id'=>$id));}
     foreach($crm_ids as $id)$wpdb->delete(SparkSprint_Leads::table(),array('id'=>$id));
+    foreach(array_unique($asset_ids) as $id)if($id)wp_delete_post($id,true);
 }

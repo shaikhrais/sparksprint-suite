@@ -2,16 +2,22 @@
 /**
  * Plugin Name: SparkSprint Email Automation
  * Description: Independent private email workflow draft builder and consent-aware rehearsals. Never sends or schedules email.
- * Version: 0.1.1
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  * Text Domain: sparksprint-email-automation
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/includes/audience.php';
+require_once __DIR__.'/includes/template-renderer.php';
+require_once __DIR__.'/includes/campaign-catalog.php';
+require_once __DIR__.'/includes/execution-planner.php';
+require_once __DIR__.'/includes/campaign-reporting.php';
+require_once __DIR__.'/includes/marketing-workspace.php';
 
 final class SparkSprint_Email_Automation {
-    const VERSION='0.1.1';
+    const VERSION='0.2.0';
     const SCHEMA_VERSION='0.1.0';
     const CAP='manage_options';
     const PAGE='ss-email-automation';
@@ -26,6 +32,7 @@ final class SparkSprint_Email_Automation {
         add_action('admin_post_ss_ea_rehearse',array(__CLASS__,'rehearse'));
         add_action('admin_post_ss_ea_approve',array(__CLASS__,'approve'));
         register_activation_hook(__FILE__,array(__CLASS__,'install'));
+        SparkSprint_Email_Marketing_Workspace::boot();
     }
     public static function flows() { global $wpdb; return $wpdb->prefix.'ss_email_flows'; }
     public static function runs() { global $wpdb; return $wpdb->prefix.'ss_email_runs'; }
@@ -313,6 +320,7 @@ final class SparkSprint_Email_Automation {
         if ($hook!=='toplevel_page_'.self::PAGE) return;
         wp_enqueue_style('ss-email-automation',plugins_url('assets/admin.css',__FILE__),array(),self::VERSION);
         wp_enqueue_script('ss-email-automation',plugins_url('assets/admin.js',__FILE__),array(),self::VERSION,true);
+        wp_enqueue_script('ss-email-marketing-workspace',plugins_url('assets/marketing-workspace.js',__FILE__),array(),self::VERSION,true);
     }
     private static function select($name,$options,$value) {
         echo '<select name="'.esc_attr($name).'">';
@@ -368,12 +376,14 @@ final class SparkSprint_Email_Automation {
     public static function screen() {
         if (!current_user_can(self::CAP)) wp_die('Access denied.','',array('response'=>403));
         if (get_option(self::SCHEMA)!==self::SCHEMA_VERSION||is_multisite()) {echo '<div class="wrap"><h1>Email Automation</h1><p>Private storage unavailable.</p></div>';return;}
+        if(isset($_GET['workspace'])&&is_string($_GET['workspace'])&&wp_unslash($_GET['workspace'])==='marketing'){SparkSprint_Email_Marketing_Workspace::screen();return;}
         global $wpdb;
         $flows=$wpdb->get_results($wpdb->prepare('SELECT id,title,trigger_key,parent_id,created_at FROM %i ORDER BY id DESC LIMIT 50',self::flows()),ARRAY_A);
         $runs=$wpdb->get_results($wpdb->prepare('SELECT * FROM %i ORDER BY id DESC LIMIT 50',self::runs()),ARRAY_A);
         $edit=isset($_GET['edit'])&&is_string($_GET['edit'])?self::flow(self::id(wp_unslash($_GET['edit']))):false;
         $action=esc_url(admin_url('admin-post.php'));
         echo '<div class="wrap ss-ea"><h1>Email Automation Builder</h1><p>Build trigger → condition → yes/no branch → wait → draft workflows. Run a consent-aware rehearsal with a synthetic sample or one CRM lead ID. No real email, tasks, recurring enrollment, event listeners, timers or provider integrations are enabled. Use generic draft templates; do not paste recipient personal or medical details.</p>';
+        SparkSprint_Email_Marketing_Workspace::nav();
         $message=isset($_GET['result'])&&is_string($_GET['result'])?sanitize_key(wp_unslash($_GET['result'])):'';
         $messages=array('saved'=>'New immutable flow draft saved.','rehearsed'=>'Rehearsal logged; nothing sent.','approved'=>'Rehearsal reviewed once; nothing sent.','invalid'=>'Invalid fields or confirmation.','changed'=>'Flow or CRM consent/context changed; create a new rehearsal.','expired'=>'Rehearsal is expired, already reviewed or not eligible.','error'=>'Could not save record.');
         if (isset($messages[$message])) echo '<p role="status">'.esc_html($messages[$message]).'</p>';
