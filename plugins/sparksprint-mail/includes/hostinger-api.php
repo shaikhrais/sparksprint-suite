@@ -156,7 +156,7 @@ final class SparkSprint_Hostinger_Mail_API {
             $line=self::address_line($entry);if($line!=='')$to[]=$line;
         }
         return ['uid'=>$row['uid'],'from'=>self::address_line($row['from']??null),'to'=>implode(', ',$to),
-            'subject'=>self::line($row['subject']??'',250),'date'=>self::line($row['date']??'',100)];
+            'subject'=>self::line($row['subject']??'',250),'date'=>self::line($row['date']??'',100),'unseen'=>is_bool($row['unseen']??null)?$row['unseen']:null];
     }
     static function read($address,$folder,$uid=0,$staff=false) {
         if(!in_array($folder,['inbox','sent'],true)||!is_int($uid)||$uid<0||$uid>4294967295)return false;
@@ -175,7 +175,7 @@ final class SparkSprint_Hostinger_Mail_API {
             $row=$response['data']??null;
             $out=self::message_header($row,$actual);
             if(!$out||$out['uid']!==$uid)return false;
-            $out['body']='';$out['sender']=SparkSprint_Mail::address($row['from']['address']??'');
+            $out['body']='';$out['sender']=SparkSprint_Mail::address($row['from']['address']??'');$out['source_hash']=self::message_hash($row);
             // API spec doesn't expose IMAP UIDVALIDITY: never create persistent task references from API UIDs.
             $out['uidvalidity']=0;
             if(is_int($row['size']??null)&&$row['size']>=0&&$row['size']<=SparkSprint_Mail::MAX_FETCH&&
@@ -197,11 +197,28 @@ final class SparkSprint_Hostinger_Mail_API {
         else delete_option(self::staff_send_key($address));
         return self::staff_send_enabled($address)===$enable;
     }
+    /** A short-lived reference to the selected source; recheck message identity before a threaded send. */
+    private static function message_hash($row) {
+        $id=is_array($row)?($row['messageId']??null):null;
+        return is_string($id)&&$id!==''&&strlen($id)<=512&&!preg_match('/[\x00-\x1f\x7f]/',$id)?hash('sha256',$id):'';
+    }
+    static function threaded_source($address,$source,$recipient) {
+        if(!is_array($source)||!in_array($source['kind']??null,['reply','forward'],true)||!in_array($source['folder']??null,['inbox','sent'],true)||!is_int($source['uid']??null)||$source['uid']<1||$source['uid']>4294967295||!is_string($source['hash']??null)||!preg_match('/^[a-f0-9]{64}$/D',$source['hash']))return null;
+        if(!self::staff_send_enabled($address))return null;$r=self::exact_connection($address,true);if(!$r)return null;
+        $folder=self::folder($address,$r['resource'],$source['folder'],true,$r);if($folder===''||self::record($address)!==$r||!self::allowed($address,true))return null;
+        $result=self::get($address,'/mailboxes/'.$r['resource'].'/folders/'.rawurlencode($folder).'/messages/'.$source['uid']);
+        $row=is_array($result)?($result['data']??null):null;$header=self::message_header($row,$folder);
+        if(!$header||$header['uid']!==$source['uid']||!hash_equals($source['hash'],self::message_hash($row))||!self::allowed($address,true)||self::record($address)!==$r)return null;
+        if($source['kind']==='reply'&&($source['folder']!=='inbox'||SparkSprint_Mail::address($row['from']['address']??'')!==$recipient))return null;
+        $key=$source['kind']==='reply'?'inReplyTo':'forwardOf';return [$key=>['uid'=>$source['uid'],'folder'=>$folder]];
+    }
     static function send_staff($draft) {
         $address=$draft['from']??'';
         if(!self::staff_send_enabled($address)||!self::allowed($address,true)||!SparkSprint_Mail::address($draft['to']??'')||SparkSprint_Mail::clean_subject($draft['subject']??'')!==($draft['subject']??null)||SparkSprint_Mail::clean_body($draft['body']??'')!==($draft['body']??null))return false;
         $r=self::exact_connection($address,true);if(!$r)return false;
-        $token=self::token($address);$body=json_encode(['to'=>[$draft['to']],'subject'=>$draft['subject'],'text'=>$draft['body']]);
+        $payload=['to'=>[$draft['to']],'subject'=>$draft['subject'],'text'=>$draft['body']];
+        if(isset($draft['source'])){$thread=self::threaded_source($address,$draft['source'],$draft['to']);if(!$thread)return false;$payload=array_merge($payload,$thread);}
+        $token=self::token($address);$body=json_encode($payload);
         if(!$token||!is_string($body)||!self::staff_send_enabled($address)||!self::allowed($address,true)||self::record($address)!==$r)return false;
         // Test fixture cannot reach network; only the fixed single mailbox send route.
         $path='/mailboxes/'.$r['resource'].'/send';

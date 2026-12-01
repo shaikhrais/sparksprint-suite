@@ -15,6 +15,8 @@ final class SparkSprint_Mailboxes {
         add_action('admin_post_ss_mailbox_admin', array(__CLASS__, 'admin_action'));
         add_action('admin_post_ss_mailbox_request', array(__CLASS__, 'staff_request'));
         add_action('sparksprint_portal_dashboard', array(__CLASS__, 'portal'));
+        add_action('wp_ajax_ss_mail_workspace_read',array(__CLASS__,'ajax_read'));
+        add_action('wp_enqueue_scripts',array(__CLASS__,'workspace_assets'));
     }
     public static function menu() {
         add_submenu_page(SparkSprint_Mail::PAGE, 'Mailboxes', 'Mailboxes', 'manage_options', self::PAGE, array(__CLASS__, 'screen'));
@@ -185,11 +187,52 @@ final class SparkSprint_Mailboxes {
         if ($uid) echo '<input type="hidden" name="uid" value="'.(int)$uid.'">';
         wp_nonce_field('ss_assigned_mail_read'); echo '<button type="submit">'.esc_html($label).'</button></form>';
     }
+    public static function workspace_assets() {
+        if(($_GET['ss_mail_workspace']??null)!=='1'||!self::staff(get_current_user_id()))return;
+        $file=dirname(__DIR__).'/sparksprint-mail.php';
+        wp_enqueue_style('ss-mail-workspace',plugins_url('assets/mail-workspace.css',$file),array(),'0.2.5');
+        wp_enqueue_script('ss-mail-workspace',plugins_url('assets/mail-workspace.js',$file),array(),'0.2.5',true);
+    }
+    public static function workspace_read($address,$folder,$message_uid) {
+        $uid=get_current_user_id();$address=self::normalize($address);
+        if(!$address||!self::can_access_address($uid,$address)||!in_array($folder,['inbox','sent'],true)||!is_int($message_uid)||$message_uid<0||$message_uid>4294967295)return false;
+        $result=SparkSprint_Mail::assigned_read($address,$folder,$message_uid);
+        return self::can_access_address($uid,$address)?$result:false;
+    }
+    public static function ajax_read() {
+        nocache_headers();
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!self::staff(get_current_user_id())||!check_ajax_referer('ss_mail_workspace_read','nonce',false))wp_send_json_error(['message'=>'Mail access unavailable.'],403);
+        $raw=self::input('uid');
+        if($raw!==''&&!preg_match('/^[1-9][0-9]{0,9}$/D',$raw))wp_send_json_error(['message'=>'Message unavailable.'],400);
+        $data=self::workspace_read(self::input('mailbox'),self::input('folder'),$raw===''?0:(int)$raw);
+        if($data===false)wp_send_json_error(['message'=>'Mailbox unavailable. Refresh or contact your administrator.'],403);
+        wp_send_json_success($data);
+    }
+    private static function modern_workspace(array $registry,$uid) {
+        echo '<section id="ss-assigned-mail" class="ss-mail-workspace" aria-label="Mail workspace"><div class="ss-mail-heading"><h2>Mail</h2><div><button type="button" data-mail-back hidden>Mail</button> <a class="button" href="#ss-mail-followups" data-mail-open-tasks>Tasks</a></div></div>';
+        $found=false;
+        foreach($registry as $address=>$row){
+            if(!self::can_access_address($uid,$address))continue;$found=true;
+            $ready=self::inbox_ready($address);
+            echo '<article class="ss-mail-account ss-portal__card" data-ss-mail-account data-mailbox="'.esc_attr($address).'" data-endpoint="'.esc_url(admin_url('admin-ajax.php')).'" data-nonce="'.esc_attr(wp_create_nonce('ss_mail_workspace_read')).'" data-ready="'.($ready?'1':'0').'"><div class="ss-mail-account-head"><strong>'.esc_html($address).'</strong><span class="ss-mail-connection">'.esc_html($ready?'Connected configuration':'Connection unavailable').'</span></div>';
+            echo '<div class="ss-mail-native">';
+            if($ready){self::read_form($address,'inbox','Inbox');self::read_form($address,'sent','Sent');}
+            echo '</div><div class="ss-mail-app" hidden><div class="ss-mail-toolbar"><div class="ss-mail-folders" role="tablist" aria-label="Mail folders"><button type="button" role="tab" aria-selected="true" data-folder="inbox">Inbox</button><button type="button" role="tab" aria-selected="false" data-folder="sent">Sent</button></div><div class="ss-mail-actions"><button type="button" data-mail-refresh>Refresh</button><button type="button" data-mail-compose>Compose</button></div></div><div class="ss-mail-status" role="status"></div><div class="ss-mail-list" role="tabpanel" aria-label="Messages"></div><dialog class="ss-mail-reader" aria-label="Message reader"><header><h3>Message</h3><button type="button" data-mail-close aria-label="Close message">×</button></header><div class="ss-mail-meta"></div><div class="ss-mail-reader-actions"><button type="button" data-mail-reply>Reply</button><button type="button" data-mail-forward>Forward</button><a class="button" href="#ss-mail-followups" data-mail-tasks>Tasks</a></div><pre class="ss-mail-body"></pre></dialog></div>';
+            echo '<div class="ss-mail-compose-source">';if(class_exists('SparkSprint_Staff_Mail_Send'))SparkSprint_Staff_Mail_Send::render($address);echo '</div></article>';
+        }
+        if(!$found)echo '<p>No mailbox assigned. Contact your administrator.</p>';
+        echo '</section>';
+    }
     public static function portal($role) {
         $uid=get_current_user_id();
         if (!in_array($role,self::STAFF_ROLES,true) || !self::staff($uid)) return;
         $registry=self::records();
         nocache_headers();
+        if(is_array($registry)&&($_GET['ss_mail_workspace']??null)==='1'&&self::input('ss_assigned_mail_action')!=='read'){self::modern_workspace($registry,$uid);return;}
+        if(is_array($registry)&&($_GET['ss_portal']??null)==='1'&&($_SERVER['REQUEST_METHOD']??'GET')==='GET'){
+            $assigned=array_filter(array_keys($registry),static function($address)use($uid){return self::can_access_address($uid,$address);});
+            if($assigned){echo '<section class="ss-portal__card" id="ss-assigned-mail"><h2>Mail</h2><p>'.esc_html(implode(' · ',$assigned)).'</p><a class="button" href="'.esc_url(self::workspace_url()).'">Open full Mail workspace</a></section>';return;}
+        }
         echo '<section class="ss-portal__card" id="ss-assigned-mail"><h2>Assigned mailboxes</h2><p>Only your own assigned mailbox is available. Inbox and Sent remain read-only. Sending requires separate enablement and explicit confirmation.</p><p><a class="button" href="'.esc_url(self::workspace_url()).'">Open full Mail workspace</a></p>';
         if ($registry===null) { echo '<p>Mail registry unavailable.</p></section>'; return; }
         $r=isset($_GET['ss_mailbox_result'])&&is_string($_GET['ss_mailbox_result'])?wp_unslash($_GET['ss_mailbox_result']):'';

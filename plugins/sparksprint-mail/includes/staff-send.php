@@ -50,6 +50,14 @@ final class SparkSprint_Staff_Mail_Send {
         $ref=SparkSprint_Mail::reference(trim(self::input('reference')));
         if (!$from || !self::ready($from) || !$to || !$subject || trim($body)==='' || !$ref || !self::allowed_reference($ref)) self::back('blocked');
         $d=array('from'=>$from,'to'=>$to,'subject'=>$subject,'body'=>$body,'reference'=>$ref,'expires'=>time()+900,'token'=>bin2hex(random_bytes(16)));
+        $kind=self::input('source_kind');
+        if($kind!==''){
+            $raw=self::input('source_uid');
+            if(!preg_match('/^[1-9][0-9]{0,9}$/D',$raw))self::back('blocked');
+            $source=array('kind'=>$kind,'folder'=>self::input('source_folder'),'uid'=>(int)$raw,'hash'=>self::input('source_hash'));
+            if(!SparkSprint_Hostinger_Mail_API::threaded_source($from,$source,$to))self::back('blocked');
+            $d['source']=$source;
+        }
         self::back(update_option(self::key(),$d,false)?'preview':'blocked');
     }
     public static function discard() {
@@ -70,6 +78,7 @@ final class SparkSprint_Staff_Mail_Send {
     private static function deliver($d) {
         if (!self::ready($d['from'])) return false;
         if(SparkSprint_Hostinger_Mail_API::staff_send_enabled($d['from'])) return SparkSprint_Hostinger_Mail_API::send_staff($d);
+        if(isset($d['source']))return false;
         $base=ABSPATH.WPINC.'/PHPMailer/';
         foreach (array('Exception.php','PHPMailer.php','SMTP.php') as $f) {
             if (!is_readable($base.$f)) return false;
@@ -98,8 +107,9 @@ final class SparkSprint_Staff_Mail_Send {
             echo '<label><input type="checkbox" required name="confirm" value="1">I checked consent and suppression records and authorize this exact email.</label><button type="submit">Confirm &amp; send</button></form><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_staff_mail_discard"><input type="hidden" name="token" value="'.esc_attr($d['token']).'">';
             wp_nonce_field('ss_staff_mail_discard'); echo '<button type="submit">Discard</button></form></section>';
         }
-        echo '<details><summary>Compose from '.esc_html($address).'</summary><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_staff_mail_preview"><input type="hidden" name="from" value="'.esc_attr($address).'">';
+        echo '<details data-ss-mail-compose><summary>Compose from '.esc_html($address).'</summary><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_staff_mail_preview"><input type="hidden" name="from" value="'.esc_attr($address).'">';
         wp_nonce_field('ss_staff_mail_preview');
+        echo '<input type="hidden" name="source_kind" value=""><input type="hidden" name="source_folder" value=""><input type="hidden" name="source_uid" value=""><input type="hidden" name="source_hash" value="">';
         echo '<p><label>Business reference <input name="reference" required maxlength="80"></label></p><p><label>To <input name="to" type="email" required></label></p><p><label>Subject <input name="subject" required maxlength="250"></label></p><p><label>Message <textarea name="body" required rows="8" maxlength="65536"></textarea></label></p><button type="submit">Preview (not sent)</button></form></details>';
     }
 }

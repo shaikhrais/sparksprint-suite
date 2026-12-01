@@ -1,4 +1,4 @@
-# SparkSprint Mail Suite 0.2.4
+# SparkSprint Mail Suite 0.2.5
 
 WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
 
@@ -71,3 +71,6 @@ Use Mailboxes to select staff by name, record an existing dedicated company addr
 The owner can connect each confirmed mailbox with a single-mailbox token, verified through /me before writing a new owner-readable 0600 file in a 0700 directory outside the root WordPress document root. The vault never stores tokens in WordPress options or displays saved tokens. It fails closed for non-root WordPress installs, non-HTTPS, unsafe permissions or missing filesystem access. Existing server constants remain supported. No staff mail password is required; each read checks current exact assignment and provider identity.
 
 Staff API sending uses the official fixed mailbox /send operation, manually enabled per connected mailbox by the owner, exact current staff assignment, explicit preview and confirmation, single recipient, and local suppression checks. A 204 is acceptance, not delivery. No automatic retries. Synthetic CI intercepts the send path; no live provider tested.
+
+### Mail workspace 0.2.5
+A responsive Inbox/Sent tab interface and a modal plain-text reader, compose/reply/forward dialog, and task shortcut. Reads use nonce-checked same-origin AJAX with per-request assignment revalidation. Threaded API replies and forwards validate the source UID, folder and Message-ID hash before preview and again before send; forward is text only. No tracking images or attachments are shown. Native form fallback and confirmation/suppression guard remain. API mail tasks are not persisted against unstable UID references. Reference layouts: Gmail Reading Pane, Outlook Web App, and Hostinger Mail API documentation.

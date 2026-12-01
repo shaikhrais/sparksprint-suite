@@ -1,0 +1,28 @@
+/* Compact email workspace using ERP palette and responsive native dialogs. */
+.ss-mail-workspace{max-width:1200px;margin:16px auto;color:var(--ssui-ink,#182433)}
+.ss-mail-heading,.ss-mail-account-head,.ss-mail-toolbar,.ss-mail-reader header,.ss-mail-composer header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ss-mail-heading h2,.ss-mail-reader h3,.ss-mail-composer h3{margin:0}
+.ss-mail-account-head{padding:12px 0;border-bottom:1px solid #e1e5eb;overflow-wrap:anywhere}
+.ss-mail-connection{font-size:12px;color:#64748b}
+.ss-mail-toolbar{padding:14px 0}
+.ss-mail-folders,.ss-mail-actions,.ss-mail-reader-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ss-mail-app button,.ss-mail-reader-actions a,.ss-mail-composer button{border:1px solid #dbe1e8;border-radius:7px;padding:8px 12px;background:#fff;color:#182433;cursor:pointer;font:inherit}
+.ss-mail-app button:disabled{opacity:.55;cursor:not-allowed}
+.ss-mail-app [aria-selected=true],.ss-mail-app [data-mail-compose]{background:#4632da;color:#fff;border-color:#4632da}
+.ss-mail-list{display:flex;flex-direction:column;border:1px solid #e1e5eb;border-radius:10px;overflow:hidden;min-height:96px}
+.ss-mail-message{display:grid!important;grid-template-columns:minmax(100px,1fr) minmax(150px,2fr) minmax(105px,auto);gap:12px;align-items:center;text-align:left;border:0!important;border-bottom:1px solid #e8edf3!important;border-radius:0!important;padding:14px 16px!important}
+.ss-mail-message:hover,.ss-mail-message:focus-visible{background:#f1efff!important}
+.ss-mail-message span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ss-mail-from{color:#344054}.ss-mail-date{font-size:12px;color:#64748b}.ss-mail-unread{font-weight:700;background:#f7f6ff!important}
+.ss-mail-status,.ss-mail-empty{color:#64748b;padding:7px 10px;min-height:25px;font-size:13px}
+.ss-mail-reader,.ss-mail-composer{width:min(760px,calc(100vw - 32px));max-width:760px;max-height:86vh;overflow:auto;border:1px solid #dbe1e8;border-radius:14px;background:#fff;color:#182433;padding:24px;box-shadow:0 16px 55px #17233635}
+.ss-mail-reader::backdrop,.ss-mail-composer::backdrop{background:#18243377}
+.ss-mail-reader header,.ss-mail-composer header{border-bottom:1px solid #e1e5eb;padding-bottom:12px}
+.ss-mail-meta{font-size:13px;color:#64748b;overflow-wrap:anywhere;padding:12px 0}.ss-mail-meta p{margin:3px 0}
+.ss-mail-body{font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:#f6f8fb;border-radius:8px;min-height:160px;margin:16px 0 0}
+.ss-mail-composer form{display:block!important;background:#fff!important;border:0!important;padding:0!important;margin:0!important}
+.ss-mail-composer label{display:block}.ss-mail-composer input:not([type=hidden]),.ss-mail-composer textarea{display:block;width:100%;max-width:100%;margin:6px 0}
+.ss-mail-compose-source:empty{display:none}
+@media(max-width:650px){.ss-mail-message{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.ss-mail-message .ss-mail-subject{grid-column:1/-1;grid-row:2}.ss-mail-message .ss-mail-date{grid-column:2;grid-row:1}.ss-mail-reader,.ss-mail-composer{padding:16px}.ss-mail-heading{padding:0 4px}}
+
+.ss-mail-workspace [hidden]{display:none!important}

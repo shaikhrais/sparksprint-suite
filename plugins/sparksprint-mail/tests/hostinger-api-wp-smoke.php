@@ -26,7 +26,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
             $path===$base.'/INBOX/messages/42'){
             $row=['uid'=>42,'path'=>strpos($path,'INBOX.Sent')!==false?'INBOX.Sent':'INBOX','date'=>'2026-11-30T10:00:00Z','subject'=>'Fixture message '.$address,
                 'from'=>['address'=>'sender@example.invalid','name'=>'Fixture Sender'],'to'=>[['address'=>$address,'name'=>'']],
-                'size'=>1024];
+                'size'=>1024,'messageId'=>'<fictional-thread@example.invalid>','unseen'=>true];
             $payload=['data'=>strpos($path,'?')!==false?[$row]:$row,'pagination'=>['totalPages'=>1]];
         }elseif($path===$base.'/INBOX/messages/42/text')$payload=['data'=>['text'=>'Inert <img src="https://example.invalid/pixel"> plain message','html'=>'<script>unsafeHtml()</script>']];
         else return ['status'=>404,'body'=>'{}'];
@@ -85,6 +85,18 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $draft=['from'=>$a,'to'=>$b,'subject'=>'Synthetic test','body'=>'Fictional message'];
         $assert(SparkSprint_Hostinger_Mail_API::send_staff(array_merge($draft,['from'=>$b]))===false&&!$send_calls,'Foreign sender cannot dispatch');
         $assert(SparkSprint_Hostinger_Mail_API::send_staff($draft)&&count($send_calls)===1&&$send_calls[0]===[$a,'/mailboxes/ACFixtureA/send',['to'=>[$b],'subject'=>'Synthetic test','text'=>'Fictional message']],'Exact single-mailbox API send fixture; no network');
+        $source=['kind'=>'reply','folder'=>'inbox','uid'=>42,'hash'=>hash('sha256','<fictional-thread@example.invalid>')];
+        $reply=array_merge($draft,['to'=>'sender@example.invalid','source'=>$source]);
+        $assert(SparkSprint_Hostinger_Mail_API::send_staff($reply)&&count($send_calls)===2&&$send_calls[1][2]['inReplyTo']===['uid'=>42,'folder'=>'INBOX'],'Threaded reply uses revalidated same-mailbox source');
+        $forward=array_merge($draft,['source'=>array_merge($source,['kind'=>'forward'])]);
+        $assert(SparkSprint_Hostinger_Mail_API::send_staff($forward)&&count($send_calls)===3&&$send_calls[2][2]['forwardOf']===['uid'=>42,'folder'=>'INBOX'],'Threaded forward uses verified source');
+        $assert(!SparkSprint_Hostinger_Mail_API::send_staff(array_merge($reply,['source'=>array_merge($source,['hash'=>str_repeat('a',64)])]))&&count($send_calls)===3,'Changed source denied');
+        $assert(!SparkSprint_Hostinger_Mail_API::send_staff(array_merge($reply,['to'=>$b]))&&count($send_calls)===3,'Reply recipient must match source sender');
+        $assert(SparkSprint_Mailboxes::workspace_read($b,'inbox',0)===false,'New workspace rejects foreign mailbox');
+        $message=SparkSprint_Mailboxes::workspace_read($a,'inbox',42);
+        $assert($message['source_hash']===$source['hash']&&$message['unseen']===true,'New reader returns validated text and actual unread state');
+        $_GET=['ss_mail_workspace'=>'1'];$_POST=[];ob_start();SparkSprint_Mailboxes::portal('delivery_staff');$modern=ob_get_clean();$_GET=[];
+        $assert(strpos($modern,'data-ss-mail-account')!==false&&strpos($modern,'data-mail-reply')!==false&&strpos($modern,$a)!==false&&strpos($modern,$b)===false,'Modern mailbox only exposes assigned address and action controls');
         remove_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10);
         $before=count($requests);
         $assert(SparkSprint_Mail::assigned_read($b,'inbox')===false&&SparkSprint_Hostinger_Mail_API::read($a,'inbox',0,false)===false&&count($requests)===$before,'Staff cannot use foreign or owner route; no request made');
