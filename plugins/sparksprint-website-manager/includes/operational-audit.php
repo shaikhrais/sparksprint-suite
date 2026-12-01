@@ -41,6 +41,33 @@ final class SparkSprint_Operational_Audit {
         $templateLinks=0;foreach($x->query('//body//a[@href]') as $a)if(strtolower((string)wp_parse_url($a->getAttribute('href'),PHP_URL_HOST))==='library.elementor.com')$templateLinks++;
         return array('service_found'=>count($found),'service_correct'=>count($matched),'service_wrong'=>$wrong,'quotes_found'=>$quotes,'quotes_correct'=>$quoteCorrect,'placeholder_markers'=>$markers,'template_links'=>$templateLinks,'founder'=>strpos($text,'founder-led by ray shaikh')!==false,'process'=>strpos($text,'discover your goals')!==false,'portfolio'=>strpos($text,'past professional experience')!==false);
     }
+    /** Initial public HTML only; reports counts, never stores snippets or rewrites content. */
+    static function page_content($x,$home,$url,$complete){
+        if(!$complete)return null;
+        $root=$x->query('//main | //*[@role="main"]')->item(0)?:$x->query('//body')->item(0);
+        if(!$root)return null;
+        $text=array();
+        foreach($x->query('.//text()[not(ancestor::script or ancestor::style or ancestor::noscript or ancestor::template or ancestor::svg or ancestor::nav or ancestor::header or ancestor::footer)]',$root) as $node)$text[]=trim($node->nodeValue);
+        $plain=implode(' ',$text);
+        $placeholder=preg_match_all('/\blorem\s+ipsum\b|\[\s*insert\s+province\b[^\]]*\]/iu',$plain);
+        $result=array('placeholder_occurrences'=>$placeholder===false?null:$placeholder,'service_cards_found'=>null,'service_cards_wrong'=>null);
+        if(strtolower((string)wp_parse_url($home,PHP_URL_HOST))!=='sparksprint.ca'||rtrim((string)wp_parse_url($url,PHP_URL_PATH),'/')!=='/services')return $result;
+        $expected=array('social media'=>'/social-media','seo'=>'/seo','ppc'=>'/ppc','strategy'=>'/strategy','web design'=>'/web-design','content marketing'=>'/content-marketing','graphic design'=>'/graphic-design','research'=>'/research');
+        $norm=static function($v){return strtolower(trim(preg_replace('/[\s\x{200B}-\x{200D}\x{FEFF}]+/u',' ',(string)$v)));};
+        $found=0;$wrong=0;
+        foreach($x->query('.//a[@href]',$root) as $a){
+            if($norm($a->textContent)!=='learn more')continue;
+            for($p=$a->parentNode,$i=0;$p instanceof DOMElement&&$i<10;$p=$p->parentNode,$i++){
+                $h=$x->query('.//h3',$p);if($h->length!==1)continue;
+                $key=$norm($h->item(0)->textContent);if(!isset($expected[$key]))continue;
+                $found++;$href=trim($a->getAttribute('href'));
+                if(substr($href,0,1)==='/'&&substr($href,0,2)!=='//')$href=rtrim($home,'/').$href;
+                if(!SparkSprint_Website_Manager::safe_url($href,$home)||rtrim((string)wp_parse_url($href,PHP_URL_PATH),'/')!==$expected[$key])$wrong++;
+                break;
+            }
+        }
+        $result['service_cards_found']=$found;$result['service_cards_wrong']=$wrong;return $result;
+    }
     static function homepage_rows($state,$home){
         $result=null;foreach((array)($state['checked']??array()) as $r)if(($r['status']??null)===200&&rtrim((string)($r['url']??''),'/')===rtrim($home,'/')&&is_array($r['seo']['homepage_regression']??null)){$result=$r['seo']['homepage_regression'];break;}
         $unknown='No complete homepage regression evidence. Run the full page audit on the SparkSprint homepage.';

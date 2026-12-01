@@ -54,3 +54,5 @@ When the current Portal is active, the owner-only consolidated directory also co
 Version 0.5.5: concise Screenshot & PDF header, detailed capture instructions in a native disclosure, visible private-data warning retained; no capture or authorization changes.
 
 0.5.6: reinitialize the existing audit controls after an authenticated owner workspace content swap. No changes to audit permissions or endpoints.
+
+0.5.7: Adds read-only per-page review of likely template placeholders and exact SparkSprint Services card destinations. Findings are separate from the eight metadata checks and do not automatically rewrite content. Truncated HTML is not assessed by this review.
