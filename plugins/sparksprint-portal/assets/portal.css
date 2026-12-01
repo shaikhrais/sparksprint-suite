@@ -131,3 +131,18 @@ body.ss-portal-page .elementor-location-header,body.ss-portal-page header.site-h
 .ss-portal .ss-portal__login-simple input[type=submit]{border-radius:8px;font-weight:600}
 .ss-portal .ss-portal__login-simple a{font-size:13px}
 @media(max-width:720px){.ss-portal .ss-portal__login-grid.ss-portal__login-simple{min-height:0;padding:18px 12px;border-radius:12px}.ss-portal .ss-portal__login-simple .ss-portal__login-card{padding:24px}}
+
+/* Shared high-contrast form controls; do not affect public pages or hidden inputs. */
+.ss-portal .ss-portal__login-simple :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]):not([type=range]):not([type=color]),textarea,select){border:1px solid #64748b!important;background-color:#fff!important;color:#162438!important;font-size:14px;line-height:1.45;min-height:40px;border-radius:7px;box-sizing:border-box}
+.ss-portal .ss-portal__login-simple :is(input,textarea)::placeholder{color:#475569!important;opacity:1}
+.ss-portal .ss-portal__login-simple :is(form,fieldset) label{color:#1e293b!important;font-weight:650;line-height:1.5}
+.ss-portal .ss-portal__login-simple :is(form,fieldset) :is(.description,.form-text,.text-muted,.help-text,small){color:#475569!important}
+.ss-portal .ss-portal__login-simple :is(input,textarea,select):focus-visible{outline:2px solid #4632da!important;outline-offset:2px;border-color:#4632da!important}
+.ss-portal .ss-portal__login-simple :is(input,textarea,select):disabled{background-color:#eef2f7!important;color:#475569!important;opacity:1;cursor:not-allowed}
+.ss-portal .ss-portal__login-simple :is(fieldset,.ssui-panel,.ss-mail-section){border:1px solid #94a3b8!important;border-radius:9px}
+.ss-portal .ss-portal__login-simple fieldset{padding:14px;min-width:0}
+.ss-portal .ss-portal__login-simple legend{color:#1e293b;font-weight:700;padding:0 8px}
+.ss-portal .ss-portal__login-simple :is(form:has(textarea),form:has(input[type=email]):has(input[type=text])){padding:14px;border:1px solid #94a3b8;border-radius:9px;background:#f8fafc;box-sizing:border-box}
+.ss-portal .ss-portal__login-simple :is(form:has(textarea),form:has(input[type=email]):has(input[type=text])) :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]){margin-block:4px 8px;max-width:100%}
+.ss-portal .ss-portal__login-simple :is(form,fieldset) :is(button,input[type=submit]){font-weight:650}
+.ss-portal .ss-portal__login-simple :is(input[type=checkbox],input[type=radio]){accent-color:#4632da;outline-offset:2px}
