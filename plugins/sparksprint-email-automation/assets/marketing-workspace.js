@@ -22,6 +22,7 @@
       var basics=el('div',undefined,'ss-ea-panel');basics.appendChild(el('h3','Email and brand'));
       ['title','subject','preheader'].forEach(k=>input(basics,k,data[k],v=>{data[k]=v;sync();}));
       data.brand=data.brand||{};data.sender=data.sender||{};
+      select(basics,'Email design',data.design||'hero',[['minimal','Minimal'],['executive','Executive brief'],['hero','Branded hero'],['editorial','Editorial'],['offer','Offer spotlight'],['newsletter','Newsletter']],v=>{data.design=v;sync();});
       ['name','primary','background','text'].forEach(k=>input(basics,'Brand '+k,data.brand[k],v=>{data.brand[k]=v;sync();},k==='name'?'text':'color'));
       select(basics,'Brand logo',data.brand.logo||'',[['','No logo'],['spark-logo','Official SparkSprint logo']],v=>{if(v)data.brand.logo=v;else delete data.brand.logo;sync();});
       var illustrations=[['web-review','Website review'],['workspace','Workspace'],['planning','Planning']];

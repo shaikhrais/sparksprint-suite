@@ -6,6 +6,11 @@
 defined('ABSPATH') || exit;
 
 final class SparkSprint_Email_Template_Renderer {
+    const DESIGNS=array('minimal'=>'Minimal','executive'=>'Executive brief','hero'=>'Branded hero',
+        'editorial'=>'Editorial','offer'=>'Offer spotlight','newsletter'=>'Newsletter');
+
+    public static function design_presets(): array { return self::DESIGNS; }
+
     const MAX_BLOCKS=40;
     const MAX_TEXT=4000;
     // Fixed public design assets captured in the existing theme brand-reference.json.
@@ -93,6 +98,10 @@ final class SparkSprint_Email_Template_Renderer {
             'blocks'=>array());
         if(strpos($out['sender']['name'],'{{')!==false||strpos($out['sender']['address'],'{{')!==false||strpos($out['brand']['name'],'{{')!==false)
             throw new InvalidArgumentException('Sender and brand identity must be explicitly configured, not personalized.');
+        if(array_key_exists('design',$spec)) {
+            if(!is_string($spec['design'])||!isset(self::DESIGNS[$spec['design']])) throw new InvalidArgumentException('Unsupported email design preset.');
+            $out['design']=$spec['design'];
+        }
         if(isset($brand['logo'])) {
             if($brand['logo']!=='spark-logo') throw new InvalidArgumentException('Unsupported brand logo.');
             self::url(self::MEDIA['spark-logo']['url'],$hosts);
@@ -189,6 +198,55 @@ final class SparkSprint_Email_Template_Renderer {
         return '<img src="'.self::h($src).'" alt="'.$alt.'" width="'.$width.'" style="display:block;width:100%;max-width:'.$width.'px;height:auto;margin:0 auto;border:0;">';
     }
 
+    // Email-safe layout tokens are fixed by the renderer, never interpreted from input.
+    // Preserve block order and plain text across presets. Use tables and inline styles
+    // for clients that discard CSS; each preset remains usable without decoration.
+    private static function design_profile($design) {
+        $profiles=array(
+            // compact typography; unboxed list; white letterhead and understated button
+            'minimal'=>array('gutter'=>36,'head'=>27,'body'=>15,'line'=>'1.65','font'=>'Arial,Helvetica,sans-serif','align'=>'left','visual'=>200,'feature'=>'line','button'=>'outline','header'=>'letter','footer'=>'left'),
+            // structured briefing; small left emblem; two-tone section emphasis
+            'executive'=>array('gutter'=>36,'head'=>30,'body'=>16,'line'=>'1.6','font'=>'Arial,Helvetica,sans-serif','align'=>'left','visual'=>240,'feature'=>'rail','button'=>'standard','header'=>'brief','footer'=>'left'),
+            // familiar brand banner; large title and generous image/callout styling
+            'hero'=>array('gutter'=>32,'head'=>32,'body'=>16,'line'=>'1.6','font'=>'Arial,Helvetica,sans-serif','align'=>'left','visual'=>320,'feature'=>'card','button'=>'standard','header'=>'banner','footer'=>'left'),
+            // magazine-style centered serif heading, narrow readable paragraphs
+            'editorial'=>array('gutter'=>44,'head'=>34,'body'=>17,'line'=>'1.7','font'=>'Georgia,Times New Roman,serif','align'=>'center','visual'=>280,'feature'=>'editorial','button'=>'outline','header'=>'masthead','footer'=>'center'),
+            // emphasized offer headline and large, full-width CTA
+            'offer'=>array('gutter'=>28,'head'=>36,'body'=>16,'line'=>'1.6','font'=>'Arial,Helvetica,sans-serif','align'=>'center','visual'=>320,'feature'=>'spotlight','button'=>'full','header'=>'spotlight','footer'=>'center'),
+            // digest typography and compact, separated feature rows
+            'newsletter'=>array('gutter'=>26,'head'=>29,'body'=>15,'line'=>'1.6','font'=>'Arial,Helvetica,sans-serif','align'=>'left','visual'=>300,'feature'=>'digest','button'=>'center','header'=>'digest','footer'=>'left')
+        );
+        return $profiles[$design];
+    }
+
+    private static function brand_header($brand,$profile,$preview,$primary,$header_text,$body_text) {
+        $name=self::h($brand['name']);
+        $logo=isset($brand['logo'])?self::media_image('spark-logo',$preview,120):'';
+        switch($profile['header']) {
+            case 'letter':
+                return '<tr><td class="ss-pad" style="padding:18px 36px;border-top:4px solid '.$primary.';border-bottom:1px solid #d7e3ea;color:'.$body_text.';font-size:18px;font-weight:bold;">'
+                    .($logo!==''?'<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="120">'.$logo.'</td><td style="padding-left:12px;">'.$name.'</td></tr></table>':$name).'</td></tr>';
+            case 'brief':
+                return '<tr><td class="ss-pad" bgcolor="'.$primary.'" style="background-color:'.$primary.';padding:16px 36px;color:'.$header_text.';font-size:19px;font-weight:bold;">'
+                    .($logo!==''?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td width="120">'.$logo.'</td><td align="right" style="padding-left:12px;color:'.$header_text.';">'.$name.'</td></tr></table>':$name).'</td></tr>'
+                    .'<tr><td height="5" bgcolor="#06d9fa" style="font-size:1px;line-height:5px;">&nbsp;</td></tr>';
+            case 'masthead':
+                return '<tr><td class="ss-pad" align="center" style="padding:24px 44px 18px;color:'.$body_text.';font-family:Georgia,Times New Roman,serif;font-size:25px;font-weight:bold;border-bottom:3px double '.$primary.';">'
+                    .$logo.'<div style="margin-top:8px;">'.$name.'</div></td></tr>';
+            case 'spotlight':
+                return '<tr><td class="ss-pad" align="center" bgcolor="'.$primary.'" style="padding:16px 28px 14px;background-color:'.$primary.';color:'.$header_text.';font-size:18px;font-weight:bold;border-bottom:8px solid #06d9fa;">'
+                    .$logo.'<div style="margin-top:8px;">'.$name.'</div></td></tr>';
+            case 'digest':
+                return '<tr><td class="ss-pad" style="padding:16px 26px;background-color:#ffffff;color:'.$body_text.';font-size:20px;font-weight:bold;">'
+                    .($logo!==''?'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td width="120">'.$logo.'</td><td align="right" style="padding-left:12px;">'.$name.'</td></tr></table>':$name).'</td></tr>'
+                    .'<tr><td bgcolor="'.$primary.'" height="12" style="font-size:1px;line-height:12px;background-color:'.$primary.';">&nbsp;</td></tr>';
+            default:
+                return '<tr><td class="ss-pad" bgcolor="'.$primary.'" style="padding:24px 32px;background-color:'.$primary.';color:'.$header_text.';font-size:22px;font-weight:bold;">'
+                    .(isset($brand['logo'])?'<div style="text-align:center;margin:0 0 10px;">'.self::media_image('spark-logo',$preview,160).'</div>':'')
+                    .'<div style="text-align:center;">'.$name.'</div></td></tr>';
+        }
+    }
+
     /**
      * Returns subject, preheader, HTML, plain text, unresolved token names and preview flag.
      * Preview omits all clickable URLs and remote images (packaged visual assets only). Non-preview rejects unresolved tokens.
@@ -208,52 +266,77 @@ final class SparkSprint_Email_Template_Renderer {
         $header_text=self::contrast_text($primary);
         $body_text=$brand['text']; // Reject unreadable text on a white content area by substituting dark ink.
         if(self::contrast_text($body_text)==='#000000') $body_text='#172f42';
+        $design=$s['design']??'hero';
+        $layout=self::design_profile($design);
+        $gutter=$layout['gutter']; $heading_size=$layout['head']; $body_size=$layout['body'];
+        $line=$layout['line']; $font=$layout['font']; $align=$layout['align'];
         $unsubscribe=self::expand_url($s['unsubscribe_url'],$context,$unresolved,$hosts,array('unsubscribe_url'),$preview);
         $html='<!doctype html><html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="x-apple-disable-message-reformatting"><title>'.self::h($subject).'</title>'
             .'<!--[if mso]><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml><![endif]-->'
-            .'<style>@media screen and (max-width:600px){.ss-pad{padding:24px 18px!important}.ss-heading{font-size:27px!important;line-height:1.25!important}.ss-cta{display:block!important;text-align:center!important}}</style></head>'
-            .'<body style="margin:0;padding:0;background-color:'.$bg.';font-family:Arial,Helvetica,sans-serif;color:'.$body_text.';">'
+            .'<style>@media screen and (max-width:600px){.ss-pad{padding-left:18px!important;padding-right:18px!important}.ss-heading{font-size:'.min($heading_size,30).'px!important;line-height:1.25!important}.ss-cta{display:block!important;text-align:center!important}}</style></head>'
+            .'<body data-ss-email-design="'.$design.'" style="margin:0;padding:0;background-color:'.$bg.';font-family:'.$font.';color:'.$body_text.';">'
             .'<div style="display:none;max-height:0;overflow:hidden;opacity:0;">'.self::h($pre).'</div>'
             .'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="'.$bg.'" style="width:100%;background-color:'.$bg.'"><tr><td align="center" style="padding:16px 8px;">'
             .'<!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->'
             .'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff">'
-            .'<tr><td class="ss-pad" bgcolor="'.$primary.'" style="padding:24px 32px;background-color:'.$primary.';color:'.$header_text.';font-size:22px;font-weight:bold;">'
-            .(isset($brand['logo'])?'<div style="text-align:center;margin:0 0 10px;">'.self::media_image('spark-logo',$preview,160).'</div>':'')
-            .'<div style="text-align:center;">'.self::h($brand['name']).'</div></td></tr>';
+            .self::brand_header($brand,$layout,$preview,$primary,$header_text,$body_text);
         if($preview) $html.='<tr><td class="ss-pad" style="padding:14px 32px;background-color:#fff3cd;color:#453500;font-size:14px;">Draft preview only. Links and remote image loads disabled.</td></tr>';
         $plain=$subject."\n".$brand['name']."\n\n"; $footer_extra='';
         foreach($s['blocks'] as $b) {
             switch($b['type']) {
                 case 'heading':
                     $v=self::expand($b['text'],$context,$unresolved,200,false);
-                    $html.='<tr><td class="ss-pad" style="padding:20px 32px 8px;"><h1 class="ss-heading" style="margin:0;color:'.$body_text.';font-size:32px;line-height:1.2;overflow-wrap:break-word;">'.self::h($v).'</h1></td></tr>';
+                    $heading_bg=$design==='offer'?'#f1f0fa':'#ffffff';
+                    $heading_rule=$design==='executive'?'border-left:5px solid '.$primary.';':($design==='newsletter'?'border-bottom:2px solid '.$primary.';':'');
+                    $html.='<tr><td class="ss-pad" align="'.$align.'" bgcolor="'.$heading_bg.'" style="padding:'.($design==='offer'?30:20).'px '.$gutter.'px 12px;background-color:'.$heading_bg.';'.$heading_rule.'"><h1 class="ss-heading" style="margin:0;color:'.$body_text.';font-family:'.$font.';font-size:'.$heading_size.'px;line-height:1.2;overflow-wrap:break-word;text-align:'.$align.';">'.self::h($v).'</h1></td></tr>';
                     $plain.=$v."\n\n";break;
                 case 'text':
                     $v=self::expand($b['text'],$context,$unresolved,self::MAX_TEXT,true);
-                    $html.='<tr><td class="ss-pad" style="padding:12px 32px;font-size:16px;line-height:1.6;color:'.$body_text.';overflow-wrap:break-word;">'.self::paragraphs($v).'</td></tr>';
+                    $html.='<tr><td class="ss-pad" style="padding:12px '.$gutter.'px;font-family:'.$font.';font-size:'.$body_size.'px;line-height:'.$line.';color:'.$body_text.';overflow-wrap:break-word;">'.self::paragraphs($v).'</td></tr>';
                     $plain.=$v."\n\n";break;
                 case 'cta':
                     $label=self::expand($b['label'],$context,$unresolved,100,false);
                     $url=self::expand_url($b['url'],$context,$unresolved,$hosts,array('approved_report_url','approved_checkout_url'),$preview);
-                    $button='style="display:inline-block;padding:14px 22px;border:1px solid '.$primary.';color:'.$header_text.';font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;" class="ss-cta"';
+                    $cta_mode=$layout['button'];
+                    $button_bg=$cta_mode==='outline'?'#ffffff':$primary;
+                    $button_color=$cta_mode==='outline'?$body_text:$header_text;
+                    $button='style="display:'.($cta_mode==='full'?'block':'inline-block').';padding:'.($cta_mode==='full'?'17px 22px':'14px 22px').';border:'.($cta_mode==='outline'?'2px':'1px').' solid '.$primary.';color:'.$button_color.';font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:22px;font-weight:bold;text-decoration:none;" class="ss-cta"';
                     $element=$preview?'<span '.$button.'>'.self::h($label).'</span>':'<a '.$button.' href="'.self::h($url).'">'.self::h($label).'</a>';
-                    $html.='<tr><td class="ss-pad" style="padding:12px 32px;"><table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="'.$primary.'" style="background-color:'.$primary.';border-radius:5px;">'.$element.'</td></tr></table></td></tr>';
+                    $centered=in_array($cta_mode,array('full','center'),true)||$design==='editorial';
+                    $html.='<tr><td class="ss-pad" align="'.($centered?'center':'left').'" style="padding:12px '.$gutter.'px;"><table role="presentation" '.($cta_mode==='full'?'width="100%" ':'').'cellspacing="0" cellpadding="0" border="0"><tr><td align="'.($centered?'center':'left').'" bgcolor="'.$button_bg.'" style="background-color:'.$button_bg.';border-radius:'.($cta_mode==='outline'?0:5).'px;">'.$element.'</td></tr></table></td></tr>';
                     $plain.=$label.': '.($preview?'[Preview link disabled]':$url)."\n\n";break;
                 case 'image':
                     $alt=self::expand($b['alt'],$context,$unresolved,200,false);
+                    $full_width=600-2*$gutter;
                     $element=$preview?'<p style="margin:0;background-color:#f1f5f8;padding:24px;text-align:center;color:#172f42;">Image preview disabled: '.self::h($alt).'</p>'
-                        :'<img src="'.self::h($b['url']).'" alt="'.self::h($alt).'" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;">';
-                    $html.='<tr><td class="ss-pad" style="padding:12px 32px;">'.$element.'</td></tr>';
+                        :'<img src="'.self::h($b['url']).'" alt="'.self::h($alt).'" width="'.$full_width.'" style="display:block;width:100%;max-width:'.$full_width.'px;height:auto;border:0;">';
+                    $html.='<tr><td class="ss-pad" style="padding:12px '.$gutter.'px;">'.$element.'</td></tr>';
                     $plain.='Image: '.$alt."\n\n";break;
                 case 'visual':
-                    $html.='<tr><td class="ss-pad" align="center" style="padding:12px 32px;">'.self::media_image($b['asset'],$preview,320).'</td></tr>';
+                    $image_frame=$design==='editorial'?'border-top:1px solid #d7e3ea;border-bottom:1px solid #d7e3ea;':($design==='offer'?'background-color:#f1f0fa;':'');
+                    $html.='<tr><td class="ss-pad" align="center" style="padding:'.($design==='minimal'?8:16).'px '.$gutter.'px;'.$image_frame.'">'.self::media_image($b['asset'],$preview,$layout['visual']).'</td></tr>';
                     $plain.='Image: '.self::MEDIA[$b['asset']]['alt']."\n\n";break;
                 case 'feature':
                     $label=self::expand($b['label'],$context,$unresolved,120,false);
                     $v=self::expand($b['text'],$context,$unresolved,500,true);
-                    $html.='<tr><td class="ss-pad" style="padding:8px 32px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f4f7fb" style="background-color:#f4f7fb;border-radius:8px;">'
-                        .'<tr><td width="52" valign="top" style="padding:16px 5px 16px 16px;"><span aria-hidden="true" style="display:block;text-align:center;line-height:38px;width:38px;height:38px;background-color:'.$primary.';color:'.$header_text.';font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:bold;border-radius:8px;">'.self::h(self::SYMBOLS[$b['symbol']]).'</span></td>'
-                        .'<td valign="top" style="padding:16px;font-size:15px;line-height:1.5;color:'.$body_text.';overflow-wrap:break-word;"><strong style="display:block;margin-bottom:4px;font-size:16px;">'.self::h($label).'</strong>'.self::paragraphs($v).'</td></tr></table></td></tr>';
+                    $symbol=self::h(self::SYMBOLS[$b['symbol']]);
+                    $copy='<strong style="display:block;margin-bottom:4px;font-size:16px;">'.self::h($label).'</strong>'.self::paragraphs($v);
+                    $mode=$layout['feature'];
+                    if($mode==='line'||$mode==='digest') {
+                        $rule=$mode==='digest'?'border-bottom:1px solid #d7e3ea;':'';
+                        $html.='<tr><td class="ss-pad" style="padding:8px '.$gutter.'px;'.$rule.'"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr>'
+                            .'<td width="28" valign="top" style="padding:4px 6px 4px 0;font-size:20px;font-weight:bold;color:'.$body_text.';"><span aria-hidden="true">'.$symbol.'</span></td>'
+                            .'<td valign="top" style="padding:4px 0;font-family:'.$font.';font-size:15px;line-height:1.5;color:'.$body_text.';overflow-wrap:break-word;">'.$copy.'</td></tr></table></td></tr>';
+                    } elseif($mode==='editorial') {
+                        $html.='<tr><td class="ss-pad" style="padding:12px '.$gutter.'px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td style="border-left:3px solid '.$primary.';padding:8px 12px;font-family:Georgia,Times New Roman,serif;font-size:17px;line-height:1.6;color:'.$body_text.';">'
+                            .'<span aria-hidden="true" style="font-size:20px;font-weight:bold;">'.$symbol.'</span> '.$copy.'</td></tr></table></td></tr>';
+                    } else {
+                        $card_bg=$mode==='spotlight'?'#f1f0fa':'#f4f7fb';
+                        $card_style=$mode==='rail'?'border-left:4px solid '.$primary.';':($mode==='spotlight'?'border:2px solid '.$primary.';border-radius:10px;':'border-radius:8px;');
+                        $html.='<tr><td class="ss-pad" style="padding:8px '.$gutter.'px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="'.$card_bg.'" style="background-color:'.$card_bg.';'.$card_style.'">'
+                            .'<tr><td width="52" valign="top" style="padding:16px 5px 16px 16px;"><span aria-hidden="true" style="display:block;text-align:center;line-height:38px;width:38px;height:38px;background-color:'.$primary.';color:'.$header_text.';font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:bold;border-radius:8px;">'.$symbol.'</span></td>'
+                            .'<td valign="top" style="padding:16px;font-size:15px;line-height:1.5;color:'.$body_text.';overflow-wrap:break-word;">'.$copy.'</td></tr></table></td></tr>';
+                    }
                     $plain.=$label."\n".$v."\n\n";break;
                 case 'separator':
                     $html.='<tr><td style="padding:8px 32px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td height="1" bgcolor="#d7e3ea" style="font-size:1px;line-height:1px;background-color:#d7e3ea;">&nbsp;</td></tr></table></td></tr>';
@@ -261,7 +344,7 @@ final class SparkSprint_Email_Template_Renderer {
                 case 'footer': $footer_extra=self::expand($b['text'],$context,$unresolved,1000,true);break;
             }
         }
-        $html.='<tr><td class="ss-pad" bgcolor="#f4f7fb" style="padding:24px 32px;background-color:#f4f7fb;color:#354b5d;font-size:13px;line-height:1.6;">'
+        $html.='<tr><td class="ss-pad" align="'.$layout['footer'].'" bgcolor="#f4f7fb" style="padding:24px '.$gutter.'px;background-color:#f4f7fb;color:#354b5d;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;">'
             .($footer_extra!==''?self::paragraphs($footer_extra).'<br><br>':'')
             .self::h($sender['name']).'<br>'.self::h($sender['address']).'<br>'.self::h($sender['email']).'<br><br>'
             .($preview?'Unsubscribe link disabled in preview.':'<a style="text-decoration:underline;color:#1761a6;" href="'.self::h($unsubscribe).'">Unsubscribe</a>')

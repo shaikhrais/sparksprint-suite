@@ -84,6 +84,16 @@ $bad=$branded;$bad['blocks'][2]['asset']='https://evil.example/image.png';
 $reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Unapproved illustration asset blocked.');
 $bad=$branded;$bad['blocks'][3]['symbol']='<svg>';
 $reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Unapproved icon markup blocked.');
+$presets=SparkSprint_Email_Template_Renderer::design_presets();
+$assert(array_keys($presets)===array('minimal','executive','hero','editorial','offer','newsletter'),'Stable reusable preset catalog has exactly six designs.');
+$assert(!isset($n['design'])&&strpos($preview['html'],'data-ss-email-design="hero"')!==false,'Old specs normalize unchanged and render with default branded hero.');
+$with_design=$spec;$with_design['design']='editorial';
+$assert(SparkSprint_Email_Template_Renderer::normalize($with_design)['design']==='editorial','Preset selection survives canonical normalization.');
+$bad=$spec;$bad['design']='custom-html';
+$reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Unknown design name blocked.');
+$bad=$spec;$bad['design']=array('hero');
+$reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Non-scalar design value blocked.');
+$matrix=0;$defaults=array();
 $fixtures=glob(dirname(__DIR__).'/assets/email-templates/*.json');
 $assert(count($fixtures)===12,'Twelve reusable draft templates shipped.');
 foreach($fixtures as $fixture){
@@ -95,5 +105,26 @@ foreach($fixtures as $fixture){
     foreach($sources[1] as $src) $offline=$offline&&strpos($src,'data:image/png;base64,')===0;
     $assert($p['preview']&&in_array('unsubscribe_url',$p['unresolved'],true)&&strpos($p['html'],'href=')===false&&$offline,'Safe branded preview of '.basename($fixture));
     $assert($json['brand']['logo']==='spark-logo'&&count(array_filter($json['blocks'],static function($b){return $b['type']==='feature';}))>=2,'Meaningful feature callouts present: '.basename($fixture));
+    $defaults[$json['design']]=true;
+    $assert(isset($presets[$json['design']]),'Seed design is known: '.basename($fixture));
+    $variants=array();
+    foreach($presets as $design=>$label) {
+        $variant=$json;$variant['design']=$design;
+        $v=SparkSprint_Email_Template_Renderer::render($variant,array(),true);
+        $assert(strpos($v['html'],'data-ss-email-design="'.$design.'"')!==false
+            && strpos($v['html'],'[if mso]')!==false && strpos($v['html'],'max-width:600px')!==false,
+            'Preset has responsive email layout: '.basename($fixture).' / '.$design);
+        preg_match_all('/<img src="([^"]+)"/',$v['html'],$imgs);
+        $offline_images=count($imgs[1])===2;
+        foreach($imgs[1] as $source) $offline_images=$offline_images&&strpos($source,'data:image/png;base64,')===0;
+        $assert($offline_images&&strpos($v['html'],'href=')===false&&strpos($v['html'],'alt="SparkSprint logo"')!==false,
+            'Preset retains logo and inert local imagery: '.basename($fixture).' / '.$design);
+        $assert($p['text']===$v['text']&&$p['subject']===$v['subject']&&$p['preheader']===$v['preheader']&&$p['unresolved']===$v['unresolved'],
+            'Preset preserves content and unresolved tokens: '.basename($fixture).' / '.$design);
+        $variants[]=hash('sha256',preg_replace('/data-ss-email-design="[^"]+"/','',$v['html']));
+        $matrix++;
+    }
+    $assert(count(array_unique($variants))===6,'All six presets generate distinct HTML beyond design marker: '.basename($fixture));
 }
+$assert($matrix===72&&count($defaults)===6,'Full 12 template × 6 preset matrix and all default families covered.');
 echo "PASS: no email API, recipients or delivery operation executed.\n";

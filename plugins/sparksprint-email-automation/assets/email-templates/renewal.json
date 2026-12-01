@@ -44,5 +44,6 @@
       "type": "footer",
       "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
     }
-  ]
+  ],
+  "design": "minimal"
 }

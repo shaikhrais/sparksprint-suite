@@ -219,6 +219,10 @@ async function verifyWrites(page,key) {
           assert(await flowTab.locator('.ss-ea-seeds a').count()>=12,'Template gallery missing');
           const contentForm=flowTab.locator('form').filter({has:flowTab.locator('.ss-ea-spec-editor[data-kind=template]')});
           await contentForm.locator('input[name=title]').fill('Synthetic browser responsive template');
+          const designControl=contentForm.getByLabel('Email design',{exact:true});
+          assert(await designControl.locator('option').count()===6,'Six email designs missing');
+          await designControl.selectOption('editorial');
+          assert(JSON.parse(await contentForm.locator('textarea[name=spec]').inputValue()).design==='editorial','Selected design not reflected in saved specification');
           await contentForm.getByRole('button',{name:'Save immutable template draft',exact:true}).click();
           await flowTab.waitForURL(url=>url.searchParams.get('result')==='saved');
           const templateRecord=flowTab.locator('.ss-ea-record').filter({hasText:'Synthetic browser responsive template'});
@@ -226,6 +230,7 @@ async function verifyWrites(page,key) {
           await templateRecord.getByRole('button',{name:'Preview only',exact:true}).click();
           await flowTab.locator('#ss-preview').waitFor();
           assert(await flowTab.locator('#ss-preview').getAttribute('sandbox')==='','Preview iframe not sandboxed');
+          assert((await flowTab.locator('#ss-preview').getAttribute('srcdoc')).includes('data-ss-email-design="editorial"'),'Saved selected design not reflected in renderer');
           await flowTab.locator('#ss-device').selectOption('390');
           assert((await flowTab.locator('#ss-preview').getAttribute('style')).includes('390px'),'Responsive phone preview control');
           await flowTab.screenshot({path:path.join(output,'email-responsive-template-preview.png'),animations:'disabled'});

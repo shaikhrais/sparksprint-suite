@@ -80,7 +80,7 @@ def validate_email_asset(slug, rel, data):
         if rel == EMAIL_CATALOG_PATH:
             if set(asset) != {"schema_version", "status", "blueprints"} or not isinstance(asset.get("blueprints"), list):
                 raise ValueError("Invalid campaign catalog shape")
-        elif set(asset) != {"title", "subject", "preheader", "brand", "sender", "unsubscribe_url", "blocks"} or not isinstance(asset.get("blocks"), list):
+        elif (set(asset) - {"design"} != {"title", "subject", "preheader", "brand", "sender", "unsubscribe_url", "blocks"} or not isinstance(asset.get("blocks"), list) or ("design" in asset and asset["design"] not in ("minimal", "executive", "hero", "editorial", "offer", "newsletter"))):
             raise ValueError("Invalid declarative template shape")
     except (ValueError, UnicodeDecodeError) as e:
         raise RuntimeError("Invalid email design JSON") from e

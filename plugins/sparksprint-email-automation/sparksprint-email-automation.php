@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Email Automation
  * Description: Independent private email workflow draft builder and consent-aware rehearsals. Never sends or schedules email.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -17,7 +17,7 @@ require_once __DIR__.'/includes/campaign-reporting.php';
 require_once __DIR__.'/includes/marketing-workspace.php';
 
 final class SparkSprint_Email_Automation {
-    const VERSION='0.2.1';
+    const VERSION='0.2.2';
     const SCHEMA_VERSION='0.1.0';
     const CAP='manage_options';
     const PAGE='ss-email-automation';
