@@ -1,4 +1,4 @@
-# SparkSprint Mail Suite 0.2.8
+# SparkSprint Mail Suite 0.2.9
 
 WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
 
@@ -80,3 +80,6 @@ Elementor Form action `SparkSprint Form Notification` is available when Elemento
 
 ### 0.2.8
 Visible Send action opens review; owner API sending is separately opt-in, exact mailbox, capability-checked, and consumes the confirmed draft once. Staff confirmation remains unchanged.
+
+### 0.2.9
+A newly stored shortcode lead triggers a fixed owner notification without visitor details; existing Elementor notifications remain separate and duplicates do not send.

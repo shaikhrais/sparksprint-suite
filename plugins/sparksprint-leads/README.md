@@ -34,3 +34,6 @@ Lead table opts into the shared loaded-row filter and sort when Portal is active
 
 ## 0.1.4
 The owner can correct the stored website URL on the existing private lead update form for lead-specific manual audit reporting. URL validation is reused from lead capture; old forms without the field preserve the existing value. This does not alter reply/marketing consent or remove an opt-out, merge records, access the site, check reachability, or communicate externally. The Sales report builder applies its narrower clean public URL syntax rules.
+
+### 0.1.6
+Explicit Elementor CRM Inquiry action and simplified audit shortcode `[sparksprint_lead_form audit="1"]`; new records trigger fixed owner notice and one-time audit receipt only on the exact audit path. No marketing consent is inferred.
