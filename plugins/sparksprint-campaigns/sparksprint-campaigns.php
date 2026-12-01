@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Campaign Planning
  * Description: Private customer campaign plans, owner approval, and manual performance records; no external launch.
- * Version: 0.2.3
+ * Version: 0.2.4
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -49,7 +49,7 @@ final class SparkSprint_Campaigns {
 
     public static function assets(){
         if(!current_user_can(self::CAP)||!isset($_GET['page'])||!is_string($_GET['page'])||$_GET['page']!==self::SLUG)return;
-        wp_enqueue_style('ss-campaign-board',plugins_url('assets/campaign-board.css',__FILE__),array(),'0.2.3');
+        wp_enqueue_style('ss-campaign-board',plugins_url('assets/campaign-board.css',__FILE__),array(),'0.2.4');
     }
     public static function menu() {
         add_menu_page('SparkSprint Campaign Planning', 'Campaign Planning', self::CAP, self::SLUG, array(__CLASS__, 'screen'), 'dashicons-clipboard', 65);

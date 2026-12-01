@@ -22,3 +22,6 @@
 .sscb a:focus-visible,.sscb button:focus-visible,.sscb input:focus-visible,.sscb select:focus-visible,.sscb textarea:focus-visible,.sscb .sscb-table:focus-visible{outline:3px solid #7c3aed;outline-offset:2px}
 @media(max-width:600px){.sscb .sscb-hero-art{display:none}.sscb .sscb-board,.sscb .sscb-editor{padding:12px}.sscb .sscb-cards{grid-template-columns:1fr}.sscb .sscb-links a{flex:1 1 160px}}
 @media(prefers-reduced-motion:no-preference){.sscb .sscb-card,.sscb .sscb-links a{transition:transform .18s ease,box-shadow .18s ease}.sscb .sscb-card:hover,.sscb .sscb-links a:hover{transform:translateY(-2px);box-shadow:0 8px 18px #17255416}}
+
+/* Full-width metric values prevent mid-word wrapping in narrow desktop cards. */
+.sscb .sscb-card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}.sscb .sscb-card>div{min-width:0}.sscb .sscb-card strong{overflow-wrap:normal;word-break:normal;font-size:clamp(18px,1.75vw,24px)}.sscb .sscb-card small{overflow-wrap:break-word}

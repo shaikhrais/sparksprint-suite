@@ -311,6 +311,8 @@ async function verifyWrites(page,key) {
         } finally {await flowTab.close();}
       }
       assert(await page.locator('.ssrd-chart-grid .ssrd-chart-card').count()===4,'Owner chart cards missing');
+      const spectrum=await page.locator('#ss-portal-content .ssrd .ssrd-grid > .ssrd-kpi').first().evaluate(el=>({background:getComputedStyle(el).backgroundImage,border:getComputedStyle(el).borderTopWidth}));
+      assert(spectrum.background.includes('linear-gradient')&&spectrum.border==='4px','Portal central CSS must not override spectrum cards');
       assert(await page.locator('.ssrd-owner-chart').count()===1,'Actual monthly revenue chart missing');
       assert(await page.locator('.ssrd-donut').count()===1,'Actual CRM outcomes chart missing');
       await page.locator('.ssrd-chart-grid').screenshot({path:path.join(output,'owner-analytics-'+device+'.png'),animations:'disabled'});
