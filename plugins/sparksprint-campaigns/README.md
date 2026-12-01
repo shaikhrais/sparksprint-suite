@@ -1,4 +1,4 @@
-# SparkSprint Campaign Planning 0.2.2
+# SparkSprint Campaign Planning 0.2.3
 
 Private WordPress admin-only campaign plans, owner approval and manual performance tracking. Existing agency/unassigned records remain compatible. Activate on disposable staging, open **Campaign Planning** in WP admin. New campaigns can be bound to an existing published/private customer business (with configured status), or kept agency/unassigned. Ownership is fixed after creation and checked against both the private record and its parent. Filter records by customer; a customer-linked campaign includes a link to that customer's monthly artwork calendar for the campaign's start month.
 
@@ -15,3 +15,5 @@ Campaign planning does not create or publish social posts. The customer-specific
 
 ## Campaign performance board
 The owner can view all campaigns, filtered by customer and paginated. Approved/tracking/completed campaigns support source-referenced, version-checked cumulative measured expenses, clicks, leads, conversations, qualified/won leads and verified paid customers. CPL = expense/leads, CAC = expense/paid customers, lead conversion = leads/clicks. Undefined denominators are N/A; missing measurements are not zero. Counts may overlap across campaigns; no aggregate attribution is inferred. CRM, Kanban and existing customer conversation workspaces remain the source for individual follow-up. No provider launch, automated email or spending.
+
+Version 0.2.3 adds scoped responsive visual styling, local inline SVG icons, a gradient campaign banner, four colorful KPI cards, measured status distribution, visible workflow shortcuts and an accessible scrollable measurements table. No extra services or external images; reduced-motion preferences are respected.

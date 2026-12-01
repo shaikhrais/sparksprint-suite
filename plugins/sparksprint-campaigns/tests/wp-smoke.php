@@ -64,6 +64,10 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check($cells[7]==='10.0%'&&$cells[8]==='10.00'&&$cells[9]==='100.00','correct conversion CPL and CAC');
         $check(SparkSprint_Campaigns::board_cells(null)===array_fill(0,11,'Not measured'),'missing data not invented');
         $failure($step('measure',5,$measurement));
+        $_GET=array('ss_id'=>(string)$id);
+        ob_start();SparkSprint_Campaigns::screen();$board=ob_get_clean();
+        $check(strpos($board,'sscb-hero')!==false&&strpos($board,'sscb-card-purple')!==false&&strpos($board,'sscb-stage-grid')!==false&&strpos($board,'sscb-table')!==false,'premium campaign UI and stage graph rendered');
+        $check(strpos($board,'100.00')!==false&&strpos($board,'Lead conversion')!==false&&strpos($board,'Customer conversations')!==false,'actual metrics and workflow shortcuts visible');
 
         $check(class_exists('SparkSprint_Customers'),'customer dependency available');
         SparkSprint_Customers::register_post_type();
