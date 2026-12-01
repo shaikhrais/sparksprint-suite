@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Mail
  * Description: Private Hostinger mailbox workspace, staff assignment registry, scoped Inbox/Sent and independently enabled manual staff sending.
- * Version: 0.2.6
+ * Version: 0.2.7
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -320,7 +320,7 @@ final class SparkSprint_Mail {
         echo '</ol></nav>';
         self::workspace_section('ss-mail-configuration','1. Provider configuration','Hostinger mailbox access uses a dedicated private server-side vault outside the public webroot. Only administrators can connect each selected address. Initial page load makes no provider request.');
         echo '<p>Legacy owner IMAP/SMTP mailbox: '.(self::configured() ? 'Credentials present on server (not displayed); mailbox reference '.esc_html(substr(hash('sha256',strtolower(trim(SPARKSPRINT_MAIL_USER))),0,12)) : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Manual system sender (info@sparksprint.ca): '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
-        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p></section>';
+        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p>';SparkSprint_Form_Notifications::settings();echo '</section>';
         self::workspace_section('ss-mail-connections','2. Verify selected accounts','Only explicitly configured addresses may be verified. Previously verified means local evidence exists; the exact address is checked again before every API read. Use the mailbox-specific Inbox and Sent controls below.');
         SparkSprint_Hostinger_Mail_API::owner_panel();
         echo '</section>';

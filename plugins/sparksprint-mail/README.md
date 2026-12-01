@@ -1,4 +1,4 @@
-# SparkSprint Mail Suite 0.2.6
+# SparkSprint Mail Suite 0.2.7
 
 WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
 
@@ -75,5 +75,5 @@ Staff API sending uses the official fixed mailbox /send operation, manually enab
 ### Mail workspace 0.2.5
 A responsive Inbox/Sent tab interface and a modal plain-text reader, compose/reply/forward dialog, and task shortcut. Reads use nonce-checked same-origin AJAX with per-request assignment revalidation. Threaded API replies and forwards validate the source UID, folder and Message-ID hash before preview and again before send; forward is text only. No tracking images or attachments are shown. Native form fallback and confirmation/suppression guard remain. API mail tasks are not persisted against unstable UID references. Reference layouts: Gmail Reading Pane, Outlook Web App, and Hostinger Mail API documentation.
 
-### 0.2.6: Website form notifications
-Elementor Form action `SparkSprint Form Notification` is available when Elementor Pro registers actions. Add it only to the four approved public form types and retain Collect Submissions; replace the native Email action instead of sending duplicate notices. Fixed sender is the exact connected info@sparksprint.ca mailbox, recipient is WordPress admin_email, and visitor input is body-only. Rate caps and no retries. No general wp_mail interception, no credentials in frontend, no new subscription or external recipient. On provider failure the form reports delivery uncertainty rather than pretending success.
+### 0.2.7: Website form notifications
+Elementor Form action `SparkSprint Form Notification` is available when Elementor Pro registers actions. Add it only to the four approved public form types and retain Collect Submissions; replace the native Email action instead of sending duplicate notices. Fixed sender is the exact connected info@sparksprint.ca mailbox, recipient is an administrator-saved separate notification address (not WordPress admin_email), and visitor input is body-only. Rate caps and no retries. No general wp_mail interception, no credentials in frontend, no new subscription or external recipient. On provider failure the form reports delivery uncertainty rather than pretending success.

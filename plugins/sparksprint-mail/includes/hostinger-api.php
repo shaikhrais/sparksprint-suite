@@ -223,7 +223,7 @@ final class SparkSprint_Hostinger_Mail_API {
     /** Internal website form notifications always target the site's configured administrator. */
     static function send_form_notice($kind,$text) {
         if(!class_exists('SparkSprint_Form_Notifications')||!SparkSprint_Form_Notifications::dispatching()||!in_array($kind,['footer','article','contact','enquiry'],true))return false;
-        $address=self::SYSTEM_SENDER;$to=SparkSprint_Mail::address(get_option('admin_email',''));
+        $address=self::SYSTEM_SENDER;$to=SparkSprint_Form_Notifications::recipient();
         $text=SparkSprint_Mail::clean_body($text);if(!$to||$text===''||!self::connected($address))return false;
         $r=self::record($address);$id=self::identity(self::get($address,'/me'),$address);
         if(!$r||!$id||$r['order']!==$id['order']||$r['resource']!==$id['resource']||self::record($address)!==$r)return false;

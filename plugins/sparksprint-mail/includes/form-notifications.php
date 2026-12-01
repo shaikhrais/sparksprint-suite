@@ -5,7 +5,24 @@ final class SparkSprint_Form_Notifications {
     const KINDS=['footer'=>'Footer newsletter','article'=>'Article newsletter','contact'=>'Contact page','enquiry'=>'Enquiry popup'];
     private static $dispatching=false;
     static function dispatching(){return self::$dispatching===true;}
-    static function boot(){add_action('elementor_pro/forms/actions/register',[__CLASS__,'register']);}
+    const OPTION='ss_form_notification_recipient_v1';
+    static function boot(){add_action('elementor_pro/forms/actions/register',[__CLASS__,'register']);add_action('admin_post_ss_form_notification_settings',[__CLASS__,'settings_action']);}
+    static function recipient(){return SparkSprint_Mail::address(get_option(self::OPTION,''));}
+    static function settings_action(){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!current_user_can('manage_options'))wp_die('Access denied.','',['response'=>403]);
+        check_admin_referer('ss_form_notification_settings');
+        $raw=isset($_POST['recipient'])&&is_string($_POST['recipient'])?trim(wp_unslash($_POST['recipient'])):'';
+        $recipient=SparkSprint_Mail::address($raw);
+        if(isset($_POST['disable'])&&$_POST['disable']==='1')delete_option(self::OPTION);
+        elseif($recipient&&isset($_POST['confirm'])&&$_POST['confirm']==='1')update_option(self::OPTION,$recipient,false);
+        wp_safe_redirect(add_query_arg('page',SparkSprint_Mail::PAGE,admin_url('admin.php')).'#ss-mail-configuration',303);exit;
+    }
+    static function settings(){
+        if(!current_user_can('manage_options'))return;
+        $to=self::recipient();
+        echo '<section><h3>Website form notifications</h3><p>Fixed sender: info@sparksprint.ca. Site form notifications only. Current recipient: '.esc_html($to?:'Not configured').'</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_form_notification_settings">';wp_nonce_field('ss_form_notification_settings');
+        echo '<label>Owner notification email <input type="email" name="recipient" value="'.esc_attr($to).'" required></label> <label><input type="checkbox" name="confirm" value="1" required> I confirm this internal recipient.</label> <button type="submit" class="button">Save recipient</button></form><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_form_notification_settings"><input type="hidden" name="disable" value="1">';wp_nonce_field('ss_form_notification_settings');echo '<button type="submit" class="button">Disable form notifications</button></form></section>';
+    }
     static function register($registrar){
         if(!class_exists('\\ElementorPro\\Modules\\Forms\\Classes\\Action_Base'))return;
         require_once __DIR__.'/elementor-form-action.php';

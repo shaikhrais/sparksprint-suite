@@ -117,6 +117,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $before=count($requests);
         $assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false&&count($requests)===$before,'Disconnected mailbox makes no requests');
         $assert(SparkSprint_Hostinger_Mail_API::connect($info,true),'Owner verifies system sender exact connection');
+        update_option(SparkSprint_Form_Notifications::OPTION,'owner@example.invalid',false);
         add_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10,4);
         wp_set_current_user(0);
         $count=count($send_calls);
@@ -124,10 +125,10 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $fields=[['type'=>'email','value'=>'visitor@example.invalid'],['type'=>'text','value'=>'Ignored newsletter field']];
         $assert(SparkSprint_Form_Notifications::send('footer',$fields)&&count($send_calls)===$count+1,'Validated form action uses exact system sender without user login');
         $sent=$send_calls[$count];
-        $assert($sent[0]===$info&&$sent[1]==='/mailboxes/ACFixtureInfo/send'&&$sent[2]['to']===[get_option('admin_email')]&&strpos($sent[2]['text'],'visitor@example.invalid')!==false&&strpos($sent[2]['text'],'Ignored newsletter field')===false,'Recipient is owner only, visitor address is body text, no extra fields');
+        $assert($sent[0]===$info&&$sent[1]==='/mailboxes/ACFixtureInfo/send'&&$sent[2]['to']===['owner@example.invalid']&&strpos($sent[2]['text'],'visitor@example.invalid')!==false&&strpos($sent[2]['text'],'Ignored newsletter field')===false,'Recipient is owner only, visitor address is body text, no extra fields');
         $assert(!SparkSprint_Form_Notifications::send('unknown',$fields)&&!SparkSprint_Form_Notifications::send('footer',[['type'=>'email','value'=>"bad\nheader"]]),'Unknown form kind and invalid email denied');
         remove_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10);
-        delete_transient('ss_form_rate_footer');
+        delete_option(SparkSprint_Form_Notifications::OPTION);delete_transient('ss_form_rate_footer');
         $ip=$_SERVER['REMOTE_ADDR']??'';if(!is_string($ip)||!filter_var($ip,FILTER_VALIDATE_IP))$ip='unknown';
         delete_transient('ss_form_rate_'.substr(hash_hmac('sha256','footer|'.$ip,wp_salt('nonce')),0,40));
 
