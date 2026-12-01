@@ -8,4 +8,4 @@ The CSS is a small browser-native interpretation of these guidelines, not a repl
 
 ## Motion Settings
 
-On supported ERP pages, use Motion settings at lower right to choose fast, normal or relaxed speed and independently toggle the seven animation groups. The preference is stored only in local browser storage; it has no effect on accounts, access or actions. Reset restores defaults. OS reduced-motion takes priority. Turning loading motion off retains static progress feedback.
+On supported ERP pages, use Motion settings near the top of the content area to choose fast, normal or relaxed speed and independently toggle the seven animation groups. The preference is stored only in local browser storage; it has no effect on accounts, access or actions. Reset restores defaults. OS reduced-motion takes priority. Turning loading motion off retains static progress feedback.

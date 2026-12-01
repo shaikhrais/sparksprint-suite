@@ -421,6 +421,16 @@ async function verifyWrites(page,key) {
 
     } else {
       if(key==='caller'){
+        const motion=page.locator('#ss-portal-content .ss-motion-settings');
+        assert(await motion.count()===1,'Motion settings remains inside the workspace');
+        await motion.locator('summary').click();
+        await motion.getByRole('checkbox',{name:'Cards and widgets'}).uncheck();
+        assert(await page.locator('html').getAttribute('data-ss-motion-cards')==='off','Card animation independently disabled');
+        await motion.getByRole('checkbox',{name:'All animations'}).uncheck();
+        assert(await page.locator('html').getAttribute('data-ss-motion-all')==='off','Master motion disabled');
+        await motion.getByRole('button',{name:'Reset defaults'}).click();
+        assert(await page.locator('html').getAttribute('data-ss-motion-all')==='on','Master motion reset');
+        await motion.locator('summary').click();
         const dialer=page.locator('[data-ss-voip-call]').first();
         if(await dialer.count()){
           await dialer.getByRole('button',{name:'Dialer'}).click();

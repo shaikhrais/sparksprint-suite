@@ -19,7 +19,8 @@ function apply(){
 function save(){try{localStorage.setItem(key,JSON.stringify(prefs));}catch(_){}apply();}
 function make(tag,text){const node=document.createElement(tag);if(text)node.textContent=text;return node;}
 function render(){
- if(panel||!document.querySelector('#ss-portal-content,body.ss-backend-ui #wpbody-content'))return;
+ const root=document.querySelector('#ss-portal-content,body.ss-backend-ui #wpbody-content');
+ if(!root||panel?.isConnected)return;
  panel=make('details');panel.className='ss-motion-settings';panel.append(make('summary','Motion settings'));
  const body=make('div');body.className='ss-motion-settings__body';panel.append(body);
  body.append(make('strong','Animation preferences'),make('p','Applies to this browser. Your device’s reduced-motion setting always takes priority.'));
@@ -35,7 +36,8 @@ function render(){
  speed.addEventListener('change',()=>{prefs.speed=speed.value;save();});
  for(const [group,label] of [['page','Page transitions'],['cards','Cards and widgets'],['charts','Charts and meters'],['icons','Icons'],['dialogs','Dialogs'],['loading','Loading animation'],['buttons','Button and field feedback']])toggle(group,label);
  const reset=make('button','Reset defaults');reset.type='button';reset.addEventListener('click',()=>{prefs=defaults();speed.value=prefs.speed;for(const [name,input] of Object.entries(fields))input.checked=prefs[name];save();});body.append(reset);
- document.body.append(panel);
+ const toolbar=root.querySelector('.ssui-toolbar');
+ if(toolbar)toolbar.after(panel);else root.prepend(panel);
 }
 apply();
 document.addEventListener('DOMContentLoaded',render);
