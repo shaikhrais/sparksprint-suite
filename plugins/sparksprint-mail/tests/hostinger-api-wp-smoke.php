@@ -1,0 +1,101 @@
+<?php
+/** Real WP roles, options, admin-post and portal, disposable fake provider only. */
+if(!defined('ABSPATH')||PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC_CI!==true||
+    wp_get_environment_type()!=='local'||defined('SPARKSPRINT_MAIL_API_TOKENS')||defined('SPARKSPRINT_MAIL_ENABLE_API'))
+    throw new RuntimeException('Disposable synthetic API configuration required.');
+(function(){
+    $assert='ss_smoke_mail_assert';$admin=get_current_user_id();
+    $prefix='api.'.str_replace('-','',wp_generate_uuid4());$a=$prefix.'.a@sparksprint.ca';$b=$prefix.'.b@sparksprint.ca';$info='info@sparksprint.ca';
+    define('SPARKSPRINT_MAIL_ENABLE_API',true);
+    define('SPARKSPRINT_MAIL_API_TOKENS',[$a=>'synthetic-token-only-a-123',$b=>'synthetic-token-only-b-123',$info=>'synthetic-token-only-info-123']);
+    $ids=[$a=>'ACFixtureA',$b=>'ACFixtureB',$info=>'ACFixtureInfo'];$requests=[];$modes=[];$users=[];
+    $fixture=static function($response,$address,$path)use(&$requests,&$modes,$ids,$a,$b){
+        $requests[]=[$address,$path];
+        $mode=$modes[$address]??'ok';$resource=$ids[$address]??'';
+        if($mode==='redirect')return ['status'=>302,'body'=>'{}'];
+        if($mode==='oversize')return ['status'=>200,'body'=>str_repeat('x',SparkSprint_Hostinger_Mail_API::LIMIT+1)];
+        if($path==='/me'){
+            $mailboxes=[['resourceId'=>$mode==='changed'?'ACChanged':$resource,'address'=>$mode==='mismatch'?$b:$address]];
+            if($mode==='broad')$mailboxes[]=['resourceId'=>'ACOther','address'=>'other@sparksprint.ca'];
+            return ['status'=>200,'body'=>wp_json_encode(['data'=>['orderResourceId'=>'ORFixture','mailboxes'=>$mailboxes]])];
+        }
+        $base='/mailboxes/'.$resource.'/folders';
+        if($path===$base.'?page=1&perPage=100')$payload=['data'=>[['path'=>'INBOX.Sent','specialUse'=>'\Sent']],'pagination'=>['totalPages'=>1]];
+        elseif($path===$base.'/INBOX/messages?page=1&perPage=20&sort=-uid'||$path===$base.'/INBOX.Sent/messages?page=1&perPage=20&sort=-uid'||
+            $path===$base.'/INBOX/messages/42'){
+            $row=['uid'=>42,'path'=>strpos($path,'INBOX.Sent')!==false?'INBOX.Sent':'INBOX','date'=>'2026-11-30T10:00:00Z','subject'=>'Fixture message '.$address,
+                'from'=>['address'=>'sender@example.invalid','name'=>'Fixture Sender'],'to'=>[['address'=>$address,'name'=>'']],
+                'size'=>1024];
+            $payload=['data'=>strpos($path,'?')!==false?[$row]:$row,'pagination'=>['totalPages'=>1]];
+        }elseif($path===$base.'/INBOX/messages/42/text')$payload=['data'=>['text'=>'Inert <img src="https://example.invalid/pixel"> plain message','html'=>'<script>unsafeHtml()</script>']];
+        else return ['status'=>404,'body'=>'{}'];
+        return ['status'=>200,'body'=>wp_json_encode($payload)];
+    };
+    add_filter('ss_hostinger_mail_api_fixture',$fixture,10,3);
+    $original_post=$_POST;$original_request=$_REQUEST;$original_get=$_GET;$method=$_SERVER['REQUEST_METHOD']??'GET';
+    try{
+        $assert(SparkSprint_Mailboxes::normalize($info)===''&&SparkSprint_Hostinger_Mail_API::configured($info),'System sender reserved from staff assignment but eligible owner connection');
+        ob_start();SparkSprint_Hostinger_Mail_API::owner_panel();$panel=ob_get_clean();
+        $assert(!$requests&&strpos($panel,$a)!==false&&strpos($panel,'synthetic-token-only')===false,'Initial owner screen lists configured addresses without provider call or token');
+        $modes[$a]='broad';
+        $payload=['operation'=>'connect','mailbox'=>$a,'confirm'=>'1'];
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',$payload)==='failed'&&!SparkSprint_Hostinger_Mail_API::connected($a),'Reject broad provider token');
+        $modes[$a]='mismatch';
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',$payload)==='failed','Reject mismatched provider address');
+        $modes[$a]='ok';
+        $before=count($requests);
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',array_merge($payload,['confirm'=>'']))==='failed'&&count($requests)===$before,'Explicit connection confirmation required before request');
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',$payload,null,'invalid')==='denied'&&count($requests)===$before,'Invalid nonce makes no provider call');
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',$payload)==='saved'&&SparkSprint_Hostinger_Mail_API::connected($a),'Exact mailbox connection verified and recorded');
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',array_merge($payload,['mailbox'=>$b]))==='saved','Owner explicitly connects second address');
+        $record=get_option(SparkSprint_Hostinger_Mail_API::OPTION_PREFIX.hash('sha256',$a));
+        $assert(array_keys($record)===['address','order','resource','actor','verified_at']&&strpos(wp_json_encode($record),'synthetic-token-only')===false,'Connection metadata only: no token or mailbox contents');
+        $rows=SparkSprint_Hostinger_Mail_API::read($a,'inbox');
+        $assert(is_array($rows)&&count($rows)===1&&$rows[0]['to']===$a,'Owner reads only selected A inbox');
+        $rows=SparkSprint_Hostinger_Mail_API::read($b,'sent');
+        $assert(count($rows)===1&&$rows[0]['to']===$b,'Owner switches to explicitly connected B Sent');
+        $assert(SparkSprint_Hostinger_Mail_API::read($info,'inbox')===false,'Configured but not connected info mailbox cannot be read');
+        $modes[$a]='changed';$before=count($requests);
+        $assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false&&count($requests)===$before+1,'Changed resource identity denied before content fetch');
+        $modes[$a]='redirect';$assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false,'Redirect response refused');
+        $modes[$a]='oversize';$assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false,'Oversized response refused');
+        $modes[$a]='ok';$message=SparkSprint_Hostinger_Mail_API::read($a,'inbox',42);
+        $assert($message['body']==='Inert <img src="https://example.invalid/pixel"> plain message'&&$message['uidvalidity']===0&&
+            strpos(wp_json_encode($message),'unsafeHtml')===false,'Preview uses only bounded plain text; no HTML or unstable task reference');
+        $_POST=wp_slash(['ss_api_mail_read'=>'1','mailbox'=>$a,'folder'=>'inbox','uid'=>'42','_wpnonce'=>wp_create_nonce('ss_api_mail_read')]);$_REQUEST=$_POST;$_GET=[];$_SERVER['REQUEST_METHOD']='POST';
+        ob_start();SparkSprint_Mail::screen();$panel=ob_get_clean();
+        $assert(strpos($panel,'&lt;img')!==false&&strpos($panel,'<img src="https://example.invalid/pixel">')===false&&
+            strpos($panel,'unsafeHtml')===false&&strpos($panel,'synthetic-token-only')===false,'Real owner Mail screen renders inert plain text; no token or provider HTML');
+        $_POST=[];$_REQUEST=[];$_GET=[];
+        SparkSprint_Role_Dashboards::install();
+        foreach([$a,$b] as $i=>$address){
+            $uid=wp_insert_user(['user_login'=>$prefix.'.staff'.$i,'user_pass'=>wp_generate_password(),'user_email'=>$prefix.'.staff'.$i.'@example.invalid','role'=>'sparksprint_delivery_staff']);
+            $assert(!is_wp_error($uid)&&$uid,'Synthetic assigned API staff');$users[]=(int)$uid;
+            $assert(SparkSprint_Mailboxes::request_mailbox($address,(int)$uid,$admin,time())&&SparkSprint_Mailboxes::transition($address,'confirm',0,$admin,time(),true)&&
+                SparkSprint_Mailboxes::transition($address,'assign',(int)$uid,$admin,time(),false),'Actual staff mailbox registry assignment');
+        }
+        wp_set_current_user($users[0]);$before=count($requests);
+        $assert(SparkSprint_Mail::assigned_read($b,'inbox')===false&&SparkSprint_Hostinger_Mail_API::read($a,'inbox',0,false)===false&&count($requests)===$before,'Staff cannot use foreign or owner route; no request made');
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',array_merge($payload,['mailbox'=>$b]))==='denied','Staff cannot manage provider connections');
+        $rows=SparkSprint_Mail::assigned_read($a,'inbox');
+        $assert(count($rows)===1&&$rows[0]['to']===$a,'Staff reads only assigned connected API mailbox');
+        $_POST=wp_slash(['ss_assigned_mail_action'=>'read','mailbox'=>$a,'folder'=>'inbox','uid'=>'42','_wpnonce'=>wp_create_nonce('ss_assigned_mail_read')]);$_REQUEST=$_POST;$_SERVER['REQUEST_METHOD']='POST';
+        ob_start();SparkSprint_Mailboxes::portal('delivery_staff');$staff=ob_get_clean();
+        $assert(strpos($staff,$a)!==false&&strpos($staff,$b)===false&&strpos($staff,'&lt;img')!==false&&strpos($staff,'unsafeHtml')===false,
+            'Real staff portal displays only own mailbox and inert plain text');
+        $_POST=[];$_REQUEST=[];
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Mailboxes::transition($a,'unassign',0,$admin,time(),false),'Remove staff assignment');
+        wp_set_current_user($users[0]);$before=count($requests);
+        $assert(SparkSprint_Mail::assigned_read($a,'inbox')===false&&count($requests)===$before,'Revoked staff scope denies transport');
+        wp_set_current_user($admin);
+        $assert(ss_smoke_mail_action('ss_mail_api_connection',['operation'=>'disconnect','mailbox'=>$a])==='saved','Owner disconnects locally');
+        $before=count($requests);
+        $assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false&&count($requests)===$before,'Disconnected mailbox makes no requests');
+    }finally{
+        wp_set_current_user($admin);remove_filter('ss_hostinger_mail_api_fixture',$fixture,10);
+        foreach([$a,$b,$info] as $address)delete_option(SparkSprint_Hostinger_Mail_API::OPTION_PREFIX.hash('sha256',$address));
+        delete_option(SparkSprint_Mailboxes::OPTION);foreach($users as $uid)wp_delete_user($uid);
+        $_POST=$original_post;$_REQUEST=$original_request;$_GET=$original_get;$_SERVER['REQUEST_METHOD']=$method;
+    }
+})();

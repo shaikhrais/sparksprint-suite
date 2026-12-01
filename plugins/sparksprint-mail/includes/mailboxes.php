@@ -25,6 +25,7 @@ final class SparkSprint_Mailboxes {
         if (!preg_match('/^(?:[a-z0-9][a-z0-9.]{0,48}[a-z0-9]|[a-z0-9])@sparksprint\.ca$/D', $value)) return '';
         if (strpos($value, '..') !== false || SparkSprint_Mail::address($value) !== $value) return '';
         // The owner transport must never become an assigned staff mailbox; staff cannot provision arbitrary aliases.
+        if ($value==='info@sparksprint.ca') return '';
         if (defined('SPARKSPRINT_MAIL_USER') && is_string(SPARKSPRINT_MAIL_USER) && strtolower(trim(SPARKSPRINT_MAIL_USER)) === $value) return '';
         return $value;
     }
@@ -109,6 +110,13 @@ final class SparkSprint_Mailboxes {
     }
     /** Presence of server-only config is readiness, not a validated provider connection. */
     public static function inbox_ready($address): bool {
+        $address=self::normalize($address);
+        if(!$address)return false;
+        if(class_exists('SparkSprint_Hostinger_Mail_API')&&SparkSprint_Hostinger_Mail_API::configured($address))
+            return SparkSprint_Hostinger_Mail_API::connected($address);
+        return self::imap_ready($address);
+    }
+    public static function imap_ready($address): bool {
         $address=self::normalize($address);
         return $address !== '' && defined('SPARKSPRINT_MAIL_ENABLE_ASSIGNED_INBOX') && SPARKSPRINT_MAIL_ENABLE_ASSIGNED_INBOX === true && defined('SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS') && is_array(SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS) && isset(SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS[$address]) && is_string(SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS[$address]) && SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS[$address] !== '' && function_exists('imap_open');
     }

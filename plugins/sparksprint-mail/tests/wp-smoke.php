@@ -17,7 +17,7 @@ function ss_smoke_mail_action($action,$payload,$nonce_action=null,$nonce_overrid
         throw new RuntimeException('No redirect or rejection from '.$action);
     } catch(ss_smoke_mail_Redirect $e) {
         parse_str((string)parse_url($e->getMessage(),PHP_URL_QUERY),$query);
-        return $query['result'] ?? 'redirect';
+        return $query['result'] ?? $query['ss_api_result'] ?? 'redirect';
     } catch(ss_smoke_mail_Denied $e) { return 'denied'; }
     finally {
         remove_filter('wp_redirect',$redirect,PHP_INT_MAX);
@@ -108,3 +108,5 @@ try {
     if (!is_wp_error($mailbox_user_b)) wp_delete_user($mailbox_user_b);
 }
 require __DIR__ . '/mail-task-runtime/wp-smoke.php';
+
+require __DIR__ . '/hostinger-api-wp-smoke.php';

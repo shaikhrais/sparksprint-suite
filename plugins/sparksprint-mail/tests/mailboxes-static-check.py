@@ -14,3 +14,14 @@ assert 'can_access_address(get_current_user_id(),$address)' in mail
 assert 'mail-task-runtime/wp-smoke.php' in (base / 'tests' / 'wp-smoke.php').read_text()
 assert 'https://hpanel.hostinger.com/email/sparksprint.ca/accounts?location=list' in registry
 print('PASS: registry/role/assignment structure, server-only readiness, no provisioning/sending, existing fixed TLS read-only, real WP smoke integration')
+
+api=(base/'includes'/'hostinger-api.php').read_text()
+assert 'https://api.mail.hostinger.com/api/v1' in api and 'CURLOPT_HTTPGET=>true' in api
+assert 'CURLOPT_FOLLOWLOCATION=>false' in api and 'CURLOPT_SSL_VERIFYHOST=>2' in api and 'CURLOPT_SSL_VERIFYPEER=>true' in api
+assert 'CURLOPT_WRITEFUNCTION' in api and 'self::LIMIT' in api and 'CURLOPT_VERBOSE=>false' in api
+assert "array_keys($data['mailboxes'])!==[0]" in api and "self::get($address,'/me')" in api
+assert 'SparkSprint_Mailboxes::can_access_address' in api and 'SYSTEM_SENDER' in api and 'info@sparksprint.ca' in registry
+assert 'SPARKSPRINT_MAIL_API_TOKENS' in api and 'self::record($address)===$r' in api
+assert not any(x in api for x in ('CURLOPT_POST=>true','wp_mail(', 'smtp(', '/send', 'register_rest_route'))
+assert 'hostinger-api-wp-smoke.php' in (base/'tests'/'wp-smoke.php').read_text()
+print('PASS: fixed TLS GET-only API, response bound, exact token identity, staff assignment, system sender reserved, real WP fixture integrated')
