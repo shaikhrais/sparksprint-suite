@@ -208,8 +208,8 @@ async function verifyWrites(page,key) {
           assert(flowTab.url().includes('result=saved'),'Visual graph failed to persist');
           const record=flowTab.locator('.ss-ea-record').filter({hasText:title});
           assert(await record.count()===1,'Persisted branch workflow absent');
-          await record.getByRole('button',{name:'Rehearse only'}).click();
-          await flowTab.waitForURL('**result=rehearsed');
+          await submit(flowTab,record.getByRole('button',{name:'Rehearse only'}));
+          assert(new URL(flowTab.url()).searchParams.get('result')==='rehearsed','Rehearsal result missing');
           assert((await flowTab.locator('.ss-ea-record').filter({hasText:'sample_only'}).first().innerText()).includes('Synthetic welcome draft'),'Yes path sample draft not present');
           console.log('Verified visual branching builder, stable reorder, stored graph and consent-aware sample path');
         } finally {await flowTab.close();}
