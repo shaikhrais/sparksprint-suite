@@ -27,7 +27,9 @@ async function verifyNavigation(page,key) {
       const assetDelivery=url.pathname==='/'&&url.search==='?ss_creative_delivery=1';
       const founder=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='founder';
       const components=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='components';
-      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder||components),'unexpected sidebar destination '+item.url);
+      const priorityQueue=url.pathname==='/'&&url.searchParams.get('ss_portal')==='1'&&url.searchParams.get('ss_account_queue')==='priority'&&Array.from(url.searchParams.keys()).length===2&&url.hash==='#ss-account-management';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder||components||priorityQueue),'unexpected sidebar destination '+item.url);
+      if(priorityQueue)assert(key==='account-manager','Priority account queue is not a generic workspace route');
       if(founder||components)assert(key==='administrator','Owner workspace exposed to wrong role');
       if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
       if(handoff)assert(key==='delivery','Creative handoff exposed to wrong role');
@@ -36,6 +38,7 @@ async function verifyNavigation(page,key) {
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
         assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
+        if(priorityQueue){const current=new URL(tab.url());assert(current.searchParams.get('ss_account_queue')==='priority'&&current.hash==='#ss-account-management'&&await tab.locator('#ss-account-management').count()===1,'Priority account queue destination missing');assert(await tab.locator('#ss-account-management select[name=ss_account_queue]').inputValue()==='priority'&&!(await tab.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Priority queue must select the correct scope and retain assigned customer privacy');modules++;continue;}
         if(components){assert(await tab.locator('#ssui-library').count()===1&&await tab.locator('#ssrd-overview').count()===0&&await tab.locator('#ss-founder-workspace').count()===0,'Native UI catalogue missing or not separate');modules++;continue;}
         if(founder){assert(await tab.locator('#ss-founder-workspace').count()===1&&await tab.locator('#ss-founder-tracker').count()===1&&await tab.locator('#ss-monthly-kpi-entry').count()===1,'Native founder destination missing or duplicate');assert(await tab.locator('#ssrd-overview').count()===0,'Founder route must not duplicate overview');modules++;continue;}
         if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
@@ -189,6 +192,21 @@ async function verifyWrites(page,key) {
     await guideSummary.click();assert(await guideDetails.evaluate(el=>el.open),key+' guide expand failed');
     console.log('Verified role guide '+key+' '+device+': '+guideAudit.length+' actual role menu links and native expand/collapse');
     await guide.screenshot({path:path.join(output,'guided-'+key+'-'+device+'.png'),animations:'disabled'});
+    const dailyId={administrator:'#ssrd-owner-today',manager:'#ssrd-manager-today',caller:'#ssrd-caller-today',delivery:'#ssrd-delivery-today'}[key];
+    if(dailyId){
+      const daily=page.locator(dailyId);
+      assert.equal(await daily.count(),1,key+' daily focus missing');
+      assert(await daily.isVisible(),key+' daily focus hidden');
+      assert((await daily.innerText()).trim().length>30,key+' daily focus missing guidance');
+      if(key==='delivery'){
+        assert.equal(await daily.locator('.ssrd-daily-stat').count(),6,'Delivery priority indicators missing');
+        assert.equal(await daily.locator('a[href="#ssrd-delivery-queue"]').count(),1,'Delivery priority queue action missing');
+        assert.equal(await page.locator('#ssrd-delivery-queue').count(),1,'Delivery queue missing');
+      }
+      await daily.screenshot({path:path.join(output,'daily-focus-'+key+'-'+device+'.png'),animations:'disabled'});
+      console.log('Verified actual daily focus widget '+key+' '+device);
+    }
+
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
     if(device==='desktop')await page.screenshot({path:path.join(output,'tabler-review-'+key+'.png'),fullPage:false,animations:'disabled'});
