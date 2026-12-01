@@ -100,10 +100,13 @@ final class SparkSprint_Email_Marketing_Workspace {
             if(!is_string($json)||strlen($json)>self::MAX_JSON)throw new InvalidArgumentException('Draft too large.');
             $id=wp_insert_post(wp_slash(array('post_type'=>self::POST_TYPE,'post_status'=>'private','post_title'=>$title,'post_content'=>$json)),true);
             if(is_wp_error($id)||!$id||!self::get($id,$kind))throw new RuntimeException('Draft storage failed.');
-            wp_safe_redirect(self::url(array('result'=>'saved','asset'=>(int)$id)),303);exit;
+            $redirect=array('result'=>'saved','asset'=>(int)$id);
         }catch(Throwable $e){
-            wp_safe_redirect(self::url(array('result'=>'invalid')),303);exit;
+            $redirect=array('result'=>'invalid');
         }
+        // Keep the native redirect outside the storage exception handler. Redirect hooks
+        // may signal the completed navigation during the disposable WordPress smoke test.
+        wp_safe_redirect(self::url($redirect),303);exit;
     }
     /** Preview only. This form never loads a recipient address or runs a delivery action. */
     public static function preview(){
