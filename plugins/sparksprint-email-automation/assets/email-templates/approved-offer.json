@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, if this service fits your needs, use {{approved_coupon_code}} for {{approved_discount}} on {{eligible_service}} until {{expiry_date}}. Terms: {{approved_offer_terms}}. No automatic renewal at the discounted rate unless expressly included."
+    },
+    {
+      "type": "visual",
+      "asset": "workspace"
+    },
+    {
+      "type": "feature",
+      "symbol": "offer",
+      "label": "Offer details",
+      "text": "Review the approved offer and eligibility before deciding."
+    },
+    {
+      "type": "feature",
+      "symbol": "calendar",
+      "label": "Valid through",
+      "text": "See the expiration date and offer terms above."
     },
     {
       "type": "footer",

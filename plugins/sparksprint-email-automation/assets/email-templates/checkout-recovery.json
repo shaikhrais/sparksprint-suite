@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, your selected service may still be in your cart. If you want to continue, use {{approved_checkout_url}}. If you have questions about what is included, reply and we'll help."
+    },
+    {
+      "type": "visual",
+      "asset": "web-review"
+    },
+    {
+      "type": "feature",
+      "symbol": "cart",
+      "label": "Your selected service",
+      "text": "Continue only if you still want to purchase."
+    },
+    {
+      "type": "feature",
+      "symbol": "question",
+      "label": "Need help?",
+      "text": "Reply to ask what is included before proceeding."
     },
     {
       "type": "cta",

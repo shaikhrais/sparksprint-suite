@@ -41,6 +41,20 @@ EMAIL_ASSET_PATHS = frozenset({EMAIL_CATALOG_PATH} | {
     "assets/email-templates/" + name for name in EMAIL_TEMPLATE_NAMES
 })
 
+# Only the exact reviewed static PNG derivatives; reject arbitrary image uploads.
+EMAIL_IMAGE_HASHES = {
+    "assets/templates/media/planning.png": "755fda080491cbf6b2e1457d3817e4b0d345726549500278d2af73c162884a80",
+    "assets/templates/media/spark-logo.png": "51e2a98b220d9ea3414116b7013b3f6a5e473f9fbf7169840ff3fea40babfc53",
+    "assets/templates/media/web-review.png": "071e91ba34c28a9aeed62e9d8c3a83da7d64c1c4bc597780f00b0e3237c8cb11",
+    "assets/templates/media/workspace.png": "2f38094e9191bd2ce45f727d63f555aa749cb11f5eea75fb32399b68fef503b4",
+}
+
+def validate_email_image(slug, rel, data):
+    if (slug != "sparksprint-email-automation" or rel not in EMAIL_IMAGE_HASHES or
+        not 24 <= len(data) <= 65536 or data[:8] != b"\x89PNG\r\n\x1a\n" or
+        hashlib.sha256(data).hexdigest() != EMAIL_IMAGE_HASHES[rel]):
+        raise RuntimeError("Unexpected or altered email image")
+
 def strict_json(data):
     def reject_constant(value):
         raise ValueError("Non-standard JSON constant")
@@ -109,6 +123,10 @@ def module_archive(folder, php):
                 if p.stat().st_size > max_bytes:
                     raise RuntimeError(f"Oversize email design asset: {p}")
                 validate_email_asset(slug, rel.as_posix(), p.read_bytes())
+            elif slug == "sparksprint-email-automation" and rel.as_posix() in EMAIL_IMAGE_HASHES:
+                if p.stat().st_size > 65536:
+                    raise RuntimeError(f"Oversize email image: {p}")
+                validate_email_image(slug, rel.as_posix(), p.read_bytes())
             elif slug == "sparksprint-services" and rel.parent.as_posix() == "assets/social" and rel.name in approved_social_images and 16 <= p.stat().st_size <= 250000:
                 image_header = p.read_bytes()[:16]
                 if image_header[:4] != b"RIFF" or image_header[8:12] != b"WEBP":
@@ -123,6 +141,9 @@ def module_archive(folder, php):
         members.append((slug + "/" + rel.as_posix(), data))
     if slug == "sparksprint-email-automation":
         actual = {name[len(slug)+1:] for name, _ in members if name.endswith(".json")}
+        images = {name[len(slug)+1:] for name, _ in members if name.endswith(".png")}
+        if images != set(EMAIL_IMAGE_HASHES):
+            raise RuntimeError("Email image set incomplete")
         if actual != EMAIL_ASSET_PATHS:
             raise RuntimeError("Email design asset set incomplete")
     entry_name = slug + "/" + slug + ".php"

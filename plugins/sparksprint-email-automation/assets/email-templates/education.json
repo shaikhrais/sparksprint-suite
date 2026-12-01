@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,28 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, this month's checklist: check mobile readability, ensure visitors can find contact details, and review the accuracy of your service pages. If you would like a review, visit sparksprint.ca."
+    },
+    {
+      "type": "visual",
+      "asset": "web-review"
+    },
+    {
+      "type": "feature",
+      "symbol": "check",
+      "label": "Mobile readability",
+      "text": "Try viewing your website on a phone."
+    },
+    {
+      "type": "feature",
+      "symbol": "arrow",
+      "label": "Clear contact path",
+      "text": "Check that your contact information is easy to find."
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Keep service pages accurate",
+      "text": "Review business hours, service details and next steps."
     },
     {
       "type": "cta",

@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, we're reviewing your site. A clear mobile experience and a visible contact path can help visitors take the next step. We will send the findings once verified."
+    },
+    {
+      "type": "visual",
+      "asset": "web-review"
+    },
+    {
+      "type": "feature",
+      "symbol": "search",
+      "label": "Mobile experience",
+      "text": "Review readability and navigation on smaller screens."
+    },
+    {
+      "type": "feature",
+      "symbol": "arrow",
+      "label": "Contact path",
+      "text": "Check whether visitors can easily find the next step."
     },
     {
       "type": "footer",

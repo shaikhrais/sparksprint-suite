@@ -8,6 +8,15 @@ defined('ABSPATH') || exit;
 final class SparkSprint_Email_Template_Renderer {
     const MAX_BLOCKS=40;
     const MAX_TEXT=4000;
+    // Fixed public design assets captured in the existing theme brand-reference.json.
+    // Preview copies are rasterized/resized locally and never fetched from the network.
+    const MEDIA=array(
+        'spark-logo'=>array('file'=>'spark-logo.png','url'=>'https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png','alt'=>'SparkSprint logo'),
+        'planning'=>array('file'=>'planning.png','url'=>'https://sparksprint.ca/wp-content/uploads/2023/12/Hero-Home-page-new.png','alt'=>'Illustrative photo of planning work around a whiteboard'),
+        'workspace'=>array('file'=>'workspace.png','url'=>'https://sparksprint.ca/wp-content/uploads/2023/12/Intro-Home-page-new.png','alt'=>'Illustrative photo of collaborative project planning'),
+        'web-review'=>array('file'=>'web-review.png','url'=>'https://sparksprint.ca/wp-content/uploads/2023/12/CTA-Home-page-New.png','alt'=>'Illustrative photo of people reviewing work at computers')
+    );
+    const SYMBOLS=array('check'=>'✓','search'=>'⌕','arrow'=>'→','calendar'=>'▦','document'=>'▤','spark'=>'✦','question'=>'?','offer'=>'%','cart'=>'＋','growth'=>'↗');
     const HOSTS=array('sparksprint.ca','www.sparksprint.ca');
     const TOKENS=array('first_name','last_name','business_name','approved_business_goal','approved_next_step',
         'account_manager','service_name','eligible_service','approved_discount','approved_coupon_code',
@@ -84,6 +93,11 @@ final class SparkSprint_Email_Template_Renderer {
             'blocks'=>array());
         if(strpos($out['sender']['name'],'{{')!==false||strpos($out['sender']['address'],'{{')!==false||strpos($out['brand']['name'],'{{')!==false)
             throw new InvalidArgumentException('Sender and brand identity must be explicitly configured, not personalized.');
+        if(isset($brand['logo'])) {
+            if($brand['logo']!=='spark-logo') throw new InvalidArgumentException('Unsupported brand logo.');
+            self::url(self::MEDIA['spark-logo']['url'],$hosts);
+            $out['brand']['logo']='spark-logo';
+        }
         $footer=false; $content=false;
         foreach(array_values($blocks) as $index=>$b) {
             if(!is_array($b)||!isset($b['type'])||!is_string($b['type'])) throw new InvalidArgumentException('Invalid block.');
@@ -107,6 +121,22 @@ final class SparkSprint_Email_Template_Renderer {
                     $content=true;
                     $out['blocks'][]=array('type'=>$type,'alt'=>self::text($b['alt']??null,200),
                         'url'=>self::url($b['url']??null,$hosts));
+                    break;
+                case 'visual':
+                    $content=true;
+                    $asset=$b['asset']??null;
+                    if(!is_string($asset)||$asset==='spark-logo'||!isset(self::MEDIA[$asset]))
+                        throw new InvalidArgumentException('Unknown approved illustration.');
+                    self::url(self::MEDIA[$asset]['url'],$hosts);
+                    $out['blocks'][]=array('type'=>$type,'asset'=>$asset);
+                    break;
+                case 'feature':
+                    $content=true;
+                    $symbol=$b['symbol']??null;
+                    if(!is_string($symbol)||!isset(self::SYMBOLS[$symbol])) throw new InvalidArgumentException('Unsupported feature symbol.');
+                    $out['blocks'][]=array('type'=>$type,'symbol'=>$symbol,
+                        'label'=>self::text($b['label']??null,120),
+                        'text'=>self::text($b['text']??null,500,true,true));
                     break;
                 case 'separator': $out['blocks'][]=array('type'=>$type);break;
                 default: throw new InvalidArgumentException('Unsupported declarative block.');
@@ -143,8 +173,25 @@ final class SparkSprint_Email_Template_Renderer {
     }
 
     /**
+     * Only the immutable, packaged assets may be displayed in the inert preview.
+     * Never interpret arbitrary data URIs, paths or remote sources as preview assets.
+     */
+    private static function media_image($asset,$preview,$width) {
+        $media=self::MEDIA[$asset];
+        $alt=self::h($media['alt']);
+        if($preview) {
+            $file=dirname(__DIR__).'/assets/templates/media/'.$media['file'];
+            if(!is_readable($file)||filesize($file)>100000) return '<span>'.$alt.'</span>';
+            $bytes=file_get_contents($file);
+            if($bytes===false||substr($bytes,0,8)!=="\x89PNG\r\n\x1A\n") return '<span>'.$alt.'</span>';
+            $src='data:image/png;base64,'.base64_encode($bytes);
+        } else $src=$media['url'];
+        return '<img src="'.self::h($src).'" alt="'.$alt.'" width="'.$width.'" style="display:block;width:100%;max-width:'.$width.'px;height:auto;margin:0 auto;border:0;">';
+    }
+
+    /**
      * Returns subject, preheader, HTML, plain text, unresolved token names and preview flag.
-     * Preview omits all clickable URLs and remote images. Non-preview rejects unresolved tokens.
+     * Preview omits all clickable URLs and remote images (packaged visual assets only). Non-preview rejects unresolved tokens.
      * Compilation never verifies consent or authorizes a send; caller must independently verify.
      */
     public static function render(array $spec,array $context=array(),bool $preview=true,array $allowed_hosts=self::HOSTS): array {
@@ -170,8 +217,10 @@ final class SparkSprint_Email_Template_Renderer {
             .'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="'.$bg.'" style="width:100%;background-color:'.$bg.'"><tr><td align="center" style="padding:16px 8px;">'
             .'<!--[if mso]><table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0"><tr><td><![endif]-->'
             .'<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="width:100%;max-width:600px;background-color:#ffffff">'
-            .'<tr><td class="ss-pad" bgcolor="'.$primary.'" style="padding:24px 32px;background-color:'.$primary.';color:'.$header_text.';font-size:24px;font-weight:bold;">'.self::h($brand['name']).'</td></tr>';
-        if($preview) $html.='<tr><td class="ss-pad" style="padding:14px 32px;background-color:#fff3cd;color:#453500;font-size:14px;">Draft preview only. Links and images disabled.</td></tr>';
+            .'<tr><td class="ss-pad" bgcolor="'.$primary.'" style="padding:24px 32px;background-color:'.$primary.';color:'.$header_text.';font-size:22px;font-weight:bold;">'
+            .(isset($brand['logo'])?'<div style="text-align:center;margin:0 0 10px;">'.self::media_image('spark-logo',$preview,160).'</div>':'')
+            .'<div style="text-align:center;">'.self::h($brand['name']).'</div></td></tr>';
+        if($preview) $html.='<tr><td class="ss-pad" style="padding:14px 32px;background-color:#fff3cd;color:#453500;font-size:14px;">Draft preview only. Links and remote image loads disabled.</td></tr>';
         $plain=$subject."\n".$brand['name']."\n\n"; $footer_extra='';
         foreach($s['blocks'] as $b) {
             switch($b['type']) {
@@ -196,6 +245,16 @@ final class SparkSprint_Email_Template_Renderer {
                         :'<img src="'.self::h($b['url']).'" alt="'.self::h($alt).'" width="536" style="display:block;width:100%;max-width:536px;height:auto;border:0;">';
                     $html.='<tr><td class="ss-pad" style="padding:12px 32px;">'.$element.'</td></tr>';
                     $plain.='Image: '.$alt."\n\n";break;
+                case 'visual':
+                    $html.='<tr><td class="ss-pad" align="center" style="padding:12px 32px;">'.self::media_image($b['asset'],$preview,320).'</td></tr>';
+                    $plain.='Image: '.self::MEDIA[$b['asset']]['alt']."\n\n";break;
+                case 'feature':
+                    $label=self::expand($b['label'],$context,$unresolved,120,false);
+                    $v=self::expand($b['text'],$context,$unresolved,500,true);
+                    $html.='<tr><td class="ss-pad" style="padding:8px 32px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#f4f7fb" style="background-color:#f4f7fb;border-radius:8px;">'
+                        .'<tr><td width="52" valign="top" style="padding:16px 5px 16px 16px;"><span aria-hidden="true" style="display:block;text-align:center;line-height:38px;width:38px;height:38px;background-color:'.$primary.';color:'.$header_text.';font-family:Arial,Helvetica,sans-serif;font-size:24px;font-weight:bold;border-radius:8px;">'.self::h(self::SYMBOLS[$b['symbol']]).'</span></td>'
+                        .'<td valign="top" style="padding:16px;font-size:15px;line-height:1.5;color:'.$body_text.';overflow-wrap:break-word;"><strong style="display:block;margin-bottom:4px;font-size:16px;">'.self::h($label).'</strong>'.self::paragraphs($v).'</td></tr></table></td></tr>';
+                    $plain.=$label."\n".$v."\n\n";break;
                 case 'separator':
                     $html.='<tr><td style="padding:8px 32px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td height="1" bgcolor="#d7e3ea" style="font-size:1px;line-height:1px;background-color:#d7e3ea;">&nbsp;</td></tr></table></td></tr>';
                     $plain.="--------------------\n\n";break;

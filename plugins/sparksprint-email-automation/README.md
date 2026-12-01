@@ -1,4 +1,4 @@
-# SparkSprint Email Automation 0.2.0
+# SparkSprint Email Automation 0.2.1
 Independent WordPress administrator-only automation **draft builder and dry-run reviewer**. No actual email delivery, contact enrollment listener, live timer, external provider, scheduled job, HTTP request, marketing campaign launch or task creation. This is not an ActiveCampaign account or a complete sending platform. The UI exposes reorderable trigger, condition, wait, draft-email and internal task suggestion cards, plus explicit yes/no branch, forward jump, and end nodes.
 
 ## Architecture
@@ -31,3 +31,7 @@ The existing Email Automation module now includes a separate Marketing workspace
 The offline execution planner models immutable approvals, deterministic keys, lease/compare-and-swap requirements, waits, pause/resume/cancel, retries and synthetic receipts. It is intentionally not a durable WordPress queue or transport. The synthetic reporting engine deduplicates provider receipts and paid orders, calculates attribution/funnel and contribution from explicit evidence, and validates restricted discount drafts. Coupon proposals never generate WooCommerce coupon codes. All public template links/images are inert in the sandbox preview; HTML rendering does not establish mail-client compatibility.
 
 **Release gates remain open:** durable event enrollment and scheduling, real consent/preference endpoint and suppressions across sources, approved exact audience and message delivery, sender authentication, provider bounce/reply/complaint feedback, live conversion attribution, actual Gmail/Outlook/Apple Mail tests, multi-brand isolation and advanced experiments. Do not claim full 142-feature parity, actual sending, or production activation. The feature matrix is the backlog, not a completion report.
+
+
+### Branded templates (0.2.1 candidate)
+All 12 seeds use the official SparkSprint logo and brand palette, approved website illustrations and accessible symbol feature blocks. The structured editor can select or remove the logo and add/edit illustrated and icon blocks. Preview images are bundled (no remote network); delivery draft rendering uses only exact approved website media URLs. Actual delivery is not enabled.

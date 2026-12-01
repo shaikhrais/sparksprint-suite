@@ -63,12 +63,37 @@ $reject(static function()use($spec,$bad){SparkSprint_Email_Template_Renderer::re
 $bad=$spec;$bad['blocks'][2]['url']='https://example.org/service';
 $custom=SparkSprint_Email_Template_Renderer::normalize($bad,array('sparksprint.ca','example.org'));
 $assert($custom['blocks'][2]['url']==='https://example.org/service','Explicit trusted host may be supplied by approved caller.');
+$branded=$spec;
+$branded['brand']['logo']='spark-logo';
+array_splice($branded['blocks'],2,0,array(
+    array('type'=>'visual','asset'=>'planning'),
+    array('type'=>'feature','symbol'=>'check','label'=>'Review first','text'=>'Read the scope <before> deciding.')));
+$brand_preview=SparkSprint_Email_Template_Renderer::render($branded,$context,true);
+preg_match_all('/<img src="([^"]+)"/',$brand_preview['html'],$preview_images);
+$assert(count($preview_images[1])===2,'Offline preview displays approved logo and illustration.');
+foreach($preview_images[1] as $src) {
+    $assert(strpos($src,'data:image/png;base64,')===0&&substr(base64_decode(substr($src,22),true),0,8)==="\x89PNG\r\n\x1A\n",'Preview artwork is local packaged PNG only.');
+}
+$assert(strpos($brand_preview['html'],'href=')===false&&strpos($brand_preview['html'],'alt="SparkSprint logo"')!==false,'Logo has accessible text and preview has no links.');
+$assert(strpos($brand_preview['html'],'aria-hidden="true"')!==false&&strpos($brand_preview['html'],'&lt;before&gt;')!==false&&strpos($brand_preview['text'],'Review first')!==false,'Feature icon has plain text fallback and escaped content.');
+$brand_final=SparkSprint_Email_Template_Renderer::render($branded,$context,false);
+$assert(strpos($brand_final['html'],'src="https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png"')!==false&&strpos($brand_final['html'],'src="https://sparksprint.ca/wp-content/uploads/2023/12/Hero-Home-page-new.png"')!==false&&strpos($brand_final['html'],'data:image/')===false,'Prepared non-preview draft uses vetted exact public image URLs.');
+$bad=$branded;$bad['brand']['logo']='../outside.png';
+$reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Unapproved logo asset blocked.');
+$bad=$branded;$bad['blocks'][2]['asset']='https://evil.example/image.png';
+$reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Unapproved illustration asset blocked.');
+$bad=$branded;$bad['blocks'][3]['symbol']='<svg>';
+$reject(static function()use($bad){SparkSprint_Email_Template_Renderer::normalize($bad);},'Unapproved icon markup blocked.');
 $fixtures=glob(dirname(__DIR__).'/assets/email-templates/*.json');
 $assert(count($fixtures)===12,'Twelve reusable draft templates shipped.');
 foreach($fixtures as $fixture){
     $json=json_decode(file_get_contents($fixture),true);
     $assert(is_array($json),'Valid JSON template fixture: '.basename($fixture));
     $p=SparkSprint_Email_Template_Renderer::render($json,array(),true);
-    $assert($p['preview']&&in_array('unsubscribe_url',$p['unresolved'],true)&&strpos($p['html'],'href=')===false&&strpos($p['html'],'src=')===false,'Safe preview of '.basename($fixture));
+    preg_match_all('/<img src="([^"]+)"/',$p['html'],$sources);
+    $offline=count($sources[1])===2;
+    foreach($sources[1] as $src) $offline=$offline&&strpos($src,'data:image/png;base64,')===0;
+    $assert($p['preview']&&in_array('unsubscribe_url',$p['unresolved'],true)&&strpos($p['html'],'href=')===false&&$offline,'Safe branded preview of '.basename($fixture));
+    $assert($json['brand']['logo']==='spark-logo'&&count(array_filter($json['blocks'],static function($b){return $b['type']==='feature';}))>=2,'Meaningful feature callouts present: '.basename($fixture));
 }
 echo "PASS: no email API, recipients or delivery operation executed.\n";

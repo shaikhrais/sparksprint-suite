@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, it has been a while since we worked together. If your website or marketing needs have changed, reply and let us know. We can discuss an appropriate option."
+    },
+    {
+      "type": "visual",
+      "asset": "workspace"
+    },
+    {
+      "type": "feature",
+      "symbol": "spark",
+      "label": "What has changed?",
+      "text": "Share any updates to your business goals or service needs."
+    },
+    {
+      "type": "feature",
+      "symbol": "question",
+      "label": "Explore your options",
+      "text": "Ask about appropriate support without obligation."
     },
     {
       "type": "footer",

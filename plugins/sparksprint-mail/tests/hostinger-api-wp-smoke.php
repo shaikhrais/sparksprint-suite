@@ -1,6 +1,7 @@
 <?php
 /** Real WP roles, options, admin-post and portal, disposable fake provider only. */
-if(!defined('ABSPATH')||PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC_CI!==true||
+if(!defined('ABSPATH')){echo "SKIP: Hostinger API runtime requires disposable WordPress.\n";return;}
+if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC_CI!==true||
     wp_get_environment_type()!=='local'||defined('SPARKSPRINT_MAIL_API_TOKENS')||defined('SPARKSPRINT_MAIL_ENABLE_API'))
     throw new RuntimeException('Disposable synthetic API configuration required.');
 (function(){

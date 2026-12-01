@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, your confirmed order is ready for onboarding. Please complete your business brief in your private workspace. Your account manager will confirm next steps."
+    },
+    {
+      "type": "visual",
+      "asset": "workspace"
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Business brief",
+      "text": "Gather your business goals, brand information and priorities."
+    },
+    {
+      "type": "feature",
+      "symbol": "check",
+      "label": "Account manager",
+      "text": "Confirm next steps with your assigned contact."
     },
     {
       "type": "footer",

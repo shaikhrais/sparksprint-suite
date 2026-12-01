@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, your approved monthly report covers completed work, verified metrics and upcoming priorities. View {{approved_report_url}} and share any questions."
+    },
+    {
+      "type": "visual",
+      "asset": "web-review"
+    },
+    {
+      "type": "feature",
+      "symbol": "growth",
+      "label": "Review progress",
+      "text": "Use the verified results in the monthly report."
+    },
+    {
+      "type": "feature",
+      "symbol": "calendar",
+      "label": "Plan ahead",
+      "text": "Discuss the upcoming priorities with your account manager."
     },
     {
       "type": "cta",

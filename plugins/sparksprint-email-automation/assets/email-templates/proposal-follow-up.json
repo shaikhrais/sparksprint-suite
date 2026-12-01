@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, have you had a chance to review the proposal? If scope, timeline or pricing needs clarification, reply and we can discuss the options. No pressure."
+    },
+    {
+      "type": "visual",
+      "asset": "planning"
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Scope",
+      "text": "Review deliverables and responsibilities."
+    },
+    {
+      "type": "feature",
+      "symbol": "calendar",
+      "label": "Timeline",
+      "text": "Ask us about expected milestones and dependencies."
     },
     {
       "type": "footer",

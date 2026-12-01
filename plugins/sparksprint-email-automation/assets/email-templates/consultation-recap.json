@@ -1,9 +1,10 @@
 {
   "brand": {
     "name": "SparkSprint",
-    "primary": "#173b55",
-    "background": "#eef3f7",
-    "text": "#172f42"
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
   },
   "sender": {
     "name": "Spark Sprint Media Inc.",
@@ -22,6 +23,22 @@
     {
       "type": "text",
       "text": "Hi {{first_name}}, thank you for meeting. We discussed {{approved_business_goal}}. Our suggested next step is {{approved_next_step}}. Let us know if anything needs clarification."
+    },
+    {
+      "type": "visual",
+      "asset": "planning"
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Business priorities",
+      "text": "Review the goals discussed during the consultation."
+    },
+    {
+      "type": "feature",
+      "symbol": "arrow",
+      "label": "Next step",
+      "text": "Confirm the suggested next step or tell us what needs changing."
     },
     {
       "type": "footer",
