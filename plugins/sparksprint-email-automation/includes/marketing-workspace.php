@@ -214,6 +214,7 @@ final class SparkSprint_Email_Marketing_Workspace {
             foreach($result['timeline'] as $e)echo '<tr><td>'.esc_html(ucwords(str_replace('_',' ',$e['type']))).'</td><td>'.esc_html(str_replace('_',' ',$e['origin'])).'</td><td>'.($e['confirmed_recipient_intent']?'Explicit action (sample)':'Not proof of recipient action').'</td></tr>';
             echo '</tbody></table><p>Example branch: '.esc_html(str_replace('_',' ',$result['response_status'])).'. No action executed.</p>';
         }
+        echo '<h3>Optional image-load signal (disabled)</h3><p>The local 1 × 1 pixel fixture can rehearse an estimated open after separate measurement opt-in. It is not delivered or hosted publicly, and no read, location, or device is inferred.</p>';
         echo '<h3>Approved action types</h3><p>Choose these in the template designer. Destinations require their own verification before any active links can be used.</p><div class="ss-ea-seeds" aria-label="Action button catalogue">';
         foreach(SparkSprint_Email_Action_Catalog::all() as $action)echo '<span class="button" aria-disabled="true">'.esc_html($action['label']).'</span> ';
         echo '</div>';

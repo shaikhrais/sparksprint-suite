@@ -12,9 +12,13 @@ class Checks(unittest.TestCase):
   for token in ("current_user_can(self::CAP)", "'POST'", 'check_admin_referer'): self.assertIn(token,guard)
   self.assertIn("self::guard('ss_ea_approve_'.$id)",src)
  def test_minimal_consent_context(self):
-  self.assertIn('SELECT id,status,marketing_consent,consent_version,consent_at,opted_out',src)
-  self.assertNotIn('SELECT email',src)
-  self.assertIn('SparkSprint_Notifications::blocked',src)
+  ledger=(root/'includes/preferences-store.php').read_text()
+  self.assertIn('SELECT id,status FROM %i WHERE id=%d',src)
+  self.assertIn('SparkSprint_Email_Preferences_Store::read_snapshot',src)
+  self.assertIn('SELECT id,marketing_consent,reply_consent,consent_version,consent_at,opted_out',ledger)
+  self.assertNotRegex(src+ledger,r'(?i)SELECT[^\n]*\bemail(?:_key)?\b[^\n]*FROM')
+  self.assertIn('SparkSprint_Notifications::SUPPRESS',ledger)
+  self.assertIn("$suppression!==false",ledger)
   self.assertIn('SparkSprint_Leads::CONSENT_VERSION',src)
  def test_approval_guard_and_atomic_state(self):
   approve=src.split('public static function approve()',1)[1].split('public static function menu()',1)[0]

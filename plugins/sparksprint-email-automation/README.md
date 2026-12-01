@@ -1,4 +1,4 @@
-# SparkSprint Email Automation 0.2.4
+# SparkSprint Email Automation 0.2.5
 Independent WordPress administrator-only automation **draft builder and dry-run reviewer**. No actual email delivery, contact enrollment listener, live timer, external provider, scheduled job, HTTP request, marketing campaign launch or task creation. This is not an ActiveCampaign account or a complete sending platform. The UI exposes reorderable trigger, condition, wait, draft-email and internal task suggestion cards, plus explicit yes/no branch, forward jump, and end nodes.
 
 ## Architecture
@@ -44,3 +44,6 @@ Thirteen first-party business action types are available in the structured templ
 
 ### Consent ledger and rehearsal persistence (0.2.4 candidate)
 New installs initialize the preference ledger; upgrades can explicitly initialize it under Consent & preferences. Real lead rehearsals fail closed until explicit CRM evidence is recorded, and withdraw/global opt-out controls are purpose-scoped. The queue store is for authorized synthetic local fixtures only, never production dispatch.
+
+### Open estimate (0.2.5 candidate)
+A static transparent 1 × 1 PNG fixture and synthetic opt-in signal rehearsal are implemented. Raw token is not persisted; the local state stores hashes, expiry and first signal. Disabled by default; no public image endpoint, email tagging, provider calls, IP/user-agent data, or real recipient tracking.
