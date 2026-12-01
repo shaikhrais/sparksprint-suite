@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Mail
  * Description: Private Hostinger mailbox workspace, staff assignment registry, scoped Inbox/Sent and independently enabled manual staff sending.
- * Version: 0.2.7
+ * Version: 0.2.8
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -65,8 +65,10 @@ final class SparkSprint_Mail {
         return self::configured() && defined('SPARKSPRINT_MAIL_ENABLE_INBOX') && SPARKSPRINT_MAIL_ENABLE_INBOX === true && function_exists('imap_open');
     }
     private static function send_enabled() {
-        return self::configured() && SPARKSPRINT_MAIL_USER===SparkSprint_Hostinger_Mail_API::SYSTEM_SENDER && defined('SPARKSPRINT_MAIL_ENABLE_SEND') && SPARKSPRINT_MAIL_ENABLE_SEND === true;
+        return SparkSprint_Hostinger_Mail_API::owner_send_enabled() || self::configured() && SPARKSPRINT_MAIL_USER===SparkSprint_Hostinger_Mail_API::SYSTEM_SENDER && defined('SPARKSPRINT_MAIL_ENABLE_SEND') && SPARKSPRINT_MAIL_ENABLE_SEND === true;
     }
+    private static $owner_dispatching=false;
+    public static function owner_dispatching(){return self::$owner_dispatching===true;}
     private static function blocked($reference) {
         return class_exists('SparkSprint_Notifications') && is_callable(array('SparkSprint_Notifications','blocked')) &&
             SparkSprint_Notifications::blocked($reference,'email');
@@ -124,7 +126,12 @@ final class SparkSprint_Mail {
         if (!self::send_enabled()) self::back('not_configured');
         if (self::blocked($draft['reference'])) self::back('blocked');
         if (!self::consume($draft)) self::back('expired');
-        // Never send automatically and never retry after an uncertain SMTP result.
+        // Never send automatically and never retry after an uncertain provider result.
+        if(SparkSprint_Hostinger_Mail_API::owner_send_enabled()){
+            self::$owner_dispatching=true;
+            try{$accepted=SparkSprint_Hostinger_Mail_API::send_owner($draft);}finally{self::$owner_dispatching=false;}
+            self::back($accepted?'accepted':'uncertain');
+        }
         self::back(self::smtp($draft) ? 'accepted' : 'uncertain');
     }
     private static function smtp($draft) {
@@ -302,7 +309,7 @@ final class SparkSprint_Mail {
         wp_nonce_field('ss_mail_preview');
         echo '<p><label>Internal business reference <input required name="reference" maxlength="80" pattern="[A-Za-z0-9_-]+"></label> (use the same reference as consent/opt-out records)</p>';
         echo '<p><label>Recipient (one email address) <input required type="email" name="to" maxlength="254" value="'.esc_attr($to).'"></label></p><p><label>Subject <input required name="subject" maxlength="250" value="'.esc_attr($subject).'"></label></p><p><label>Message<br><textarea class="large-text" rows="12" required name="body" maxlength="'.self::MAX_BODY.'">'.esc_textarea($body).'</textarea></label></p>';
-        submit_button('Preview message (not sent)');
+        echo '<p>Send opens the final confirmation before any email is transmitted.</p>'; submit_button('Send… (review first)');
         echo '</form>';
     }
     public static function screen() {
@@ -320,7 +327,7 @@ final class SparkSprint_Mail {
         echo '</ol></nav>';
         self::workspace_section('ss-mail-configuration','1. Provider configuration','Hostinger mailbox access uses a dedicated private server-side vault outside the public webroot. Only administrators can connect each selected address. Initial page load makes no provider request.');
         echo '<p>Legacy owner IMAP/SMTP mailbox: '.(self::configured() ? 'Credentials present on server (not displayed); mailbox reference '.esc_html(substr(hash('sha256',strtolower(trim(SPARKSPRINT_MAIL_USER))),0,12)) : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Manual system sender (info@sparksprint.ca): '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
-        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p>';SparkSprint_Form_Notifications::settings();echo '</section>';
+        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p>';SparkSprint_Form_Notifications::settings(); SparkSprint_Hostinger_Mail_API::owner_send_settings();echo '</section>';
         self::workspace_section('ss-mail-connections','2. Verify selected accounts','Only explicitly configured addresses may be verified. Previously verified means local evidence exists; the exact address is checked again before every API read. Use the mailbox-specific Inbox and Sent controls below.');
         SparkSprint_Hostinger_Mail_API::owner_panel();
         echo '</section>';
@@ -373,7 +380,8 @@ final class SparkSprint_Mail {
         echo '</section>';
         self::workspace_section('ss-mail-followup','5. Track email follow-ups','Create an internal task from a supported message with its verified mailbox reference. API message task references are not supported at present. Tasks do not store message text or trigger mail.');
         echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mail_Tasks::PAGE)).'">Mail follow-ups</a></p></section>';
-        self::workspace_section('ss-mail-compose','6. Compose and confirm','Use the owner manual plain-text sender only. Preview the exact recipient and message before any separate confirmation. Reply or forward prepares a new editable draft. There is no automatic retry, and SMTP acceptance is not delivery.');
+        self::workspace_section('ss-mail-compose','6. Compose and confirm','Send from info@sparksprint.ca. Review the exact recipient and message, then confirm sending. Provider acceptance is not delivery.');
+        if(!self::send_enabled())echo '<p role="status"><strong>Sending is not enabled.</strong> Enable owner sending under Provider configuration before sending.</p>';
         $draft=self::pending();
         if ($draft) {
             echo '<section class="ss-mail-confirm"><h2>Review exact message (expires in 15 minutes)</h2><p>Recipient: <strong>'.esc_html($draft['to']).'</strong><br>Subject: '.esc_html($draft['subject']).'<br>Business reference: '.esc_html($draft['reference']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';

@@ -141,3 +141,6 @@ The overview now includes compact, collapsible role-specific workflow cards for 
 The account-manager priority link opens the actual existing scoped queue filter. Mapped customers now have a direct link to the existing private contracts-and-offers panel. Email follow-up navigation checks the Workflow Tasks storage dependency; customer support and subscription links check their actual context/storage readiness. The responsive guide uses the existing design tokens, local icons, native details and real links, with a single-column layout on narrow screens. No new business record, provider call, permission, form or transport is created.
 
 Disposable WordPress tests verify role-specific guide rendering for every actual role, exact sidebar-derived destinations and rendered fragments, absence in read-only previews, missing optional artwork, unmapped customer guidance and unauthorized route isolation. Runtime verification is separate from the static checks.
+
+### 0.8.18
+The sign-in and signed-in routes use the isolated portal template instead of marketing header/footer; workspace sidebar uses a readable independent surface.

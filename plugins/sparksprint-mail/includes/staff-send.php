@@ -110,6 +110,6 @@ final class SparkSprint_Staff_Mail_Send {
         echo '<details data-ss-mail-compose><summary>Compose from '.esc_html($address).'</summary><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_staff_mail_preview"><input type="hidden" name="from" value="'.esc_attr($address).'">';
         wp_nonce_field('ss_staff_mail_preview');
         echo '<input type="hidden" name="source_kind" value=""><input type="hidden" name="source_folder" value=""><input type="hidden" name="source_uid" value=""><input type="hidden" name="source_hash" value="">';
-        echo '<p><label>Business reference <input name="reference" required maxlength="80"></label></p><p><label>To <input name="to" type="email" required></label></p><p><label>Subject <input name="subject" required maxlength="250"></label></p><p><label>Message <textarea name="body" required rows="8" maxlength="65536"></textarea></label></p><button type="submit">Preview (not sent)</button></form></details>';
+        echo '<p><label>Business reference <input name="reference" required maxlength="80"></label></p><p><label>To <input name="to" type="email" required></label></p><p><label>Subject <input name="subject" required maxlength="250"></label></p><p><label>Message <textarea name="body" required rows="8" maxlength="65536"></textarea></label></p><div class="ss-mail-sendbar"><span>Review before sending.</span><button type="submit">Send…</button></div></form></details>';
     }
 }

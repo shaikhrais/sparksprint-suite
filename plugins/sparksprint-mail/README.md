@@ -1,4 +1,4 @@
-# SparkSprint Mail Suite 0.2.7
+# SparkSprint Mail Suite 0.2.8
 
 WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
 
@@ -77,3 +77,6 @@ A responsive Inbox/Sent tab interface and a modal plain-text reader, compose/rep
 
 ### 0.2.7: Website form notifications
 Elementor Form action `SparkSprint Form Notification` is available when Elementor Pro registers actions. Add it only to the four approved public form types and retain Collect Submissions; replace the native Email action instead of sending duplicate notices. Fixed sender is the exact connected info@sparksprint.ca mailbox, recipient is an administrator-saved separate notification address (not WordPress admin_email), and visitor input is body-only. Rate caps and no retries. No general wp_mail interception, no credentials in frontend, no new subscription or external recipient. On provider failure the form reports delivery uncertainty rather than pretending success.
+
+### 0.2.8
+Visible Send action opens review; owner API sending is separately opt-in, exact mailbox, capability-checked, and consumes the confirmed draft once. Staff confirmation remains unchanged.

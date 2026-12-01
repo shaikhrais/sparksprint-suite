@@ -76,6 +76,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
                 SparkSprint_Mailboxes::transition($address,'assign',(int)$uid,$admin,time(),false),'Actual staff mailbox registry assignment');
         }
         $send_calls=[];
+        $assert(!SparkSprint_Hostinger_Mail_API::owner_send_enabled()&&!SparkSprint_Hostinger_Mail_API::send_owner(['to'=>'owner@example.invalid','subject'=>'Test','body'=>'Direct call denied']),'Owner sending disabled by default and direct API dispatch denied');
         $send_fixture=static function($result,$address,$path,$body)use(&$send_calls){
             $send_calls[]=[$address,$path,json_decode($body,true)];return ['status'=>204];
         };

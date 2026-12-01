@@ -293,3 +293,11 @@ body.ss-portal-app{margin:0!important;padding:0!important;background:#f5f6f8}
 @media(max-width:650px){.ss-portal .ss-portal__guided{padding:12px}.ss-portal .ss-portal__guided-grid{grid-template-columns:minmax(0,1fr)}.ss-portal .ss-portal__guided-links a{min-height:44px}}
 
 .ss-portal .ss-portal__guided-details>summary{cursor:pointer;font-size:12px;color:var(--ssui-muted,#58677f);padding:6px 0 10px;font-weight:550}
+
+/* Keep workspace navigation readable and independent of the public theme. */
+body.ss-portal-app .ss-portal__sidebar{background:#fff;color:#24344a;border-inline-end:1px solid #e1e5eb;box-sizing:border-box}
+body.ss-portal-app .ss-portal__sidebar :is(a,summary,button){color:#344054}body.ss-portal-app .ss-portal__sidebar :is(h2,p,small){color:#526278}
+body.ss-portal-app .ss-portal__workspace-content{min-width:0;max-width:100%;box-sizing:border-box}
+@media(min-width:801px){body.ss-portal-app .ss-portal__sidebar{height:100vh;overflow-y:auto;position:sticky;top:0}}
+
+body.ss-portal-app > .fb-customerchat{display:none!important}

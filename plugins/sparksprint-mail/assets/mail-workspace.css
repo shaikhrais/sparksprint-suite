@@ -26,3 +26,5 @@
 @media(max-width:650px){.ss-mail-message{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}.ss-mail-message .ss-mail-subject{grid-column:1/-1;grid-row:2}.ss-mail-message .ss-mail-date{grid-column:2;grid-row:1}.ss-mail-reader,.ss-mail-composer{padding:16px}.ss-mail-heading{padding:0 4px}}
 
 .ss-mail-workspace [hidden]{display:none!important}
+
+.ss-mail-composer{box-sizing:border-box;max-height:min(86vh,760px)}.ss-mail-sendbar{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;background:#fff;border-top:1px solid #e1e5eb;z-index:2}.ss-mail-composer .ss-mail-sendbar button{background:#4632da;color:#fff;border-color:#4632da;font-weight:600}.ss-mail-composer textarea{min-height:110px;max-height:32vh;resize:vertical}

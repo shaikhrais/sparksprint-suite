@@ -197,6 +197,21 @@ final class SparkSprint_Hostinger_Mail_API {
         else delete_option(self::staff_send_key($address));
         return self::staff_send_enabled($address)===$enable;
     }
+    static function owner_send_enabled() {
+        return current_user_can('manage_options') && self::connected(self::SYSTEM_SENDER) && get_option('ss_mail_api_owner_send',false)==='enabled';
+    }
+    static function owner_send_settings(){
+        if(!current_user_can('manage_options')||!self::connected(self::SYSTEM_SENDER))return;
+        $enabled=self::owner_send_enabled();
+        echo '<section><h3>Owner sending from info@sparksprint.ca</h3><p>Manual, single-recipient messaging with a separate confirmation. '.($enabled?'Enabled':'Disabled').'.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_api_connection"><input type="hidden" name="mailbox" value="'.esc_attr(self::SYSTEM_SENDER).'"><input type="hidden" name="operation" value="'.($enabled?'disable_owner_send':'enable_owner_send').'">';wp_nonce_field('ss_mail_api_connection');
+        if(!$enabled)echo '<label><input type="checkbox" name="confirm" value="1" required> Enable only the owner’s manually confirmed sends.</label> ';
+        echo '<button type="submit" class="button">'.($enabled?'Disable owner sending':'Enable owner sending').'</button></form></section>';
+    }
+    static function send_owner($draft){
+        if(!SparkSprint_Mail::owner_dispatching()||!self::owner_send_enabled()||!self::allowed(self::SYSTEM_SENDER,false)||!SparkSprint_Mail::address($draft['to']??'')||SparkSprint_Mail::clean_subject($draft['subject']??'')!==($draft['subject']??null)||SparkSprint_Mail::clean_body($draft['body']??'')!==($draft['body']??null))return false;
+        $r=self::exact_connection(self::SYSTEM_SENDER,false);if(!$r)return false;
+        return self::post_payload(self::SYSTEM_SENDER,$r,['to'=>[$draft['to']],'subject'=>$draft['subject'],'text'=>$draft['body']],false,true);
+    }
     /** A short-lived reference to the selected source; recheck message identity before a threaded send. */
     private static function message_hash($row) {
         $id=is_array($row)?($row['messageId']??null):null;
@@ -230,10 +245,11 @@ final class SparkSprint_Hostinger_Mail_API {
         $subjects=['footer'=>'Website newsletter signup','article'=>'Article newsletter signup','contact'=>'Website contact enquiry','enquiry'=>'Website popup enquiry'];
         return self::post_payload($address,$r,['to'=>[$to],'subject'=>$subjects[$kind],'text'=>$text],false);
     }
-    private static function post_payload($address,$r,$payload,$staff) {
+    private static function post_payload($address,$r,$payload,$staff,$owner=false) {
         $token=self::token($address);$body=json_encode($payload);
         if(!$token||!is_string($body)||self::record($address)!==$r)return false;
         if($staff){if(!self::staff_send_enabled($address)||!self::allowed($address,true))return false;}
+        elseif($owner){if($address!==self::SYSTEM_SENDER||!SparkSprint_Mail::owner_dispatching()||!self::owner_send_enabled()||!self::allowed($address,false))return false;}
         elseif($address!==self::SYSTEM_SENDER||!SparkSprint_Form_Notifications::dispatching()||!self::connected($address))return false;
         // Test fixture cannot reach network; only the fixed single mailbox send route.
         $path='/mailboxes/'.$r['resource'].'/send';
@@ -265,7 +281,13 @@ final class SparkSprint_Hostinger_Mail_API {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!current_user_can('manage_options'))wp_die('Access denied.','',['response'=>403]);
         check_admin_referer('ss_mail_api_connection');
         $address=self::address(self::field('mailbox'));$op=self::field('operation');
-        $ok=$op==='enable_send'?self::set_staff_send($address,true):($op==='disable_send'?self::set_staff_send($address,false):($op==='provision'?self::provision($address,self::field('mail_token'),self::field('confirm')==='1'):($op==='connect'?self::connect($address,self::field('confirm')==='1'):($op==='disconnect'?self::disconnect($address):false))));
+        if(in_array($op,['enable_owner_send','disable_owner_send'],true)){
+            $ok=false;
+            if($address===self::SYSTEM_SENDER&&self::allowed($address,false)){
+                if($op==='disable_owner_send'){delete_option('ss_mail_api_owner_send');$ok=true;}
+                elseif(self::field('confirm')==='1'&&self::exact_connection($address,false)){update_option('ss_mail_api_owner_send','enabled',false);$ok=self::owner_send_enabled();}
+            }
+        }else $ok=$op==='enable_send'?self::set_staff_send($address,true):($op==='disable_send'?self::set_staff_send($address,false):($op==='provision'?self::provision($address,self::field('mail_token'),self::field('confirm')==='1'):($op==='connect'?self::connect($address,self::field('confirm')==='1'):($op==='disconnect'?self::disconnect($address):false))));
         wp_safe_redirect(add_query_arg(['page'=>SparkSprint_Mail::PAGE,'ss_api_result'=>$ok?'saved':'failed'],admin_url('admin.php')),303);exit;
     }
     private static function manage_form($address,$operation) {

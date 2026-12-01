@@ -66,8 +66,8 @@ class PortalChecks(unittest.TestCase):
         self.assertIn("wp_doing_ajax() || $pagenow === 'admin-post.php'", SOURCE)
         self.assertIn("array('response' => 403)", SOURCE)
     def test_theme_shell_and_scoped_styles(self):
-        self.assertIn('get_header()', TEMPLATE)
-        self.assertIn('get_footer()', TEMPLATE)
+        self.assertNotIn('get_header()', TEMPLATE)
+        self.assertNotIn('get_footer()', TEMPLATE)
         self.assertIn('if (!self::is_portal_request()) return;', SOURCE)
         self.assertIn("wp_enqueue_style('sparksprint-portal'", SOURCE)
         self.assertIn('.ss-portal .ss-portal__login-grid', PORTAL_CSS)
@@ -77,7 +77,7 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('#06d9fa', PORTAL_CSS)
     def test_authenticated_app_shell(self):
         self.assertIn("body_class('ss-portal-app')", TEMPLATE)
-        self.assertIn('if (!is_user_logged_in()) {\n    get_header();', TEMPLATE)
+        self.assertIn("is_user_logged_in()?'SparkSprint Dashboard':'SparkSprint Sign in'", TEMPLATE)
         self.assertIn('wp_head()', TEMPLATE)
         self.assertIn('wp_footer()', TEMPLATE)
         self.assertIn('.ssrd .ssrd-hero{display:none}', APP_CSS)
@@ -95,8 +95,8 @@ class PortalChecks(unittest.TestCase):
         self.assertIn('.login form', LOGIN_CSS)
         self.assertIn("if (!$logo && strtolower((string) wp_parse_url(home_url('/'), PHP_URL_HOST)) === 'sparksprint.ca')", SOURCE)
         self.assertIn('https://sparksprint.ca/wp-content/uploads/2023/12/logo-1-3.png', SOURCE)
-        self.assertLess(TEMPLATE.index('get_header()'), TEMPLATE.index('SparkSprint_Portal::render_view();'))
-        self.assertLess(TEMPLATE.index('SparkSprint_Portal::render_view();'), TEMPLATE.index('get_footer()'))
+        self.assertLess(TEMPLATE.index('wp_head()'), TEMPLATE.index('SparkSprint_Portal::render_view();'))
+        self.assertLess(TEMPLATE.index('SparkSprint_Portal::render_view();'), TEMPLATE.index('wp_footer()'))
     def test_admin_preview_is_not_impersonation(self):
         self.assertIn("self::role(wp_get_current_user()) !== 'administrator') return null", SOURCE)
         self.assertIn("array('admin', 'staff', 'customer'), true", SOURCE)
