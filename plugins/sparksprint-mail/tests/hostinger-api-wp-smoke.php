@@ -75,7 +75,18 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
             $assert(SparkSprint_Mailboxes::request_mailbox($address,(int)$uid,$admin,time())&&SparkSprint_Mailboxes::transition($address,'confirm',0,$admin,time(),true)&&
                 SparkSprint_Mailboxes::transition($address,'assign',(int)$uid,$admin,time(),false),'Actual staff mailbox registry assignment');
         }
-        wp_set_current_user($users[0]);$before=count($requests);
+        $send_calls=[];
+        $send_fixture=static function($result,$address,$path,$body)use(&$send_calls){
+            $send_calls[]=[$address,$path,json_decode($body,true)];return ['status'=>204];
+        };
+        add_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10,4);
+        $assert(!SparkSprint_Hostinger_Mail_API::staff_send_enabled($a)&&SparkSprint_Hostinger_Mail_API::set_staff_send($a,true),'Administrator explicitly enables single mailbox send');
+        wp_set_current_user($users[0]);
+        $draft=['from'=>$a,'to'=>$b,'subject'=>'Synthetic test','body'=>'Fictional message'];
+        $assert(SparkSprint_Hostinger_Mail_API::send_staff(array_merge($draft,['from'=>$b]))===false&&!$send_calls,'Foreign sender cannot dispatch');
+        $assert(SparkSprint_Hostinger_Mail_API::send_staff($draft)&&count($send_calls)===1&&$send_calls[0]===[$a,'/mailboxes/ACFixtureA/send',['to'=>[$b],'subject'=>'Synthetic test','text'=>'Fictional message']],'Exact single-mailbox API send fixture; no network');
+        remove_filter('ss_hostinger_mail_api_send_fixture',$send_fixture,10);
+        $before=count($requests);
         $assert(SparkSprint_Mail::assigned_read($b,'inbox')===false&&SparkSprint_Hostinger_Mail_API::read($a,'inbox',0,false)===false&&count($requests)===$before,'Staff cannot use foreign or owner route; no request made');
         $assert(ss_smoke_mail_action('ss_mail_api_connection',array_merge($payload,['mailbox'=>$b]))==='denied','Staff cannot manage provider connections');
         $rows=SparkSprint_Mail::assigned_read($a,'inbox');
@@ -95,7 +106,7 @@ if(PHP_SAPI!=='cli'||!defined('SPARKSPRINT_SYNTHETIC_CI')||SPARKSPRINT_SYNTHETIC
         $assert(SparkSprint_Hostinger_Mail_API::read($a,'inbox')===false&&count($requests)===$before,'Disconnected mailbox makes no requests');
     }finally{
         wp_set_current_user($admin);remove_filter('ss_hostinger_mail_api_fixture',$fixture,10);
-        foreach([$a,$b,$info] as $address)delete_option(SparkSprint_Hostinger_Mail_API::OPTION_PREFIX.hash('sha256',$address));
+        foreach([$a,$b,$info] as $address){delete_option(SparkSprint_Hostinger_Mail_API::OPTION_PREFIX.hash('sha256',$address));delete_option('ss_mail_api_staff_send_'.hash('sha256',$address));}
         delete_option(SparkSprint_Mailboxes::OPTION);foreach($users as $uid)wp_delete_user($uid);
         $_POST=$original_post;$_REQUEST=$original_request;$_GET=$original_get;$_SERVER['REQUEST_METHOD']=$method;
     }

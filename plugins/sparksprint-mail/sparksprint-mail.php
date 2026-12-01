@@ -2,13 +2,14 @@
 /**
  * Plugin Name: SparkSprint Mail
  * Description: Private Hostinger mailbox workspace, staff assignment registry, scoped Inbox/Sent and independently enabled manual staff sending.
- * Version: 0.2.3
+ * Version: 0.2.4
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  */
 defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/mailboxes.php';
+require_once __DIR__.'/includes/provider-vault.php';
 require_once __DIR__.'/includes/hostinger-api.php';
 require_once __DIR__.'/includes/mail-tasks.php';
 require_once __DIR__.'/includes/staff-send.php';
@@ -305,17 +306,17 @@ final class SparkSprint_Mail {
     public static function screen() {
         if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
         nocache_headers();
-        echo '<div class="wrap ss-mail-owner"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail, credentials forms or saved copies of incoming messages.</p>';
+        echo '<div class="wrap ss-mail-owner"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail or saved copies of incoming messages.</p>';
         self::workspace_style();
         $configured=SparkSprint_Hostinger_Mail_API::configured_addresses();
         $verified=0;
         foreach($configured as $address)if(SparkSprint_Hostinger_Mail_API::connected($address))$verified++;
-        echo '<aside class="ss-mail-notice"><strong>Connection state</strong><p>Configured API addresses: '.count($configured).' · Previously verified exact addresses: '.$verified.'. This does not test current provider connectivity.</p><p>API sending is disabled. Manual system sender: '.(self::send_enabled()?'Enabled (connection not tested)':'Disabled').'.</p></aside>';
+        echo '<aside class="ss-mail-notice"><strong>Connection state</strong><p>Configured API addresses: '.count($configured).' · Previously verified exact addresses: '.$verified.'. This does not test current provider connectivity.</p><p>Staff API sending is separately enabled per mailbox. Manual system sender: '.(self::send_enabled()?'Enabled (connection not tested)':'Disabled').'.</p></aside>';
         $steps=array('ss-mail-configuration'=>'1. Provider setup','ss-mail-connections'=>'2. Verify accounts','ss-mail-assignment'=>'3. Assign roles','ss-mail-folders'=>'4. Inbox / Sent','ss-mail-followup'=>'5. Follow-up','ss-mail-compose'=>'6. Compose & confirm');
         echo '<nav class="ss-mail-steps" aria-label="Mailbox workflow"><ol>';
         foreach($steps as $id=>$label)echo '<li><a href="#'.esc_attr($id).'">'.esc_html($label).'</a></li>';
         echo '</ol></nav>';
-        self::workspace_section('ss-mail-configuration','1. Provider configuration','Hostinger mailbox access uses protected server-side configuration. No credentials can be entered here, and initial page load makes no provider request.');
+        self::workspace_section('ss-mail-configuration','1. Provider configuration','Hostinger mailbox access uses a dedicated private server-side vault outside the public webroot. Only administrators can connect each selected address. Initial page load makes no provider request.');
         echo '<p>Legacy owner IMAP/SMTP mailbox: '.(self::configured() ? 'Credentials present on server (not displayed); mailbox reference '.esc_html(substr(hash('sha256',strtolower(trim(SPARKSPRINT_MAIL_USER))),0,12)) : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Manual system sender (info@sparksprint.ca): '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
         echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p></section>';
         self::workspace_section('ss-mail-connections','2. Verify selected accounts','Only explicitly configured addresses may be verified. Previously verified means local evidence exists; the exact address is checked again before every API read. Use the mailbox-specific Inbox and Sent controls below.');

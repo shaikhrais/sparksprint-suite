@@ -10,10 +10,10 @@ final class SparkSprint_Staff_Mail_Send {
     public static function ready($address) {
         return SparkSprint_Mailboxes::can_access_address(get_current_user_id(),$address)
             && SparkSprint_Mailboxes::inbox_ready($address)
-            && defined('SPARKSPRINT_MAIL_ENABLE_STAFF_SEND') && SPARKSPRINT_MAIL_ENABLE_STAFF_SEND===true
+            && ((class_exists('SparkSprint_Hostinger_Mail_API')&&SparkSprint_Hostinger_Mail_API::staff_send_enabled($address)) || (defined('SPARKSPRINT_MAIL_ENABLE_STAFF_SEND') && SPARKSPRINT_MAIL_ENABLE_STAFF_SEND===true
             && defined('SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS') && is_array(SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS)
             && isset(SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS[$address])
-            && is_string(SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS[$address]) && SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS[$address]!=='';
+            && is_string(SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS[$address]) && SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS[$address]!==''));
     }
     private static function input($key) { return isset($_POST[$key]) && is_string($_POST[$key]) ? wp_unslash($_POST[$key]) : ''; }
     private static function guard($nonce) {
@@ -69,6 +69,7 @@ final class SparkSprint_Staff_Mail_Send {
     }
     private static function deliver($d) {
         if (!self::ready($d['from'])) return false;
+        if(SparkSprint_Hostinger_Mail_API::staff_send_enabled($d['from'])) return SparkSprint_Hostinger_Mail_API::send_staff($d);
         $base=ABSPATH.WPINC.'/PHPMailer/';
         foreach (array('Exception.php','PHPMailer.php','SMTP.php') as $f) {
             if (!is_readable($base.$f)) return false;
@@ -88,7 +89,7 @@ final class SparkSprint_Staff_Mail_Send {
     public static function render($address) {
         if (!self::ready($address)) { echo '<p>Staff sending not configured.</p>'; return; }
         $status=isset($_GET['ss_staff_mail_result']) && is_string($_GET['ss_staff_mail_result']) ? $_GET['ss_staff_mail_result'] : '';
-        $messages=array('preview'=>'Preview saved; not sent.','blocked'=>'Request blocked or expired; no message sent.','accepted'=>'SMTP accepted the message; delivery not verified.','uncertain'=>'Result uncertain. Check provider before manually retrying.','discarded'=>'Preview discarded.');
+        $messages=array('preview'=>'Preview saved; not sent.','blocked'=>'Request blocked or expired; no message sent.','accepted'=>'Provider accepted the message; delivery not verified.','uncertain'=>'Result uncertain. Check provider before manually retrying.','discarded'=>'Preview discarded.');
         if(isset($messages[$status])) echo '<p role="status">'.esc_html($messages[$status]).'</p>';
         $d=self::draft();
         if($d && $d['from']===$address) {

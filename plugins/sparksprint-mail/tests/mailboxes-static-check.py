@@ -22,6 +22,7 @@ assert 'CURLOPT_WRITEFUNCTION' in api and 'self::LIMIT' in api and 'CURLOPT_VERB
 assert "array_keys($data['mailboxes'])!==[0]" in api and "self::get($address,'/me')" in api
 assert 'SparkSprint_Mailboxes::can_access_address' in api and 'SYSTEM_SENDER' in api and 'info@sparksprint.ca' in registry
 assert 'SPARKSPRINT_MAIL_API_TOKENS' in api and 'self::record($address)===$r' in api
-assert not any(x in api for x in ('CURLOPT_POST=>true','wp_mail(', 'smtp(', '/send', 'register_rest_route'))
+assert not any(x in api for x in ('CURLOPT_POST=>true','wp_mail(', 'smtp(', 'register_rest_route'))
+assert "CURLOPT_CUSTOMREQUEST=>'POST'" in api and ".'/send'" in api and 'exact_connection($address,true)' in api and 'staff_send_enabled($address)' in api
 assert 'hostinger-api-wp-smoke.php' in (base/'tests'/'wp-smoke.php').read_text()
-print('PASS: fixed TLS GET-only API, response bound, exact token identity, staff assignment, system sender reserved, real WP fixture integrated')
+print('PASS: fixed TLS GET and separately authorized single-mailbox send API, response bound, exact token identity, staff assignment, system sender reserved, real WP fixture integrated')

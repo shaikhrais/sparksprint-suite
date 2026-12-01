@@ -20,19 +20,22 @@ final class SparkSprint_Hostinger_Mail_API {
             function_exists('wp_get_environment_type')&&wp_get_environment_type()==='local';
     }
     private static function token($address) {
-        if(!self::address($address)||!defined('SPARKSPRINT_MAIL_ENABLE_API')||SPARKSPRINT_MAIL_ENABLE_API!==true||
-            !defined('SPARKSPRINT_MAIL_API_TOKENS')||!is_array(SPARKSPRINT_MAIL_API_TOKENS))return '';
-        $token=SPARKSPRINT_MAIL_API_TOKENS[$address]??null;
-        if(!is_string($token)||strlen($token)<16||strlen($token)>4096||preg_match('/[^\x21-\x7e]/',$token))return '';
-        return $token;
+        if(!self::address($address))return '';
+        if(defined('SPARKSPRINT_MAIL_ENABLE_API')&&SPARKSPRINT_MAIL_ENABLE_API===true&&defined('SPARKSPRINT_MAIL_API_TOKENS')&&is_array(SPARKSPRINT_MAIL_API_TOKENS)){
+            $token=SPARKSPRINT_MAIL_API_TOKENS[$address]??null;
+            if(SparkSprint_Mail_Vault::valid_token($token))return $token;
+        }
+        return SparkSprint_Mail_Vault::get($address);
     }
     static function configured($address) {
         return self::token($address)!==''&&(function_exists('curl_init')||self::fixture_mode());
     }
     static function configured_addresses() {
-        if(!current_user_can('manage_options')||!defined('SPARKSPRINT_MAIL_API_TOKENS')||!is_array(SPARKSPRINT_MAIL_API_TOKENS))return [];
+        if(!current_user_can('manage_options'))return [];
+        $possible=SparkSprint_Mail_Vault::eligible_addresses();
+        if(defined('SPARKSPRINT_MAIL_API_TOKENS')&&is_array(SPARKSPRINT_MAIL_API_TOKENS))$possible=array_merge($possible,array_keys(SPARKSPRINT_MAIL_API_TOKENS));
         $out=[];
-        foreach(array_keys(SPARKSPRINT_MAIL_API_TOKENS) as $address)if(self::address($address)&&self::configured($address))$out[]=$address;
+        foreach(array_unique($possible) as $address)if(self::address($address)&&self::configured($address))$out[]=$address;
         sort($out,SORT_STRING);return $out;
     }
     private static function resource_id($id,$prefix) {
@@ -60,8 +63,8 @@ final class SparkSprint_Hostinger_Mail_API {
      * Fixed provider host, GET-only, bounded cURL response, no redirect or debug output.
      * Direct cURL avoids passing bearer secrets through WordPress HTTP debug/plugin hooks.
      */
-    private static function get($address,$path) {
-        $token=self::token($address);
+    private static function get($address,$path,$provided_token=null) {
+        $token=$provided_token===null?self::token($address):$provided_token;
         if($token===''||!is_string($path)||$path===''||strlen($path)>1000||$path[0]!=='/')return false;
         if(self::fixture_mode()){
             // Disposable local CLI only. The fixture never receives a bearer secret and never falls through to the network.
@@ -112,6 +115,7 @@ final class SparkSprint_Hostinger_Mail_API {
     static function disconnect($address) {
         if(!self::allowed($address,false))return false;
         delete_option(self::key($address));
+        delete_option(self::staff_send_key($address));
         return self::record($address)===null;
     }
     private static function exact_connection($address,$staff) {
@@ -183,18 +187,60 @@ final class SparkSprint_Hostinger_Mail_API {
         return self::allowed($address,$staff)&&self::record($address)===$r?$out:false;
     }
     private static function field($name){return isset($_POST[$name])&&is_string($_POST[$name])?wp_unslash($_POST[$name]):'';}
+    private static function staff_send_key($address){return 'ss_mail_api_staff_send_'.hash('sha256',$address);}
+    static function staff_send_enabled($address) {
+        return self::address($address)!=='' && $address!==self::SYSTEM_SENDER && self::connected($address) && get_option(self::staff_send_key($address),false)==='enabled';
+    }
+    static function set_staff_send($address,$enable) {
+        if(!self::allowed($address,false)||$address===self::SYSTEM_SENDER||!in_array($address,SparkSprint_Mail_Vault::eligible_addresses(),true)||!self::connected($address))return false;
+        if($enable)update_option(self::staff_send_key($address),'enabled',false);
+        else delete_option(self::staff_send_key($address));
+        return self::staff_send_enabled($address)===$enable;
+    }
+    static function send_staff($draft) {
+        $address=$draft['from']??'';
+        if(!self::staff_send_enabled($address)||!self::allowed($address,true)||!SparkSprint_Mail::address($draft['to']??'')||SparkSprint_Mail::clean_subject($draft['subject']??'')!==($draft['subject']??null)||SparkSprint_Mail::clean_body($draft['body']??'')!==($draft['body']??null))return false;
+        $r=self::exact_connection($address,true);if(!$r)return false;
+        $token=self::token($address);$body=json_encode(['to'=>[$draft['to']],'subject'=>$draft['subject'],'text'=>$draft['body']]);
+        if(!$token||!is_string($body)||!self::staff_send_enabled($address)||!self::allowed($address,true)||self::record($address)!==$r)return false;
+        // Test fixture cannot reach network; only the fixed single mailbox send route.
+        $path='/mailboxes/'.$r['resource'].'/send';
+        if(self::fixture_mode()){
+            $result=apply_filters('ss_hostinger_mail_api_send_fixture',null,$address,$path,$body);
+            return is_array($result)&&($result['status']??null)===204;
+        }
+        $handle=curl_init(self::BASE.$path);if(!$handle)return false;
+        $response='';
+        try{
+            $ok=curl_setopt_array($handle,[
+                CURLOPT_CUSTOMREQUEST=>'POST',CURLOPT_POSTFIELDS=>$body,CURLOPT_HTTPHEADER=>['Authorization: Bearer '.$token,'Content-Type: application/json','Accept: application/json'],
+                CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_REDIR_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_MAXREDIRS=>0,
+                CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>10,CURLOPT_NOSIGNAL=>true,CURLOPT_VERBOSE=>false,CURLOPT_HEADER=>false,
+                CURLOPT_WRITEFUNCTION=>static function($ch,$chunk)use(&$response){if(strlen($response)+strlen($chunk)>self::LIMIT)return 0;$response.=$chunk;return strlen($chunk);}
+            ]);
+            return $ok&&curl_exec($handle)===true&&(int)curl_getinfo($handle,CURLINFO_RESPONSE_CODE)===204;
+        }catch(Throwable $e){return false;}finally{curl_close($handle);}
+    }
+    static function provision($address,$token,$confirmed) {
+        if(!self::allowed($address,false)||$confirmed!==true||!in_array($address,SparkSprint_Mail_Vault::eligible_addresses(),true)||!SparkSprint_Mail_Vault::valid_token($token)||self::configured($address))return false;
+        // Authenticate before persisting, and require exactly the intended mailbox.
+        if(!self::identity(self::get($address,'/me',$token),$address))return false;
+        if(!SparkSprint_Mail_Vault::put($address,$token))return false;
+        if(self::connect($address,true))return true;
+        SparkSprint_Mail_Vault::remove($address);return false;
+    }
     static function connection_action() {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!current_user_can('manage_options'))wp_die('Access denied.','',['response'=>403]);
         check_admin_referer('ss_mail_api_connection');
         $address=self::address(self::field('mailbox'));$op=self::field('operation');
-        $ok=$op==='connect'?self::connect($address,self::field('confirm')==='1'):($op==='disconnect'?self::disconnect($address):false);
+        $ok=$op==='enable_send'?self::set_staff_send($address,true):($op==='disable_send'?self::set_staff_send($address,false):($op==='provision'?self::provision($address,self::field('mail_token'),self::field('confirm')==='1'):($op==='connect'?self::connect($address,self::field('confirm')==='1'):($op==='disconnect'?self::disconnect($address):false))));
         wp_safe_redirect(add_query_arg(['page'=>SparkSprint_Mail::PAGE,'ss_api_result'=>$ok?'saved':'failed'],admin_url('admin.php')),303);exit;
     }
     private static function manage_form($address,$operation) {
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_api_connection"><input type="hidden" name="mailbox" value="'.esc_attr($address).'"><input type="hidden" name="operation" value="'.esc_attr($operation).'">';
         wp_nonce_field('ss_mail_api_connection');
         if($operation==='connect')echo '<label><input type="checkbox" required name="confirm" value="1"> I created a Selected mailboxes token for only this exact address, not an All mailboxes token. Verify and enable read-only API access.</label> ';
-        echo '<button class="button" type="submit">'.($operation==='connect'?'Verify &amp; connect':'Disconnect locally').'</button></form>';
+        if(in_array($operation,['enable_send','disable_send'],true))echo '<button class="button" type="submit">'.($operation==='enable_send'?'Enable confirmed staff sending':'Disable staff sending').'</button></form>';else echo '<button class="button" type="submit">'.($operation==='connect'?'Verify &amp; connect':'Disconnect locally').'</button></form>';
     }
     private static function read_form($address,$folder,$label,$uid=0) {
         echo '<form method="post" action="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mail::PAGE)).'" style="display:inline-block;margin:4px"><input type="hidden" name="ss_api_mail_read" value="1"><input type="hidden" name="mailbox" value="'.esc_attr($address).'"><input type="hidden" name="folder" value="'.esc_attr($folder).'">';
@@ -203,16 +249,22 @@ final class SparkSprint_Hostinger_Mail_API {
     }
     static function owner_panel() {
         if(!current_user_can('manage_options'))return;
-        echo '<section aria-label="Hostinger mailbox connections"><h2>Selected Hostinger mailboxes (read-only API)</h2><p>Connect individual configured addresses. No mailbox is discovered or connected automatically. The intended system sender is info@sparksprint.ca; API sending is disabled.</p>';
+        echo '<section aria-label="Hostinger mailbox connections"><h2>Selected Hostinger mailboxes</h2><p>Connect individual configured addresses. No mailbox is discovered or connected automatically. The intended system sender is info@sparksprint.ca; staff sending requires explicit per-mailbox enablement.</p>';
         $r=isset($_GET['ss_api_result'])&&is_string($_GET['ss_api_result'])?wp_unslash($_GET['ss_api_result']):'';
         if($r==='saved'||$r==='failed')echo '<p role="status">'.($r==='saved'?'Local connection updated.':'Connection not verified or change rejected. No provider details displayed.').'</p>';
         $addresses=self::configured_addresses();
-        if(!$addresses)echo '<p>No selected API addresses configured on the server. Ask the hosting administrator to install individual scoped tokens through protected server configuration; do not paste tokens into WordPress.</p>';
+        foreach(SparkSprint_Mail_Vault::eligible_addresses() as $candidate) {
+            if(in_array($candidate,$addresses,true))continue;
+            echo '<article><h3>'.esc_html($candidate).'</h3><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_api_connection"><input type="hidden" name="operation" value="provision"><input type="hidden" name="mailbox" value="'.esc_attr($candidate).'">';
+            wp_nonce_field('ss_mail_api_connection');
+            echo '<p><label>Selected mailbox API token <input type="password" name="mail_token" required maxlength="4096" autocomplete="off"></label></p><p><label><input type="checkbox" required name="confirm" value="1"> Confirm this token is scoped to only this mailbox. It is saved in a private server file, not the WordPress database.</label></p><button class="button" type="submit">Verify and securely connect</button></form></article>';
+        }
+        if(!$addresses)echo '<p>No selected API addresses configured. Create a single-mailbox token in Hostinger, then use the secure owner setup above. Never send a token by email or chat.</p>';
         foreach($addresses as $address){
             echo '<article><h3>'.esc_html($address).'</h3>';
             if(self::connected($address)){
                 echo '<p>Previously verified exact address; identity is checked again on every read.</p>';
-                self::read_form($address,'inbox','Inbox');self::read_form($address,'sent','Sent');self::manage_form($address,'disconnect');
+                self::read_form($address,'inbox','Inbox');self::read_form($address,'sent','Sent');if($address!==self::SYSTEM_SENDER)self::manage_form($address,self::staff_send_enabled($address)?'disable_send':'enable_send');self::manage_form($address,'disconnect');
             }else{echo '<p>Configured on server; not connected.</p>';self::manage_form($address,'connect');}
             echo '</article>';
         }

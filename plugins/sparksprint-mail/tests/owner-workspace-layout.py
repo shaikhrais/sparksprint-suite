@@ -15,12 +15,12 @@ class MailOwnerLayout(unittest.TestCase):
         for marker in ['aria-labelledby','ss-mail-section:target','@media(max-width:650px)']:
             self.assertIn(marker,screen)
     def test_status_and_actions(self):
-        for marker in ['Previously verified exact addresses','does not test current provider connectivity','Not configured','API sending is disabled','Provider verification alone grants no staff access','API message task references are not supported','SMTP acceptance is not delivery']:
+        for marker in ['Previously verified exact addresses','does not test current provider connectivity','Not configured','Staff API sending is separately enabled per mailbox','Provider verification alone grants no staff access','API message task references are not supported','SMTP acceptance is not delivery']:
             self.assertIn(marker,screen)
         for marker in ["SparkSprint_Hostinger_Mail_API::owner_panel()","self::read_form('inbox','list','Inbox')","self::read_form('sent','list','Sent')","self::guard('ss_mail_read')","self::send_enabled() && !self::blocked","wp_nonce_field('ss_mail_send_'.","name=\"permission\"","name=\"confirm\"","Confirm & send one message","Discard preview","self::composer("]:
             self.assertIn(marker,screen)
         self.assertNotRegex(screen,r'\b(?:wp_mail|wp_remote_get|curl_exec|imap_open|wp_schedule_event)\s*\(')
     def test_version(self):
-        self.assertIn('Version: 0.2.3',src)
-        self.assertIn('Mail Suite 0.2.3',(root/'README.md').read_text())
+        self.assertIn('Version: 0.2.4',src)
+        self.assertIn('Mail Suite 0.2.4',(root/'README.md').read_text())
 if __name__=='__main__': unittest.main(verbosity=2)
