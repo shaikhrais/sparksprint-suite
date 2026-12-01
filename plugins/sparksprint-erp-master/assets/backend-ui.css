@@ -224,3 +224,48 @@ body.ss-backend-ui #wpbody-content .ss-record-toolbar{display:flex;gap:10px;alig
 body.ss-backend-ui #wpbody-content .ss-erp-tree{list-style:none;padding:0}
 body.ss-backend-ui #wpbody-content .ss-erp-children{border-left:1px solid var(--ssb-line);margin:0 0 8px 14px;padding-left:12px;list-style:none}
 body.ss-backend-ui #wpbody-content .ss-erp-status{font-size:11px;color:#64748b;margin-left:8px}
+
+/* ERP landing: compact overview, suggested workflows, and group-specific related actions. */
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-overview-strip{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:16px 0 12px;padding:15px 18px;background:var(--ssb-card);border:1px solid var(--ssb-line);border-radius:12px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-overview-strip strong{display:block;font-size:18px;line-height:1.35;color:var(--ssb-navy);font-weight:700}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-overview-strip p{margin:4px 0 0;color:var(--ssb-muted);font-size:13px;line-height:1.55}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-availability{border-left:3px solid var(--ssb-accent);padding:6px 12px;min-width:132px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-availability strong{font-variant-numeric:tabular-nums;font-size:22px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-availability span{font-size:12px;color:var(--ssb-muted)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-back{display:inline-block;color:var(--ssb-accent-strong);font-weight:600;font-size:12px;margin:0 0 5px;text-decoration:none}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide{background:var(--ssb-card);border:1px solid var(--ssb-line);border-radius:12px;padding:16px;margin:0 0 16px;box-shadow:var(--ssb-shadow)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-heading{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px 16px;margin:0 0 12px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-heading h2{margin:0;font-size:17px;line-height:1.4;color:var(--ssb-navy);font-weight:700}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-heading p{margin:3px 0 0;font-size:12px;line-height:1.5;color:var(--ssb-muted)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-badge{display:inline-flex;padding:4px 9px;background:var(--ssb-brand-soft);color:var(--ssb-accent-strong);font-size:11px;font-weight:650;border-radius:999px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:8px;margin:0;padding:0;list-style:none}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;align-items:start;margin:0;padding:11px;border:1px solid var(--ssb-line);border-radius:9px;background:var(--ssb-alt)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-number{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:12px;font-weight:750;background:var(--ssb-brand-soft);color:var(--ssb-accent-strong);font-variant-numeric:tabular-nums}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step h3{margin:3px 0 0;font-size:13px;line-height:1.4;color:var(--ssb-navy);font-weight:700}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step p{margin:4px 0 6px;font-size:12px;line-height:1.45;color:var(--ssb-muted)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step a{color:var(--ssb-accent-strong);font-size:12px;font-weight:650;text-decoration:none;display:inline-block;padding:4px 0;overflow-wrap:anywhere}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step a:hover,body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-back:hover{text-decoration:underline}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-unavailable{color:var(--ssb-muted);font-size:11px;line-height:1.4;display:inline-block;font-weight:600}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-overview-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:start}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-group-description{font-size:12px;line-height:1.5;color:var(--ssb-muted);margin:9px 0 10px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-link{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:8px 10px;background:var(--ssb-brand-soft);color:var(--ssb-accent-strong);border:1px solid #dcd6ff;border-radius:7px;text-decoration:none;font-size:12px;font-weight:650;margin:6px 0 10px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-link:hover{background:#e4dfff;text-decoration:underline}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-tree>li+li{border-top:1px solid var(--ssb-line)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-child-details{margin:0 7px 8px 14px;padding-left:12px;border-left:2px solid var(--ssb-line)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-child-details summary{cursor:pointer;padding:7px 4px;color:var(--ssb-muted);font-weight:600;font-size:12px;line-height:1.45}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-child-details summary span{display:inline-flex;padding:1px 6px;margin-left:4px;background:var(--ssb-alt);border-radius:999px;font-size:11px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-child-details .ss-erp-children{margin:0 0 5px;padding:0;border:0}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-child-details .ss-erp-children a{font-size:12px;font-weight:500;padding-left:7px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-grid{grid-template-columns:minmax(0,1fr)}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-grid .ss-erp-tree{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-grid .ss-erp-tree>li{border:1px solid var(--ssb-line);border-radius:8px;padding:5px;min-width:0}
+body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-grid .ss-erp-tree>li>a{font-weight:650}
+@media(max-width:782px){
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-overview-grid,body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-grid .ss-erp-tree{grid-template-columns:minmax(0,1fr)}
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr))}
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide{padding:12px}
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step{grid-template-columns:24px minmax(0,1fr);gap:7px;padding:8px}
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-number{width:24px;height:24px}
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-category-link,body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-child-details summary{min-height:44px;box-sizing:border-box}
+ body.ss-backend-ui #wpbody-content #ss-backend-directory .ss-erp-guide-step a{padding:8px 0}
+}

@@ -9,6 +9,24 @@ PORTAL_JS = (ROOT / 'assets/portal-ui.js').read_text()
 TEMPLATE = (ROOT / 'templates/portal.php').read_text()
 LOGIN_CSS = (ROOT / 'assets/native-login.css').read_text()
 class PortalChecks(unittest.TestCase):
+    def test_role_guided_actions(self):
+        guide=(ROOT/'guided-actions.php').read_text()
+        css=(ROOT/'assets/design-system.css').read_text()
+        self.assertIn("require_once __DIR__.'/guided-actions.php'",SOURCE)
+        self.assertIn("foreach(self::sidebar_sections() as $group=>$items)",SOURCE)
+        self.assertIn("SparkSprint_Portal_Guided_Actions::render($role,$routes)",SOURCE)
+        for role in ('administrator','sales_manager','sales_agent','account_manager','delivery_staff','customer'):
+            self.assertIn("'"+role+"'=>",guide)
+        self.assertIn("SparkSprint_Portal::role(wp_get_current_user())!==$role",guide)
+        self.assertIn("esc_url($route['url'])",guide)
+        self.assertIn('Workflow guide · not completion status',guide)
+        self.assertIn('Priority follow-up queue',guide)
+        self.assertIn('My contracts and offers',SOURCE)
+        self.assertNotIn('wp_set_current_user(',guide)
+        self.assertNotIn('<form',guide)
+        self.assertIn('.ss-portal__guided-grid',css)
+        self.assertIn('grid-template-columns:minmax(0,1fr)',css)
+
     def test_recovery(self):
         self.assertIn("user_can($user, 'manage_options') || is_super_admin", SOURCE)
         self.assertIn("admin_url()", SOURCE)

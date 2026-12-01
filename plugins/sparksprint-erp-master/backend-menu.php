@@ -119,6 +119,94 @@ final class SparkSprint_Backend_Menu {
         );
     }
 
+    /** Suggested order only, not a state machine or an automatic business action. */
+    private static function guided_catalog() {
+        return array(
+            'sales' => array('description'=>'Manage prospects from first contact to a reviewed offer and contract.', 'steps'=>array(
+                array('Capture a lead', '', 'sparksprint-leads', 'Review prospective customers and their contact details.'),
+                array('Plan the follow-up', '', 'sparksprint-sales', 'Assign outreach and record the next conversation.'),
+                array('Prepare a proposal', '', 'sparksprint-proposals', 'Build a scope and price for customer review.'),
+                array('Prepare the agreement', 'sparksprint-proposals', 'sparksprint-contracts', 'Prepare the final agreement for review and signatures.'),
+            )),
+            'clients' => array('description'=>'Organize customer records, onboarding, delivery work and support in one place.', 'steps'=>array(
+                array('Review the customer', '', 'edit.php?post_type=ss_customer_business', 'Find the business record and confirm the correct customer.'),
+                array('Plan onboarding', 'edit.php?post_type=ss_customer_business', 'ss-customer-onboarding', 'Confirm requirements, handover and responsibilities.'),
+                array('Plan delivery', '', 'edit.php?post_type=ss_delivery_project', 'Review project scope and outstanding delivery tasks.'),
+                array('Review acceptance', 'edit.php?post_type=ss_delivery_project', 'ss-project-acceptance', 'Check customer review and milestone acceptance.'),
+            )),
+            'finance' => array('description'=>'Review existing invoices, subscriptions and staff compensation records.', 'steps'=>array(
+                array('Review billing', '', 'sparksprint-commerce', 'Check the existing order and invoice ledger.'),
+                array('Review renewals', '', 'sparksprint-subscriptions', 'Check subscriptions and upcoming renewals.'),
+                array('Review commissions', '', 'sparksprint-team', 'Review team and commission records before any separate payment.'),
+            )),
+            'marketing' => array('description'=>'Plan campaigns, create content, obtain review and prepare approved assets.', 'steps'=>array(
+                array('Plan the campaign', '', 'sparksprint-campaigns', 'Define the campaign and intended audience.'),
+                array('Plan content', 'sparksprint-content', 'sparksprint-editorial-planning', 'Organize the editorial work and publication plan.'),
+                array('Create the assets', 'sparksprint-content', 'sparksprint-creative-studio', 'Prepare creative material for review.'),
+                array('Review before publishing', '', 'sparksprint-content', 'Check content approvals before using any publishing channel.'),
+            )),
+            'communications' => array('description'=>'Organize business messages and follow-ups without bypassing mailbox permissions.', 'steps'=>array(
+                array('Review your mail', '', 'ss-mail', 'Open the existing authorized mail workspace.'),
+                array('Plan follow-up tasks', 'ss-mail', 'ss-mail-tasks', 'Review assigned tasks, owners and due dates.'),
+                array('Review communication settings', '', 'ss-notifications', 'Check the relevant notification configuration.'),
+            )),
+            'website' => array('description'=>'Manage the website, discoverability, performance and existing analytics settings.', 'steps'=>array(
+                array('Review the site', 'tools.php', 'sparksprint-website-manager', 'Inspect public site routes and indexing information.'),
+                array('Review page metadata', 'options-general.php', 'sparksprint-seo-pages', 'Check the published page titles and descriptions.'),
+                array('Check performance', 'tools.php', 'sparksprint-website-performance', 'Review the existing performance evidence.'),
+                array('Review measurement', 'options-general.php', 'sparksprint-analytics', 'Check analytics configuration and tracking scope.'),
+            )),
+            'reports' => array('description'=>'Review business results, customer reports, audit evidence and maintenance tools.', 'steps'=>array(
+                array('Review business results', '', 'sparksprint-reporting', 'Start with the existing business reporting workspace.'),
+                array('Review customer reports', 'sparksprint-reporting', 'sparksprint-customer-reports', 'Check customer-specific monthly reporting.'),
+                array('Review audit evidence', 'tools.php', 'sparksprint-audit', 'Check recorded activity and investigate exceptions.'),
+            )),
+        );
+    }
+
+    private static function journey() {
+        return array(
+            array('Lead', '', 'sparksprint-leads', 'Capture and qualify a prospect.'),
+            array('Proposal', '', 'sparksprint-proposals', 'Prepare scope and pricing.'),
+            array('Agreement', 'sparksprint-proposals', 'sparksprint-contracts', 'Prepare a reviewed agreement.'),
+            array('Onboarding', 'edit.php?post_type=ss_customer_business', 'ss-customer-onboarding', 'Confirm client requirements.'),
+            array('Delivery', '', 'edit.php?post_type=ss_delivery_project', 'Track project and task progress.'),
+            array('Reporting', '', 'sparksprint-reporting', 'Review results and next actions.'),
+        );
+    }
+
+    private static function authorized_links($groups) {
+        $targets = array();
+        foreach ($groups as $group) foreach ($group['links'] as $target) {
+            if (current_user_can($target['cap'])) $targets[$target['parent'].'|'.$target['slug']] = $target;
+        }
+        return $targets;
+    }
+
+    /** Guided cards only use static canonical routes already discovered from native registrations. */
+    private static function guided_url($target) {
+        if (!is_array($target) || !is_string($target['route'] ?? null) || !is_string($target['url'] ?? null)) return null;
+        $route=$target['route'];
+        if (!preg_match('/^(?:admin\.php\?page=[a-z0-9_-]+|(?:tools|options-general)\.php\?page=[a-z0-9_-]+|edit\.php\?post_type=[a-z0-9_]+(?:&page=[a-z0-9_-]+)?)$/D',$route)) return null;
+        $base=wp_parse_url(site_url('wp-admin/','admin'));$parts=wp_parse_url($target['url']);$relative=wp_parse_url($route);
+        if (!is_array($base)||!is_array($parts)||!is_array($relative)||!in_array($parts['scheme']??'',array('http','https'),true)||empty($parts['host'])||isset($parts['user'])||isset($parts['pass'])||isset($parts['fragment'])) return null;
+        foreach (array('scheme','host','port') as $component) if (($parts[$component]??null)!==($base[$component]??null)) return null;
+        if (($parts['path']??'')!==rtrim((string)($base['path']??''),'/').'/'.($relative['path']??'')||($parts['query']??'')!==($relative['query']??'')) return null;
+        return $target['url'];
+    }
+
+    private static function render_guide($steps,$targets,$heading) {
+        echo '<section class="ss-erp-guide" aria-labelledby="ss-erp-guide-title"><div class="ss-erp-guide-heading"><div><h2 id="ss-erp-guide-title">'.esc_html($heading).'</h2><p>Choose the next relevant step; this is a suggested sequence, not a record of completion.</p></div><span class="ss-erp-guide-badge">Suggested workflow</span></div><ol class="ss-erp-guide-grid">';
+        foreach ($steps as $index=>$step) {
+            $target=$targets[$step[1].'|'.$step[2]]??null;$url=self::guided_url($target);
+            echo '<li class="ss-erp-guide-step" data-ss-guide-step="'.($index+1).'"><span class="ss-erp-guide-number" aria-hidden="true">'.($index+1).'</span><div><h3>'.esc_html($step[0]).'</h3><p>'.esc_html($step[3]).'</p>';
+            if ($url) echo '<a data-ss-guide-native="1" href="'.esc_url($url).'">Open '.esc_html($target['label']).'<span aria-hidden="true"> ›</span></a>';
+            else echo '<span class="ss-erp-guide-unavailable">Page not available</span>';
+            echo '</div></li>';
+        }
+        echo '</ol></section>';
+    }
+
     private static function row($rows, $slug) {
         foreach ((array) $rows as $row) {
             if (is_array($row) && ($row[2] ?? null) === $slug) return $row;
@@ -433,7 +521,7 @@ final class SparkSprint_Backend_Menu {
             echo '</ul></details>';
         }
         echo '</nav><div class="ss-erp-recovery"><a class="btn btn-outline-secondary w-100" data-ss-admin-native href="'.esc_url(admin_url('index.php')).'">Native WordPress / recovery</a></div></aside>';
-        echo '<header id="ss-erp-admin-header" class="ss-tabler-scope ss-erp-header" hidden><button class="btn btn-outline-secondary" type="button" data-ss-erp-toggle aria-controls="ss-erp-admin-sidebar" aria-expanded="true">☰ <span>Menu</span></button><div><span class="text-secondary small">ERP workspace</span><strong id="ss-erp-active-label">All modules</strong></div>';
+        echo '<header id="ss-erp-admin-header" class="ss-tabler-scope ss-erp-header" hidden><button class="btn btn-outline-secondary" type="button" data-ss-erp-toggle aria-controls="ss-erp-admin-sidebar" aria-expanded="true">☰ <span>Menu</span></button><div><span class="text-secondary small" id="ss-erp-active-context">ERP workspace</span><strong id="ss-erp-active-label">All modules</strong></div>';
         if(class_exists('SparkSprint_Portal'))echo '<a data-ss-admin-native class="btn btn-outline-primary ms-auto" href="'.esc_url(SparkSprint_Portal::admin_entrance()).'">Agency dashboard</a>';
         echo '</header>';
     }
@@ -467,15 +555,25 @@ final class SparkSprint_Backend_Menu {
         if ($placeholder !== '') {
             foreach (self::$directory as $group) foreach ($group['entries'] as $entry) {
                 if (hash('sha256', $entry[1].'|'.$entry[2]) !== $placeholder) continue;
-                foreach ($group['links'] as $link) if ($link['slug'] === $entry[2] && $link['parent'] === $entry[1]) {
+                foreach ($group['links'] as $link) if ($link['slug'] === $entry[2] && $link['parent'] === $entry[1] && current_user_can($link['cap'])) {
                     echo '<p>This module is available. <a href="'.esc_url($link['url']).'">Open module</a></p></div>'; return;
                 }
                 echo '<section class="card ss-backend-group"><h2>'.esc_html($entry[0]).'</h2><p>Module not available. Install and activate the corresponding SparkSprint plugin first.</p></section></div>'; return;
             }
             echo '<p>Module not found.</p></div>'; return;
         }
-        echo '<div class="ss-backend-grid">';
-        foreach ($groups as $group) {
+        $guide=self::guided_catalog();
+        $targets=self::authorized_links(self::$directory);
+        if ($key===null) {
+            $expected=0;foreach ($groups as $group) $expected+=count($group['entries']);
+            echo '<div class="ss-erp-overview-strip"><div><strong>Business workspaces</strong><p>Pick a category or follow the suggested customer journey below.</p></div><div class="ss-erp-availability"><strong>'.count($targets).' / '.$expected.'</strong><span>registered pages available</span></div></div>';
+            self::render_guide(self::journey(),$targets,'Customer journey');
+        } elseif (isset($guide[$key]) && isset($groups[$key])) {
+            echo '<div class="ss-erp-overview-strip"><div><a class="ss-erp-back" href="'.esc_url(admin_url('admin.php?page='.self::ROOT)).'">‹ All modules</a><strong>'.esc_html($groups[$key]['label']).'</strong><p>'.esc_html($guide[$key]['description']).'</p></div></div>';
+            self::render_guide($guide[$key]['steps'],$targets,'Suggested next steps');
+        }
+        echo '<div class="ss-backend-grid'.($key===null?' ss-erp-overview-grid':' ss-erp-category-grid').'">';
+        foreach ($groups as $group_key=>$group) {
             $links = array_filter($group['links'], static function($link) { return current_user_can($link['cap']); });
             $by_slug = array();
             foreach ($links as $link) $by_slug[$link['parent'].'|'.$link['slug']] = $link;
@@ -487,14 +585,18 @@ final class SparkSprint_Backend_Menu {
                 if ($entry[1] !== '' && in_array($entry[1], $slugs, true)) $children[$entry[1]][] = $entry;
                 else $roots[] = $entry;
             }
-            echo '<section class="card ss-backend-group"><div class="ss-backend-group-header"><h2>' . esc_html($group['label']) . '</h2><span class="ss-backend-count" aria-label="' . esc_attr(count($links) . ' modules') . '">' . count($links) . '/' . count($entries) . '</span></div><ul class="ss-erp-tree">';
+            echo '<section class="card ss-backend-group"><div class="ss-backend-group-header"><h2>' . esc_html($group['label']) . '</h2><span class="ss-backend-count" aria-label="' . esc_attr(count($links) . ' of '.count($entries).' registered pages available') . '">' . count($links) . '/' . count($entries) . '</span></div>';
+            if (isset($guide[$group_key])) echo '<p class="ss-erp-group-description">'.esc_html($guide[$group_key]['description']).'</p>';
+            if ($key===null) echo '<a class="ss-erp-category-link" href="'.esc_url(admin_url('admin.php?page='.self::ROOT.'-'.$group_key)).'">View '.esc_html($group['label']).'<span aria-hidden="true"> ›</span></a>';
+            echo '<ul class="ss-erp-tree">';
             foreach ($roots as $entry) {
                 echo '<li>';
                 self::render_node($entry,$by_slug);
                 if (!empty($children[$entry[2]])) {
-                    echo '<ul class="ss-erp-children">';
+                    // Category pages expose every related action; the overview stays compact.
+                    echo '<details class="ss-erp-child-details"'.($key!==null?' open':'').'><summary>Related actions <span>'.count($children[$entry[2]]).'</span></summary><ul class="ss-erp-children">';
                     foreach ($children[$entry[2]] as $child) { echo '<li>'; self::render_node($child,$by_slug); echo '</li>'; }
-                    echo '</ul>';
+                    echo '</ul></details>';
                 }
                 echo '</li>';
             }

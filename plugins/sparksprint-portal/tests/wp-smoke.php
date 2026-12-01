@@ -12,6 +12,21 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         ++$assertions;
     };
 
+    // Guide links must be a subset of the actual role sidebar, not a separately invented route map.
+    $check_guide=static function($html,$role)use($check){
+        $check(preg_match('~<section class="ss-portal__guided"[^>]*data-ss-guide-role="'.preg_quote($role,'~').'"[^>]*>(.*?)</section>~s',$html,$match)===1,'Guide renders for real '.$role.' role');
+        $guide=$match[1];$allowed=[];
+        foreach(SparkSprint_Portal::sidebar_sections() as $items)foreach($items as $item)if(!empty($item['url']))$allowed[]=$item['url'];
+        preg_match_all('~href="([^"]+)"~',$guide,$links);
+        $check(count($links[1])>0&&strpos($guide,'<form')===false,'Guide is navigation only');
+        foreach($links[1] as $encoded){
+            $url=html_entity_decode($encoded,ENT_QUOTES,'UTF-8');
+            $check(in_array($url,$allowed,true),'Guide destination is authorized sidebar route');
+            if(strpos($url,'#')===0)$check(strpos($html,'id="'.substr($url,1).'"')!==false,'Guide fragment has a rendered workspace target');
+        }
+        return $guide;
+    };
+
     require_once ABSPATH.'wp-admin/includes/user.php';
     $admin_id=get_current_user_id(); $ids=array(); $fixture_posts=array(); $old_get=$_GET; $old_request=$_REQUEST;
     try {
@@ -64,6 +79,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $check(strpos($html,'Customer onboarding checklist')!==false && strpos($html,'post-new.php?post_type=ss_customer_business')!==false,'Administrator onboarding links use native permitted routes');
         }
         $check(strpos($html,'ss-portal-workflow-directory')!==false && strpos($html,'WordPress admin')!==false,'Owner workflow directory labels real native and legacy destinations');
+        $owner_guide=$check_guide($html,'administrator');
+        $check(strpos($owner_guide,'Build pipeline')!==false&&strpos($owner_guide,'Workflow guide · not completion status')!==false,'Owner guide uses recommended work stages and no fabricated progress');
         if(is_callable(array('SparkSprint_Reporting','render_founder_workspace'))){
             $_GET=array('ss_portal'=>'admin','ss_workspace'=>'founder');
             $check(SparkSprint_Portal::owner_workspace()==='founder','Canonical owner-selected native workspace');
@@ -98,6 +115,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             $preview_sections=SparkSprint_Portal::sidebar_sections();
             $check(count($preview_sections)===1 && !isset($preview_sections['System']) && strpos($html,'page=ss-voip')===false,'admin preview sidebar excludes actual operations links');
             $check(strpos($html,'<form')===false && strpos($html,'admin-post.php')===false,'preview has no write form or posting endpoint');
+            $check(strpos($html,'id="ss-portal-guided-actions"')===false,'Read-only preview has no actionable role guide');
             $check(get_current_user_id()===$admin_id && wp_get_current_user()->roles===$admin_roles && wp_get_current_user()->allcaps===$admin_caps,'identity and roles unchanged');
         }
         $_GET=array('ss_portal'=>'1','ss_view'=>array('staff'));
@@ -106,6 +124,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
         $check(strpos($html,'ss-portal-loginform')!==false && strpos($html,'wp-login.php')!==false && strpos($html,'name="redirect_to"')!==false,'native WordPress login form and return route rendered');
         $check(strpos($html,'Reset password')!==false && strpos($html,'lostpassword')!==false,'native recovery link rendered');
+        $check(strpos($html,'id="ss-portal-guided-actions"')===false,'Guest has no private role guide');
         wp_set_current_user($admin_id);
         $suffix=substr(wp_generate_uuid4(),0,8);
         $customer=wp_insert_user(array('user_login'=>'ss-portal-c-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>'ss-portal-c-'.$suffix.'@example.invalid','role'=>SparkSprint_Portal::CUSTOMER_ROLE));
@@ -149,6 +168,9 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
             $check(strpos($html,$business_names[0])!==false && strpos($html,$business_names[1])===false,'customer sees own business only despite supplied account ID');
             $check(strpos($html,'Signed in as: Customer')!==false,'customer actual badge rendered');
+            $customer_guide=$check_guide($html,'customer');
+            $check(strpos($customer_guide,'Tell us what you need')!==false&&strpos($customer_guide,'page=sparksprint-leads')===false,'Customer sees service guide, never owner routes');
+            if(class_exists('SparkSprint\\Contracts\\Plugin'))$check(strpos($customer_guide,'href="#ss-contracts"')!==false,'Customer guide exposes existing private contracts destination');
             $customer_sections=SparkSprint_Portal::sidebar_sections();
             $check(isset($customer_sections['My business'],$customer_sections['Overview']) && count($customer_sections)===2,'customer sees own role navigation only');
             $check(strpos($html,'#ss-portal-customer')!==false && (strpos($html,'#ssrd-billing')!==false || strpos($html,'Customer access not yet implemented')!==false) && strpos($html,'page=ss-voip')===false,'customer links only actual profile, future features clearly unavailable');
@@ -165,6 +187,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
                 remove_shortcode($content_tag);
                 ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
                 $check(strpos($content_html,'id="ss-portal-content-approval"')===false && strpos($content_html,'No linked business or content approval module')!==false,'Missing optional artwork module fails closed');
+                $missing_guide=$check_guide($content_html,'customer');
+                $check(strpos($missing_guide,'href="#ss-portal-content-approval"')===false,'Guide omits unavailable artwork destination');
                 add_shortcode($content_tag, $saved_content_cb ?: static function(){return '<p>Synthetic artwork section</p>';});
                 wp_set_current_user($admin_id);
                 $_GET=array('ss_portal'=>'1','ss_view'=>'customer');
@@ -175,6 +199,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
                 delete_post_meta($fixture_posts[0],SparkSprint_Customers::USER_META);
                 ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
                 $check(SparkSprint_Customers::current_business_id()===0 && strpos($content_html,'id="ss-portal-content-approval"')===false && strpos($content_html,'No linked business or content approval module')!==false,'Cleared mapping disables artwork; supplied business ID ignored');
+                $unmapped_guide=$check_guide($content_html,'customer');
+                $check(strpos($unmapped_guide,'Check profile')!==false&&strpos($unmapped_guide,'href="#ss-contracts"')===false,'Unmapped customer gets profile guidance only');
                 update_post_meta($fixture_posts[0],SparkSprint_Customers::USER_META,$customer);
                 wp_set_current_user($other);
                 ob_start(); SparkSprint_Portal::render_view(); $content_html=ob_get_clean();
@@ -196,6 +222,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $check(strpos($html,'Signed in as: Unassigned')!==false,'unassigned actual badge rendered');
         $check(strpos($html,'user-new.php')===false,'Unassigned account cannot view user creation');
         $check(strpos($html,'No workspace is assigned')!==false && strpos($html,'WordPress administration and recovery')===false,'unassigned account does not see administrative workspace');
+        $check(strpos($html,'id="ss-portal-guided-actions"')===false,'Unassigned account has no lifecycle action guide');
         wp_set_current_user($admin_id);
         if (class_exists('SparkSprint_Account_Management') && count($fixture_posts)>=2) {
             SparkSprint_Account_Management::install();
@@ -208,6 +235,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
             ob_start();SparkSprint_Portal::render_view();$account_manager_html=ob_get_clean();
             $check(strpos($account_manager_html,'Signed in as: Account Manager')!==false && strpos($account_manager_html,$business_names[0])!==false && strpos($account_manager_html,$business_names[1])===false,'Account manager sees only assigned tenant despite query');
             $check(strpos($account_manager_html,'ss_account_assign')===false && strpos($account_manager_html,'ss_account_followup')!==false && strpos($account_manager_html,'Founder plan and KPI reporting')===false,'Account manager can follow up, not reassign or read owner reporting');
+            $account_guide=$check_guide($account_manager_html,'account_manager');
+            $check(strpos($account_guide,'ss_account_queue=priority')!==false&&strpos($account_guide,'page=sparksprint-leads')===false,'Account manager guide links assigned priority queue only');
             wp_set_current_user($admin_id);
         }
         if (class_exists('SparkSprint_Sales')) {
@@ -220,6 +249,8 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
                 $check(SparkSprint_Portal::role_label(wp_get_current_user())===$label && SparkSprint_Portal::admin_view()===null,'actual sales role and admin preview ignored');
                 ob_start(); SparkSprint_Portal::render_view(); $html=ob_get_clean();
                 $check(strpos($html,'Signed in as: '.$label)!==false && strpos($html,'Administrator workspace views')===false,'sales role badge rendered without admin preview');
+                $sales_guide=$check_guide($html,$role==='sparksprint_sales_manager'?'sales_manager':'sales_agent');
+                $check(strpos($sales_guide,'href="#ss-portal-sales"')!==false&&strpos($sales_guide,'page=ss-voip')===false,'Actual sales guide uses assigned workspace and no administrator transport route');
                 $staff_sections=SparkSprint_Portal::sidebar_sections();
                 $check(isset($staff_sections['My assigned work'],$staff_sections['Overview']) && count($staff_sections)===2 && strpos($html,'#ss-portal-sales')!==false,'staff uses actual assigned-work flow');
                 $check(strpos($html,'page=ss-voip')===false && strpos($html,'page=sparksprint-leads')===false && strpos($html,'Staff access not yet implemented')!==false,'staff no admin or unavailable task access');
@@ -227,6 +258,15 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
                 $check($voip_available ? strpos($html,'#ss-portal-calling')!==false : strpos($html,'Calling workspace not installed or available')!==false,'calling feature availability reflected');
                 wp_set_current_user($admin_id);
             }
+        }
+        if(class_exists('SparkSprint_Role_Dashboards')&&class_exists('SparkSprint_Delivery_Projects')){
+            SparkSprint_Role_Dashboards::install();
+            $delivery=wp_insert_user(['user_login'=>'ss-portal-delivery-'.$suffix,'user_pass'=>wp_generate_password(),'user_email'=>'ss-portal-delivery-'.$suffix.'@example.invalid','role'=>'sparksprint_delivery_staff']);
+            $check(!is_wp_error($delivery)&&$delivery,'synthetic real delivery role user');$ids[]=$delivery;
+            wp_set_current_user($delivery);$_GET=['ss_portal'=>'1','ss_view'=>'admin'];
+            ob_start();SparkSprint_Portal::render_view();$delivery_html=ob_get_clean();
+            $delivery_guide=$check_guide($delivery_html,'delivery_staff');
+            $check(strpos($delivery_guide,'href="#ssrd-delivery"')!==false&&strpos($delivery_guide,'page=sparksprint-leads')===false,'Delivery guide opens assigned tasks only');
         }
     } finally {
         wp_set_current_user($admin_id); $_GET=$old_get; $_REQUEST=$old_request;

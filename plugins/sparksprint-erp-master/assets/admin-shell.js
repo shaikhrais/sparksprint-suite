@@ -2,7 +2,7 @@
 'use strict';
 const sidebar=document.getElementById('ss-erp-admin-sidebar'),header=document.getElementById('ss-erp-admin-header');
 if(!sidebar||!header||!document.body.classList.contains('ss-backend-ui'))return;
-const search=sidebar.querySelector('#ss-erp-search'),label=header.querySelector('#ss-erp-active-label');
+const search=sidebar.querySelector('#ss-erp-search'),label=header.querySelector('#ss-erp-active-label'),context=header.querySelector('#ss-erp-active-context');
 const groups=Array.from(sidebar.querySelectorAll('[data-ss-erp-group]'));
 const links=Array.from(sidebar.querySelectorAll('[data-ss-erp-route]'));
 if(!search||!label||groups.length!==7||links.length<8||!sidebar.querySelector('.ss-erp-recovery a'))return;
@@ -20,8 +20,17 @@ function routeKey(raw){
 function active(){
  const current=routeKey(location.href);let matched=null;
  links.forEach(link=>{const yes=current===routeKey(link.href);if(yes){link.setAttribute('aria-current','page');matched=link;}else link.removeAttribute('aria-current');});
- if(matched){const g=matched.closest('details');if(g)g.open=true;label.textContent=matched.querySelector('span')?.textContent||matched.textContent.trim();}
- else label.textContent=document.querySelector('#wpbody-content h1')?.textContent.trim()||'Business module';
+ groups.forEach(g=>g.removeAttribute('data-ss-erp-current-group'));
+ if(matched){
+  const g=matched.closest('details');
+  const category=g?.querySelector('summary > span')?.textContent.trim()||'';
+  if(g){g.open=true;g.setAttribute('data-ss-erp-current-group','1');}
+  if(context)context.textContent=category&&!matched.classList.contains('ss-erp-section-overview')?'ERP / '+category:'ERP workspace';
+  label.textContent=matched.classList.contains('ss-erp-section-overview')&&category?category:(matched.querySelector('span')?.textContent||matched.textContent.trim());
+ }else{
+  if(context)context.textContent='ERP workspace';
+  label.textContent=document.querySelector('#wpbody-content h1')?.textContent.trim()||'Business module';
+ }
 }
 function filter(){
  const query=search.value.trim().toLowerCase();

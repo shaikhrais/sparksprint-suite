@@ -1,6 +1,10 @@
-# SparkSprint Mail Suite 0.2.1
+# SparkSprint Mail Suite 0.2.2
 
 WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
+
+## Guided owner workflow (0.2.2)
+
+The Mail page presents six steps: provider configuration, verifying individually selected accounts, dedicated staff assignment, Inbox and Sent, internal follow-ups, and manual compose/confirmation. Local readiness counts never imply current provider access; legacy owner IMAP is clearly separate from selected API mailboxes. This UI-only update uses the existing actions and permission boundaries, without configuring transport or sending anything.
 
 ## Built interface
 - Inbox and Sent: explicit user clicks initiate a read-only TLS IMAP query, showing the latest 20 messages. Sent is discovered only if exactly one conventional Sent folder is recognized.

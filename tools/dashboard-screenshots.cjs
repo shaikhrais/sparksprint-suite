@@ -169,12 +169,53 @@ async function verifyWrites(page,key) {
     assert(await page.locator('#ss-tabler-core-css').count()===1,'Actual local Tabler CSS missing');
     assert(await page.locator('.ss-portal').evaluate(el=>getComputedStyle(el).getPropertyValue('--tblr-primary').trim())==='#4632da','Tabler theme token');
 
+    // Guided actions follow only the real role menu; they never imply workflow completion.
+    const guideRole={administrator:'administrator',manager:'sales_manager','account-manager':'account_manager',caller:'sales_agent',delivery:'delivery_staff',customer:'customer'}[key];
+    const guide=page.locator('#ss-portal-guided-actions');
+    assert.equal(await guide.count(),1,key+' missing role guide');
+    assert.equal(await guide.getAttribute('data-ss-guide-role'),guideRole,key+' guide role mismatch');
+    assert(await guide.locator('.ss-portal__guided-card').count()>=2,key+' workflow guide missing steps');
+    const guideAudit=await guide.evaluate(el=>{
+      const menu=new Set(Array.from(document.querySelectorAll('.ss-portal__side-nav a[href]')).map(a=>a.getAttribute('href')));
+      return Array.from(el.querySelectorAll('a[href]')).map(a=>{
+        const href=a.getAttribute('href');const u=new URL(href,location.href);
+        return {href,inMenu:menu.has(href),sameOrigin:u.origin===location.origin,fragmentPresent:!href.startsWith('#')||!!document.getElementById(href.slice(1))};
+      });
+    });
+    assert(guideAudit.length>0&&guideAudit.every(x=>x.inMenu&&x.sameOrigin&&x.fragmentPresent),key+' invalid guided destination '+JSON.stringify(guideAudit));
+    const guideDetails=guide.locator('details'),guideSummary=guideDetails.locator('summary');
+    assert(await guideDetails.evaluate(el=>el.open),'Guide should start expanded');
+    await guideSummary.click();assert(!await guideDetails.evaluate(el=>el.open),key+' guide collapse failed');
+    await guideSummary.click();assert(await guideDetails.evaluate(el=>el.open),key+' guide expand failed');
+    console.log('Verified role guide '+key+' '+device+': '+guideAudit.length+' actual role menu links and native expand/collapse');
+    await guide.screenshot({path:path.join(output,'guided-'+key+'-'+device+'.png'),animations:'disabled'});
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
     if(device==='desktop')await page.screenshot({path:path.join(output,'tabler-review-'+key+'.png'),fullPage:false,animations:'disabled'});
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
     if(key==='administrator') {
+      const guideTab=await context.newPage();
+      try {
+        await guideTab.goto(origin+'/wp-admin/admin.php?page=ss-mail',{waitUntil:'domcontentloaded'});
+        const mailSteps=guideTab.locator('.ss-mail-steps');
+        assert.equal(await mailSteps.locator('a').count(),6,'Six mailbox steps missing');
+        const mailAnchors=await mailSteps.locator('a').evaluateAll(nodes=>nodes.map(a=>({href:a.getAttribute('href'),target:!!document.getElementById(a.getAttribute('href').slice(1))})));
+        assert(mailAnchors.every(x=>x.href.startsWith('#')&&x.target),'Mail guide anchor missing');
+        await mailSteps.locator('a[href="#ss-mail-compose"]').click();
+        assert(new URL(guideTab.url()).hash==='#ss-mail-compose','Mail compose guide link failed');
+        assert((await guideTab.locator('.ss-mail-notice').innerText()).includes('API sending is disabled'),'Mail provider state missing');
+        await mailSteps.screenshot({path:path.join(output,'mail-six-step-guide-'+device+'.png'),animations:'disabled'});
+        await guideTab.goto(origin+'/wp-admin/admin.php?page=sparksprint-backend',{waitUntil:'domcontentloaded'});
+        assert.equal(await guideTab.locator('.ss-erp-guide-grid > [data-ss-guide-step]').count(),6,'ERP journey steps missing');
+        assert.equal(await guideTab.locator('.ss-erp-overview-grid .ss-backend-group').count(),7,'ERP category card count');
+        assert.equal(await guideTab.locator('.ss-erp-category-link').count(),7,'ERP category links missing');
+        await guideTab.locator('.ss-erp-guide').screenshot({path:path.join(output,'erp-journey-'+device+'.png'),animations:'disabled'});
+        await guideTab.locator('.ss-erp-category-link').filter({hasText:'Growth'}).click();
+        await guideTab.locator('.ss-erp-category-grid .ss-backend-group').waitFor();
+        assert.equal(await guideTab.locator('.ss-erp-category-grid .ss-backend-group').count(),1,'ERP category navigation target');
+        console.log('Verified owner mail and ERP guided navigation '+device);
+      } finally {await guideTab.close();}
       if(device==='desktop'){
         const flowTab=await context.newPage();
         try{
@@ -216,6 +257,16 @@ async function verifyWrites(page,key) {
           console.log('Verified visual branching builder, stable reorder, stored graph and consent-aware sample path');
           await flowTab.getByRole('link',{name:'Marketing workspace',exact:true}).click();
           await flowTab.locator('.ss-ea-spec-editor[data-kind=template] .ss-ea-panel').first().waitFor();
+          const wizard=flowTab.locator('.ss-ea-wizard-nav');
+          assert.equal(await wizard.locator('a').count(),5,'Campaign guide must present five steps');
+          const wizardAnchors=await wizard.locator('a').evaluateAll(nodes=>nodes.map(a=>({href:a.getAttribute('href'),target:!!document.getElementById(a.getAttribute('href').slice(1))})));
+          assert(wizardAnchors.every(x=>x.href.startsWith('#')&&x.target),'Campaign wizard destination missing');
+          await wizard.locator('a[href="#ss-ea-audience"]').click();
+          assert(new URL(flowTab.url()).hash==='#ss-ea-audience','Campaign guide click did not open audience section');
+          await wizard.locator('a[href="#ss-ea-template"]').click();
+          assert(new URL(flowTab.url()).hash==='#ss-ea-template','Campaign guide return failed');
+          await wizard.screenshot({path:path.join(output,'email-five-step-guide.png'),animations:'disabled'});
+
           assert(await flowTab.locator('.ss-ea-seeds a').count()>=12,'Template gallery missing');
           const contentForm=flowTab.locator('form').filter({has:flowTab.locator('.ss-ea-spec-editor[data-kind=template]')});
           await contentForm.locator('input[name=title]').fill('Synthetic browser responsive template');

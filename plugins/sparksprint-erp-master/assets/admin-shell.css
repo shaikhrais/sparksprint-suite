@@ -47,3 +47,6 @@ body.ss-erp-shell-ready.ss-erp-shell-closed #wpcontent,body.ss-erp-shell-ready.s
  body.ss-erp-shell-ready #wpcontent{padding-top:46px}
  #ss-erp-admin-header [data-ss-erp-toggle]{scroll-margin-top:60px}
 }
+#ss-erp-admin-sidebar .ss-erp-section[data-ss-erp-current-group="1"]>summary{background:#f4f2ff;color:#3522bd;border-radius:6px;font-weight:700}
+#ss-erp-admin-header #ss-erp-active-context{display:block;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#ss-erp-admin-header #ss-erp-active-label{overflow-wrap:anywhere}

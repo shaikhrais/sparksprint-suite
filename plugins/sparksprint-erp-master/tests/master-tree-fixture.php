@@ -49,6 +49,9 @@ if(substr_count($html,'class="ss-backend-group-header"')!==7)throw new RuntimeEx
 $total=0;foreach(SparkSprint_Backend_Menu::catalog() as $group)$total+=count($group[1]);
 if(substr_count($html,'data-ss-placeholder="1"')!==$total || strpos($html,'data-ss-native="1"')!==false)throw new RuntimeException('Incorrect first-install placeholders');
 if(strpos($html,'ss-erp-children')===false)throw new RuntimeException('Missing hierarchy');
+if(substr_count($html,'data-ss-guide-step=')!==6 || substr_count($html,'class="ss-erp-guide-unavailable"')!==6 || strpos($html,'data-ss-guide-native=')!==false)throw new RuntimeException('First-install journey must not guess working modules');
+if(substr_count($html,'class="ss-erp-category-link"')!==7 || strpos($html,'Customer journey')===false || strpos($html,'not a record of completion')===false)throw new RuntimeException('Overview guidance or category cards missing');
+if(strpos($html,'<details class="ss-erp-child-details" open')!==false)throw new RuntimeException('Overview child actions should be compact by default');
 $_GET['module']=hash('sha256','|sparksprint-leads');
 ob_start();SparkSprint_Backend_Menu::render_home();$html=ob_get_clean();
 if(strpos($html,'Module not available')===false || strpos($html,'Lead management')===false)throw new RuntimeException('Placeholder view absent');
@@ -58,4 +61,32 @@ SparkSprint_Backend_Menu::register();
 ob_start();SparkSprint_Backend_Menu::render_home();$html=ob_get_clean();
 if(substr_count($html,'data-ss-native="1"')!==1 || substr_count($html,'data-ss-placeholder="1"')!==$total-1)throw new RuntimeException('Installed module not connected');
 if(in_array('sparksprint-leads',array_column($menu,2),true))throw new RuntimeException('Native duplicate remains');
-echo "ERP master-first tree: $total placeholders, seven categories, installed module transition passed.\n";
+if(substr_count($html,'data-ss-guide-native="1"')!==1 || strpos($html,'data-ss-guide-native="1" href="https://example.invalid/wp-admin/admin.php?page=sparksprint-leads"')===false)throw new RuntimeException('Guide did not reuse the actual canonical registered route');
+ob_start();SparkSprint_Backend_Menu::render_group('sales');$group=ob_get_clean();
+if(substr_count($group,'class="ss-backend-group-header"')!==1 || substr_count($group,'data-ss-guide-step=')!==4 || strpos($group,'Suggested next steps')===false || strpos($group,'<details class="ss-erp-child-details" open')===false)throw new RuntimeException('Category-specific workflow or expanded hierarchy missing');
+if(strpos($group,'Customer journey')!==false || strpos($group,'ss-erp-category-grid')===false)throw new RuntimeException('Category should not repeat overview journey');
+// Capability re-check on render, including the formerly alternate placeholder route.
+$menu=array(array('Leads','ss_sales','sparksprint-leads','Lead management'));$submenu=array();$_registered_pages=array(get_plugin_page_hookname('sparksprint-leads','')=>true);
+SparkSprint_Backend_Menu::register();
+$GLOBALS['caps']=array('manage_options');
+ob_start();SparkSprint_Backend_Menu::render_home();$html=ob_get_clean();
+if(strpos($html,'data-ss-guide-native=')!==false||strpos($html,'data-ss-native=')!==false)throw new RuntimeException('Revoked capability still produces working card link');
+$_GET['module']=hash('sha256','|sparksprint-leads');ob_start();SparkSprint_Backend_Menu::render_home();$html=ob_get_clean();unset($_GET['module']);
+if(strpos($html,'Module not available')===false || strpos($html,'Open module')!==false)throw new RuntimeException('Placeholder exposed revoked native route');
+// A registered route with an external URL filter is never recommended as a guided next step.
+$GLOBALS['caps']=array('manage_options','edit_posts','create_posts','ss_sales');
+$GLOBALS['external_route']='admin.php?page=sparksprint-leads';
+$menu=array(array('Leads','manage_options','sparksprint-leads','Lead management'));$submenu=array();$_registered_pages=array(get_plugin_page_hookname('sparksprint-leads','')=>true);
+SparkSprint_Backend_Menu::register();
+ob_start();SparkSprint_Backend_Menu::render_home();$html=ob_get_clean();unset($GLOBALS['external_route']);
+if(strpos($html,'data-ss-guide-native=')!==false)throw new RuntimeException('Guide recommended a filtered external route');
+// Group routes keep native CPT child routing, not generic admin-page guesses.
+$parent='edit.php?post_type=ss_customer_business';$slug='ss-customer-onboarding';
+$menu=array(array('Customers','edit_posts',$parent,'Customer businesses'));
+$submenu=array($parent=>array(array('Onboarding','manage_options',$slug,'Client onboarding briefs')));
+$_registered_pages=array(get_plugin_page_hookname($slug,$parent)=>true);
+SparkSprint_Backend_Menu::register();
+ob_start();SparkSprint_Backend_Menu::render_group('clients');$group=ob_get_clean();
+if(strpos($group,'data-ss-guide-native="1" href="https://example.invalid/wp-admin/edit.php?post_type=ss_customer_business&amp;page=ss-customer-onboarding"')===false)throw new RuntimeException('CPT child guide did not preserve canonical parent path');
+$GLOBALS['role']='subscriber';ob_start();try {SparkSprint_Backend_Menu::render_home();throw new RuntimeException('Non-owner rendered directory');} catch(RuntimeException $error) {if($error->getMessage()!=='403')throw $error;} finally {ob_end_clean();}
+echo "ERP master-first tree: $total placeholders, seven categories, guided registration, capability revocation, native route hierarchy and owner guard passed.\n";

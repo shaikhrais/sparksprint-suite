@@ -169,7 +169,7 @@ final class SparkSprint_Email_Marketing_Workspace {
     private static function json_form($kind,$spec,$edit=false){
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_save"><input type="hidden" name="kind" value="'.esc_attr($kind).'"><input type="hidden" name="parent" value="'.(int)($edit['id']??0).'">';
         wp_nonce_field('ss_ea_asset_save');
-        self::field('title',$edit['title']??'',ucfirst($kind).' title');
+        self::field('title',$edit['title']??($kind==='template'?($spec['title']??''):''),ucfirst($kind).' revision name');
         echo '<div class="'.($kind==='coupon'?'ss-ea-coupon-spec':'ss-ea-spec-editor').'" data-kind="'.esc_attr($kind).'"><div class="ss-ea-editor-controls"></div><details class="ss-ea-json" open><summary>Advanced declarative specification</summary><label>JSON (no executable code)<textarea name="spec" rows="13" maxlength="'.self::MAX_JSON.'" required>'.esc_textarea(wp_json_encode($edit['data']??$spec,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE)).'</textarea></label>'.($kind==='coupon'?'':'<button class="button ss-ea-reload-editor" type="button">Load JSON into editor</button>').'</details><p class="ss-ea-spec-status" role="status"></p></div><button class="button button-primary">Save immutable '.esc_html($kind).' draft</button></form>';
     }
     private static function choose($name,$rows,$label){
@@ -221,45 +221,62 @@ final class SparkSprint_Email_Marketing_Workspace {
     }
     public static function screen(){
         if(!current_user_can('manage_options')||is_multisite())wp_die('Access denied','',array('response'=>403));
-        echo '<div class="wrap ss-ea"><h1>Marketing workspace</h1>';
+        echo '<div class="wrap ss-ea ss-ea-marketing"><h1>Marketing workspace</h1>';
         self::nav('marketing');
-        echo '<p><strong>Draft-only.</strong> Create reusable content, audience rules and campaign drafts. No contacts are enrolled and no mail is sent.</p>';
+        echo '<aside class="ss-ea-workspace-notice" aria-label="Workspace limitations"><span class="ss-ea-state">Draft only</span><p><strong>Build and rehearse, without sending.</strong> No contacts are enrolled, no delivery provider is connected, and no mail is sent. All changes here save draft revisions only.</p></aside>';
         $result=isset($_GET['result'])&&is_string($_GET['result'])?sanitize_key(wp_unslash($_GET['result'])):'';
         if($result==='saved')echo '<div class="notice notice-success"><p>Immutable draft saved.</p></div>';
         if($result==='invalid')echo '<div class="notice notice-error"><p>Invalid draft or missing linked revision; no change saved.</p></div>';
         $edit=isset($_GET['edit_asset'])&&is_string($_GET['edit_asset'])?self::get(self::id(wp_unslash($_GET['edit_asset']))):false;
         $templates=self::list_assets('template');$segments=self::list_assets('segment');$campaigns=self::list_assets('campaign');$coupons=self::list_assets('coupon');
         echo '<div class="ss-ea-metrics"><span>Templates <b>'.count($templates).'</b></span> <span>Segments <b>'.count($segments).'</b></span> <span>Campaign drafts <b>'.count($campaigns).'</b></span></div>';
-        echo '<h2>Responsive template designer</h2><p>Choose safe structured blocks, then preview HTML and plain text at four device widths.</p>';
+        global $wpdb;$flows=$wpdb->get_results($wpdb->prepare('SELECT id,title FROM %i ORDER BY id DESC LIMIT 100',SparkSprint_Email_Automation::flows()),ARRAY_A);
+        $flow_url=admin_url('admin.php?page='.self::PAGE);
+        $steps=array(
+            array('ss-ea-template','1','Design email',count($templates)>0,'Create reusable content'),
+            array('ss-ea-audience','2','Choose audience',count($segments)>0,'Consent and CRM filters'),
+            array('ss-ea-flow','3','Build automation',!empty($flows),'Triggers, timing and branches'),
+            array('ss-ea-campaign','4','Assemble campaign',count($campaigns)>0,'Link exact draft revisions'),
+            array('ss-ea-review','5','Review and rehearse',false,'Check drafts and sample results')
+        );
+        echo '<nav class="ss-ea-wizard-nav" aria-label="Campaign preparation steps"><ol>';
+        foreach($steps as $step)echo '<li><a href="#'.esc_attr($step[0]).'"><span class="ss-ea-step-number">'.esc_html($step[1]).'</span><span><strong>'.esc_html($step[2]).'</strong><small>'.esc_html($step[4]).'</small><span class="ss-ea-step-state">'.($step[3]?'Draft available':($step[1]==='5'?'Review required':'Not yet saved')).'</span></span></a></li>';
+        echo '</ol></nav><nav class="ss-ea-workspace-secondary" aria-label="Optional marketing tools"><a href="#ss-ea-library">Campaign blueprint library</a><a href="#ss-ea-offer">Offer and discount proposal</a><a href="#ss-ea-activity">Activity and measurement rehearsal</a></nav>';
+        self::section_start('ss-ea-template','1','Design your email','Responsive template designer: choose safe structured blocks. Save a draft, then preview the HTML and plain text at phone, tablet and desktop widths.');
         $example=self::example_template();
         $seed=isset($_GET['template_seed'])&&is_string($_GET['template_seed'])?sanitize_key(wp_unslash($_GET['template_seed'])):'';
-        echo '<div class="ss-ea-seeds" aria-label="Template gallery">';
+        echo '<h3>Start with a template</h3><div class="ss-ea-seeds" aria-label="Template gallery">';
         foreach(glob(__DIR__.'/../assets/email-templates/*.json')?:array() as $file){
             $key=basename($file,'.json');$data=json_decode(file_get_contents($file),true);
             if(!is_array($data)||!isset($data['title']))continue;
-            echo '<a class="button" href="'.esc_url(self::url(array('template_seed'=>$key))).'">'.esc_html($data['title']).'</a> ';
+            echo '<a class="button" href="'.esc_url(self::url(array('template_seed'=>$key)).'#ss-ea-template').'">'.esc_html($data['title']).'</a> ';
             if($key===$seed)$example=$data;
         }
         echo '</div>';
         self::json_form('template',$example,$edit&&$edit['kind']==='template'?$edit:false);
-        echo '<h2>Audience rules</h2><p>Define a purpose and nested CRM filters. Preview one lead before linking a campaign. Permission and opt-outs fail closed.</p>';
+        self::section_end('ss-ea-audience','Next: choose audience');
+        self::section_start('ss-ea-audience','2','Choose your audience','Define a purpose and CRM filter rules. Preview one lead before linking a campaign. Permission and opt-outs fail closed.');
         $segment=array('purpose'=>'marketing','rules'=>array('op'=>'all','rules'=>array(array('field'=>'stage','operator'=>'is','value'=>'New'))));
         self::json_form('segment',$segment,$edit&&$edit['kind']==='segment'?$edit:false);
-        echo '<h2>Create a campaign draft</h2><p>Freeze exact template, segment and visual flow revisions. This is not approval to send.</p>';
-        global $wpdb;$flows=$wpdb->get_results($wpdb->prepare('SELECT id,title FROM %i ORDER BY id DESC LIMIT 100',SparkSprint_Email_Automation::flows()),ARRAY_A);
+        self::section_end('ss-ea-flow','Next: build automation');
+        self::section_start('ss-ea-flow','3','Build automation','Use the visual flow editor to choose a trigger, wait, draft email and branching conditions. Workflows remain offline rehearsals.');
+        echo '<a class="button button-primary" href="'.esc_url($flow_url).'">Open visual automation editor</a>';
+        echo '<p>'.(!empty($flows)?'Available saved flow revisions: '.count($flows).'.':'No flow saved yet. Build and save one before assembling your campaign.').'</p>';
+        self::section_end('ss-ea-campaign','Next: assemble campaign');
+        self::section_start('ss-ea-campaign','4','Assemble a campaign','Freeze the exact template, audience and visual flow revisions. This does not authorize delivery.');
+        if(!$templates||!$segments||!$flows)echo '<p class="ss-ea-help">Complete the first three steps to make each revision available in the selectors below.</p>';
+
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_save"><input type="hidden" name="kind" value="campaign">';
         wp_nonce_field('ss_ea_asset_save');self::field('title','','Campaign title');
         self::choose('template',$templates,'Content revision');self::choose('segment',$segments,'Audience revision');self::choose('flow',$flows?:array(),'Workflow revision');
-        echo '<button class="button button-primary">Save campaign draft</button></form>';
-        echo '<h2>Offer and discount proposal</h2><p>Validate expiry, scope, use limits and minimum contribution. This does not generate a coupon code or activate a discount.</p>';
-        $now=time();
-        $offer=array('discount_type'=>'percentage','discount_value'=>1000,'currency'=>'CAD','starts_at'=>$now+3600,'expires_at'=>$now+604800,'max_total_uses'=>10,'max_uses_per_customer'=>1,'no_stack'=>true,'eligible_service_ids'=>array('example-service'),'minimum_price_cents'=>59900,'maximum_direct_cost_cents'=>35000,'maximum_campaign_cost_per_sale_cents'=>1000,'minimum_contribution_cents'=>10000);
-        self::json_form('coupon',$offer);
-        echo '<h2>Saved draft assets</h2>';
+        echo '<button class="button button-primary"'.(!$templates||!$segments||!$flows?' disabled':'').'>Save campaign draft</button></form>';
+        self::section_end('ss-ea-review','Next: review drafts');
+        self::section_start('ss-ea-review','5','Review saved drafts','Review template, audience and campaign revisions. Use previews and complete a separate automation rehearsal. Draft availability does not mean a campaign is approved.');
+        if(!$templates&&!$segments&&!$campaigns&&!$coupons)echo '<p class="ss-ea-help">No saved drafts yet. Start at step 1 to create your first email.</p>';
         foreach(array_merge($templates,$segments,$campaigns,$coupons) as $row){
             echo '<section class="ss-ea-record"><strong>#'.(int)$row['id'].' · '.esc_html($row['kind']).' · '.esc_html($row['title']).'</strong><p>Revision fingerprint: <code>'.esc_html(substr($row['digest'],0,16)).'</code></p>';
             if(in_array($row['kind'],array('template','segment'),true)){
-                echo '<p><a class="button" href="'.esc_url(self::url(array('edit_asset'=>$row['id']))).'">Edit as new revision</a></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_preview"><input type="hidden" name="asset" value="'.(int)$row['id'].'">';
+                echo '<p><a class="button" href="'.esc_url(self::url(array('edit_asset'=>$row['id'])).($row['kind']==='template'?'#ss-ea-template':'#ss-ea-audience')).'">Edit as new revision</a></p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_ea_asset_preview"><input type="hidden" name="asset" value="'.(int)$row['id'].'">';
                 wp_nonce_field('ss_ea_asset_preview');
                 if($row['kind']==='segment'){echo '<label>CRM lead ID (0 = fictional sample)<input type="number" name="lead" value="0" min="0"></label><label>Sample stage<select name="sample_stage">';foreach(SparkSprint_Email_Automation::stages() as $stage)echo '<option>'.esc_html($stage).'</option>';echo '</select></label>';}
                 echo '<button class="button">Preview only</button></form>';
@@ -269,15 +286,36 @@ final class SparkSprint_Email_Marketing_Workspace {
             }else echo '<p>Content #'.(int)$row['data']['template'].' · Audience #'.(int)$row['data']['segment'].' · Workflow #'.(int)$row['data']['flow'].' · draft only</p>';
             echo '</section>';
         }
+        self::section_end('ss-ea-activity','Review fictional activity');
+        self::section_start('ss-ea-offer','Optional','Offer and discount proposal','Validate expiry, scope, use limits and minimum contribution. This does not generate a coupon code or activate a discount.');
+        $now=time();
+        $offer=array('discount_type'=>'percentage','discount_value'=>1000,'currency'=>'CAD','starts_at'=>$now+3600,'expires_at'=>$now+604800,'max_total_uses'=>10,'max_uses_per_customer'=>1,'no_stack'=>true,'eligible_service_ids'=>array('example-service'),'minimum_price_cents'=>59900,'maximum_direct_cost_cents'=>35000,'maximum_campaign_cost_per_sale_cents'=>1000,'minimum_contribution_cents'=>10000);
+        self::json_form('coupon',$offer);
+        self::section_end();
+        self::section_start('ss-ea-activity','Optional','Activity and measurement','Only fictional events are shown. No provider connection or real recipient activity is enabled.');
         self::synthetic_examples();
         self::engagement_examples();
-        echo '<h2>Campaign blueprint library</h2>';
+        self::section_end();
+        self::section_start('ss-ea-library','Optional','Campaign blueprint library','Browse suggested lifecycle sequences. Copy and edit the subjects and body drafts; nothing is enrolled or sent.');
+        echo '<div class="ss-ea-blueprints">';
         foreach(SparkSprint_Email_Campaign_Catalog::all() as $item){
             if(!is_array($item))continue;
-            echo '<section class="ss-ea-record"><h3>'.esc_html($item['title']??'Campaign blueprint').'</h3><p>'.esc_html(is_string($item['trigger']??null)?$item['trigger']:'').'</p><p>'.esc_html(is_string($item['timing']??null)?$item['timing']:'').'</p>';
+            echo '<details class="ss-ea-record ss-ea-blueprint"><summary><strong>'.esc_html($item['title']??'Campaign blueprint').'</strong><span class="ss-ea-step-state">'.esc_html(ucfirst($item['purpose']??'draft')).' · '.count($item['steps']??array()).' draft emails</span></summary><p>'.esc_html(is_string($item['trigger']??null)?$item['trigger']:'').'</p><p>'.esc_html(is_string($item['timing']??null)?$item['timing']:'').'</p>';
+            if(!empty($item['evidence'])&&is_array($item['evidence']))echo '<p><strong>Required evidence:</strong> '.esc_html(implode('; ',$item['evidence'])).'</p>';
+            if(!empty($item['stop_conditions'])&&is_array($item['stop_conditions']))echo '<p><strong>Stop when:</strong> '.esc_html(implode('; ',$item['stop_conditions'])).'</p>';
             foreach($item['steps']??array() as $step){if(is_array($step))echo '<details><summary>'.esc_html($step['label']??'Email draft').' · '.(int)($step['delay_hours']??0).' hours</summary><p><strong>'.esc_html($step['subject']??'').'</strong></p><pre>'.esc_html($step['body']??'').'</pre></details>';}
-            echo '</section>';
+            echo '</details>';
         }
         echo '</div>';
+        self::section_end('ss-ea-template','Back to email design');
+        echo '</div>';
+    }
+    private static function section_start($id,$number,$title,$description){
+        echo '<section class="ss-ea-workspace-section" id="'.esc_attr($id).'" aria-labelledby="'.esc_attr($id).'-title"><header><span class="ss-ea-workspace-kicker">'.esc_html($number==='Optional'?'Optional tool':'Step '.$number).'</span><h2 id="'.esc_attr($id).'-title">'.esc_html($title).'</h2><p>'.esc_html($description).'</p></header>';
+    }
+    private static function section_end($target='',$label=''){
+        if($target!=='')echo '<footer><a href="#'.esc_attr($target).'" class="button">'.esc_html($label).' ↓</a></footer>';
+        echo '</section>';
     }
 }
+

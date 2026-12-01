@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.15
+ * Version: 0.8.16
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -10,10 +10,11 @@
 defined('ABSPATH') || exit;
 require_once __DIR__.'/feedback.php';
 require_once __DIR__.'/design-system.php';
+require_once __DIR__.'/guided-actions.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.15';
+    const VERSION = '0.8.16';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -269,6 +270,10 @@ final class SparkSprint_Portal {
         return $type && !empty($type->show_ui) && !empty($type->cap->edit_posts) && current_user_can($type->cap->edit_posts);
     }
 
+    private static function mail_followups_available() {
+        return class_exists('SparkSprint_Mail_Tasks')&&class_exists('SparkSprint_Workflows')&&post_type_exists(SparkSprint_Workflows::TYPE);
+    }
+
     public static function sidebar_sections() {
         if (!is_user_logged_in()) return array();
         $role = self::role(wp_get_current_user());
@@ -365,12 +370,13 @@ final class SparkSprint_Portal {
                 self::anchor_item('Calling preparation','ss-portal-calling',self::calling_workspace_available(),'Calling workspace not installed or available'),
                 self::anchor_item('Delivery / workflow tasks','',false,'Staff access not yet implemented'),
                 self::anchor_item('My mailboxes','ss-assigned-mail',class_exists('SparkSprint_Mailboxes')),
-                self::anchor_item('Email follow-up tasks','ss-mail-followups',class_exists('SparkSprint_Mail_Tasks'))
+                self::anchor_item('Email follow-up tasks','ss-mail-followups',self::mail_followups_available(),'Workflow Tasks module required')
             ));
         }
-        if ($role === 'account_manager') return array('Overview'=>array(self::anchor_item('My workspace','ss-portal-role-home')),'Customer relationships'=>array(self::anchor_item('My assigned customers','ss-account-management',class_exists('SparkSprint_Account_Management'))),'Communications'=>array(self::anchor_item('My mailboxes','ss-assigned-mail',class_exists('SparkSprint_Mailboxes')),self::anchor_item('Email follow-up tasks','ss-mail-followups',class_exists('SparkSprint_Mail_Tasks'))));
+        if ($role === 'account_manager') return array('Overview'=>array(self::anchor_item('My workspace','ss-portal-role-home')),'Customer relationships'=>array(self::anchor_item('My assigned customers','ss-account-management',class_exists('SparkSprint_Account_Management')),
+            array('label'=>'Priority follow-up queue','url'=>class_exists('SparkSprint_Account_Management')?add_query_arg('ss_account_queue','priority',self::url()).'#ss-account-management':'','kind'=>'workspace','unavailable'=>'Account management module required')),'Communications'=>array(self::anchor_item('My mailboxes','ss-assigned-mail',class_exists('SparkSprint_Mailboxes')),self::anchor_item('Email follow-up tasks','ss-mail-followups',self::mail_followups_available(),'Workflow Tasks module required')));
         if ($role === 'delivery_staff') {
-            return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects')),array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module or permission required'),array('label'=>'Assigned creative handoffs','url'=>class_exists('SparkSprint_Creative_Handoff') && SparkSprint_Creative_Handoff::dedicated_staff()?SparkSprint_Creative_Handoff::staff_url():'','unavailable'=>'Creative handoff module or permission required'),array('label'=>'Private asset delivery requests','url'=>class_exists('SparkSprint_Creative_Delivery') && SparkSprint_Creative_Delivery::staff()?SparkSprint_Creative_Delivery::staff_url():'','unavailable'=>'Asset delivery module or permission required')),'Communications'=>array(self::anchor_item('My mailboxes','ss-assigned-mail',class_exists('SparkSprint_Mailboxes')),self::anchor_item('Email follow-up tasks','ss-mail-followups',class_exists('SparkSprint_Mail_Tasks'))));
+            return array('My delivery work'=>array(self::anchor_item('Dashboard','ssrd-overview',class_exists('SparkSprint_Role_Dashboards')),self::anchor_item('Assigned delivery tasks and work logs','ssrd-delivery',function_exists('sparksprint_dashboard_delivery') && class_exists('SparkSprint_Delivery_Projects')),array('label'=>'Creative Studio','url'=>class_exists('SparkSprint_Content_Studio') && SparkSprint_Content_Studio::allowed()?SparkSprint_Content_Studio::url():'','unavailable'=>'Creative Studio module or permission required'),array('label'=>'Assigned creative handoffs','url'=>class_exists('SparkSprint_Creative_Handoff') && SparkSprint_Creative_Handoff::dedicated_staff()?SparkSprint_Creative_Handoff::staff_url():'','unavailable'=>'Creative handoff module or permission required'),array('label'=>'Private asset delivery requests','url'=>class_exists('SparkSprint_Creative_Delivery') && SparkSprint_Creative_Delivery::staff()?SparkSprint_Creative_Delivery::staff_url():'','unavailable'=>'Asset delivery module or permission required')),'Communications'=>array(self::anchor_item('My mailboxes','ss-assigned-mail',class_exists('SparkSprint_Mailboxes')),self::anchor_item('Email follow-up tasks','ss-mail-followups',self::mail_followups_available(),'Workflow Tasks module required')));
         }
         if ($role === 'customer') {
             $linked = is_callable(array('SparkSprint_Customer_Projects','owner')) && (bool) SparkSprint_Customer_Projects::owner();
@@ -379,19 +385,20 @@ final class SparkSprint_Portal {
                 self::anchor_item('Handover inventory','ss-client-handover',$linked && class_exists('SparkSprint_Customer_Handover')),
                 self::anchor_item('Your onboarding brief','ss-client-onboarding',$linked && class_exists('SparkSprint_Customer_Onboarding'),'No linked business or onboarding module'),
                 self::anchor_item('Request a service','ss-service-requests',$linked && class_exists('SparkSprint_Service_Requests')),
-                self::anchor_item('Subscription renewal preferences','ss-portal-subscription-review',$linked && class_exists('SparkSprint\\Subscriptions\\Renewal')),
+                self::anchor_item('Subscription renewal preferences','ss-portal-subscription-review',$linked && class_exists('SparkSprint\\Subscriptions\\Renewal') && is_callable(['SparkSprint\\Subscriptions\\Plugin','storage_ready']) && \SparkSprint\Subscriptions\Plugin::storage_ready()),
                 self::anchor_item('Approved creative files','ss-customer-assets',$linked && shortcode_exists('sparksprint_customer_asset_delivery')),
                 self::anchor_item('Accessibility review','ss-customer-accessibility-evidence',$linked && shortcode_exists('sparksprint_customer_accessibility_evidence')),
                 self::anchor_item('Hosting and privacy evidence','ss-customer-hosting-evidence',$linked && shortcode_exists('sparksprint_customer_hosting_evidence')),
                 self::anchor_item('Marketing account readiness','ss-portal-integrations',$linked && class_exists('SparkSprint_Integration_Evidence')),
                 self::anchor_item('Your brand preferences','ss-portal-brand',self::customer_brand_available()),
                 self::anchor_item('My proposal reviews','ss-proposal-review',$linked && class_exists('SparkSprint\\Proposals\\CustomerReview'),'No linked business or proposal module'),
+                self::anchor_item('My contracts and offers','ss-contracts',$linked && class_exists('SparkSprint\\Contracts\\Plugin'),'No linked business or contract module'),
                 self::anchor_item('Monthly artwork and approvals','ss-portal-content-approval',self::customer_content_available(),'No linked business or content approval module'),
                 self::anchor_item('Invoices and subscriptions','ssrd-billing',$linked && class_exists('SparkSprint_Customer_Billing'),'No linked business or billing module'),
                 self::anchor_item('Project updates','ssrd-projects',$linked && class_exists('SparkSprint_Customer_Projects') && class_exists('SparkSprint_Delivery_Projects'),'No linked business or project module'),
                 self::anchor_item('Project delivery reviews','ss-portal-project-acceptance',$linked && class_exists('SparkSprint_Project_Acceptance'),'No linked business or acceptance module'),
                 self::anchor_item('Monthly service reports','ss-customer-monthly-reports',$linked && class_exists('SparkSprint_Customer_Monthly_Reports') && SparkSprint_Customer_Monthly_Reports::customer_context()!==null,'No linked business or monthly report module'),
-                self::anchor_item('Service requests and support','ssrd-support',$linked && class_exists('SparkSprint_Dashboard_Requests'),'No linked business or request module')
+                self::anchor_item('Service requests and support','ssrd-support',$linked && is_callable(['SparkSprint_Dashboard_Requests','context']) && SparkSprint_Dashboard_Requests::context()!==null,'No linked business or request module')
             ));
         }
         return array('My workspace'=>array(self::anchor_item('Workspace access','ss-portal-access')));
@@ -439,6 +446,13 @@ final class SparkSprint_Portal {
         if ($role==='administrator' && self::admin_view()!=='admin') return;
         // Retain the canonical overview anchor without a duplicate marketing title.
         echo '<div id="ss-portal-role-home" class="ssui-page-anchor" tabindex="-1"></div>';
+        // The guide uses the exact same authorized routes as the navigation, not an independent role map.
+        $routes=[];
+        foreach(self::sidebar_sections() as $group=>$items)foreach($items as $item){
+            $url=self::item_url($item);
+            if($url!=='')$routes[$item['label']]=['url'=>$url,'kind'=>self::item_kind($item)];
+        }
+        SparkSprint_Portal_Guided_Actions::render($role,$routes);
     }
 
     private static function workflow_directory() {

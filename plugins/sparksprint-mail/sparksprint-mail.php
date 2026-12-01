@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Mail
  * Description: Private Hostinger mailbox workspace, staff assignment registry and read-only assigned Inbox/Sent; owner manual single-message delivery.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -303,16 +303,31 @@ final class SparkSprint_Mail {
     public static function screen() {
         if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
         nocache_headers();
-        echo '<div class="wrap"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail, credentials forms or saved copies of incoming messages.</p>';
-        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mailboxes::PAGE)).'">Mailbox requests &amp; assignments</a></p>';
+        echo '<div class="wrap ss-mail-owner"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail, credentials forms or saved copies of incoming messages.</p>';
+        self::workspace_style();
+        $configured=SparkSprint_Hostinger_Mail_API::configured_addresses();
+        $verified=0;
+        foreach($configured as $address)if(SparkSprint_Hostinger_Mail_API::connected($address))$verified++;
+        echo '<aside class="ss-mail-notice"><strong>Connection state</strong><p>Configured API addresses: '.count($configured).' · Previously verified exact addresses: '.$verified.'. This does not test current provider connectivity.</p><p>API sending is disabled. Manual system sender: '.(self::send_enabled()?'Enabled (connection not tested)':'Disabled').'.</p></aside>';
+        $steps=array('ss-mail-configuration'=>'1. Provider setup','ss-mail-connections'=>'2. Verify accounts','ss-mail-assignment'=>'3. Assign roles','ss-mail-folders'=>'4. Inbox / Sent','ss-mail-followup'=>'5. Follow-up','ss-mail-compose'=>'6. Compose & confirm');
+        echo '<nav class="ss-mail-steps" aria-label="Mailbox workflow"><ol>';
+        foreach($steps as $id=>$label)echo '<li><a href="#'.esc_attr($id).'">'.esc_html($label).'</a></li>';
+        echo '</ol></nav>';
+        self::workspace_section('ss-mail-configuration','1. Provider configuration','Hostinger mailbox access uses protected server-side configuration. No credentials can be entered here, and initial page load makes no provider request.');
         echo '<p>Legacy owner IMAP/SMTP mailbox: '.(self::configured() ? 'Credentials present on server (not displayed); mailbox reference '.esc_html(substr(hash('sha256',strtolower(trim(SPARKSPRINT_MAIL_USER))),0,12)) : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Manual system sender (info@sparksprint.ca): '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
+        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p></section>';
+        self::workspace_section('ss-mail-connections','2. Verify selected accounts','Only explicitly configured addresses may be verified. Previously verified means local evidence exists; the exact address is checked again before every API read. Use the mailbox-specific Inbox and Sent controls below.');
         SparkSprint_Hostinger_Mail_API::owner_panel();
+        echo '</section>';
+        self::workspace_section('ss-mail-assignment','3. Assign dedicated accounts to staff','Provider verification alone grants no staff access. Record exact hPanel provisioning, then assign one eligible staff account. Assigned staff can read only their own mailbox, not send messages or access the owner system sender.');
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mailboxes::PAGE)).'">Mailbox requests &amp; assignments</a></p></section>';
         $result=isset($_GET['result']) && is_string($_GET['result']) ? sanitize_key(wp_unslash($_GET['result'])) : '';
         $messages=array('preview'=>'Preview created. No message sent.','invalid'=>'Invalid or incomplete fields/confirmation. No message sent.','blocked'=>'Local opt-out found. No message sent.','failed'=>'Could not save preview.','expired'=>'Preview expired or changed. No message sent.','not_configured'=>'Sending disabled or credentials absent. No message sent.','discarded'=>'Preview discarded.','accepted'=>'SMTP accepted the single message; delivery is not verified.','uncertain'=>'SMTP result was not confirmed. Check your mailbox before any manual retry.');
         if (isset($messages[$result])) echo '<p role="status">'.esc_html($messages[$result]).'</p>';
+        self::workspace_section('ss-mail-folders','4. Legacy owner Inbox and Sent','These controls read the separately configured owner IMAP mailbox, not the selected API account above. A connection is attempted only when an authorized folder or message is requested.');
         self::read_form('inbox','list','Inbox');
         self::read_form('sent','list','Sent');
-        echo '<a class="button" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Compose</a>';
+        echo '<a class="button" href="'.esc_url(admin_url('admin.php?page='.self::PAGE).'#ss-mail-compose').'">Compose</a>';
         $op=self::input('ss_mail_op');
         $compose=array('','','');
         if ($op!=='') {
@@ -350,9 +365,13 @@ final class SparkSprint_Mail {
                 }
             } else echo '<p>Invalid mailbox action.</p>';
         }
+        echo '</section>';
+        self::workspace_section('ss-mail-followup','5. Track email follow-ups','Create an internal task from a supported message with its verified mailbox reference. API message task references are not supported at present. Tasks do not store message text or trigger mail.');
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mail_Tasks::PAGE)).'">Mail follow-ups</a></p></section>';
+        self::workspace_section('ss-mail-compose','6. Compose and confirm','Use the owner manual plain-text sender only. Preview the exact recipient and message before any separate confirmation. Reply or forward prepares a new editable draft. There is no automatic retry, and SMTP acceptance is not delivery.');
         $draft=self::pending();
         if ($draft) {
-            echo '<section style="background:white;border:1px solid #ccd0d4;padding:15px"><h2>Review exact message (expires in 15 minutes)</h2><p>Recipient: <strong>'.esc_html($draft['to']).'</strong><br>Subject: '.esc_html($draft['subject']).'<br>Business reference: '.esc_html($draft['reference']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
+            echo '<section class="ss-mail-confirm"><h2>Review exact message (expires in 15 minutes)</h2><p>Recipient: <strong>'.esc_html($draft['to']).'</strong><br>Subject: '.esc_html($draft['subject']).'<br>Business reference: '.esc_html($draft['reference']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
             if (self::send_enabled() && !self::blocked($draft['reference'])) {
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_send"><input type="hidden" name="token" value="'.esc_attr($draft['token']).'">';
                 wp_nonce_field('ss_mail_send_'.$draft['token']);
@@ -366,7 +385,13 @@ final class SparkSprint_Mail {
             echo '</form></section>';
         }
         self::composer($compose[0],$compose[1],$compose[2]);
-        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. No live mailbox configuration has been performed. This module does not alter site-wide WordPress mail.</p></div>';
+        echo '</section></div>';
+    }
+    private static function workspace_section($id,$title,$description) {
+        echo '<section class="ss-mail-section" id="'.esc_attr($id).'" aria-labelledby="'.esc_attr($id).'-heading"><header><h2 id="'.esc_attr($id).'-heading">'.esc_html($title).'</h2><p>'.esc_html($description).'</p></header>';
+    }
+    private static function workspace_style() {
+        echo '<style>.ss-mail-owner{max-width:1240px;color:#17334a}.ss-mail-owner .ss-mail-notice{background:#fff8e9;border:1px solid #ead7a7;border-radius:10px;padding:1rem;margin:1rem 0}.ss-mail-owner .ss-mail-notice p{margin:.4rem 0}.ss-mail-owner .ss-mail-steps ol{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding:0;margin:.8rem 0}.ss-mail-owner .ss-mail-steps li{margin:0}.ss-mail-owner .ss-mail-steps a{display:block;padding:.85rem;border:1px solid #d6e2ed;background:#fff;border-radius:8px;text-decoration:none;font-weight:600;color:#195fa7}.ss-mail-owner .ss-mail-steps a:hover{border-color:#195fa7;background:#f2f8ff}.ss-mail-owner .ss-mail-section{scroll-margin-top:56px;background:#fff;border:1px solid #d6e2ed;border-radius:12px;margin:1rem 0;padding:clamp(14px,2vw,26px);box-sizing:border-box;overflow-wrap:anywhere}.ss-mail-owner .ss-mail-section:target{outline:2px solid #206bc4;outline-offset:2px}.ss-mail-owner .ss-mail-section>header{border-bottom:1px solid #d6e2ed;padding-bottom:.6rem;margin-bottom:1rem}.ss-mail-owner .ss-mail-section>header h2{font-size:1.4rem;margin:.2rem 0}.ss-mail-owner .ss-mail-section article,.ss-mail-owner .ss-mail-confirm{border:1px solid #d6e2ed;border-radius:8px;padding:1rem;margin:.7rem 0;background:#f8fafc}.ss-mail-owner .ss-mail-confirm{border-left:4px solid #b58a28;background:#fff9eb}.ss-mail-owner .ss-mail-confirm pre{white-space:pre-wrap;overflow-wrap:anywhere}.ss-mail-owner input:not([type=checkbox]),.ss-mail-owner textarea{max-width:100%;box-sizing:border-box}.ss-mail-owner form{max-width:100%}.ss-mail-owner table{display:block;max-width:100%;overflow-x:auto}.ss-mail-owner a:focus-visible,.ss-mail-owner button:focus-visible{outline:2px solid #206bc4;outline-offset:2px}@media(max-width:650px){.ss-mail-owner .ss-mail-steps ol{grid-template-columns:1fr}.ss-mail-owner .ss-mail-section{padding:12px}}</style>';
     }
 }
 SparkSprint_Mail::boot();
