@@ -1,4 +1,4 @@
-# SparkSprint Campaign Planning 0.2.1
+# SparkSprint Campaign Planning 0.2.2
 
 Private WordPress admin-only campaign plans, owner approval and manual performance tracking. Existing agency/unassigned records remain compatible. Activate on disposable staging, open **Campaign Planning** in WP admin. New campaigns can be bound to an existing published/private customer business (with configured status), or kept agency/unassigned. Ownership is fixed after creation and checked against both the private record and its parent. Filter records by customer; a customer-linked campaign includes a link to that customer's monthly artwork calendar for the campaign's start month.
 
@@ -12,3 +12,6 @@ Staging tests include creation, invalid dates and budgets, approval without evid
 
 ## Three-option customer content handoff
 Campaign planning does not create or publish social posts. The customer-specific calendar link opens Content Approval for the planned month. Use the client’s current approved brand preferences before preparing artwork. New customer artwork records use three creative choices; the customer selects the exact approved revision, then the separate content workflow verifies final media evidence and platform authorization before permitting internal scheduling. A storyboard is not a final motion asset approval. Campaign approval neither substitutes for creative review nor grants any provider access.
+
+## Campaign performance board
+The owner can view all campaigns, filtered by customer and paginated. Approved/tracking/completed campaigns support source-referenced, version-checked cumulative measured expenses, clicks, leads, conversations, qualified/won leads and verified paid customers. CPL = expense/leads, CAC = expense/paid customers, lead conversion = leads/clicks. Undefined denominators are N/A; missing measurements are not zero. Counts may overlap across campaigns; no aggregate attribution is inferred. CRM, Kanban and existing customer conversation workspaces remain the source for individual follow-up. No provider launch, automated email or spending.

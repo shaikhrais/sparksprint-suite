@@ -55,6 +55,15 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $failure($step('completed',4));
         $success($step('completed',4,array('results'=>'No measured data; simulated only.')));
         $check($data($id)['results']==='No measured data; simulated only.','explicit no-data result stored');
+        $measurement=array('measurement_confirm'=>'1','measurement_reference'=>'Synthetic expense source only','measurement_date'=>'2026-01-01','measurement_spend'=>'100.00','measurement_clicks'=>'100','measurement_leads'=>'10','measurement_conversations'=>'12','measurement_qualified'=>'5','measurement_won'=>'2','measurement_paid'=>'1');
+        $failure($step('measure',5,array_merge($measurement,array('measurement_paid'=>'3'))));
+        $failure($step('measure',5,array_merge($measurement,array('measurement_spend'=>''))));
+        $success($step('measure',5,$measurement));
+        $check($data($id)['measurement']['expense_cents']===10000 && $data($id)['status']==='completed','actual expense recorded without changing status');
+        $cells=SparkSprint_Campaigns::board_cells($data($id)['measurement']);
+        $check($cells[7]==='10.0%'&&$cells[8]==='10.00'&&$cells[9]==='100.00','correct conversion CPL and CAC');
+        $check(SparkSprint_Campaigns::board_cells(null)===array_fill(0,11,'Not measured'),'missing data not invented');
+        $failure($step('measure',5,$measurement));
 
         $check(class_exists('SparkSprint_Customers'),'customer dependency available');
         SparkSprint_Customers::register_post_type();
