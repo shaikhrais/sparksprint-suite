@@ -22,10 +22,12 @@
       var basics=el('div',undefined,'ss-ea-panel');basics.appendChild(el('h3','Email and brand'));
       ['title','subject','preheader'].forEach(k=>input(basics,k,data[k],v=>{data[k]=v;sync();}));
       data.brand=data.brand||{};data.sender=data.sender||{};
-      select(basics,'Email design',data.design||'hero',[['minimal','Minimal'],['executive','Executive brief'],['hero','Branded hero'],['editorial','Editorial'],['offer','Offer spotlight'],['newsletter','Newsletter']],v=>{data.design=v;sync();});
+      var designSelect=select(basics,'Email design',data.design||'hero',[['minimal','Minimal'],['executive','Executive brief'],['hero','Branded hero'],['editorial','Editorial'],['offer','Offer spotlight'],['newsletter','Newsletter']],v=>{data.design=v;sync();});
+      designSelect.setAttribute('aria-label','Email design');designSelect.setAttribute('data-ss-email-design-picker','1');
       ['name','primary','background','text'].forEach(k=>input(basics,'Brand '+k,data.brand[k],v=>{data.brand[k]=v;sync();},k==='name'?'text':'color'));
       select(basics,'Brand logo',data.brand.logo||'',[['','No logo'],['spark-logo','Official SparkSprint logo']],v=>{if(v)data.brand.logo=v;else delete data.brand.logo;sync();});
       var illustrations=[['web-review','Website review'],['workspace','Workspace'],['planning','Planning']];
+      var actionChoices=[['book_consultation','Request consultation'],['request_audit','Request website audit'],['view_audit','View audit'],['view_quote','Review quote'],['place_order','Request service'],['approve_artwork','Review artwork'],['request_support','Request support'],['manage_preferences','Manage email preferences'],['give_feedback','Give feedback'],['renew_service','Review renewal'],['view_offer','View service options'],['view_contract','Review contract'],['view_project','View project updates']];
       var symbols=[['check','✓ Check'],['search','⌕ Search'],['arrow','→ Arrow'],['calendar','▦ Calendar'],['document','▤ Document'],['spark','✦ Spark'],['question','? Question'],['offer','% Offer'],['cart','＋ Cart'],['growth','↗ Growth']];
       ['name','address','email'].forEach(k=>input(basics,'Sender '+k,data.sender[k],v=>{data.sender[k]=v;sync();}));
       input(basics,'Unsubscribe URL placeholder',data.unsubscribe_url,v=>{data.unsubscribe_url=v;sync();});
@@ -41,11 +43,12 @@
         if(['heading','text','footer'].includes(block.type))input(card,'Text',block.text,v=>{block.text=v;sync();},'textarea');
         if(block.type==='cta'){input(card,'Button label',block.label,v=>{block.label=v;sync();});input(card,'Approved HTTPS URL',block.url,v=>{block.url=v;sync();});}
         if(block.type==='image'){input(card,'Image URL',block.url,v=>{block.url=v;sync();});input(card,'Alternative text',block.alt,v=>{block.alt=v;sync();});}
+        if(block.type==='action'){select(card,'Action button',block.action_id,actionChoices,v=>{block.action_id=v;sync();});card.appendChild(el('small','Draft-only: destination must be independently verified before activation.'));}
         if(block.type==='visual')select(card,'Approved illustration',block.asset,illustrations,v=>{block.asset=v;sync();});
         if(block.type==='feature'){select(card,'Feature icon',block.symbol,symbols,v=>{block.symbol=v;sync();});input(card,'Feature label',block.label,v=>{block.label=v;sync();});input(card,'Feature text',block.text,v=>{block.text=v;sync();},'textarea');}
         cards.appendChild(card);
       });
-      var types=[['heading','Heading'],['text','Text'],['cta','Button'],['image','Image'],['visual','Approved illustration'],['feature','Icon feature'],['separator','Separator'],['footer','Footer text']];
+      var types=[['heading','Heading'],['text','Text'],['cta','Button'],['action','Business action button'],['image','Image'],['visual','Approved illustration'],['feature','Icon feature'],['separator','Separator'],['footer','Footer text']];
       var picker=select(cards,'Add block','text',types,()=>{});
       button(cards,'+ Add block',()=>{
         if(data.blocks.length>=20)return;
@@ -53,6 +56,7 @@
         if(['heading','text','footer'].includes(t))block.text='New text';
         if(t==='cta'){block.label='Learn more';block.url='https://sparksprint.ca/';}
         if(t==='image'){block.url='https://sparksprint.ca/';block.alt='Describe the approved image';}
+        if(t==='action')block.action_id='book_consultation';
         if(t==='visual')block.asset='web-review';
         if(t==='feature'){block.symbol='check';block.label='Feature';block.text='Describe the benefit';}
         if(t==='footer'){if(data.blocks.some(b=>b.type==='footer'))return;data.blocks.push(block);}

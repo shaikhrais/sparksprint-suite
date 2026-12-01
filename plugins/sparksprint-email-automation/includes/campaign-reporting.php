@@ -29,13 +29,15 @@ final class SparkSprint_Email_Campaign_Reporting {
             'basis_points'=>$denominator>0?intdiv($count*10000,$denominator):null);
     }
     private static function empty_group() {
-        return array('messages'=>array(),'recipients'=>array(),'receipts'=>array(),'orders'=>0,'buyers'=>array(),'net_revenue_cents'=>0,'direct_cost_cents'=>0,'direct_cost_complete'=>true,'coupon_orders'=>0,'coupon_discount_cents'=>0);
+        return array('messages'=>array(),'recipients'=>array(),'receipts'=>array(),'orders'=>0,'buyers'=>array(),'net_revenue_cents'=>0,'direct_cost_cents'=>0,'direct_cost_complete'=>true,'coupon_orders'=>0,'coupon_discount_cents'=>0,'known_automated_signals'=>array());
     }
     private static function add_event(&$group,$event) {
         $kind=$event['type'];
         $group['messages'][$kind][$event['message_id']]=true;
         $group['recipients'][$kind][$event['recipient_key']]=true;
         $group['receipts'][$kind]=($group['receipts'][$kind]??0)+1;
+        if(in_array($event['origin'],array('privacy_proxy','link_scanner','bot'),true))
+            $group['known_automated_signals'][$kind]=($group['known_automated_signals'][$kind]??0)+1;
     }
     private static function add_order(&$group,$row) {
         $group['orders']++;
@@ -55,6 +57,7 @@ final class SparkSprint_Email_Campaign_Reporting {
                 'unique_messages'=>count($group['messages'][$type]??array()),
                 'unique_recipients'=>count($group['recipients'][$type]??array()),
                 'receipts'=>$group['receipts'][$type]??0,
+                'known_automated_signal_receipts'=>$group['known_automated_signals'][$type]??0,
             );
         }
         // Funnel rates measure intersections of actually observed events, not an
@@ -116,14 +119,17 @@ final class SparkSprint_Email_Campaign_Reporting {
         $mode=$config['mode']; $campaign=$config['campaign_id'];$as_of=$config['as_of'];$window=$config['attribution_window_seconds'];
         $events=array(); $scope=array(); $groups=array(); $total=self::empty_group();$recipient_variants=array();$clicks=array();
         foreach ($event_rows as $row) {
-            if (!self::keys($row,array('campaign_id','provider','event_id','message_id','recipient_key','variant_id','type','occurred_at','provenance','verified'))||
+            if (!self::keys($row,array('campaign_id','provider','event_id','message_id','recipient_key','variant_id','type','occurred_at','provenance','verified','origin'))||
                 ($row['campaign_id']??null)!==$campaign||!self::provenance($row,$mode)) return self::bad('invalid_event_scope_or_provenance');
             foreach (array('provider','event_id','message_id','recipient_key','variant_id') as $key) if (!self::token($row[$key]??null)) return self::bad('invalid_event_identifier');
             if (!in_array($row['type']??null,self::TYPES,true)||!self::int_between($row['occurred_at']??null,1,$as_of)) return self::bad('invalid_event_type_or_time');
             // Length-prefix tuples avoid delimiter collision; store only canonical fields.
             $receipt_key=json_encode(array($row['provider'],$row['event_id']));
             $message_key=json_encode(array($row['provider'],$row['message_id']));
-            $event=array('message_id'=>$message_key,'recipient_key'=>$row['recipient_key'],'variant_id'=>$row['variant_id'],'type'=>$row['type'],'occurred_at'=>$row['occurred_at']);
+            $signal=in_array($row['type'],array('open','click','reply'),true);
+            $origin=$row['origin']??($signal?'unknown':'not_applicable');
+            if($signal?!in_array($origin,array('unknown','privacy_proxy','link_scanner','bot'),true):$origin!=='not_applicable')return self::bad('invalid_signal_origin');
+            $event=array('message_id'=>$message_key,'recipient_key'=>$row['recipient_key'],'variant_id'=>$row['variant_id'],'type'=>$row['type'],'occurred_at'=>$row['occurred_at'],'origin'=>$origin);
             if (isset($events[$receipt_key])) {
                 if ($events[$receipt_key]!==$event) return self::bad('conflicting_receipt_id');
                 continue;
@@ -137,7 +143,7 @@ final class SparkSprint_Email_Campaign_Reporting {
             self::add_event($groups[$variant],$event);
             self::add_event($total,$event);
             $recipient_variants[$event['recipient_key']][$variant]=true;
-            if ($event['type']==='click') $clicks[$event['recipient_key']][]=array('time'=>$event['occurred_at'],'receipt'=>$receipt_key,'variant'=>$variant);
+            if ($event['type']==='click'&&$event['origin']==='unknown') $clicks[$event['recipient_key']][]=array('time'=>$event['occurred_at'],'receipt'=>$receipt_key,'variant'=>$variant);
         }
         // Most recent observed click, before paid timestamp and within configured
         // window; deterministic receipt ordering resolves ties. This is attribution
@@ -189,7 +195,7 @@ final class SparkSprint_Email_Campaign_Reporting {
         foreach ($groups as $id=>$group) $variants[$id]=self::finish_group($group);
         $overlap=0;foreach($recipient_variants as $set) if(count($set)>1)$overlap++;
         return array('ok'=>true,'errors'=>array(),'mode'=>$mode,'campaign_id'=>$campaign,'currency'=>$config['currency'],
-            'as_of'=>$as_of,'attribution_window_seconds'=>$window,'attribution_method'=>'last_observed_click_same_campaign_before_paid; no causal guarantee; conflicting same-time variants excluded',
+            'as_of'=>$as_of,'attribution_window_seconds'=>$window,'attribution_method'=>'last_observed_click_same_campaign_before_paid; known automated signals excluded; unknown origin not proof of human intent; no causal guarantee; conflicting same-time variants excluded',
             'evidence_limitations'=>array('input_only_not_complete_provider_history','verified_provenance_requires_trusted_adapter','no_inbox_placement_or_human_engagement_inference','no_experiment_winner_or_significance_claim','refunds_and_chargebacks_require_net_order_reconciliation','cross_campaign_attribution_not_available'),
             'summary'=>$summary,'variants'=>$variants,'cross_variant_recipient_count'=>$overlap,'experiment_comparison_eligible'=>false);
     }

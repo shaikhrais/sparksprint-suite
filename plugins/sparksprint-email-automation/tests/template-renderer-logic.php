@@ -127,4 +127,12 @@ foreach($fixtures as $fixture){
     $assert(count(array_unique($variants))===6,'All six presets generate distinct HTML beyond design marker: '.basename($fixture));
 }
 $assert($matrix===72&&count($defaults)===6,'Full 12 template × 6 preset matrix and all default families covered.');
+$actions=SparkSprint_Email_Action_Catalog::all();
+foreach($actions as $id=>$action){
+    $sample=$spec;$sample['blocks']=array(array('type'=>'action','action_id'=>$id));
+    $compiled=SparkSprint_Email_Template_Renderer::render($sample,array(),true);
+    $assert(strpos($compiled['html'],'href=')===false&&strpos($compiled['text'],$action['label'])!==false&&strpos($compiled['text'],$action['fallback_text'])!==false,'Inert action button with text fallback: '.$id);
+}
+$invalid=$spec;$invalid['blocks']=array(array('type'=>'action','action_id'=>'unknown'));
+$reject(static function()use($invalid){SparkSprint_Email_Template_Renderer::normalize($invalid);},'Unknown action button rejected');
 echo "PASS: no email API, recipients or delivery operation executed.\n";

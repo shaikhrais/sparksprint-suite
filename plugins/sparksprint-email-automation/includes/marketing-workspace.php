@@ -196,6 +196,28 @@ final class SparkSprint_Email_Marketing_Workspace {
             if(!empty($report['ok']))echo '<div class="ss-ea-metrics"><span>Fictional sent <b>'.(int)$report['summary']['events']['sent']['unique_messages'].'</b></span> <span>Fictional delivered <b>'.(int)$report['summary']['events']['delivered']['unique_messages'].'</b></span> <span>Fictional clicks <b>'.(int)$report['summary']['events']['click']['unique_messages'].'</b></span> <span>Fictional paid orders <b>'.(int)$report['summary']['attributed_orders'].'</b></span></div>';
         }catch(Throwable $e){echo '<p>Offline rehearsal is unavailable.</p>';}
     }
+    private static function engagement_examples(){
+        echo '<h2>Campaign activity timeline</h2><p><strong>Live telemetry: not measured.</strong> No mail provider delivery events or recipient tracking are connected. Opening is an estimate, not proof of reading; no response is not proof of ignoring.</p>';
+        $now=time();$scope=array('campaign_id'=>'fictional-campaign','message_id'=>'fictional-message','recipient_key'=>'fictional-person');
+        $context=$scope+array('mode'=>'synthetic','observation_start'=>$now-3600,'as_of'=>$now,'wait_seconds'=>172800,'consent_allowed'=>true,'allowed_action_ids'=>array('book_consultation'),'coverage'=>array());
+        $events=array();$types=array('sent','accepted','delivered','open','click','action');
+        foreach($types as $i=>$type){
+            $event=$scope+array('source'=>$type==='action'?'first_party':'provider','source_id'=>'fictional','event_id'=>'sample-'.$i,'type'=>$type,'occurred_at'=>$now-300+$i*30,'provenance'=>'synthetic');
+            if($type==='open')$event['origin']='privacy_proxy';
+            if($type==='click')$event['origin']='link_scanner';
+            if($type==='action')$event+=array('origin'=>'recipient_confirmed','recipient_verified'=>true,'intent_verified'=>true,'action_id'=>'book_consultation');
+            $events[]=$event;
+        }
+        $result=SparkSprint_Email_Engagement_Timeline::derive($events,$context);
+        if(!empty($result['ok'])){
+            echo '<h3>Fictional demonstration only</h3><table class="widefat striped"><thead><tr><th>Event</th><th>Origin</th><th>Reviewed response</th></tr></thead><tbody>';
+            foreach($result['timeline'] as $e)echo '<tr><td>'.esc_html(ucwords(str_replace('_',' ',$e['type']))).'</td><td>'.esc_html(str_replace('_',' ',$e['origin'])).'</td><td>'.($e['confirmed_recipient_intent']?'Explicit action (sample)':'Not proof of recipient action').'</td></tr>';
+            echo '</tbody></table><p>Example branch: '.esc_html(str_replace('_',' ',$result['response_status'])).'. No action executed.</p>';
+        }
+        echo '<h3>Approved action types</h3><p>Choose these in the template designer. Destinations require their own verification before any active links can be used.</p><div class="ss-ea-seeds" aria-label="Action button catalogue">';
+        foreach(SparkSprint_Email_Action_Catalog::all() as $action)echo '<span class="button" aria-disabled="true">'.esc_html($action['label']).'</span> ';
+        echo '</div>';
+    }
     public static function screen(){
         if(!current_user_can('manage_options')||is_multisite())wp_die('Access denied','',array('response'=>403));
         echo '<div class="wrap ss-ea"><h1>Marketing workspace</h1>';
@@ -247,6 +269,7 @@ final class SparkSprint_Email_Marketing_Workspace {
             echo '</section>';
         }
         self::synthetic_examples();
+        self::engagement_examples();
         echo '<h2>Campaign blueprint library</h2>';
         foreach(SparkSprint_Email_Campaign_Catalog::all() as $item){
             if(!is_array($item))continue;

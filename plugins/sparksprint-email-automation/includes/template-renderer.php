@@ -4,6 +4,7 @@
  * Use only a specific approved renderer result for any future transport integration.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/action-catalog.php';
 
 final class SparkSprint_Email_Template_Renderer {
     const DESIGNS=array('minimal'=>'Minimal','executive'=>'Executive brief','hero'=>'Branded hero',
@@ -125,6 +126,12 @@ final class SparkSprint_Email_Template_Renderer {
                     $content=true;
                     $out['blocks'][]=array('type'=>$type,'label'=>self::text($b['label']??null,100),
                         'url'=>self::url($b['url']??null,$hosts,array('approved_report_url','approved_checkout_url')));
+                    break;
+                case 'action':
+                    $content=true;
+                    $action=$b['action_id']??null;
+                    if(!SparkSprint_Email_Action_Catalog::find($action)) throw new InvalidArgumentException('Unsupported action button.');
+                    $out['blocks'][]=array('type'=>$type,'action_id'=>$action);
                     break;
                 case 'image':
                     $content=true;
@@ -305,6 +312,12 @@ final class SparkSprint_Email_Template_Renderer {
                     $centered=in_array($cta_mode,array('full','center'),true)||$design==='editorial';
                     $html.='<tr><td class="ss-pad" align="'.($centered?'center':'left').'" style="padding:12px '.$gutter.'px;"><table role="presentation" '.($cta_mode==='full'?'width="100%" ':'').'cellspacing="0" cellpadding="0" border="0"><tr><td align="'.($centered?'center':'left').'" bgcolor="'.$button_bg.'" style="background-color:'.$button_bg.';border-radius:'.($cta_mode==='outline'?0:5).'px;">'.$element.'</td></tr></table></td></tr>';
                     $plain.=$label.': '.($preview?'[Preview link disabled]':$url)."\n\n";break;
+                case 'action':
+                    $action=SparkSprint_Email_Action_Catalog::find($b['action_id']);
+                    $label=$action['label'];$fallback=$action['fallback_text'];
+                    // Labelled offline CTA only: no unverified link or click-side effect.
+                    $html.='<tr><td class="ss-pad" align="center" style="padding:12px '.$gutter.'px;"><span style="display:inline-block;padding:14px 22px;border:2px solid '.$primary.';color:'.$body_text.';font-weight:bold;">'.self::h($label).'</span><p style="font-size:13px;color:'.$body_text.';">'.self::h($fallback).'</p></td></tr>';
+                    $plain.=$label.': '.$fallback."\n\n";break;
                 case 'image':
                     $alt=self::expand($b['alt'],$context,$unresolved,200,false);
                     $full_width=600-2*$gutter;

@@ -1,0 +1,78 @@
+<?php
+// Pure synthetic fixtures: no tracking endpoint, real emails or recipient data.
+define('ABSPATH',__DIR__.'/');
+require dirname(__DIR__).'/includes/engagement-timeline.php';
+$assert=static function($ok,$label){if(!$ok)throw new RuntimeException($label);echo 'PASS: '.$label."\n";};
+$coverage=array();
+foreach(SparkSprint_Email_Engagement_Timeline::TYPES as $type)$coverage[$type]=array('state'=>'complete','from'=>1000,'through'=>2000);
+$context=array('campaign_id'=>'demo-campaign','message_id'=>'demo-message','recipient_key'=>'opaque-test-recipient','mode'=>'synthetic','observation_start'=>1000,'as_of'=>2000,'wait_seconds'=>500,'consent_allowed'=>true,'allowed_action_ids'=>array('book','approve','purchase','reply-confirmed'),'coverage'=>$coverage);
+$evt=static function($id,$type,$time,$source='provider',$origin=null){
+ $r=array('campaign_id'=>'demo-campaign','message_id'=>'demo-message','recipient_key'=>'opaque-test-recipient','source'=>$source,'source_id'=>'synthetic-adapter','event_id'=>$id,'type'=>$type,'occurred_at'=>$time,'provenance'=>'synthetic');
+ if($origin!==null)$r['origin']=$origin;
+ return $r;
+};
+$action=static function($id,$type,$time,$actionId)use($evt){
+ $r=$evt($id,$type,$time,'first_party','recipient_confirmed');
+ $r['recipient_verified']=true;$r['intent_verified']=true;$r['action_id']=$actionId;
+ return $r;
+};
+$sent=array($evt('s','sent',1000),$evt('a','accepted',1001),$evt('d','delivered',1002));
+$r=SparkSprint_Email_Engagement_Timeline::derive($sent,$context);
+$assert($r['ok']&&$r['delivery_status']==='delivered_observed'&&$r['states']['accepted']['status']==='observed','Delivery derives from actually observed receipts');
+$assert($r['response_status']==='no_response_observed'&&$r['ignored_status']==='not_inferred'&&$r['read_status']==='unknown_not_proof_of_reading','Covered interval with no response never infers ignored or read');
+$rows=$sent;$rows[]=$evt('o','open',1010,'provider','privacy_proxy');$rows[]=$evt('c','click',1011,'provider','link_scanner');$rows[]=$rows[4];
+$r=SparkSprint_Email_Engagement_Timeline::derive($rows,$context);
+$assert($r['ok']&&$r['deduplicated_receipts']===1&&count($r['timeline'])===5,'Exact duplicate deduplication');
+$assert($r['states']['open']['status']==='observed'&&$r['states']['click']['status']==='observed'&&$r['response_status']==='no_response_observed','Proxy open and scanner click are signals, not response intent');
+$assert(!$r['reviewable_action_candidates']&&!$r['synthetic_action_candidates'],'Open/click never create action branch candidate');
+$rows[]=$evt('human-click-signal','click',1020,'provider','unknown');
+$r=SparkSprint_Email_Engagement_Timeline::derive($rows,$context);
+$assert($r['response_status']==='unconfirmed_response_signal'&&!$r['synthetic_action_candidates'],'Ambiguous click not treated as ignored, but no action inferred');
+$rows[]=$action('b1','action',1030,'book');$rows[]=$action('b2','action',1031,'book');$rows[]=$action('p','conversion',1040,'purchase');
+$r=SparkSprint_Email_Engagement_Timeline::derive(array_reverse($rows),$context);
+$assert($r['response_status']==='confirmed_recipient_response_observed'&&count($r['synthetic_action_candidates'])===2&&!$r['reviewable_action_candidates'],'Verified intent simulated, dedup per action, synthetic never eligible for live review');
+$assert($r['timeline'][0]['occurred_at']===1000&&!array_key_exists('recipient_key',$r['timeline'][0])&&!array_key_exists('event_id',$r['timeline'][0]),'Timeline sorted and private opaque receipt IDs minimized');
+$verifiedContext=$context;$verifiedContext['mode']='verified';
+$verifiedRows=$rows;foreach($verifiedRows as &$v){$v['provenance']='verified';$v['verified']=true;}unset($v);
+$r=SparkSprint_Email_Engagement_Timeline::derive($verifiedRows,$verifiedContext);
+$assert($r['ok']&&count($r['reviewable_action_candidates'])===2&&$r['consequential_actions_executed']===false,'Verified-adapter mode only offers reviewable candidates, never executes');
+$bad=$verifiedRows;$bad[0]['verified']=false;
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$verifiedContext)['ok'],'Verified adapter marker required');
+$bad=$rows;$bad[]=$evt('c','click',1015,'provider','link_scanner');
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$context)['ok'],'Conflicting duplicate receipt rejected');
+$bad=$rows;$bad[0]['recipient_key']='someone@example.test';
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$context)['ok'],'Wrong recipient or address not accepted');
+$bad=$sent;$fake=$action('fake','action',1030,'book');$fake['source']='provider';$bad[]=$fake;
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$context)['ok'],'Provider tracking cannot impersonate an intent-confirmed recipient action');
+$bad=$sent;$fake=$action('fake','action',1030,'book');$fake['origin']='link_scanner';$bad[]=$fake;
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$context)['ok'],'Scanner cannot trigger consequential action branch');
+$bad=$sent;$bad[]=$action('fake','action',1030,'outside-allowlist');
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$context)['ok'],'Unapproved action ID cannot enter timeline');
+$bad=$sent;$bad[]=$evt('o','open',1010,'first_party','recipient_confirmed');
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$context)['ok'],'Even first-party open cannot prove intent');
+$bad=$sent;$bad[]=$evt('mail-reply','reply',1030,'provider','unknown');
+$r=SparkSprint_Email_Engagement_Timeline::derive($bad,$context);
+$assert($r['response_status']==='unconfirmed_response_signal'&&!$r['synthetic_action_candidates'],'Provider reply observed without first-party proof');
+$partial=$context;$partial['coverage']['action']=array('state'=>'complete','from'=>1000,'through'=>1900);
+$r=SparkSprint_Email_Engagement_Timeline::derive($sent,$partial);
+$assert($r['response_status']==='unknown'&&$r['states']['action']['measurement']==='partial','Incomplete measurement does not claim no response');
+$none=$context;$none['coverage']['open']=array('state'=>'not_measured');unset($none['coverage']['click']);
+$r=SparkSprint_Email_Engagement_Timeline::derive($sent,$none);
+$assert($r['states']['open']['status']==='not_measured'&&$r['states']['click']['status']==='unknown'&&$r['response_status']==='unknown','Explicit not measured differs from unknown');
+$bad=$sent;$bad[]=$evt('o','open',1010);
+$assert(!SparkSprint_Email_Engagement_Timeline::derive($bad,$none)['ok'],'Not-measured claim contradicting event rejected');
+$waiting=$context;$waiting['wait_seconds']=1200;
+$r=SparkSprint_Email_Engagement_Timeline::derive($sent,$waiting);
+$assert($r['response_status']==='waiting','No-response wait starts only from observed delivery');
+$r=SparkSprint_Email_Engagement_Timeline::derive(array(),$context);
+$assert($r['delivery_status']==='not_observed'&&$r['response_status']==='unknown_delivery','Complete empty transport window reports not observed, never delivery or send assumption');
+$r=SparkSprint_Email_Engagement_Timeline::derive(array($sent[0]),$context);
+$assert($r['response_status']==='unknown_delivery','Sent alone does not imply delivery or ignore');
+$revoked=$context;$revoked['consent_allowed']=false;
+$r=SparkSprint_Email_Engagement_Timeline::derive($rows,$revoked);
+$assert($r['suppressed']&&!$r['synthetic_action_candidates'],'Revoked/missing consent blocks actions even with evidence');
+foreach(array('unsubscribe','complaint','hard_bounce','soft_bounce') as $type){
+ $test=$rows;$test[]=$evt('stop-'.$type,$type,1050);
+ $r=SparkSprint_Email_Engagement_Timeline::derive($test,$context);
+ $assert($r['suppressed']&&$r['response_status']==='suppressed'&&!$r['synthetic_action_candidates'],'Suppression/review gate wins over confirmed action: '.$type);
+}

@@ -1,4 +1,4 @@
-# SparkSprint Email Automation 0.2.2
+# SparkSprint Email Automation 0.2.3
 Independent WordPress administrator-only automation **draft builder and dry-run reviewer**. No actual email delivery, contact enrollment listener, live timer, external provider, scheduled job, HTTP request, marketing campaign launch or task creation. This is not an ActiveCampaign account or a complete sending platform. The UI exposes reorderable trigger, condition, wait, draft-email and internal task suggestion cards, plus explicit yes/no branch, forward jump, and end nodes.
 
 ## Architecture
@@ -38,3 +38,6 @@ All 12 seeds use the official SparkSprint logo and brand palette, approved websi
 
 ### Reusable design presets (0.2.2 candidate)
 Select Minimal, Executive brief, Branded hero, Editorial, Offer spotlight or Newsletter without losing content. The 12 seeded content types provide suggested defaults, and all 72 combinations are covered by the template logic matrix.
+
+### Action buttons and activity timeline (0.2.3 candidate)
+Thirteen first-party business action types are available in the structured template editor. They are labelled, inert previews with text fallback until each route is independently verified and authorized. No active action link, tracking pixel, public endpoint or mail is created. The activity timeline distinguishes provider receipts, uncertain open/click signals, explicit actions and unmeasured data; only a trusted verified event can become a reviewable candidate, never an automatic action.

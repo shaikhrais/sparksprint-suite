@@ -219,9 +219,12 @@ async function verifyWrites(page,key) {
           assert(await flowTab.locator('.ss-ea-seeds a').count()>=12,'Template gallery missing');
           const contentForm=flowTab.locator('form').filter({has:flowTab.locator('.ss-ea-spec-editor[data-kind=template]')});
           await contentForm.locator('input[name=title]').fill('Synthetic browser responsive template');
-          const designControl=contentForm.getByLabel('Email design',{exact:true});
+          const designControl=contentForm.locator('[data-ss-email-design-picker="1"]');
+          await designControl.waitFor({state:'visible'});
           assert(await designControl.locator('option').count()===6,'Six email designs missing');
           await designControl.selectOption('editorial');
+          assert(await flowTab.getByRole('heading',{name:'Campaign activity timeline',exact:true}).isVisible(),'Campaign activity timeline missing');
+          assert(await flowTab.locator('[aria-label="Action button catalogue"] span').count()===13,'Action button catalogue incomplete');
           assert(JSON.parse(await contentForm.locator('textarea[name=spec]').inputValue()).design==='editorial','Selected design not reflected in saved specification');
           await contentForm.getByRole('button',{name:'Save immutable template draft',exact:true}).click();
           await flowTab.waitForURL(url=>url.searchParams.get('result')==='saved');
