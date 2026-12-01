@@ -192,6 +192,21 @@ async function verifyWrites(page,key) {
     await guideSummary.click();assert(await guideDetails.evaluate(el=>el.open),key+' guide expand failed');
     console.log('Verified role guide '+key+' '+device+': '+guideAudit.length+' actual role menu links and native expand/collapse');
     await guide.screenshot({path:path.join(output,'guided-'+key+'-'+device+'.png'),animations:'disabled'});
+    const dailyId={administrator:'#ssrd-owner-today',manager:'#ssrd-manager-today',caller:'#ssrd-caller-today',delivery:'#ssrd-delivery-today'}[key];
+    if(dailyId){
+      const daily=page.locator(dailyId);
+      assert.equal(await daily.count(),1,key+' daily focus missing');
+      assert(await daily.isVisible(),key+' daily focus hidden');
+      assert((await daily.innerText()).trim().length>30,key+' daily focus missing guidance');
+      if(key==='delivery'){
+        assert.equal(await daily.locator('.ssrd-daily-stat').count(),6,'Delivery priority indicators missing');
+        assert.equal(await daily.locator('a[href="#ssrd-delivery-queue"]').count(),1,'Delivery priority queue action missing');
+        assert.equal(await page.locator('#ssrd-delivery-queue').count(),1,'Delivery queue missing');
+      }
+      await daily.screenshot({path:path.join(output,'daily-focus-'+key+'-'+device+'.png'),animations:'disabled'});
+      console.log('Verified actual daily focus widget '+key+' '+device);
+    }
+
     const geometry=await page.evaluate(()=>({page:document.documentElement.scrollWidth,viewport:window.innerWidth,overflow:Array.from(document.querySelectorAll('body *')).map(el=>({tag:el.tagName,id:el.id,cls:typeof el.className==='string'?el.className:'',right:Math.round(el.getBoundingClientRect().right),width:Math.round(el.getBoundingClientRect().width)})).filter(el=>el.right>window.innerWidth+2).sort((a,b)=>b.right-a.right).slice(0,15)}));
     await page.screenshot({path:path.join(output,key+'-'+device+'.png'),fullPage:true,animations:'disabled'});
     if(device==='desktop')await page.screenshot({path:path.join(output,'tabler-review-'+key+'.png'),fullPage:false,animations:'disabled'});

@@ -69,6 +69,7 @@ foreach(array(
 $GLOBALS['caller_logged']=true;$GLOBALS['caller_role']=array('sparksprint_sales_agent');$GLOBALS['caller_caps']=array('sparksprint_sales_work');
 $html=sparksprint_dashboard_caller();
 caller_test_assert(count($wpdb->queries)===5,'Five bounded, scoped queries executed');
+caller_test_assert(strpos($html,'id="ssrd-caller-today"')!==false && strpos($html,'Start with your due follow-up queue')!==false,'Caller focus is derived from scoped due count without extra query');
 foreach($wpdb->queries as $index=>$query){
     caller_test_assert(strpos($query[0],'assigned_user=%d')!==false,'Assignment ownership in SQL');
     if(in_array($index,array(1,3,4),true)) caller_test_assert(strpos($query[0],'l.actor_user=%d')!==false && $query[1][0]===11 && $query[1][1]===11,'Log queries scoped to actor and current assignment owner');

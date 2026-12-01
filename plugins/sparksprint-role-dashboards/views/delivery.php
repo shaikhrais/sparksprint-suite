@@ -102,27 +102,74 @@ function ssrd_delivery_log_form($id,$status,$uid): string {
     if($logs){$html.='<details><summary>My last 10 work logs</summary><ul>';foreach(array_slice(array_reverse($logs),0,10) as $entry)$html.='<li>'.esc_html($entry['at']).' · '.(int)$entry['minutes'].' min: '.esc_html($entry['notes']).'</li>';$html.='</ul></details>';}
     return $html;
 }
+/** Date-only evidence, using the WordPress site's local day, not inferred from task status. */
+function ssrd_delivery_queue_date($value): bool {
+    if(!is_string($value)||!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D',$value,$m))return false;
+    return (int)$m[1]>=1900&&checkdate((int)$m[2],(int)$m[3],(int)$m[1]);
+}
+/** Project the same assigned list into a daily queue; no extra storage or broad query. */
+function ssrd_delivery_daily_queue(array $rows,int $uid,string $today): ?array {
+    if(!$uid||ssrd_delivery_user()!==$uid||!ssrd_delivery_queue_date($today))return null;
+    $summary=['overdue'=>0,'today'=>0,'blocked'=>0,'review'=>0,'unscheduled'=>0,'unknown'=>0];
+    $counts=['todo'=>0,'in_progress'=>0,'blocked'=>0,'review'=>0,'completed'=>0,'cancelled'=>0];$records=[];
+    foreach($rows as $r){
+        $id=is_object($r)?(int)($r->ID??0):0;
+        if(!$id||isset($records[$id])||!ssrd_delivery_owned($id,$uid))continue;
+        $states=get_post_meta($id,'_ss_delivery_status',false);$dates=get_post_meta($id,'_ss_delivery_due',false);
+        $status=count($states)===1&&is_string($states[0])&&isset($counts[$states[0]])?$states[0]:'unknown';
+        if($status!=='unknown')$counts[$status]++;
+        $due=count($dates)===1&&ssrd_delivery_queue_date($dates[0])?$dates[0]:'';
+        $date_state=(!$dates||$dates===[''])?'unscheduled':($due!==''?'dated':'unknown');
+        $active=in_array($status,['todo','in_progress','blocked','review'],true);
+        $flag='';$rank=8;
+        if($status==='unknown'){$summary['unknown']++;$rank=7;}
+        elseif($active) {
+            if($status==='blocked')$summary['blocked']++;
+            if($status==='review')$summary['review']++;
+            if($date_state==='unknown'){$summary['unknown']++;$flag='Date unavailable';}
+            elseif($date_state==='unscheduled'){$summary['unscheduled']++;$flag='Not scheduled';}
+            elseif($due<$today){$summary['overdue']++;$flag='Overdue';$rank=0;}
+            elseif($due===$today){$summary['today']++;$flag='Due today';$rank=1;}
+            if($rank===8)$rank=$status==='blocked'?2:($status==='review'?3:($status==='in_progress'?4:5));
+        }else $rank=9;
+        $records[$id]=['post'=>$r,'status'=>$status,'due'=>$due,'date_state'=>$date_state,'flag'=>$flag,'rank'=>$rank];
+    }
+    uasort($records,static function($a,$b){return [$a['rank'],$a['due']?:'9999-12-31',(int)$a['post']->ID]<=>[$b['rank'],$b['due']?:'9999-12-31',(int)$b['post']->ID];});
+    return ['summary'=>$summary,'counts'=>$counts,'records'=>array_values($records)];
+}
 function sparksprint_dashboard_delivery(): string {
     $uid=ssrd_delivery_user();
     if (!$uid || !class_exists('SparkSprint_Delivery_Projects')) return '<p>Delivery workspace unavailable.</p>';
     $rows=get_posts(['post_type'=>'ss_delivery_task','post_status'=>'private','numberposts'=>101,'meta_key'=>'_ss_delivery_assignee','meta_value'=>(string)$uid,'orderby'=>'ID','order'=>'DESC']);
-    $rows=array_values(array_filter($rows,static function($r) use($uid){return ssrd_delivery_owned($r->ID,$uid);}));
-    $counts=['todo'=>0,'in_progress'=>0,'blocked'=>0,'review'=>0,'completed'=>0,'cancelled'=>0];
+    $limited=count($rows)>100;$today=current_time('Y-m-d');
+    $queue=ssrd_delivery_daily_queue(array_slice($rows,0,100),$uid,$today);
+    if($queue===null)return '<p>Delivery workspace unavailable.</p>';
+    $counts=$queue['counts'];$daily=$queue['summary'];$records=$queue['records'];
     $html='<section class="ssrd-delivery" id="ssrd-delivery"><h2>My delivery tasks</h2><p class="ssrd-note">Assigned tasks only. Admins approve completion. No credentials, payment card or health information in notes.</p>';
     $result=isset($_GET['ssrd_delivery_result'])&&is_string($_GET['ssrd_delivery_result'])?sanitize_key(wp_unslash($_GET['ssrd_delivery_result'])):'';
     $messages=['status-saved'=>'Task status saved.','saved'=>'Work log saved.','duplicate'=>'This work log was already processed.','invalid'=>'Enter 1–720 minutes and work notes.','unavailable'=>'The task is no longer available for logging.','failed'=>'The work log could not be saved. Refresh and retry.','limit'=>'Work log limit reached; ask an administrator for assistance.'];
     if(isset($messages[$result]))$html.='<p role="status">'.esc_html($messages[$result]).'</p>';
-    if(count($rows)>100) $html.='<p>Showing the latest 100 tasks; totals below cover those tasks only.</p>';
-    $rows=array_slice($rows,0,100);
-    foreach($rows as $r){$s=get_post_meta($r->ID,'_ss_delivery_status',true);if(is_string($s)&&isset($counts[$s]))$counts[$s]++;}
+    if($limited)$html.='<p role="status">Showing the latest 100 matching assignments; queue and totals cover those visible records only.</p>';
+    $hint=$daily['overdue']||$daily['today']?'Review dated tasks first and record permitted progress or blockers.':
+        ($daily['blocked']?'Review blocked work and coordinate the next permitted step.':
+        ($daily['review']?'Check work awaiting administrator review; completion remains administrator-approved.':
+        ($daily['unscheduled']?'Check unscheduled tasks and ask the administrator to confirm due dates.':
+        ($daily['unknown']?'Review unavailable task status or dates with the administrator.':'No dated open tasks are due in this view. Review your remaining assigned work.'))));
+    $html.='<section class="ssrd-card ssrd-daily" id="ssrd-delivery-today" aria-label="Daily delivery focus"><div class="ssrd-panel-heading"><h3>Today’s delivery focus</h3><small>'.esc_html($today).' · site date</small></div>';
+    $html.='<p class="ssrd-note">'.esc_html($hint).'</p><div class="ssrd-daily-stats">';
+    foreach(['overdue'=>'Overdue','today'=>'Due today','blocked'=>'Blocked','review'=>'Awaiting review','unscheduled'=>'Not scheduled','unknown'=>'Status/date unavailable'] as $key=>$label)
+        $html.='<div class="ssrd-daily-stat"><strong>'.(int)$daily[$key].'</strong><span>'.esc_html($label).'</span></div>';
+    $html.='</div><p><a href="#ssrd-delivery-queue">Open priority task queue</a></p></section>';
     $html.='<div class="ssrd-grid">';
-    foreach($counts as $status=>$n)$html.='<article class="ssrd-kpi"><h3>'.esc_html(ucwords(str_replace('_',' ',$status))).'</h3><strong>'.(int)$n.'</strong><progress max="'.max(1,count($rows)).'" value="'.(int)$n.'"></progress></article>';
-    $html.='</div><div class="ssrd-card ssrd-table-wrap"><table class="ssrd-table"><thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Update</th><th>Work log</th></tr></thead><tbody>';
+    foreach($counts as $status=>$n)$html.='<article class="ssrd-kpi"><h3>'.esc_html(ucwords(str_replace('_',' ',$status))).'</h3><strong>'.(int)$n.'</strong><progress max="'.max(1,count($records)).'" value="'.(int)$n.'"></progress></article>';
+    $html.='</div><div class="ssrd-card ssrd-table-wrap" id="ssrd-delivery-queue"><p class="ssrd-note">Overdue, due today, blocked and review work appear first within the visible assignments.</p><table class="ssrd-table"><thead><tr><th>Task</th><th>Due</th><th>Status</th><th>Update</th><th>Work log</th></tr></thead><tbody>';
     $allowed=['todo'=>['in_progress','blocked'],'in_progress'=>['blocked','review'],'blocked'=>['in_progress']];
-    foreach($rows as $r){
-        $status_values=get_post_meta($r->ID,'_ss_delivery_status',false);
-        $s=count($status_values)===1&&is_string($status_values[0])&&isset($counts[$status_values[0]])?$status_values[0]:'unknown';
-        $html.='<tr><th scope="row">'.esc_html($r->post_title).'<p>'.esc_html(get_post_meta($r->ID,'_ss_delivery_scope',true)).'</p></th><td>'.esc_html(get_post_meta($r->ID,'_ss_delivery_due',true)).'</td><td><span class="ssrd-badge '.($s==='blocked'?'red':($s==='completed'?'green':'warn')).'">'.esc_html($s).'</span></td><td>';
+    foreach($records as $record){
+        $r=$record['post'];if(!ssrd_delivery_owned($r->ID,$uid))continue;
+        $s=$record['status'];
+        $date_text=$record['due']!==''?$record['due']:($record['date_state']==='unknown'?'Unavailable':'Not scheduled');
+        $date_badge=$record['flag']!==''?'<p><span class="ssrd-badge '.(in_array($record['flag'],['Overdue','Due today'],true)?'ssrd-badge--red':'').'">'.esc_html($record['flag']).'</span></p>':'';
+        $html.='<tr><th scope="row">'.esc_html($r->post_title).'<p>'.esc_html(get_post_meta($r->ID,'_ss_delivery_scope',true)).'</p></th><td>'.esc_html($date_text).$date_badge.'</td><td><span class="ssrd-badge '.($s==='blocked'?'red':($s==='completed'?'green':'warn')).'">'.esc_html($s).'</span></td><td>';
         if(!empty($allowed[$s])){
             $html.='<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ssrd_delivery_update"><input type="hidden" name="task_id" value="'.(int)$r->ID.'">'.wp_nonce_field('ssrd_delivery_'.$r->ID,'_wpnonce',true,false).'<label>New status <select name="task_status">';
             foreach($allowed[$s] as $next)$html.='<option value="'.esc_attr($next).'">'.esc_html(str_replace('_',' ',$next)).'</option>';
@@ -130,6 +177,6 @@ function sparksprint_dashboard_delivery(): string {
         } else $html.='No staff transition available';
         $html.='</td><td>'.ssrd_delivery_log_form($r->ID,$s,$uid).'</td></tr>';
     }
-    if(!$rows)$html.='<tr><td colspan="5">No assigned tasks.</td></tr>';
+    if(!$records)$html.='<tr><td colspan="5">No assigned tasks.</td></tr>';
     return $html.'</tbody></table></div></section>';
 }

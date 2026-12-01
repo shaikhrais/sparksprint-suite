@@ -9,6 +9,7 @@ try {
     ssrd_wp_assert(strpos(ssrd_capture('administrator'),'Create user account')!==false,'HTML5 administrator account creation visible');
     $journey_html=ssrd_capture('administrator');
     ssrd_wp_assert(strpos($journey_html,'Customer journey')!==false,'Owner has compact lead-to-delivery journey');
+    ssrd_wp_assert(strpos($journey_html,'id="ssrd-owner-today"')!==false,'Owner sees a source-grounded daily exception summary');
     foreach(ssrd_owner_journey_routes() as [$label,$module,$route]){ssrd_wp_assert(class_exists($module) && strpos($journey_html,esc_url(admin_url($route)))!==false,'Owner journey link: '.$label);}
     ssrd_wp_assert(!class_exists('SparkSprint_Founder_Tracker') || (strpos(ssrd_capture('administrator'),'#ss-founder-tracker')!==false || strpos(ssrd_capture('administrator'),'ss_workspace=founder')!==false),'Owner dashboard links to existing Reporting founder plan');
     $_SERVER['REQUEST_METHOD']='POST';$login='ssrd-create-'.wp_generate_uuid4();

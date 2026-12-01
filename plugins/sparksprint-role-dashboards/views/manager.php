@@ -98,6 +98,19 @@ function sparksprint_dashboard_manager() {
     ob_start();
     echo '<div class="ssrd-summary-actions"><p class="ssrd-note">Assignment stages are not revenue or outreach permission.</p>';
     printf('<a class="ssrd-button" href="%s">Sales work</a></div>', esc_url($url));
+    $review_needed=0;$held=0;
+    foreach($data['recent'] as $record){
+        if(!in_array($record['status'],['Assigned','In progress','Follow-up'],true))continue;
+        if($record['permission_state']==='opted_out')$held++;
+        elseif(!$record['permission_reviewed'])$review_needed++;
+    }
+    $focus=$data['overdue']?'Start with overdue follow-ups. Check current contact permission before any activity.':
+        ($data['today']?'Review follow-ups due today and confirm current contact permission.':
+        ($review_needed?'Review open assignments that lack recorded permission; do not contact until authorized.':
+        ($data['open']?'Review the next scheduled open assignment.':'No open sales assignments are reported. Review the authorized sales workspace.')));
+    echo '<section class="ssrd-card ssrd-daily" id="ssrd-manager-today" aria-label="Daily sales manager focus"><h3>Today’s sales focus</h3><p class="ssrd-note">'.esc_html($focus).'</p>';
+    echo '<p>'.(int)$review_needed.' need permission review · '.(int)$held.' opted out among the latest 20 visible assignments. Counts are not permission to contact.</p>';
+    printf('<a href="%s">Review sales assignments</a></section>',esc_url($url));
     echo '<div class="ssrd-grid" aria-label="Sales summary">';
     foreach (array(
         array('Total assignments', $data['total'], ''),
@@ -117,12 +130,23 @@ function sparksprint_dashboard_manager() {
     }
     echo '</div>';
     if ($data['unknown']) printf('<p>%d assignment(s) have an unrecognized stored status; review them in Sales.</p>', $data['unknown']);
-    echo '</section><section class="ssrd-card"><h2>Recent assignments</h2><p class="ssrd-note">Latest 20. Call permission requires current Sales and CRM checks.</p>';
+    echo '</section><section class="ssrd-card"><h2>Recent assignments</h2><p class="ssrd-note">Latest 20, with overdue/due and permission-review items first. Call permission requires current Sales and CRM checks.</p>';
     if (!$data['recent']) {
         echo '<p>No assignments recorded yet. Create an assignment using the authorized Sales workspace.</p></section>';
     } else {
         echo '<div class="ssrd-table-wrap"><table class="ssrd-table" data-ss-record-table="Assigned work" data-ss-record-columns="0,1,2,3,4"><caption>Recent assigned work</caption><thead><tr><th scope="col">Reference</th><th scope="col">Assignee</th><th scope="col">Status</th><th scope="col">Follow-up</th><th scope="col">Permission check</th></tr></thead><tbody>';
-        foreach ($data['recent'] as $row) {
+        $recent=$data['recent'];
+        usort($recent,static function($a,$b) use($today){
+            $priority=static function($r)use($today){
+                if($r['status']==='Closed')return [4,'',$r['id']];
+                if($r['next_followup']!==''&&$r['next_followup']<$today)return [0,$r['next_followup'],$r['id']];
+                if($r['next_followup']===$today)return [1,$r['next_followup'],$r['id']];
+                if(!$r['permission_reviewed'])return [2,$r['next_followup']?:'9999-12-31',$r['id']];
+                return [3,$r['next_followup']?:'9999-12-31',$r['id']];
+            };
+            return $priority($a)<=>$priority($b);
+        });
+        foreach ($recent as $row) {
             $status_tone=$row['status']==='Closed' ? 'green' : 'neutral';
             $date=$row['next_followup'];
             $due_bad=$date!=='' && $date<$today && $row['status']!=='Closed';

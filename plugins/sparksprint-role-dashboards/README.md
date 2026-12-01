@@ -35,3 +35,11 @@ The existing role-authorized views retain their exact data queries and forms. Ow
 Original Fuse-inspired column chart, lead outcome donut, workflow status meters and team card. Uses existing monthly reporting records, CRM stages, workflow task records and active staff register; missing records are not fabricated. No external analytics or provider requests.
 
 Customer project and manager assigned-work tables opt into shared loaded-row filter and sort; existing record scopes and authorization remain unchanged.
+
+### Daily delivery focus (0.2.12)
+
+The existing delivery dashboard projects the same authorized task list into a current site-date work queue. Actual open overdue, due-today, blocked, awaiting-review, unscheduled and invalid/unknown records are counted. Overdue and today records come first, then blocked/review and other active tasks; completed or cancelled tasks remain visible last. The view clearly labels the latest-100 source limit, uses exact unique assignment and date/status metadata, and never counts closed work as late or claims an unobserved portfolio total. Staff retain the existing authorized status transitions and work log forms; completion still requires administrator approval. No new table, permissions, automation or external communications are introduced.
+
+The disposable WordPress fixture validates real counts, priority order, scope and existing work-log behavior. Standalone logic fixtures validate malformed due dates, closed-task exclusions, foreign actor denial and reassignment revocation.
+
+The owner sees only positive due CRM follow-up, blocked workflow task and unresolved support exceptions from the existing KPI sources, with missing sources explicitly identified. Sales manager first-action advice and bounded latest-20 permission-review/opt-out counters use existing query results; caller advice uses its existing assigned due/open counts. No extra DB queries or outbound actions are introduced. Customer review guidance remains in the existing Portal guide rather than adding an unverified aggregate of unshared records.

@@ -67,6 +67,10 @@ function sparksprint_dashboard_caller() {
 
     ob_start();
     echo '<section aria-label="Caller summary"><p class="ssrd-note">Assigned records only. No calls or messages are sent from this dashboard.</p>';
+    $focus=(int)$summary->due_count>0?'Start with your due follow-up queue. Review the contact permission shown on each assignment.':
+        ((int)$summary->open_count>0?'Review your next scheduled open assignment.':'No open assignments are reported in your current queue.');
+    echo '<section class="ssrd-card ssrd-daily" id="ssrd-caller-today" aria-label="Daily caller focus"><h3>Today’s caller focus</h3><p class="ssrd-note">'.esc_html($focus).'</p>';
+    echo '<p>Do not contact opted-out or unreviewed records. Recorded permission is not final provider authorization.</p><a href="#ss-portal-sales">Open assigned sales work</a></section>';
     echo '<div class="ssrd-grid">';
     foreach(array(
         'Assigned records'=>(string)(int)$summary->total,

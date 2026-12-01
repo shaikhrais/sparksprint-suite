@@ -70,4 +70,29 @@ check(SparkSprint_Dashboard_Requests::filter_records([$a,$b],'new','revision')==
 check(SparkSprint_Dashboard_Requests::category(12)==='General support','Legacy support history still visible');
 check(SparkSprint_Customer_Projects::progress('0')===0&&SparkSprint_Customer_Projects::progress('100')===100&&SparkSprint_Customer_Projects::progress('101')===null&&SparkSprint_Customer_Projects::progress('-1')===null,'Explicit project progress validation');
 check(!SparkSprint_Customer_Projects::valid(['user'=>8,'business'=>2,'title'=>'Other','summary'=>'No'],['user'=>7,'business'=>2]),'Customer project mapping remains owner-specific');
+// Daily projection uses the existing assigned tasks, and never trusts caller-supplied owner IDs.
+$fixtures=[
+    20=>['todo',['2026-11-28'],'7'],
+    21=>['in_progress',['2026-11-30'],'7'],
+    22=>['blocked',['2026-12-05'],'7'],
+    23=>['review',['2026-12-06'],'7'],
+    24=>['todo',[],'7'],
+    25=>['completed',['2026-11-01'],'7'],
+    26=>['todo',['2026-11-01'],'8'],
+    27=>['todo',['2026-02-30'],'7'],
+];
+$tasks=[];
+foreach($fixtures as $id=>$f){
+    $GLOBALS['post_map'][$id]=(object)['post_type'=>'ss_delivery_task','post_status'=>'private','post_password'=>''];
+    $GLOBALS['meta'][$id]=['_ss_delivery_assignee'=>[$f[2]],'_ss_delivery_status'=>[$f[0]],'_ss_delivery_due'=>$f[1]];
+    $tasks[]=(object)['ID'=>$id];
+}
+$q=ssrd_delivery_daily_queue(array_reverse($tasks),7,'2026-11-30');
+check($q['summary']===['overdue'=>1,'today'=>1,'blocked'=>1,'review'=>1,'unscheduled'=>1,'unknown'=>1],'Only open assigned exact task due dates enter daily focus');
+check(array_map(static function($r){return $r['post']->ID;},$q['records'])===[20,21,22,23,24,27,25],'Priority task ordering and closed tasks last');
+check(ssrd_delivery_daily_queue($tasks,8,'2026-11-30')===null,'Foreign user cannot request a delivery projection');
+check(ssrd_delivery_daily_queue($tasks,7,'2026-02-30')===null,'Invalid site-date parameter rejected');
+$GLOBALS['meta'][20]['_ss_delivery_assignee']=['8'];
+$q=ssrd_delivery_daily_queue($tasks,7,'2026-11-30');
+check($q['summary']['overdue']===0,'Transferred task removed from current staff daily counts');
 echo "Operations logic: $n assertions passed.\n";

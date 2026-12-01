@@ -49,3 +49,12 @@
 .ssrd-donut-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.85fr);align-items:center;gap:12px}.ssrd-donut{width:100%;max-height:190px}.ssrd-donut-legend{list-style:none;padding:0;margin:0}.ssrd-donut-legend li{display:flex;align-items:center;gap:7px;font-size:13px;padding:9px 0}.ssrd-donut-legend li strong{margin-left:auto}
 @media(max-width:1050px){.ssrd-chart-grid{grid-template-columns:1fr}}@media(max-width:480px){.ssrd-chart-grid{gap:12px}.ssrd-donut-layout{grid-template-columns:1fr}.ssrd-donut{height:160px}}
 .ssrd-task-row{display:grid;grid-template-columns:minmax(70px,.8fr) minmax(0,1.5fr) 35px;align-items:center;gap:8px;padding:10px 0;font-size:13px}.ssrd-task-row meter{width:100%;accent-color:#6554d9}.ssrd-task-row strong{text-align:right}.ssrd-team-stat{display:flex;gap:15px;align-items:center;padding:22px 0}.ssrd-team-stat strong{font-size:34px;font-weight:650;line-height:1.1}
+
+/* Same assigned records, action-focused daily delivery overview. */
+.ssrd .ssrd-daily{margin:0 0 18px;min-width:0}.ssrd .ssrd-daily h3{margin:0;font-size:18px}
+.ssrd .ssrd-daily-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(115px,100%),1fr));gap:8px;margin:12px 0}
+.ssrd .ssrd-daily-stat{padding:10px;background:#f6f8fc;border:1px solid var(--rd-line,#e4e7ec);border-radius:9px;min-width:0;display:grid;gap:4px;overflow-wrap:anywhere}
+.ssrd .ssrd-daily-stat strong{font-size:21px;color:var(--rd-ink,#243247);line-height:1.2}
+.ssrd .ssrd-daily-stat span{font-size:12px;color:var(--rd-muted,#5c6b7e)}
+.ssrd .ssrd-daily>p:last-child{margin-bottom:0}
+@media(max-width:420px){.ssrd .ssrd-daily-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

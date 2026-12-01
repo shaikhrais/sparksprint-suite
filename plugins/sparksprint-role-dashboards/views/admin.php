@@ -87,7 +87,23 @@ function sparksprint_dashboard_admin(): string {
         $history[$month]=is_array($record['values']??null)?$record['values']:[];
     }
     ob_start();
-    echo '<section class="ssrd-admin-overview" aria-label="Business overview"><div class="ssrd-grid ssrd-kpi-grid">';
+    echo '<section class="ssrd-admin-overview" aria-label="Business overview">';
+    $sources=[
+        [$followups,'Due CRM follow-ups','admin.php?page=sparksprint-leads'],
+        [$task_counts['blocked']??null,'Blocked workflow tasks','edit.php?post_type=ss_workflow_task'],
+        [$support,'Unresolved support tickets','edit.php?post_type=spark_support_ticket'],
+    ];
+    $issues=[];$unknown=0;
+    foreach($sources as $source){if($source[0]===null)$unknown++;elseif($source[0]>0)$issues[]=$source;}
+    echo '<section class="ssrd-card ssrd-daily" id="ssrd-owner-today" aria-label="Daily owner exceptions"><h3>Today’s business focus</h3>';
+    if($issues){
+        echo '<p class="ssrd-note">Review recorded items requiring attention:</p><ul>';
+        foreach($issues as $issue)echo '<li><a href="'.$url($issue[2]).'">'.esc_html($issue[1]).' ('.(int)$issue[0].')</a></li>';
+        echo '</ul>';
+    }elseif($unknown===count($sources))echo '<p>Exception source data is unavailable; review the existing modules before relying on this view.</p>';
+    else echo '<p>No exceptions in the available sources. Review the pipeline and upcoming work.</p>';
+    if($unknown)echo '<p class="ssrd-note">'.(int)$unknown.' of '.count($sources).' sources unavailable; no zero count inferred.</p>';
+    echo '</section><div class="ssrd-grid ssrd-kpi-grid">';
     echo $kpi('CRM leads',$pipeline===null?null:array_sum($pipeline),'admin.php?page=sparksprint-leads',false,'All time','growth');
     echo $kpi('Won leads',$pipeline['Won']??null,'admin.php?page=sparksprint-leads',false,'Not verified payments','check');
     echo $kpi('Active customer profiles',$customers,'edit.php?post_type=ss_customer_business',false,'','users');

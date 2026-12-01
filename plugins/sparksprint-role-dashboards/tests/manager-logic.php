@@ -66,6 +66,7 @@ $assert($d['activity_count']===4 && $d['activity_seconds']===120,'actual activit
 $assert(count($d['recent'])===2 && !isset($d['recent'][0]['permission_evidence']),'only bounded display record data');
 $html=sparksprint_dashboard_manager();
 $assert(strpos($html,'<meter')!==false && strpos($html,'<table')!==false,'chart and table rendered');
+$assert(strpos($html,'id="ssrd-manager-today"')!==false && strpos($html,'Start with overdue follow-ups')!==false && strpos($html,'0 need permission review · 1 opted out')!==false,'Daily sales focus uses actual due and recent permission status counts');
 $assert(strpos($html,'Do not contact')!==false && strpos($html,'ssrd-badge--red')!==false && strpos($html,'ssrd-badge--green')!==false,'permission and warning statuses with textual meaning');
 $assert(strpos($html,'Never display evidence')===false,'evidence never disclosed');
 $assert(strpos($html,'Fixture &lt;script&gt;')!==false && strpos($html,'Fixture <script>')===false && strpos($html,'Fixture &lt;Staff&gt;')!==false,'fixture text escaped');

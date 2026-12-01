@@ -30,6 +30,27 @@ if(!defined('SPARKSPRINT_SYNTHETIC_CI')||!SPARKSPRINT_SYNTHETIC_CI){
         $output=sparksprint_dashboard_delivery();
         $assert(strpos($output,'My recorded time: 40 min')!==false&&strpos($output,'Completed homepage copy')!==false,'Real assigned staff dashboard reflects saved time');
         wp_set_current_user($admin);
+        $today=current_time('Y-m-d');$past=current_datetime()->modify('-2 days')->format('Y-m-d');
+        $future=current_datetime()->modify('+2 days')->format('Y-m-d');
+        foreach([
+            ['Old task due',$past,'todo',$users['staff']],
+            ['Task due today',$today,'in_progress',$users['staff']],
+            ['Blocked task future',$future,'blocked',$users['staff']],
+            ['Review task future',$future,'review',$users['staff']],
+            ['Completed yesterday',$past,'completed',$users['staff']],
+            ['Foreign overdue task',$past,'todo',$users['other']]
+        ] as $row)$insert(['post_type'=>'ss_delivery_task','post_status'=>'private','post_title'=>$row[0],
+            'meta_input'=>['_ss_delivery_assignee'=>(string)$row[3],'_ss_delivery_status'=>$row[2],'_ss_delivery_due'=>$row[1]]]);
+        wp_set_current_user($users['staff']);
+        $output=sparksprint_dashboard_delivery();
+        $assert(strpos($output,'id="ssrd-delivery-today"')!==false&&strpos($output,'href="#ssrd-delivery-queue"')!==false,'Daily delivery focus links the actual task queue');
+        $assert(strpos($output,'<strong>1</strong><span>Overdue</span>')!==false&&strpos($output,'<strong>1</strong><span>Due today</span>')!==false&&
+            strpos($output,'<strong>1</strong><span>Blocked</span>')!==false&&strpos($output,'<strong>1</strong><span>Awaiting review</span>')!==false,
+            'Actual daily counters exclude closed and unrelated tasks');
+        $assert(strpos($output,'Foreign overdue task')===false&&strpos($output,'Old task due')<strpos($output,'Task due today')&&
+            strpos($output,'Task due today')<strpos($output,'Blocked task future')&&strpos($output,'Blocked task future')<strpos($output,'Review task future')&&
+            strpos($output,'Review task future')<strpos($output,'Completed yesterday'),'Scoped priority order renders before archived work');
+        wp_set_current_user($admin);
         $profile=$insert(['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>'Operations customer','meta_input'=>[SparkSprint_Customers::USER_META=>$users['customer'],SparkSprint_Customers::STATUS_META=>'active',SparkSprint_Customers::SERVICE_META=>'Website']]);
         $project=$insert(['post_type'=>'ss_delivery_project','post_status'=>'private','post_title'=>'Internal project not shared']);
         $_POST=['ssrd_project_nonce'=>wp_create_nonce('ssrd_project_share_'.$project),'ssrd_business'=>(string)$profile,'ssrd_title'=>'Website project','ssrd_summary'=>'First review','ssrd_project_status'=>'review','ssrd_project_progress'=>'60'];$_REQUEST=$_POST;
