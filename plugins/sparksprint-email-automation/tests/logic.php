@@ -33,3 +33,20 @@ foreach(array('marketing'=>0,'optout'=>1,'suppressed'=>true,'consent_version'=>'
  $assert(SparkSprint_Email_Automation::simulate('manual',$canonical,'manual',$blocked)['status']==='blocked','Missing or denied consent: '.$key);
 }
 $assert(SparkSprint_Email_Automation::digest($canonical)===SparkSprint_Email_Automation::digest($canonical),'Deterministic canonical digest');
+
+$graph=array(array('type'=>'branch','stage'=>'New','yes'=>2,'no'=>4),$draft,array('type'=>'jump','target'=>5),array('type'=>'internal_task','task'=>'Alternate'),array('type'=>'end'));
+$canonical_graph=SparkSprint_Email_Automation::normalize($graph);
+$assert(is_array($canonical_graph)&&$canonical_graph===SparkSprint_Email_Automation::normalize($canonical_graph),'Branch graph normalizes deterministically');
+$yes=SparkSprint_Email_Automation::simulate('manual',$graph,'manual',SparkSprint_Email_Automation::sample_context('New'));
+$no=SparkSprint_Email_Automation::simulate('manual',$graph,'manual',SparkSprint_Email_Automation::sample_context('Won'));
+$assert(array_column($yes['timeline'],'step')===array(1,2,3,5)&&$yes['status']==='sample_only','Yes branch follows only its draft and jump');
+$assert(array_column($no['timeline'],'step')===array(1,4,5)&&$no['status']==='sample_only','No branch follows alternate draft only');
+foreach(array(1,6,0,4) as $target){
+ $bad=$graph;$bad[0]['yes']=$target;
+ if($target===0) { $bad[0]['no']=4; } // nodes 2 and 3 would be unreachable.
+ $assert(is_wp_error(SparkSprint_Email_Automation::normalize($bad)),'Invalid or unreachable branch target refused: '.$target);
+}
+$bad=$graph;$bad[2]['target']=2;
+$assert(is_wp_error(SparkSprint_Email_Automation::normalize($bad)),'Backward jump refused');
+$blocked=SparkSprint_Email_Automation::sample_context('New');$blocked['optout']=1;
+$assert(SparkSprint_Email_Automation::simulate('manual',$graph,'manual',$blocked)['timeline']===array(),'Opt-out blocks both graph paths before a draft');

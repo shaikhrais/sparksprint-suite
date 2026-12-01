@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Email Automation
  * Description: Independent private email workflow draft builder and consent-aware rehearsals. Never sends or schedules email.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,8 @@
 defined('ABSPATH') || exit;
 
 final class SparkSprint_Email_Automation {
-    const VERSION='0.1.0';
+    const VERSION='0.1.1';
+    const SCHEMA_VERSION='0.1.0';
     const CAP='manage_options';
     const PAGE='ss-email-automation';
     const SCHEMA='ss_email_automation_schema';
@@ -68,12 +69,12 @@ final class SparkSprint_Email_Automation {
             if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table)))!==$table)
                 wp_die('Could not initialize private email automation storage.');
         }
-        update_option(self::SCHEMA,self::VERSION,false);
+        update_option(self::SCHEMA,self::SCHEMA_VERSION,false);
     }
 
     public static function triggers() { return array('manual'=>'Manual enrollment (rehearsal)','lead_created'=>'Lead created','lead_status_changed'=>'Lead status changed','consent_recorded'=>'Marketing consent recorded','consultation_booked'=>'Consultation booked'); }
     public static function stages() { return array('New','Qualified','Contacted','Interested','Appointment Booked','Proposal Sent','Negotiation','Won','Lost'); }
-    public static function types() { return array('condition'=>'If lead stage matches','wait'=>'Wait (hours)','draft_email'=>'Prepare email draft','internal_task'=>'Internal task suggestion'); }
+    public static function types() { return array('condition'=>'If lead stage matches','branch'=>'If / else: CRM stage','jump'=>'Go to step','end'=>'End path','wait'=>'Wait (hours)','draft_email'=>'Prepare email draft','internal_task'=>'Internal task suggestion'); }
     private static function line($value,$max) {
         if (!is_string($value) || strlen($value)>$max || preg_match('/[\x00-\x1F\x7F]/',$value)) return '';
         return trim(sanitize_text_field($value));
@@ -81,6 +82,11 @@ final class SparkSprint_Email_Automation {
     private static function body($value,$max) {
         if (!is_string($value) || strlen($value)>$max || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$value)) return '';
         return trim(sanitize_textarea_field($value));
+    }
+    // Forward-only targets; zero means stop. Stable legacy flows retain their original digest.
+    private static function target($value) {
+        if (!is_scalar($value)||!preg_match('/^(0|[1-9][0-9]?)$/D',(string)$value)) return null;
+        return (int)$value;
     }
     public static function normalize($rows) {
         if (!is_array($rows) || count($rows)>self::MAX_STEPS) return new WP_Error('invalid_steps','Choose at most twelve automation steps.');
@@ -93,6 +99,18 @@ final class SparkSprint_Email_Automation {
                 $stage=$row['stage']??null;
                 if (!is_string($stage)||!in_array($stage,self::stages(),true)) return new WP_Error('invalid_condition','Choose a known CRM stage.');
                 $out[]=array('type'=>$type,'stage'=>$stage);
+            } elseif ($type==='branch') {
+                $stage=$row['branch_stage']??($row['stage']??null);
+                $yes=self::target($row['yes']??null); $no=self::target($row['no']??null);
+                if (!is_string($stage)||!in_array($stage,self::stages(),true)||$yes===null||$no===null||$yes===$no)
+                    return new WP_Error('invalid_branch','Choose a stage and two distinct branch destinations.');
+                $out[]=array('type'=>$type,'stage'=>$stage,'yes'=>$yes,'no'=>$no);
+            } elseif ($type==='jump') {
+                $target=self::target($row['target']??null);
+                if ($target===null||$target===0) return new WP_Error('invalid_jump','Choose a later step.');
+                $out[]=array('type'=>$type,'target'=>$target);
+            } elseif ($type==='end') {
+                $out[]=array('type'=>$type);
             } elseif ($type==='wait') {
                 $hours=$row['hours']??null;
                 if (!is_scalar($hours)||!preg_match('/^[0-9]{1,3}$/D',(string)$hours)||(int)$hours<1||(int)$hours>720)
@@ -117,6 +135,31 @@ final class SparkSprint_Email_Automation {
             }
         }
         if (!$action || !$out) return new WP_Error('missing_action','Add at least one draft email or internal task suggestion.');
+        $count=count($out);
+        $graph=false;
+        foreach ($out as $index=>$step) {
+            $position=$index+1; $targets=array();
+            if ($step['type']==='branch') { $targets=array($step['yes'],$step['no']); $graph=true; }
+            elseif ($step['type']==='jump') { $targets=array($step['target']); $graph=true; }
+            elseif ($step['type']==='end') $graph=true;
+            foreach ($targets as $to) {
+                if ($to!==0 && ($to<=$position || $to>$count)) return new WP_Error('invalid_target','Branches must point to a later active step or end. Loops and missing targets are refused.');
+            }
+        }
+        if ($graph) {
+            $reachable=array(); $queue=array(1); $reachable_action=false;
+            while ($queue) {
+                $pos=array_pop($queue);
+                if (!$pos||$pos>$count||isset($reachable[$pos])) continue;
+                $reachable[$pos]=true; $step=$out[$pos-1];
+                if (in_array($step['type'],array('draft_email','internal_task'),true)) $reachable_action=true;
+                if ($step['type']==='end') continue;
+                if ($step['type']==='branch') { $queue[]=$step['yes']; $queue[]=$step['no']; }
+                elseif ($step['type']==='jump') $queue[]=$step['target'];
+                else $queue[]=$pos+1;
+            }
+            if (!$reachable_action||count($reachable)!==$count) return new WP_Error('unreachable_step','Every step must be reachable through a branch and at least one draft action must be reachable.');
+        }
         return $out;
     }
     public static function digest($value) { return hash('sha256',wp_json_encode($value)); }
@@ -163,13 +206,24 @@ final class SparkSprint_Email_Automation {
         $checked=self::normalize($steps);
         if (is_wp_error($checked)) return array('status'=>'blocked','reason'=>'Invalid flow.','timeline'=>array());
         $hours=0; $timeline=array(); $actions=0;
-        foreach ($checked as $index=>$step) {
-            $position=$index+1;
+        $position=1;
+        while ($position>0 && $position<=count($checked)) {
+            $step=$checked[$position-1];
             if ($step['type']==='condition') {
                 $pass=$context['stage']===$step['stage'];
                 $timeline[]=array('step'=>$position,'after_hours'=>$hours,'type'=>'condition','result'=>$pass?'continue':'stop','stage'=>$step['stage']);
                 // A failing condition stops downstream steps. Prior draft actions are still only previewed.
                 if (!$pass) return array('status'=>'blocked','reason'=>'Condition not met; rehearsal stopped.','timeline'=>$timeline);
+            } elseif ($step['type']==='branch') {
+                $pass=$context['stage']===$step['stage']; $next=$pass?$step['yes']:$step['no'];
+                $timeline[]=array('step'=>$position,'after_hours'=>$hours,'type'=>'branch','result'=>$pass?'yes':'no','next'=>$next);
+                $position=$next; continue;
+            } elseif ($step['type']==='jump') {
+                $timeline[]=array('step'=>$position,'after_hours'=>$hours,'type'=>'jump','result'=>'jump','next'=>$step['target']);
+                $position=$step['target']; continue;
+            } elseif ($step['type']==='end') {
+                $timeline[]=array('step'=>$position,'after_hours'=>$hours,'type'=>'end','result'=>'complete');
+                break;
             } elseif ($step['type']==='wait') {
                 $hours+=$step['hours'];
                 $timeline[]=array('step'=>$position,'after_hours'=>$hours,'type'=>'wait','result'=>'simulated');
@@ -177,6 +231,7 @@ final class SparkSprint_Email_Automation {
                 $timeline[]=array('step'=>$position,'after_hours'=>$hours,'type'=>$step['type'],'result'=>'draft_only');
                 $actions++;
             }
+            $position++;
         }
         if (!$actions) return array('status'=>'blocked','reason'=>'No draft actions reached.','timeline'=>$timeline);
         return array('status'=>!empty($context['sample'])?'sample_only':'review_pending','reason'=>'Dry-run only. No email, task delivery, or timer scheduled.','timeline'=>$timeline);
@@ -185,7 +240,7 @@ final class SparkSprint_Email_Automation {
         if (!current_user_can(self::CAP)) wp_die('Access denied.','',array('response'=>403));
         if (($_SERVER['REQUEST_METHOD']??'')!=='POST') wp_die('POST required.','',array('response'=>405));
         check_admin_referer($action);
-        if (get_option(self::SCHEMA)!==self::VERSION||is_multisite()) wp_die('Automation storage unavailable.','',array('response'=>503));
+        if (get_option(self::SCHEMA)!==self::SCHEMA_VERSION||is_multisite()) wp_die('Automation storage unavailable.','',array('response'=>503));
     }
     private static function input($key) { return isset($_POST[$key])&&is_string($_POST[$key])?wp_unslash($_POST[$key]):''; }
     private static function id($raw) { return is_string($raw)&&preg_match('/^[0-9]{1,18}$/D',$raw)?(int)$raw:0; }
@@ -272,10 +327,15 @@ final class SparkSprint_Email_Automation {
     }
     private static function step($i,$step) {
         $p='steps['.(int)$i.']'; $type=$step['type']??'';
-        echo '<fieldset class="ss-ea-step"><legend>Step '.((int)$i+1).'</legend><div class="ss-ea-type"><label>Step type ';
+        echo '<fieldset class="ss-ea-step" data-node-id="'.((int)$i+1).'"><legend>Step '.((int)$i+1).'</legend><div class="ss-ea-controls"><button type="button" class="ss-ea-handle" draggable="true" aria-label="Drag to reorder">☰ Move</button><button type="button" class="button ss-ea-up">↑</button><button type="button" class="button ss-ea-down">↓</button><button type="button" class="button ss-ea-remove">Remove</button></div><div class="ss-ea-type"><label>Step type ';
         self::select($p.'[type]',array(''=>'Unused')+self::types(),$type);
         echo '</label></div>';
         echo '<div class="ss-ea-fields" data-type="condition"><label>Continue if CRM stage is '; self::select($p.'[stage]',array_combine(self::stages(),self::stages()),$step['stage']??'New'); echo '</label><p>Otherwise stop the rehearsal.</p></div>';
+        echo '<div class="ss-ea-fields" data-type="branch"><label>If CRM stage is ';
+        self::select($p.'[branch_stage]',array_combine(self::stages(),self::stages()),$type==='branch'?($step['stage']??'New'):'New');
+        echo '</label><div class="ss-ea-branches"><label class="ss-ea-yes">Yes → <input type="number" min="0" max="'.self::MAX_STEPS.'" class="ss-ea-target" name="'.esc_attr($p.'[yes]').'" value="'.(int)($step['yes']??0).'" data-target="'.(int)($step['yes']??0).'"></label><label class="ss-ea-no">No → <input type="number" min="0" max="'.self::MAX_STEPS.'" class="ss-ea-target" name="'.esc_attr($p.'[no]').'" value="'.(int)($step['no']??0).'" data-target="'.(int)($step['no']??0).'"></label></div><p>Choose a later step or end. Both paths must be distinct.</p></div>';
+        echo '<div class="ss-ea-fields" data-type="jump"><label>Go to later step <input type="number" min="1" max="'.self::MAX_STEPS.'" class="ss-ea-target" name="'.esc_attr($p.'[target]').'" value="'.(int)($step['target']??0).'" data-target="'.(int)($step['target']??0).'"></label></div>';
+        echo '<div class="ss-ea-fields" data-type="end"><p>Finish this path without sending anything.</p></div>';
         echo '<div class="ss-ea-fields" data-type="wait"><label>Wait hours (simulation) <input type="number" min="1" max="720" name="'.esc_attr($p.'[hours]').'" value="'.(int)($step['hours']??24).'"></label></div>';
         echo '<div class="ss-ea-fields" data-type="draft_email">';
         self::field($p.'[subject]','Email subject',160,$step['subject']??'');
@@ -295,6 +355,7 @@ final class SparkSprint_Email_Automation {
             if (!is_array($item)||!isset($item['step'],$item['after_hours'],$item['type'],$item['result'])) continue;
             $step=$flow['steps'][(int)$item['step']-1]??null;
             printf('<li><strong>+%d hours · %s</strong> — %s', (int)$item['after_hours'],esc_html(self::types()[$item['type']]??'Step'),esc_html($item['result']));
+            if (isset($item['next'])) echo ' → '.((int)$item['next']===0?'End':'Step '.(int)$item['next']);
             if (is_array($step)&&$item['result']==='draft_only') {
                 if ($step['type']==='draft_email') {
                     echo '<details><summary>View draft (not sent)</summary><p><strong>'.esc_html($step['subject']).'</strong></p><pre>'.esc_html($step['body']).'</pre><p>'.esc_html($step['sender']).' · '.esc_html($step['contact']).'</p><p>'.esc_html($step['unsubscribe']).'</p></details>';
@@ -306,13 +367,13 @@ final class SparkSprint_Email_Automation {
     }
     public static function screen() {
         if (!current_user_can(self::CAP)) wp_die('Access denied.','',array('response'=>403));
-        if (get_option(self::SCHEMA)!==self::VERSION||is_multisite()) {echo '<div class="wrap"><h1>Email Automation</h1><p>Private storage unavailable.</p></div>';return;}
+        if (get_option(self::SCHEMA)!==self::SCHEMA_VERSION||is_multisite()) {echo '<div class="wrap"><h1>Email Automation</h1><p>Private storage unavailable.</p></div>';return;}
         global $wpdb;
         $flows=$wpdb->get_results($wpdb->prepare('SELECT id,title,trigger_key,parent_id,created_at FROM %i ORDER BY id DESC LIMIT 50',self::flows()),ARRAY_A);
         $runs=$wpdb->get_results($wpdb->prepare('SELECT * FROM %i ORDER BY id DESC LIMIT 50',self::runs()),ARRAY_A);
         $edit=isset($_GET['edit'])&&is_string($_GET['edit'])?self::flow(self::id(wp_unslash($_GET['edit']))):false;
         $action=esc_url(admin_url('admin-post.php'));
-        echo '<div class="wrap ss-ea"><h1>Email Automation Builder</h1><p>Build trigger → condition → wait → draft workflows. Run a consent-aware rehearsal with a synthetic sample or one CRM lead ID. No real email, tasks, recurring enrollment, event listeners, timers or provider integrations are enabled. Use generic draft templates; do not paste recipient personal or medical details.</p>';
+        echo '<div class="wrap ss-ea"><h1>Email Automation Builder</h1><p>Build trigger → condition → yes/no branch → wait → draft workflows. Run a consent-aware rehearsal with a synthetic sample or one CRM lead ID. No real email, tasks, recurring enrollment, event listeners, timers or provider integrations are enabled. Use generic draft templates; do not paste recipient personal or medical details.</p>';
         $message=isset($_GET['result'])&&is_string($_GET['result'])?sanitize_key(wp_unslash($_GET['result'])):'';
         $messages=array('saved'=>'New immutable flow draft saved.','rehearsed'=>'Rehearsal logged; nothing sent.','approved'=>'Rehearsal reviewed once; nothing sent.','invalid'=>'Invalid fields or confirmation.','changed'=>'Flow or CRM consent/context changed; create a new rehearsal.','expired'=>'Rehearsal is expired, already reviewed or not eligible.','error'=>'Could not save record.');
         if (isset($messages[$message])) echo '<p role="status">'.esc_html($messages[$message]).'</p>';
@@ -320,7 +381,9 @@ final class SparkSprint_Email_Automation {
         wp_nonce_field('ss_ea_save');
         self::field('title','Flow title',160,$edit['title']??'');
         echo '<div class="ss-ea-start"><label>Enrolling trigger ';self::select('trigger',self::triggers(),$edit['trigger_key']??'manual');echo '</label><p>Events are simulated manually; no automatic enrollment.</p></div>';
+        echo '<section class="ss-ea-board" aria-label="Visual flow builder"><div class="ss-ea-map" aria-live="polite"></div><div class="ss-ea-cards">';
         for ($i=0;$i<self::MAX_STEPS;$i++) self::step($i,$edit['steps'][$i]??array());
+        echo '</div><button class="button ss-ea-add" type="button">+ Add workflow step</button><p class="ss-ea-feedback" role="status"></p></section>';
         submit_button('Save new immutable draft');echo '</form><h2>Saved flows (latest 50)</h2>';
         foreach ($flows?:array() as $row) {
             echo '<section class="ss-ea-record"><h3>#'.(int)$row['id'].' '.esc_html($row['title']).'</h3><p>'.esc_html(self::triggers()[$row['trigger_key']]??'Unknown').' · '.esc_html($row['created_at']).' UTC · parent #'.(int)$row['parent_id'].'</p>';
@@ -331,6 +394,8 @@ final class SparkSprint_Email_Automation {
             self::select('sample_stage',array_combine(self::stages(),self::stages()),'New'); echo '</label> <label>Simulated event ';
             self::select('event',self::triggers(),$row['trigger_key']); echo '</label> <button class="button">Rehearse only</button></form></section>';
         }
+        $counts=array_count_values(array_column($runs?:array(),'status'));
+        echo '<section class="ss-ea-metrics"><h2>Rehearsal analytics (latest 50, not delivery)</h2><div><span>Reviewed <b>'.(int)($counts['approved_rehearsal']??0).'</b></span><span>Pending <b>'.(int)($counts['review_pending']??0).'</b></span><span>Blocked <b>'.(int)($counts['blocked']??0).'</b></span><span>Samples <b>'.(int)($counts['sample_only']??0).'</b></span></div></section>';
         echo '<h2>Rehearsal audit history (latest 50)</h2><p>Only a CRM-linked eligible rehearsal can be individually approved; approval is a dry-run review, not authorization to send. Waits are displayed as relative offsets solely for planning.</p>';
         foreach ($runs?:array() as $run) {
             $flow=self::flow((int)$run['flow_id']);

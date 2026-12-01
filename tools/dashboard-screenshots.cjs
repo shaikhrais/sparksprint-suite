@@ -175,6 +175,45 @@ async function verifyWrites(page,key) {
     assert(geometry.page<=geometry.viewport+1,'horizontal viewport overflow: '+JSON.stringify(geometry));
     console.log('Verified '+key+' '+device+' from authenticated WordPress route');
     if(key==='administrator') {
+      if(device==='desktop'){
+        const flowTab=await context.newPage();
+        try{
+          await flowTab.goto(origin+'/wp-admin/admin.php?page=ss-email-automation',{waitUntil:'load'});
+          const board=flowTab.locator('.ss-ea-board');
+          assert(await board.count()===1,'Email automation visual builder missing');
+          const title='Synthetic branching browser fixture';
+          await flowTab.locator('input[name=title]').fill(title);
+          const addStep=async type=>{
+            await board.locator('.ss-ea-add').click();
+            await board.locator('.ss-ea-step:visible').last().locator('.ss-ea-type select').selectOption(type);
+          };
+          for(const type of ['branch','wait','draft_email','jump','internal_task','end']) await addStep(type);
+          const rows=board.locator('.ss-ea-step:visible');
+          assert.equal(await rows.count(),6,'Six active visual nodes');
+          await rows.nth(0).locator('[data-type=branch] .ss-ea-branch-choice').nth(0).selectOption('2');
+          await rows.nth(0).locator('[data-type=branch] .ss-ea-branch-choice').nth(1).selectOption('5');
+          await rows.nth(3).locator('[data-type=jump] .ss-ea-branch-choice').selectOption('6');
+          await rows.nth(1).locator('input[name$="[hours]"]').fill('48');
+          const draft=rows.nth(2).locator('[data-type=draft_email]');
+          for(const [key,value] of Object.entries({subject:'Synthetic welcome draft',body:'Synthetic example only',sender:'Example Sender',contact:'Example contact',unsubscribe:'Example opt-out instruction'}))
+            await draft.locator('[name$="['+key+']"]').fill(value);
+          await rows.nth(4).locator('[name$="[task]"]').fill('Review alternative path');
+          assert((await board.locator('.ss-ea-map').innerText()).includes('Yes → Step 2'),'Visual branch destination missing');
+          await rows.nth(1).locator('.ss-ea-down').click();
+          assert((await board.locator('.ss-ea-map').innerText()).includes('Yes → Step 3'),'Stable branch destination did not follow reorder');
+          await rows.nth(2).locator('.ss-ea-up').click();
+          assert((await board.locator('.ss-ea-map').innerText()).includes('Yes → Step 2'),'Restore order failed');
+          await board.screenshot({path:path.join(output,'email-automation-branching-builder.png'),animations:'disabled'});
+          await submit(flowTab,flowTab.getByRole('button',{name:'Save new immutable draft',exact:true}));
+          assert(flowTab.url().includes('result=saved'),'Visual graph failed to persist');
+          const record=flowTab.locator('.ss-ea-record').filter({hasText:title});
+          assert(await record.count()===1,'Persisted branch workflow absent');
+          await record.getByRole('button',{name:'Rehearse only'}).click();
+          await flowTab.waitForURL('**result=rehearsed');
+          assert((await flowTab.locator('.ss-ea-record').filter({hasText:'sample_only'}).first().innerText()).includes('Synthetic welcome draft'),'Yes path sample draft not present');
+          console.log('Verified visual branching builder, stable reorder, stored graph and consent-aware sample path');
+        } finally {await flowTab.close();}
+      }
       assert(await page.locator('.ssrd-chart-grid .ssrd-chart-card').count()===4,'Owner chart cards missing');
       assert(await page.locator('.ssrd-owner-chart').count()===1,'Actual monthly revenue chart missing');
       assert(await page.locator('.ssrd-donut').count()===1,'Actual CRM outcomes chart missing');

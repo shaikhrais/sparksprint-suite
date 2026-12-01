@@ -44,13 +44,28 @@ $create_lead=static function($suffix)use($token,&$crm_ids,$wpdb,$assert){
     $assert($id>0,'Synthetic CRM internal ID available');return $id;
 };
 try {
-    $assert(current_user_can('manage_options') && get_option(SparkSprint_Email_Automation::SCHEMA)===SparkSprint_Email_Automation::VERSION,'Actual administrator and automation schema');
+    $assert(current_user_can('manage_options') && get_option(SparkSprint_Email_Automation::SCHEMA)===SparkSprint_Email_Automation::SCHEMA_VERSION,'Actual administrator and automation schema');
     if(class_exists('SparkSprint_Notifications') && !post_type_exists(SparkSprint_Notifications::SUPPRESS)) SparkSprint_Notifications::register();
     $payload=array('title'=>$title,'trigger'=>'manual','parent'=>'0','steps'=>$steps);
     $assert($action('ss_ea_save',$payload)==='saved','Actual flow draft admin POST saved');
     $flow=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE title=%s ORDER BY id DESC LIMIT 1',SparkSprint_Email_Automation::flows(),$title));
     $flow_ids[]=$flow;$record=SparkSprint_Email_Automation::flow($flow);
     $assert($record && count($record['steps'])===4 && $record['steps'][1]['hours']===48,'Canonical workflow persisted and digest verifies');
+    $branch_payload=array('title'=>$title.' branch','trigger'=>'manual','parent'=>'0','steps'=>array(
+        array('type'=>'branch','branch_stage'=>'New','yes'=>2,'no'=>4),$draft,array('type'=>'jump','target'=>5),array('type'=>'internal_task','task'=>'Review alternate path'),array('type'=>'end')));
+    $assert($action('ss_ea_save',$branch_payload)==='saved','Branching workflow persisted through admin POST');
+    $branch_id=(int)$wpdb->get_var($wpdb->prepare('SELECT id FROM %i WHERE title=%s ORDER BY id DESC LIMIT 1',SparkSprint_Email_Automation::flows(),$branch_payload['title']));
+    $flow_ids[]=$branch_id;
+    $branch_preview=array('flow'=>(string)$branch_id,'event'=>'manual','lead'=>'0','sample_stage'=>'New');
+    $assert($action('ss_ea_rehearse',$branch_preview)==='rehearsed','Yes path rehearsed');
+    $branch_run=$latest_run($branch_id);$plan=json_decode($branch_run['plan_json'],true);
+    $assert(array_column($plan,'step')===array(1,2,3,5),'Yes branch skips alternate path and reaches end');
+    $branch_preview['sample_stage']='Won';
+    $assert($action('ss_ea_rehearse',$branch_preview)==='rehearsed','No path rehearsed');
+    $branch_run=$latest_run($branch_id);$plan=json_decode($branch_run['plan_json'],true);
+    $assert(array_column($plan,'step')===array(1,4,5),'No branch reaches only alternate action and end');
+    $branch_payload['steps'][0]['yes']=1;
+    $assert($action('ss_ea_save',$branch_payload)==='invalid','Backward branch rejected by server');
     $assert($action('ss_ea_save',$payload,null,'invalid')==='denied','Invalid flow nonce denied');
     $preview=array('flow'=>(string)$flow,'event'=>'manual','lead'=>'0','sample_stage'=>'New');
     $assert($action('ss_ea_rehearse',$preview)==='rehearsed','Actual synthetic sample rehearsal recorded');
