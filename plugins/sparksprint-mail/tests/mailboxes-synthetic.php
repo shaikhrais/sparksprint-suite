@@ -101,6 +101,15 @@ $GLOBALS['actor']=1;
 check(SparkSprint_Mailboxes::transition($b,'confirm',0,1,105,true)&&SparkSprint_Mailboxes::transition($b,'assign',3,1,106,false),'confirm and assign second mailbox');
 $GLOBALS['actor']=2; $_POST=array(); $_GET=array();
 ob_start(); SparkSprint_Mailboxes::portal('sales_agent'); $screen=ob_get_clean();
+check(!SparkSprint_Staff_Mail_Send::ready($a)&&!SparkSprint_Staff_Mail_Send::ready($b),'staff sending default disabled');
+check(strpos($screen,'ss_mail_workspace=1')!==false,'full staff mail workspace link');
+define('SPARKSPRINT_MAIL_ENABLE_STAFF_SEND',true);
+define('SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS',array($a=>'fixture-smtp-only',$b=>'fixture-smtp-only'));
+check(!SparkSprint_Staff_Mail_Send::ready($b),'foreign sender denied even with server credentials');
+check(SparkSprint_Staff_Mail_Send::ready($a)===$mock_imap,'only explicitly enabled exact assigned sender is eligible');
+$GLOBALS['actor']=4;
+try { SparkSprint_Staff_Mail_Send::preview(); check(false,'customer preview blocked'); } catch (MailBoxTestDeny $e) { check(true,'customer preview blocked'); }
+$GLOBALS['actor']=2;
 check(strpos($screen,$a)!==false&&strpos($screen,$b)===false&&strpos($screen,'fixture-only-secret')===false,'staff portal hides others and server secrets');
 check(SparkSprint_Mail::assigned_read($b,'inbox')===false&&SparkSprint_Mail::assigned_read($a,'trash')===false,'cross-mailbox and invalid folder denied');
 if ($mock_imap) {

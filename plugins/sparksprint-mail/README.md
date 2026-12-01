@@ -1,4 +1,4 @@
-# SparkSprint Mail Suite 0.2.2
+# SparkSprint Mail Suite 0.2.3
 
 WordPress 6.5+ / PHP 7.4+ module. Open **Mail** in wp-admin for the owner-only mail transport. Staff access is separate and read-only.
 
@@ -63,3 +63,6 @@ Implementation follows the official [Agentic Mail guide](https://www.hostinger.c
 ### Verification limits
 
 `tests/hostinger-api-wp-smoke.php` runs only in disposable local WordPress CLI; it intercepts every provider GET using a synthetic fixture (no live fall-through). It tests explicit selection, role/nonce denial, broad/mismatched token rejection, switching, identity change, redirect/oversize refusal, escaped plain-text preview, exact staff assignments and revocation, and local disconnect. No live token, paid service, SMTP, mailbox provisioning or production deployment is performed. Real provider connectivity and actual folder behavior require owner-approved staging verification with a selected dedicated test mailbox and secure host configuration.
+
+## Staff Mail workspace (0.2.3)
+Use Mailboxes to select staff by name, record an existing dedicated company address, confirm provider provisioning and assign it. Staff open the full Mail workspace from their dashboard. No customer access, owner sender assignment, or provider mailbox creation is enabled. Staff sending is manual, single-recipient, with a separate exact-message confirmation; disabled by default. To enable on isolated staging, configure SPARKSPRINT_MAIL_ENABLE_STAFF_SEND=true and SPARKSPRINT_MAIL_STAFF_SMTP_PASSWORDS with exact per-address protected server secrets. The existing assigned inbox must also be configured. The notifications opt-out module must be available. Never put passwords in the registry or source. Verify each staff account, reassignment and revoked access before production; do not send to real recipients during testing. SMTP acceptance is not delivery or proof a copy appears in Sent. Earlier read-only descriptions apply while staff sending is disabled.

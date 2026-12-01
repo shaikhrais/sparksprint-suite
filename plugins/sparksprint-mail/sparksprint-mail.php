@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SparkSprint Mail
- * Description: Private Hostinger mailbox workspace, staff assignment registry and read-only assigned Inbox/Sent; owner manual single-message delivery.
- * Version: 0.2.2
+ * Description: Private Hostinger mailbox workspace, staff assignment registry, scoped Inbox/Sent and independently enabled manual staff sending.
+ * Version: 0.2.3
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,6 +11,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__.'/includes/mailboxes.php';
 require_once __DIR__.'/includes/hostinger-api.php';
 require_once __DIR__.'/includes/mail-tasks.php';
+require_once __DIR__.'/includes/staff-send.php';
 final class SparkSprint_Mail {
     const PAGE = 'ss-mail';
     const IMAP = '{imap.hostinger.com:993/imap/ssl/validate-cert}';
@@ -22,6 +23,7 @@ final class SparkSprint_Mail {
         SparkSprint_Mailboxes::boot();
         SparkSprint_Hostinger_Mail_API::boot();
         SparkSprint_Mail_Tasks::boot();
+        SparkSprint_Staff_Mail_Send::boot();
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_mail_preview',array(__CLASS__,'preview'));
         add_action('admin_post_ss_mail_send',array(__CLASS__,'send'));
@@ -319,7 +321,7 @@ final class SparkSprint_Mail {
         self::workspace_section('ss-mail-connections','2. Verify selected accounts','Only explicitly configured addresses may be verified. Previously verified means local evidence exists; the exact address is checked again before every API read. Use the mailbox-specific Inbox and Sent controls below.');
         SparkSprint_Hostinger_Mail_API::owner_panel();
         echo '</section>';
-        self::workspace_section('ss-mail-assignment','3. Assign dedicated accounts to staff','Provider verification alone grants no staff access. Record exact hPanel provisioning, then assign one eligible staff account. Assigned staff can read only their own mailbox, not send messages or access the owner system sender.');
+        self::workspace_section('ss-mail-assignment','3. Assign dedicated accounts to staff','Provider verification alone grants no staff access. Record exact hPanel provisioning, then assign one eligible staff account. Assigned staff can read only their own mailbox; manual sending requires separately configured staff transport and confirmation. The owner system sender is never assigned.');
         echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mailboxes::PAGE)).'">Mailbox requests &amp; assignments</a></p></section>';
         $result=isset($_GET['result']) && is_string($_GET['result']) ? sanitize_key(wp_unslash($_GET['result'])) : '';
         $messages=array('preview'=>'Preview created. No message sent.','invalid'=>'Invalid or incomplete fields/confirmation. No message sent.','blocked'=>'Local opt-out found. No message sent.','failed'=>'Could not save preview.','expired'=>'Preview expired or changed. No message sent.','not_configured'=>'Sending disabled or credentials absent. No message sent.','discarded'=>'Preview discarded.','accepted'=>'SMTP accepted the single message; delivery is not verified.','uncertain'=>'SMTP result was not confirmed. Check your mailbox before any manual retry.');

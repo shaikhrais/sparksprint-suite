@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Portal
  * Description: WordPress-authenticated role-based workspace and opt-in dashboard navigation restriction.
- * Version: 0.8.16
+ * Version: 0.8.17
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ require_once __DIR__.'/guided-actions.php';
 
 final class SparkSprint_Portal {
     const CUSTOMER_ROLE = 'sparksprint_customer';
-    const VERSION = '0.8.16';
+    const VERSION = '0.8.17';
 
     public static function boot() {
         SparkSprint_Portal_Feedback::boot();
@@ -564,6 +564,14 @@ final class SparkSprint_Portal {
         }
         if ($role==='administrator' && self::owner_workspace()==='founder') {
             self::render_founder_workspace();
+            echo '</div></div></div></main>';return;
+        }
+        if (isset($_GET['ss_mail_workspace']) && $_GET['ss_mail_workspace']==='1') {
+            echo '<p><a class="button" href="'.esc_url(self::url()).'">Back to dashboard</a></p>';
+            if (class_exists('SparkSprint_Mailboxes') && SparkSprint_Mailboxes::staff(get_current_user_id())) {
+                SparkSprint_Mailboxes::portal($role);
+                if (class_exists('SparkSprint_Mail_Tasks')) SparkSprint_Mail_Tasks::portal($role);
+            } else echo '<section class="ss-portal__card"><h2>Assigned staff mail unavailable</h2></section>';
             echo '</div></div></div></main>';return;
         }
         self::role_intro($role);

@@ -147,6 +147,17 @@ final class SparkSprint_Mailboxes {
         // The extra markup is fixed internally except WordPress-escaped labels.
         echo $extra.'<button class="button">'.esc_html($text).'</button></form>';
     }
+    public static function workspace_url() {
+        return add_query_arg(array('ss_mail_workspace'=>'1'),SparkSprint_Portal::url());
+    }
+    private static function staff_picker() {
+        $html='<p><label>Staff user <select name="staff_uid" required><option value="">Select staff</option>';
+        foreach (get_users(array('blog_id'=>get_current_blog_id(),'orderby'=>'display_name','order'=>'ASC','number'=>1000)) as $user) {
+            if (!self::staff((int)$user->ID)) continue;
+            $html.='<option value="'.(int)$user->ID.'">'.esc_html($user->display_name.' ('.$user->user_login.')').'</option>';
+        }
+        return $html.'</select></label></p>';
+    }
     public static function screen() {
         if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
         nocache_headers(); $registry=self::records();
@@ -154,7 +165,7 @@ final class SparkSprint_Mailboxes {
         if ($registry===null) { echo '<p>Registry is malformed. Access has been denied pending owner review.</p></div>'; return; }
         $r=isset($_GET['result'])&&is_string($_GET['result'])?wp_unslash($_GET['result']):'';
         if ($r==='saved'||$r==='failed') echo '<p role="status">'.esc_html($r==='saved'?'Registry updated. No provider operation performed.':'Registry change rejected or concurrent update detected. Reload and verify.').'</p>';
-        $uid_input='<p><label>Eligible staff WordPress user ID <input type="number" name="staff_uid" required min="1"></label></p>';
+        $uid_input=self::staff_picker();
         echo '<h2>New mailbox request</h2><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input name="action" type="hidden" value="ss_mailbox_admin"><input name="operation" type="hidden" value="request">'; wp_nonce_field('ss_mailbox_admin');
         echo '<p><label>Proposed mailbox <input type="email" name="address" required placeholder="staff@sparksprint.ca" maxlength="65"></label></p>'.$uid_input.'<button class="button button-primary">Record request</button></form><h2>Mailbox registry</h2>';
         if (!$registry) echo '<p>No requests recorded.</p>';
@@ -170,7 +181,7 @@ final class SparkSprint_Mailboxes {
         echo '<p>Passwords and API keys are never collected or stored by this registry. Staff read-only access requires server-side secrets and explicit enablement. The owner Mail workspace remains independent.</p></div>';
     }
     private static function read_form($address,$folder,$label,$uid=0) {
-        echo '<form method="post" action="'.esc_url(SparkSprint_Portal::url()).'" style="display:inline-block;margin:4px"><input type="hidden" name="ss_assigned_mail_action" value="read"><input type="hidden" name="mailbox" value="'.esc_attr($address).'"><input type="hidden" name="folder" value="'.esc_attr($folder).'">';
+        echo '<form method="post" action="'.esc_url(self::workspace_url()).'" style="display:inline-block;margin:4px"><input type="hidden" name="ss_assigned_mail_action" value="read"><input type="hidden" name="mailbox" value="'.esc_attr($address).'"><input type="hidden" name="folder" value="'.esc_attr($folder).'">';
         if ($uid) echo '<input type="hidden" name="uid" value="'.(int)$uid.'">';
         wp_nonce_field('ss_assigned_mail_read'); echo '<button type="submit">'.esc_html($label).'</button></form>';
     }
@@ -179,7 +190,7 @@ final class SparkSprint_Mailboxes {
         if (!in_array($role,self::STAFF_ROLES,true) || !self::staff($uid)) return;
         $registry=self::records();
         nocache_headers();
-        echo '<section class="ss-portal__card" id="ss-assigned-mail"><h2>Assigned mailboxes</h2><p>Only your own assigned mailbox is available. Inbox and Sent are read-only; no sending from this area.</p>';
+        echo '<section class="ss-portal__card" id="ss-assigned-mail"><h2>Assigned mailboxes</h2><p>Only your own assigned mailbox is available. Inbox and Sent remain read-only. Sending requires separate enablement and explicit confirmation.</p><p><a class="button" href="'.esc_url(self::workspace_url()).'">Open full Mail workspace</a></p>';
         if ($registry===null) { echo '<p>Mail registry unavailable.</p></section>'; return; }
         $r=isset($_GET['ss_mailbox_result'])&&is_string($_GET['ss_mailbox_result'])?wp_unslash($_GET['ss_mailbox_result']):'';
         if ($r==='saved'||$r==='failed') echo '<p role="status">'.esc_html($r==='saved'?'Request recorded. The administrator must provision and assign it.':'Request not accepted. Contact your administrator.').'</p>';
@@ -191,6 +202,7 @@ final class SparkSprint_Mailboxes {
             echo '<h3>'.esc_html($address).'</h3><p>Mailbox reference: '.esc_html(substr(hash('sha256',$address),0,12)).'</p>';
             if (!self::inbox_ready($address)) echo '<p>Read-only connection configuration is not ready. Contact your administrator.</p>';
             else { echo '<p>Read-only configuration present; connection not yet tested.</p>'; self::read_form($address,'inbox','Inbox'); self::read_form($address,'sent','Sent'); }
+            if (class_exists('SparkSprint_Staff_Mail_Send')) SparkSprint_Staff_Mail_Send::render($address);
         }
         if (self::input('ss_assigned_mail_action')==='read') {
             self::guard('ss_assigned_mail_read',true);
