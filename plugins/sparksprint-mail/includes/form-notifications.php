@@ -6,7 +6,7 @@ final class SparkSprint_Form_Notifications {
     private static $dispatching=false;
     static function dispatching(){return self::$dispatching===true;}
     const OPTION='ss_form_notification_recipient_v1';
-    static function boot(){add_action('elementor_pro/forms/actions/register',[__CLASS__,'register']);add_action('admin_post_ss_form_notification_settings',[__CLASS__,'settings_action']);}
+    static function boot(){add_action('elementor_pro/forms/actions/register',[__CLASS__,'register']);add_action('admin_post_ss_form_notification_settings',[__CLASS__,'settings_action']);add_action('sparksprint_shortcode_lead_notice',[__CLASS__,'shortcode_notice']);}
     static function recipient(){return SparkSprint_Mail::address(get_option(self::OPTION,''));}
     static function settings_action(){
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST'||!current_user_can('manage_options'))wp_die('Access denied.','',['response'=>403]);
@@ -56,6 +56,13 @@ final class SparkSprint_Form_Notifications {
         $a=(int)get_transient($key);$b=(int)get_transient($global);
         if($a>=5||$b>=40)return false;
         return set_transient($key,$a+1,600)&&set_transient($global,$b+1,600);
+    }
+    /** Only the existing shortcode's successful newly stored CRM lead triggers this fixed internal notice. */
+    static function shortcode_notice($kind){
+        if($kind!=='website_inquiry'||self::$dispatching||!self::allow_once('contact'))return;
+        self::$dispatching=true;
+        try{SparkSprint_Hostinger_Mail_API::send_form_notice('contact',"New website inquiry saved in SparkSprint CRM. Review the private Lead management workspace. No visitor data is included in this notification.");}
+        finally{self::$dispatching=false;}
     }
     static function send($kind,$fields){
         $body=self::body($kind,$fields);if(!$body||self::$dispatching||!self::allow_once($kind))return false;
