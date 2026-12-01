@@ -73,6 +73,19 @@ try {
         }
     }
 
+    $eemail='elementor-'.wp_generate_uuid4().'@example.test';
+    $efields=['ss_business'=>['type'=>'text','value'=>'Fictional business'],'name'=>['type'=>'text','value'=>'QA person'],'email'=>['type'=>'tel','value'=>'5550100'],'field_1'=>['type'=>'email','value'=>$eemail],'message'=>['type'=>'textarea','value'=>'Fictional inquiry'],'ss_reply_consent'=>['type'=>'checkbox','value'=>'1']];
+    try {
+        $missing=$efields;unset($missing['ss_reply_consent']);
+        ss_lead_assert(SparkSprint_Leads::elementor_input($missing,'Website audit')===null,'Elementor inquiry requires explicit contact permission');
+        $missing=$efields;unset($missing['ss_business']);
+        ss_lead_assert(SparkSprint_Leads::elementor_input($missing,'Website audit')===null,'Elementor inquiry requires actual business name');
+        $ed=SparkSprint_Leads::validate(SparkSprint_Leads::elementor_input($efields,'Website audit'),true);
+        ss_lead_assert($ed['email']===$eemail&&$ed['phone']==='5550100'&&$ed['marketing_consent']===0&&$ed['notes']==='Fictional inquiry','Exact field types map without marketing permission');
+        ss_lead_assert(SparkSprint_Leads::elementor_capture($efields,'Website audit')&&SparkSprint_Leads::elementor_capture($efields,'Website audit'),'Elementor inquiry stored and duplicate handled');
+        $erow=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE email_key = %s",hash('sha256',$eemail)));
+        ss_lead_assert($erow&&(int)$erow->reply_consent===1&&(int)$erow->marketing_consent===0,'Stored Elementor lead has separate consent');
+    } finally {$wpdb->delete($table,['email_key'=>hash('sha256',$eemail)]);}
     $plan=json_encode(array('posts'=>'8 posts','platforms'=>array('Instagram','LinkedIn'),'extras'=>array('SEO review')));
     $social=$fields;$social['service']='Social media';$social['ss_social_plan']=wp_slash($plan);
     $validated=SparkSprint_Leads::validate($social,true);

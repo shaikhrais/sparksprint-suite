@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.4
+ * Version: 0.1.5
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,13 +14,14 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.4';
+    const VERSION = '0.1.5';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
 
     public static function boot() {
         add_action('admin_menu', array(__CLASS__, 'menu'));
+        add_action('elementor_pro/forms/actions/register',array(__CLASS__,'register_elementor'));
         add_shortcode('sparksprint_lead_form', array(__CLASS__, 'form'));
         add_action('admin_post_nopriv_sparksprint_lead_submit', array(__CLASS__, 'submit'));
         add_action('admin_post_sparksprint_lead_submit', array(__CLASS__, 'submit'));
@@ -28,6 +29,44 @@ final class SparkSprint_Leads {
         add_action('admin_post_sparksprint_lead_update', array(__CLASS__, 'admin_update'));
     }
 
+    /** Explicit opt-in Elementor action; never reads unrelated forms. */
+    public static function register_elementor($registrar) {
+        if(!class_exists('\\ElementorPro\\Modules\\Forms\\Classes\\Action_Base'))return;
+        require_once __DIR__.'/includes/elementor-inquiry.php';
+        $registrar->register(new SparkSprint_Elementor_Inquiry_Action());
+    }
+    /** Convert only configured and validated Elementor fields; no inferred marketing permission. */
+    public static function elementor_input($fields,$service='Other') {
+        if(!is_array($fields)||count($fields)>16||!in_array($service,self::services(),true))return null;
+        $out=['business'=>'','email'=>'','contact_name'=>'','phone'=>'','website'=>'','service'=>$service,'inquiry_message'=>'','reply_consent'=>'','marketing_consent'=>'0'];
+        $emails=0;
+        foreach($fields as $key=>$field){
+            if(!is_string($key)||!is_array($field)||!is_string($field['type']??null))return null;
+            $type=$field['type'];$value=$field['value']??null;
+            if($key==='ss_reply_consent'&&$type==='checkbox'){
+                if($value==='1'||$value===['1'])$out['reply_consent']='1';
+                continue;
+            }
+            if(!is_string($value)||strlen($value)>8000)continue;
+            if($key==='ss_business'&&$type==='text')$out['business']=$value;
+            elseif($type==='email'){$emails++;$out['email']=$value;}
+            elseif($key==='name'&&$type==='text')$out['contact_name']=$value;
+            elseif($type==='tel')$out['phone']=$value;
+            elseif($key==='ss_website'&&in_array($type,['url','text'],true))$out['website']=$value;
+            elseif($type==='textarea')$out['inquiry_message']=$value;
+        }
+        return $emails===1&&$out['business']!==''&&$out['reply_consent']==='1'?wp_slash($out):null;
+    }
+    public static function elementor_capture($fields,$service) {
+        $input=self::elementor_input($fields,$service);if(!$input)return false;
+        $ip=$_SERVER['REMOTE_ADDR']??'';if(!is_string($ip)||!filter_var($ip,FILTER_VALIDATE_IP))$ip='unknown';
+        $bucket='sslead_elementor_'.substr(hash_hmac('sha256',$ip,wp_salt('nonce')),0,32);
+        $n=(int)get_transient($bucket);if($n>=10)return false;
+        if(!set_transient($bucket,$n+1,600))return false;
+        $result=self::create($input,true);
+        if($result==='created')do_action('sparksprint_public_lead_saved','website_inquiry');
+        return $result==='created'||$result==='duplicate';
+    }
     public static function table() {
         global $wpdb;
         return $wpdb->prefix . 'sparksprint_leads';
@@ -148,7 +187,7 @@ final class SparkSprint_Leads {
             'consent_at' => $public ? current_time('mysql', true) : null,
             'created_at' => current_time('mysql', true),
             'updated_at' => current_time('mysql', true),
-            'notes' => $public && $service==='Social media' ? self::social_plan(self::field($input,'ss_social_plan')) : '',
+            'notes' => $public ? self::limit(trim(($service==='Social media'?self::social_plan(self::field($input,'ss_social_plan')):'').' '.sanitize_textarea_field(self::field($input,'inquiry_message'))),2000) : '',
         );
     }
 
