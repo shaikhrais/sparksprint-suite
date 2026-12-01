@@ -27,7 +27,9 @@ async function verifyNavigation(page,key) {
       const assetDelivery=url.pathname==='/'&&url.search==='?ss_creative_delivery=1';
       const founder=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='founder';
       const components=url.pathname==='/'&&url.searchParams.get('ss_portal')==='admin'&&url.searchParams.get('ss_workspace')==='components';
-      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder||components),'unexpected sidebar destination '+item.url);
+      const priorityQueue=url.pathname==='/'&&url.searchParams.get('ss_portal')==='1'&&url.searchParams.get('ss_account_queue')==='priority'&&Array.from(url.searchParams.keys()).length===2&&url.hash==='#ss-account-management';
+      assert(url.origin===origin&&(url.pathname.startsWith('/wp-admin/')||studio||handoff||assetDelivery||founder||components||priorityQueue),'unexpected sidebar destination '+item.url);
+      if(priorityQueue)assert(key==='account-manager','Priority account queue is not a generic workspace route');
       if(founder||components)assert(key==='administrator','Owner workspace exposed to wrong role');
       if(studio)assert(['administrator','delivery'].includes(key),'Creative Studio exposed to wrong role');
       if(handoff)assert(key==='delivery','Creative handoff exposed to wrong role');
@@ -36,6 +38,7 @@ async function verifyNavigation(page,key) {
       try {
         const response=await tab.goto(url.href,{waitUntil:'domcontentloaded',timeout:30000});
         assert(response&&response.ok(),key+' module failed: '+item.label+' '+tab.url());
+        if(priorityQueue){const current=new URL(tab.url());assert(current.searchParams.get('ss_account_queue')==='priority'&&current.hash==='#ss-account-management'&&await tab.locator('#ss-account-management').count()===1,'Priority account queue destination missing');assert(await tab.locator('#ss-account-management select[name=ss_account_queue]').inputValue()==='priority'&&!(await tab.locator('body').innerText()).includes('DEMO – Other tenant hidden'),'Priority queue must select the correct scope and retain assigned customer privacy');modules++;continue;}
         if(components){assert(await tab.locator('#ssui-library').count()===1&&await tab.locator('#ssrd-overview').count()===0&&await tab.locator('#ss-founder-workspace').count()===0,'Native UI catalogue missing or not separate');modules++;continue;}
         if(founder){assert(await tab.locator('#ss-founder-workspace').count()===1&&await tab.locator('#ss-founder-tracker').count()===1&&await tab.locator('#ss-monthly-kpi-entry').count()===1,'Native founder destination missing or duplicate');assert(await tab.locator('#ssrd-overview').count()===0,'Founder route must not duplicate overview');modules++;continue;}
         if(studio){assert(new URL(tab.url()).search==='?ss_creative_studio=1'&&await tab.getByRole('heading',{name:'Build your creative.'}).count()===1,'Creative Studio native destination missing');modules++;continue;}
