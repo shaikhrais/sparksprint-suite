@@ -220,6 +220,7 @@ final class SparkSprint_Leads {
         $base = wp_validate_redirect($referer ?: home_url('/'), home_url('/'));
         $args=['ss_lead'=>$status];
         if($token!==''&&wp_parse_url($base,PHP_URL_PATH)==='/free-website-seo-audit/')$args['ss_audit_receipt']=$token;
+        nocache_headers();
         wp_safe_redirect(add_query_arg($args,remove_query_arg(['ss_lead','ss_audit_receipt'],$base)),303);
         exit;
     }
