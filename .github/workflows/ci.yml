@@ -128,6 +128,7 @@ jobs:
           python3 tools/contract-application-verify.py
           SS_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/partial-nav-browser.cjs
           SS_ADMIN_PARTIAL_BROWSER=1 node plugins/sparksprint-portal/tests/admin-partial-nav-browser.cjs
+          node tools/motion-demo-recording.cjs
           node tools/dashboard-screenshots.cjs
           node plugins/sparksprint-portal/tests/backend-menu-browser.cjs
           node tools/tabler-review-pdf.cjs
@@ -150,6 +151,13 @@ jobs:
           node tools/public-funnel-browser.cjs
           node tools/website-performance-browser.cjs
           SS_CREATIVE_PROTOTYPE_HTML="$PWD/tools/creative-engine/prototype/index.html" SS_TEST_WEBM_CAPTURE=1 node tools/creative-engine/prototype/browser-smoke.cjs
+      - name: Upload animation demonstration recordings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sparksprint-motion-demo-video
+          path: ${{ runner.temp }}/sparksprint-dashboard-screenshots/motion-recordings/*.webm
+          if-no-files-found: warn
       - name: Upload authenticated dashboard screenshots
         if: always()
         uses: actions/upload-artifact@v4
