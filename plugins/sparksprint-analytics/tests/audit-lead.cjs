@@ -1,10 +1,8 @@
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const js=fs.readFileSync(require('node:path').join(__dirname,'../assets/audit-lead.js'),'utf8');
-function run({consent=true,config=true,path='/free-website-seo-audit/',api=true}={}){
- const calls=[];const window={ssAuditLeadConfig:config?{measurementId:'G-FIXTURE123',path:'/free-website-seo-audit/'}:null,wp_has_consent:()=>api,gtag:(...x)=>calls.push(x)};
- vm.runInNewContext(js,{window,location:{protocol:'https:',pathname:path,origin:'https://fixture.invalid'},localStorage:{getItem:()=>JSON.stringify({statistics:consent,until:Date.now()+60000})},Date,JSON});
- return calls;
-}
-assert.equal(run({consent:false}).length,0);assert.equal(run({api:false}).length,0);assert.equal(run({config:false}).length,0);assert.equal(run({path:'/contact-us/'}).length,0);
-const c=run();assert.equal(c.length,1);assert.equal(c[0][0],'event');assert.equal(c[0][1],'generate_lead');assert.equal(c[0][2].lead_source,'website_audit');assert.equal(c[0][2].page_location,'https://fixture.invalid/free-website-seo-audit/');
-console.log('Audit conversion only from server receipt + consent');
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const code=fs.readFileSync(__dirname+'/../assets/audit-lead.js','utf8');
+const path='/free-website-seo-audit/';
+function run(o={}) {const calls=[]; const u=new URL('https://sparksprint.ca'+path+(o.receipt===false?'':'?ss_audit_receipt=0123456789abcdef0123456789abcdef'));const consent={statistics:true,marketing:true,until:Date.now()+10000,...o.consent}; const ctx={URL,Date,location:{protocol:'https:',pathname:path,origin:u.origin,href:u.href,...o.location},history:{state:null,replaceState(...a){calls.push(['history',a[2]])}},localStorage:{getItem(){if(o.storageFail)throw Error();return JSON.stringify(consent)}},window:{ssAuditLeadConfig:o.config===null?null:{measurementId:'G-12345678',metaPixelId:'123456789012345',path,...o.config},wp_has_consent:(k)=>o.domConsent?.[k]??true,gtag:(...args)=>calls.push(['ga',...args]),fbq:(...args)=>calls.push(['meta',...args])}};if(o.noFbq)delete ctx.window.fbq;vm.runInNewContext(code,ctx);if(o.repeat)vm.runInNewContext(code,ctx);return calls}
+const count=(calls,n)=>calls.filter(a=>a[0]===n).length;
+let c=run({repeat:true});assert.equal(count(c,'ga'),1);assert.equal(count(c,'meta'),1);assert.equal(c[0][0],'history');assert(!c[0][1].includes('receipt'));assert.equal(c[2][1],'trackSingle');assert.equal(c[2][3],'Lead');
+for (const o of [{consent:{marketing:false}},{domConsent:{marketing:false}},{consent:{until:0}},{storageFail:true},{receipt:false},{config:null},{config:{metaPixelId:'bad'}},{noFbq:true},{location:{protocol:'http:'}},{location:{pathname:'/other/'}}])assert.equal(count(run(o),'meta'),0,JSON.stringify(o));
+assert.equal(count(run({consent:{statistics:false}}),'meta'),1);assert.equal(count(run({consent:{statistics:false}}),'ga'),0);assert.equal(count(run({consent:{marketing:false}}),'ga'),1);assert.equal(count(run({config:{measurementId:''}}),'meta'),1);console.log('PASS: 15 consent, receipt, repetition, ID and failure checks');
