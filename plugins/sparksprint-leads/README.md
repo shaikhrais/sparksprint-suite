@@ -26,3 +26,14 @@ No claim of deployment or runtime verification is made until these tests pass in
 Current local check: `python tests/static_check.py` passed five source-level assertions (entry points, authorization order, consent validation, duplicate/opt-out guards and no outbound communication). Basic delimiter check passed. PHP CLI and WP-CLI are not installed in the available executor, so PHP lint and WordPress integration smoke tests remain pending. These source checks do not establish runtime correctness.
 
 The private lead register displays the stable numeric Lead ID beside each business. An optional sales plugin can reference this ID without copying contact information.
+
+## Version 0.1.1
+Optional social-plan shortcode mode accepts only whitelisted content counts, platforms and add-ons, recording a quote-only summary in the existing notes column for new social-media leads. Deduplication and consent protections unchanged. No new table or messaging.
+
+Lead table opts into the shared loaded-row filter and sort when Portal is active; existing pagination, permission messages and update forms are unchanged.
+
+## 0.1.4
+The owner can correct the stored website URL on the existing private lead update form for lead-specific manual audit reporting. URL validation is reused from lead capture; old forms without the field preserve the existing value. This does not alter reply/marketing consent or remove an opt-out, merge records, access the site, check reachability, or communicate externally. The Sales report builder applies its narrower clean public URL syntax rules.
+
+### 0.1.6
+Explicit Elementor CRM Inquiry action and simplified audit shortcode `[sparksprint_lead_form audit="1"]`; new records trigger fixed owner notice and one-time audit receipt only on the exact audit path. No marketing consent is inferred.

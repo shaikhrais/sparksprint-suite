@@ -56,6 +56,22 @@ class SourceChecks(unittest.TestCase):
         self.assertIn("['opted_out'] = 1", update)
         self.assertIn("esc_textarea($row->notes", SOURCE)
 
+    def test_conversion_signal_only_after_new_public_record(self):
+        submit = method("submit", "fields")
+        signal = "do_action('sparksprint_public_lead_saved', 'website_inquiry');"
+        self.assertEqual(SOURCE.count(signal), 1)
+        self.assertIn("if ($result === 'created') {\n            " + signal, submit)
+        self.assertLess(submit.index("self::create($_POST, true)"), submit.index(signal))
+
+    def test_owner_website_correction_is_bounded(self):
+        update = method("admin_update", "menu")
+        self.assertIn("isset($_POST['website'])", update)
+        self.assertIn("self::normalize_website(", update)
+        self.assertIn("$data['website']=$website", update)
+        self.assertNotIn("$data['reply_consent']", update)
+        self.assertNotIn("$data['marketing_consent']", update)
+        self.assertIn("name=\"website\"", SOURCE)
+
     def test_no_external_communications(self):
         forbidden = r"\b(wp_mail|mail|wp_remote_get|wp_remote_post|curl_exec|curl_init|fsockopen)\s*\("
         self.assertIsNone(re.search(forbidden, SOURCE))

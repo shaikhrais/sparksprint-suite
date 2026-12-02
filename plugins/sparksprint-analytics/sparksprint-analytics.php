@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Analytics
  * Description: Independent, consent-first Google Analytics 4 integration for reviewed public pages.
- * Version: 0.1.0
+ * Version: 0.2.5
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -11,7 +11,7 @@
 defined( 'ABSPATH' ) || exit;
 
 final class SparkSprint_Analytics {
-    const VERSION = '0.1.0';
+    const VERSION = '0.2.5';
     const OPTION  = 'sparksprint_analytics_settings';
     const GROUP   = 'sparksprint_analytics_group';
     const SLUG    = 'sparksprint-analytics';
@@ -214,3 +214,7 @@ final class SparkSprint_Analytics {
 }
 
 SparkSprint_Analytics::boot();
+
+require_once __DIR__ . '/includes/sitekit-consent.php';
+require_once __DIR__ . '/includes/elementor-leads.php';
+

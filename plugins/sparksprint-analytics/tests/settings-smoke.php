@@ -9,6 +9,7 @@ $GLOBALS['opts'] = array();
 $GLOBALS['network'] = array();
 $GLOBALS['errors'] = array();
 function add_action( ...$args ) {}
+function add_filter( ...$args ) {}
 function get_option( $key, $default = false ) { return $GLOBALS['opts'][$key] ?? $default; }
 function get_site_option( $key, $default = false ) { return $GLOBALS['network'][$key] ?? $default; }
 function is_multisite() { return ! empty( $GLOBALS['network'] ); }
@@ -41,4 +42,18 @@ expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'active Site 
 $GLOBALS['opts']['active_plugins'] = array();
 $GLOBALS['network']['active_sitewide_plugins'] = array( 'google-site-kit/google-site-kit.php' => time() );
 expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'network-active Site Kit blocks activation' );
+expect( ! SparkSprint_SiteKit_Consent::enabled(), 'Site Kit consent bridge disabled when consent API unavailable' );
+expect( 'existing' === SparkSprint_SiteKit_Consent::consent_type('existing'), 'disabled bridge leaves existing consent type untouched' );
 echo "Synthetic settings checks complete. Full WordPress integration not tested.\n";
+
+
+expect(SparkSprint_Elementor_Leads::route_map("website_contact|/contact-us/\nwebsite_audit|/free-website-seo-audit/\nwebsite_service|/social-media/")===['/contact-us/'=>'website_contact','/free-website-seo-audit/'=>'website_audit','/social-media/'=>'website_service'],'Exact public conversion routes accepted');
+expect(SparkSprint_Elementor_Leads::route_map("website_contact|/contact-us/\nwebsite_audit|/contact-us/\nwebsite_service|/my-account/\nwebsite_service|/service/?email=x\nregistration|/register/")===[],'Ambiguous, private, query-bearing and unverified registration routes rejected');
+$legacy=SparkSprint_Elementor_Leads::sanitize(['enabled'=>1,'widget'=>'old','path'=>'/contact-us/','audit_enabled'=>1,'meta_audit_enabled'=>1,'measurement_id'=>'G-ABC1234567','meta_pixel_id'=>'123456789']);
+expect($legacy['transport']==='disabled' && $legacy['analytics_enabled']===0 && $legacy['marketing_enabled']===0,'Legacy flags cannot enable new conversion transport automatically');
+
+function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+expect(SparkSprint_Elementor_Leads::same_origin_path('/contact-us/?utm_source=ads','https://fixture.invalid/')==='/contact-us/','WordPress nonce referer accepts exact site-root-relative route');
+expect(SparkSprint_Elementor_Leads::same_origin_path('https://fixture.invalid/contact-us/','https://fixture.invalid/')==='/contact-us/','Absolute same-origin referer accepted');
+foreach(['//evil.invalid/contact-us/','https://evil.invalid/contact-us/','http://fixture.invalid/contact-us/','contact-us/','https://fixture.invalid:444/contact-us/'] as $bad_ref)
+    expect(SparkSprint_Elementor_Leads::same_origin_path($bad_ref,'https://fixture.invalid/')==='','Cross-origin/noncanonical referer rejected');
