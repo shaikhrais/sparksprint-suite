@@ -51,9 +51,17 @@ final class SparkSprint_Elementor_Leads {
     }
     /** Accept only a configured exact path on our own origin. Never transmit referring URLs. */
     static function referer_path(){
-        $url=wp_parse_url(wp_get_referer()?:'');
-        $site=wp_parse_url(home_url('/'));
-        if(!is_array($url)||!is_array($site)||strtolower($url['scheme']??'')!=='https'||strtolower($url['host']??'')!==strtolower($site['host']??'')||($url['port']??443)!==($site['port']??443)||isset($url['user'])||isset($url['pass']))return '';
+        $ref=wp_get_referer();
+        return self::same_origin_path(is_string($ref)?$ref:'',home_url('/'));
+    }
+    static function same_origin_path($ref,$home){
+        if(!is_string($ref)||$ref===''||strlen($ref)>2048||strpos($ref,chr(92))!==false||preg_match('/[\x00-\x20\x7f]/',$ref))return '';
+        $url=wp_parse_url($ref);$site=wp_parse_url($home);
+        if(!is_array($url)||!is_array($site)||strtolower($site['scheme']??'')!=='https'||empty($site['host'])||isset($url['user'])||isset($url['pass']))return '';
+        // wp_nonce_field() includes a relative _wp_http_referer. Accept only site-root-relative forms, not protocol-relative URLs.
+        if(!isset($url['scheme'])&&!isset($url['host'])){
+            if(substr($ref,0,1)!=='/'||substr($ref,0,2)==='//')return '';
+        }elseif(strtolower($url['scheme']??'')!=='https'||strtolower($url['host']??'')!==strtolower($site['host'])||($url['port']??443)!==($site['port']??443))return '';
         return $url['path']??'';
     }
     static function configured_source($path,$s){

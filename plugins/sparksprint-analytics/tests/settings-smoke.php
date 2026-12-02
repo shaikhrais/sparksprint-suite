@@ -51,3 +51,9 @@ expect(SparkSprint_Elementor_Leads::route_map("website_contact|/contact-us/\nweb
 expect(SparkSprint_Elementor_Leads::route_map("website_contact|/contact-us/\nwebsite_audit|/contact-us/\nwebsite_service|/my-account/\nwebsite_service|/service/?email=x\nregistration|/register/")===[],'Ambiguous, private, query-bearing and unverified registration routes rejected');
 $legacy=SparkSprint_Elementor_Leads::sanitize(['enabled'=>1,'widget'=>'old','path'=>'/contact-us/','audit_enabled'=>1,'meta_audit_enabled'=>1,'measurement_id'=>'G-ABC1234567','meta_pixel_id'=>'123456789']);
 expect($legacy['transport']==='disabled' && $legacy['analytics_enabled']===0 && $legacy['marketing_enabled']===0,'Legacy flags cannot enable new conversion transport automatically');
+
+function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+expect(SparkSprint_Elementor_Leads::same_origin_path('/contact-us/?utm_source=ads','https://fixture.invalid/')==='/contact-us/','WordPress nonce referer accepts exact site-root-relative route');
+expect(SparkSprint_Elementor_Leads::same_origin_path('https://fixture.invalid/contact-us/','https://fixture.invalid/')==='/contact-us/','Absolute same-origin referer accepted');
+foreach(['//evil.invalid/contact-us/','https://evil.invalid/contact-us/','http://fixture.invalid/contact-us/','contact-us/','https://fixture.invalid:444/contact-us/'] as $bad_ref)
+    expect(SparkSprint_Elementor_Leads::same_origin_path($bad_ref,'https://fixture.invalid/')==='','Cross-origin/noncanonical referer rejected');
