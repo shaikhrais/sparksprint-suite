@@ -1,11 +1,47 @@
 <?php
-/** Site Kit consent bridge. No tag loader and no direct third-party requests. */
+/** Consent API bridge with an explicitly isolated, opt-in staging GTM loader. */
 defined('ABSPATH') || exit;
 final class SparkSprint_SiteKit_Consent {
     const OPTION = 'sparksprint_sitekit_consent_v1';
     const GROUP = 'sparksprint_sitekit_consent';
+    static function isolated_host() {
+        return function_exists('home_url') && strtolower((string)wp_parse_url(home_url('/'), PHP_URL_HOST)) === 'ssstage.sparksprint.ca';
+    }
+    /** No production installation is enabled by a database copy or a UI checkbox. */
+    static function staging_id() {
+        if (!defined('SS_STAGE_GTM_ID') || !is_string(SS_STAGE_GTM_ID) ||
+            !preg_match('/\\AGTM-[A-Z0-9]{4,20}\\z/D', SS_STAGE_GTM_ID) || SS_STAGE_GTM_ID === 'GTM-P8FGFV2B' ||
+            !defined('SS_STAGE_GTM_REVIEWED') || SS_STAGE_GTM_REVIEWED !== true ||
+            !function_exists('wp_get_environment_type') || wp_get_environment_type() !== 'staging' ||
+            !self::isolated_host() ||
+            !is_ssl() || SparkSprint_Analytics::active_conflicts() ||
+            !empty(SparkSprint_Analytics::settings()['enabled'])) return '';
+        $active = (array)get_option('active_plugins', []);
+        if (is_multisite()) $active = array_merge($active, array_keys((array)get_site_option('active_sitewide_plugins', [])));
+        foreach ($active as $file) {
+            if (is_string($file) && in_array(explode('/', $file)[0], ['facebook-for-woocommerce','clarity','microsoft-clarity'], true)) return '';
+        }
+        return SS_STAGE_GTM_ID;
+    }
+    static function stage_paths() {
+        return defined('SS_STAGE_GTM_PATHS') && is_string(SS_STAGE_GTM_PATHS) ?
+            array_values(array_filter(SparkSprint_Analytics::paths(SS_STAGE_GTM_PATHS), static function($path) {
+                return !preg_match('#/(?:wp-admin|wp-json|account|my-account|checkout|cart|staff|customer|portal|register|login)(?:/|$)#i', $path);
+            })) : [];
+    }
+    static function stage_page_id() {
+        $id = self::staging_id();
+        $path = wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if (!$id || !is_string($path) || !in_array($path, self::stage_paths(), true) ||
+            is_search() || is_404() || is_embed() ||
+            (function_exists('is_account_page') && is_account_page()) ||
+            (function_exists('is_checkout') && is_checkout()) ||
+            (function_exists('is_cart') && is_cart()) ||
+            ! (is_front_page() || is_page()) || (is_singular() && get_post_status() !== 'publish')) return '';
+        return $id;
+    }
     static function ready() {
-        return function_exists('wp_has_consent') && function_exists('wp_set_consent') && in_array('Site Kit by Google', SparkSprint_Analytics::active_conflicts(), true);
+        return function_exists('wp_has_consent') && function_exists('wp_set_consent') && (self::staging_id() !== '' || in_array('Site Kit by Google', SparkSprint_Analytics::active_conflicts(), true));
     }
     static function enabled() { return self::ready() && (int)get_option(self::OPTION, 0) === 1; }
     static function sanitize($value) { return self::ready() && in_array($value, array(1,'1',true), true) ? 1 : 0; }
@@ -15,6 +51,8 @@ final class SparkSprint_SiteKit_Consent {
         if (!self::public_page()) return;
         wp_enqueue_style('ss-sitekit-consent', plugins_url('../assets/sitekit-consent.css', __FILE__), array(), SparkSprint_Analytics::VERSION);
         wp_enqueue_script('ss-sitekit-consent', plugins_url('../assets/sitekit-consent.js', __FILE__), array(), SparkSprint_Analytics::VERSION, true);
+        $id = self::stage_page_id();
+        if ($id) wp_add_inline_script('ss-sitekit-consent', 'window.ssStageGtmConfig = '.wp_json_encode(['id'=>$id]).';', 'before');
     }
     static function controls() {
         if (!self::public_page()) return;
@@ -25,7 +63,7 @@ final class SparkSprint_SiteKit_Consent {
             <p>Accept enables optional analytics and marketing cookies to measure visits and advertising. Decline keeps optional cookies off. Necessary website functions remain available either way.</p>
             <?php if (get_privacy_policy_url()) : ?><p><a href="<?php echo esc_url(get_privacy_policy_url()); ?>">Privacy policy</a></p><?php endif; ?>
             <p id="ss-sitekit-status" role="status" aria-live="polite"></p>
-            <div class="ss-sitekit-actions"><button id="ss-sitekit-reject" type="button">Decline</button><button id="ss-sitekit-save" type="button">Accept</button></div>
+            <div class="ss-sitekit-actions"><button id="ss-sitekit-reject" type="button">Decline</button><button id="ss-sitekit-save" type="button">Accept</button><?php if (self::stage_page_id()) : ?><button id="ss-stage-analytics-only" type="button">Analytics only</button><button id="ss-stage-marketing-only" type="button">Marketing only</button><?php endif; ?></div>
           </div>
           <button id="ss-sitekit-preferences" type="button" aria-controls="ss-sitekit-panel" aria-expanded="false">Privacy preferences</button>
         </section>
@@ -34,10 +72,10 @@ final class SparkSprint_SiteKit_Consent {
     static function admin() {
         if (!current_user_can('manage_options')) wp_die('Permission denied.');
         ?>
-        <div class="wrap"><h1>SparkSprint Consent Preferences</h1><p>Connects a single opt-in banner to the WordPress Consent API. Site Kit must own the Google tag and have Consent Mode enabled. Other tracking integrations may require separate review; this is not a universal script blocker.</p>
-        <p>Prerequisites: <?php echo self::ready() ? 'Site Kit and WP Consent API detected.' : 'Site Kit or WP Consent API is not available.'; ?></p>
+        <div class="wrap"><h1>SparkSprint Consent Preferences</h1><p>Connects a single opt-in banner to the WordPress Consent API. Standard mode requires Site Kit to own the Google tag. Isolated staging mode requires a separate GTM container and explicit server configuration. Other tracking integrations may require separate review; this is not a universal script blocker.</p>
+        <p>Prerequisites: <?php echo self::ready() ? 'Consent API and reviewed tag owner detected.' : 'No eligible reviewed tag owner or Consent API.'; ?></p>
         <form method="post" action="options.php"><?php settings_fields(self::GROUP); ?>
-          <p><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>" value="1" <?php checked(1, (int)get_option(self::OPTION, 0)); ?>> Enable after reviewing the privacy notice, ensuring there is no other cookie banner, enabling Site Kit Consent Mode and planning anonymous accept/reject verification.</label></p>
+          <p><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>" value="1" <?php checked(1, (int)get_option(self::OPTION, 0)); ?>> Enable after reviewing the privacy notice, ensuring there is no other cookie banner, verifying tag ownership and planning anonymous accept/reject verification.</label></p>
           <?php submit_button(); ?>
         </form></div><?php
     }

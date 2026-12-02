@@ -18,6 +18,45 @@
         x.until > Date.now() && x.until <= Date.now() + maxAge ? x : null;
     } catch (_) { return null; }
   }
+  // Only the isolated server-configured staging host may load this container.
+  const stage = window.ssStageGtmConfig;
+  const staged = !!(stage && /^GTM-[A-Z0-9]{4,20}$/.test(stage.id) && stage.id !== 'GTM-P8FGFV2B' &&
+    location.protocol === 'https:' && location.hostname === 'ssstage.sparksprint.ca');
+  let loaded = false, last = null;
+  function stageSync(s, m) {
+    if (!staged) return;
+    if (loaded && last && ((last.s && !s) || (last.m && !m))) {
+      // Stop the current document immediately; do not keep optional third-party runtimes alive.
+      window.location.reload();
+      return;
+    }
+    last = {s, m};
+    if ((!s && !m) || location.search || location.hash) return;
+    window.dataLayer = window.dataLayer || [];
+    if (!Array.isArray(window.dataLayer)) return;
+    const push = function(){ window.dataLayer.push(arguments); };
+    const states = { analytics_storage: s ? 'granted' : 'denied', ad_storage: m ? 'granted' : 'denied',
+      ad_user_data: 'denied', ad_personalization: 'denied' };
+    if (!loaded) {
+      push('consent', 'default', {analytics_storage:'denied', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
+      push('consent', 'update', states);
+      window.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
+      const script = document.createElement('script');
+      script.async = true;
+      script.referrerPolicy = 'no-referrer';
+      script.src = 'https://www.googletagmanager.com/gtm.js?id=' + encodeURIComponent(stage.id);
+      loaded = true;
+      document.head.appendChild(script);
+    } else push('consent', 'update', states);
+  }
+  if (staged) window.ssStageGtmReady = () => {
+    const choice = read();
+    if (!choice) return false;
+    const s = choice.statistics && window.wp_has_consent('statistics') === true;
+    const m = choice.marketing && window.wp_has_consent('marketing') === true;
+    stageSync(s, m);
+    return loaded;
+  };
   function show(open) {
     panel.hidden = !open;
     prefs.setAttribute('aria-expanded', String(open));
@@ -26,7 +65,10 @@
     try {
       const values = [s, s, m, false];
       categories.forEach((category, i) => window.wp_set_consent(category, values[i] ? 'allow' : 'deny'));
-      return categories.every((category, i) => Boolean(window.wp_has_consent(category)) === values[i]);
+      const ok = categories.every((category, i) => Boolean(window.wp_has_consent(category)) === values[i]);
+      if (ok) stageSync(s, m);
+      else if (staged && loaded) window.location.reload();
+      return ok;
     } catch (_) { return false; }
   }
   function clearSaved() {
@@ -68,6 +110,10 @@
       return;
     }
     show(false);
+  }
+  if (staged) {
+    document.getElementById('ss-stage-analytics-only')?.addEventListener('click', () => store(true, false));
+    document.getElementById('ss-stage-marketing-only')?.addEventListener('click', () => store(false, true));
   }
   accept.addEventListener('click', () => store(true, true));
   decline.addEventListener('click', () => store(false, false));

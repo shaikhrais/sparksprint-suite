@@ -25,6 +25,7 @@
   // Mark completed even if denied; later opt-in is not retroactive.
   emitted.add(marker.event_id);
   if(!safeLocation())return;
+  if(c.stagedGtm===true && (typeof window.ssStageGtmReady!=='function'||!window.ssStageGtmReady()))return;
   const params={lead_source:c.source,event_id:marker.event_id,page_location:location.origin+location.pathname,page_referrer:''};
   if(c.analyticsEnabled===true&&consent('statistics')){
    if(c.transport==='gtm'){

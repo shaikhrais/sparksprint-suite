@@ -39,6 +39,8 @@ final class SparkSprint_Elementor_Leads {
         $reviewed=in_array($input['reviewed']??null,[1,'1',true],true);
         // Old direct settings/checkboxes are intentionally not inherited as authorization.
         if(!$reviewed||!$routes||!SparkSprint_SiteKit_Consent::enabled())$mode='disabled';
+        if(method_exists('SparkSprint_SiteKit_Consent','isolated_host') && SparkSprint_SiteKit_Consent::isolated_host() &&
+            ($mode!=='gtm'||!SparkSprint_SiteKit_Consent::staging_id()||!SparkSprint_SiteKit_Consent::stage_paths()))$mode='disabled';
         return ['routes'=>implode("\n",array_map(static function($path,$source){return $source.'|'.$path;},array_keys($routes),$routes)),
             'transport'=>$mode,'measurement_id'=>$id,'meta_pixel_id'=>$pixel,'reviewed'=>(int)$reviewed,
             'analytics_enabled'=>($mode!=='disabled'&&($mode==='gtm'||$id)&&in_array($input['analytics_enabled']??null,[1,'1',true],true))?1:0,
@@ -119,10 +121,12 @@ final class SparkSprint_Elementor_Leads {
         if(!self::eligible($s))return;
         $path=self::receipt_path();$source=self::configured_source($path,$s);
         if(!$source)return;
+        $staged=method_exists('SparkSprint_SiteKit_Consent','staging_id') && SparkSprint_SiteKit_Consent::staging_id()!=='';
+        if($staged && !SparkSprint_SiteKit_Consent::stage_page_id())return;
         $marker=self::$receipt;
-        wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),['jquery'],SparkSprint_Analytics::VERSION,true);
+        wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),$staged?['jquery','ss-sitekit-consent']:['jquery'],SparkSprint_Analytics::VERSION,true);
         wp_add_inline_script('ss-elementor-lead','window.ssConversionConfig = '.wp_json_encode([
-            'path'=>$path,'source'=>$source,'transport'=>$s['transport'],'analyticsEnabled'=>(bool)$s['analytics_enabled'],'marketingEnabled'=>(bool)$s['marketing_enabled'],
+            'stagedGtm'=>$staged,'path'=>$path,'source'=>$source,'transport'=>$s['transport'],'analyticsEnabled'=>(bool)$s['analytics_enabled'],'marketingEnabled'=>(bool)$s['marketing_enabled'],
             'measurementId'=>$s['measurement_id'],'metaPixelId'=>$s['meta_pixel_id'],'receipt'=>$marker
         ]).';','before');
     }
