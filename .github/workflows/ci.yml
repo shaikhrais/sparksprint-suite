@@ -9,13 +9,13 @@ permissions:
 jobs:
   standalone:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Install PHP test extensions
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y php-cli php-zip php-mbstring php-xml php-gd ffmpeg
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends php-cli php-zip php-mbstring php-xml php-gd ffmpeg
       - name: Build central Tabler assets
         run: bash tools/tabler-build/build.sh && bash tools/build-contract-pdf.sh
       - name: Build verified Manager bundle
