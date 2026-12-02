@@ -35,6 +35,8 @@ try {
     ss_lead_assert(strpos(SparkSprint_Leads::form(), 'ss_lead_nonce') !== false, 'Shortcode generates nonce field');
     if (defined('SPARKSPRINT_SYNTHETIC_CI') && SPARKSPRINT_SYNTHETIC_CI === true && wp_get_environment_type() === 'local' && wp_parse_url(home_url('/'), PHP_URL_HOST) === 'localhost.invalid') {
         $signals = [];
+        $conversions = [];
+        $conversion_capture = static function($type,$service) use (&$conversions) { $conversions[] = [$type,$service]; };
         $capture = static function($type) use (&$signals) { $signals[] = $type; };
         $redirect = static function($location, $status) { throw new RuntimeException('SS_REDIRECT:' . $status . ':' . $location); };
         $old_post = $_POST;
@@ -54,17 +56,19 @@ try {
             throw new RuntimeException('Expected inquiry redirect');
         };
         add_action('sparksprint_public_lead_saved', $capture);
+        add_action('sparksprint_public_conversion_created',$conversion_capture,10,2);
         add_filter('wp_redirect', $redirect, PHP_INT_MAX, 2);
         try {
             $invoke(array_merge($fresh, array('reply_consent' => '0')));
             $invoke(array_merge($fresh, array('website_confirm' => 'filled')));
-            ss_lead_assert($signals === [], 'Invalid and honeypot submissions do not signal');
+            ss_lead_assert($signals === [] && $conversions === [], 'Invalid and honeypot submissions do not signal');
             $invoke($fresh);
-            ss_lead_assert($signals === ['website_inquiry'], 'New public lead signals once with no personal data');
+            ss_lead_assert($signals === ['website_inquiry'] && $conversions === [['lead_shortcode','Website audit']], 'New public lead signals once with no personal data');
             $invoke($fresh);
-            ss_lead_assert($signals === ['website_inquiry'], 'Duplicate public lead does not signal');
+            ss_lead_assert($signals === ['website_inquiry'] && $conversions === [['lead_shortcode','Website audit']], 'Duplicate public lead does not signal');
         } finally {
             remove_action('sparksprint_public_lead_saved', $capture);
+            remove_action('sparksprint_public_conversion_created',$conversion_capture,10);
             remove_filter('wp_redirect', $redirect, PHP_INT_MAX);
             $_POST = $old_post;
             if ($old_method === null) unset($_SERVER['REQUEST_METHOD']); else $_SERVER['REQUEST_METHOD'] = $old_method;
@@ -82,7 +86,7 @@ try {
         ss_lead_assert(SparkSprint_Leads::elementor_input($missing,'Website audit')===null,'Elementor inquiry requires actual business name');
         $ed=SparkSprint_Leads::validate(SparkSprint_Leads::elementor_input($efields,'Website audit'),true);
         ss_lead_assert($ed['email']===$eemail&&$ed['phone']==='5550100'&&$ed['marketing_consent']===0&&$ed['notes']==='Fictional inquiry','Exact field types map without marketing permission');
-        ss_lead_assert(SparkSprint_Leads::elementor_capture($efields,'Website audit')&&SparkSprint_Leads::elementor_capture($efields,'Website audit'),'Elementor inquiry stored and duplicate handled');
+        ss_lead_assert(SparkSprint_Leads::elementor_capture_result($efields,'Website audit')==='created'&&SparkSprint_Leads::elementor_capture_result($efields,'Website audit')==='duplicate','Elementor inquiry stored and duplicate handled');
         $erow=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE email_key = %s",hash('sha256',$eemail)));
         ss_lead_assert($erow&&(int)$erow->reply_consent===1&&(int)$erow->marketing_consent===0,'Stored Elementor lead has separate consent');
     } finally {$wpdb->delete($table,['email_key'=>hash('sha256',$eemail)]);}
@@ -96,3 +100,4 @@ try {
 } finally {
     $wpdb->delete($table, array('email_key' => $key));
 }
+

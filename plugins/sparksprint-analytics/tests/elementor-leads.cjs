@@ -1,13 +1,32 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../assets/elementor-leads.js'),'utf8');
-function run(opts={}) {
- let listener, success, selector;const calls=[];const form={matches:s=>s===selector},other={matches:()=>false};
- const document={querySelectorAll:()=>opts.duplicate?[form,other]:[form],addEventListener:(n,cb,capture)=>{assert.equal(n,'submit');assert.equal(capture,true);listener=cb;}};
- const window={ssElementorLeadConfig:{widget:'candidate123',measurementId:'G-FIXTURE123',path:'/contact-us/'},jQuery:()=>({on:(name,sel,cb)=>{assert.equal(name,'submit_success.ssElementorLead');selector=sel;success=cb;}}),wp_has_consent:()=>opts.consent!==false,gtag:(...args)=>calls.push(args)};
- const localStorage={getItem:()=>JSON.stringify({statistics:opts.user!==false,until:opts.expired?0:Date.now()+100000})};
- vm.runInNewContext(source,{window,document,localStorage,location:{pathname:opts.path||'/contact-us/',protocol:'https:',origin:'https://fixture.invalid'},Date,WeakSet});
- return {calls,form,other,submit:(f=form)=>listener?.({target:f}),success:(f=form)=>success?.call(f)};
+const id='12345678-1234-4abc-9def-1234567890ab';
+const valid={source:'website_contact',event_id:id};
+function run(options={}){
+ let submit,success,selector;const calls=[],other={matches:()=>false};const form={matches:s=>s===selector};
+ const config={path:'/contact-us/',source:'website_contact',transport:'direct',analyticsEnabled:true,marketingEnabled:true,measurementId:'G-FIXTURE123',metaPixelId:'123456789012345',...options.config};
+ const document={addEventListener:(n,cb,capture)=>{assert.equal(n,'submit');assert.equal(capture,true);submit=cb}};
+ const window={ssConversionConfig:config,wp_has_consent:k=>options.wpConsent?.[k]??true,gtag:(...x)=>calls.push(['ga',...x]),fbq:(...x)=>calls.push(['meta',...x]),jQuery:()=>({on:(n,s,cb)=>{assert.equal(n,'submit_success.ssElementorLead');selector=s;success=cb;}}),dataLayer:[]};
+ const localStorage={getItem:()=>{if(options.storageFail)throw Error();return JSON.stringify({statistics:true,marketing:true,until:Date.now()+100000,...options.consent})}};
+ const u=new URL('https://fixture.invalid'+config.path+(options.query||''));const location={protocol:u.protocol,pathname:u.pathname,origin:u.origin,href:u.href,...options.location};
+ const history={state:null,replaceState:(...a)=>calls.push(['history',a[2]])};
+ vm.runInNewContext(source,{window,document,localStorage,location,history,URL,Date,WeakSet,Set});
+ return {calls,window,form,other,submit:(f=form)=>submit?.({target:f}),success:(marker=valid,f=form,wrap=true)=>success?.call(f,{},wrap?{data:{ss_conversion:marker}}:{ss_conversion:marker})};
 }
-let t=run();t.success();assert.equal(t.calls.length,0);t.submit(t.other);t.success(t.other);assert.equal(t.calls.length,0);t.submit();assert.equal(t.calls.length,0);t.success();t.success();assert.equal(t.calls.length,1);assert.equal(t.calls[0][0],'event');assert.equal(t.calls[0][1],'generate_lead');assert.deepEqual(JSON.parse(JSON.stringify(t.calls[0][2])),{send_to:'G-FIXTURE123',lead_source:'website_contact',page_location:'https://fixture.invalid/contact-us/',page_referrer:''});t.submit();t.success();assert.equal(t.calls.length,2);
-for(const opts of [{consent:false},{user:false},{expired:true},{duplicate:true},{path:'/newsletter/'}]){t=run(opts);t.submit();t.success();assert.equal(t.calls.length,0);}
-console.log('PASS: consent-gated, exact-widget, successful-submit-only, duplicate-event and no-PII synthetic checks.');
+const count=(t,n)=>t.calls.filter(x=>x[0]===n).length;
+let t=run();t.success();assert.equal(t.calls.length,0);t.submit(t.other);t.success(valid,t.other);assert.equal(t.calls.length,0);
+t.submit();t.success(null);assert.equal(t.calls.length,0,'Generic UI success without new server CRM marker cannot convert');
+t.submit();t.success({source:'website_service',event_id:id});assert.equal(t.calls.length,0);
+t.submit();t.success(valid);t.success(valid);t.submit();t.success(valid);assert.equal(count(t,'ga'),1);assert.equal(count(t,'meta'),1);
+assert.deepEqual(JSON.parse(JSON.stringify(t.calls[0])),['ga','event','generate_lead',{lead_source:'website_contact',event_id:id,page_location:'https://fixture.invalid/contact-us/',page_referrer:'',send_to:'G-FIXTURE123'}]);
+assert.equal(t.calls[1][2],'123456789012345');assert.equal(t.calls[1][3],'Lead');assert.equal(t.calls[1][5].eventID,id);
+for(const opts of [{consent:{until:0}},{consent:{statistics:false,marketing:false}},{wpConsent:{statistics:false,marketing:false}},{storageFail:true},{location:{protocol:'http:'}},{config:{transport:'disabled'}},{query:'?email=private@example.test'},{query:'#private'}]){
+ t=run(opts);t.submit();t.success();assert.equal(count(t,'ga')+count(t,'meta'),0,JSON.stringify(opts));
+}
+t=run({consent:{statistics:false}});t.submit();t.success();assert.equal(count(t,'ga'),0);assert.equal(count(t,'meta'),1);
+t=run({consent:{marketing:false}});t.submit();t.success();assert.equal(count(t,'ga'),1);assert.equal(count(t,'meta'),0);
+t=run({config:{transport:'gtm'},query:'?utm_source=ads'});t.submit();t.success();assert.equal(count(t,'ga')+count(t,'meta'),0);assert.equal(t.window.dataLayer.length,2);assert.equal(t.window.dataLayer[0].event,'ss_lead_analytics');assert.equal(t.window.dataLayer[1].event,'ss_lead_marketing');assert.equal(t.window.dataLayer[0].page_location,'https://fixture.invalid/contact-us/');assert.equal(t.calls[0][0],'history');assert.equal(t.calls[0][1],'/contact-us/');
+for (const sourceName of ['website_service','website_consultation','website_audit']){
+ t=run({config:{source:sourceName,path:'/example/'}});t.submit();t.success({source:sourceName,event_id:id},t.form,false);assert.equal(count(t,'ga'),1);assert.equal(count(t,'meta'),1);
+}
+console.log('PASS: server marker required; provider transports, source allowlist, separate consent, failure, duplication, URL privacy, and service/consultation/audit synthetic fixtures.');

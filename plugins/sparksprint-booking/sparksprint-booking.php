@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Consultation Requests
  * Description: Consent-aware consultation requests with manual scheduling and a private administrative queue.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -181,6 +181,7 @@ final class SparkSprint_Booking {
         set_transient($email_key, 1, 10 * MINUTE_IN_SECONDS);
         // Internal signal after a complete private record is persisted. No PII.
         do_action('sparksprint_public_lead_saved', 'consultation_request');
+        do_action('sparksprint_public_conversion_created','consultation_request','');
         self::redirect('received');
     }
 
@@ -307,3 +308,4 @@ final class SparkSprint_Booking {
 }
 
 SparkSprint_Booking::init();
+

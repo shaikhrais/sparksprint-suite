@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.6
+ * Version: 0.1.7
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,7 +14,7 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.6';
+    const VERSION = '0.1.7';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
@@ -60,6 +60,9 @@ final class SparkSprint_Leads {
         return $emails===1&&$out['business']!==''&&$out['reply_consent']==='1'?wp_slash($out):null;
     }
     public static function elementor_capture($fields,$service) {
+        return in_array(self::elementor_capture_result($fields,$service),array('created','duplicate'),true);
+    }
+    public static function elementor_capture_result($fields,$service) {
         $input=self::elementor_input($fields,$service);if(!$input)return false;
         $ip=$_SERVER['REMOTE_ADDR']??'';if(!is_string($ip)||!filter_var($ip,FILTER_VALIDATE_IP))$ip='unknown';
         $bucket='sslead_elementor_'.substr(hash_hmac('sha256',$ip,wp_salt('nonce')),0,32);
@@ -67,7 +70,7 @@ final class SparkSprint_Leads {
         if(!set_transient($bucket,$n+1,600))return false;
         $result=self::create($input,true);
         if($result==='created')do_action('sparksprint_public_lead_saved','website_inquiry');
-        return $result==='created'||$result==='duplicate';
+        return in_array($result,array('created','duplicate'),true)?$result:false;
     }
     public static function table() {
         global $wpdb;
@@ -215,11 +218,10 @@ final class SparkSprint_Leads {
         return $wpdb->get_var($find) ? 'duplicate' : new WP_Error('storage', 'Could not save request.');
     }
 
-    private static function public_redirect($status,$token='') {
+    private static function public_redirect($status) {
         $referer = wp_get_referer();
         $base = wp_validate_redirect($referer ?: home_url('/'), home_url('/'));
         $args=['ss_lead'=>$status];
-        if($token!==''&&wp_parse_url($base,PHP_URL_PATH)==='/free-website-seo-audit/')$args['ss_audit_receipt']=$token;
         nocache_headers();
         wp_safe_redirect(add_query_arg($args,remove_query_arg(['ss_lead','ss_audit_receipt'],$base)),303);
         exit;
@@ -247,17 +249,15 @@ final class SparkSprint_Leads {
             set_transient($bucket, $attempts + 1, 10 * MINUTE_IN_SECONDS);
         }
         $result = self::create($_POST, true);
-        $receipt='';
         // Internal success signal only: no personal data or external tracking.
         // A duplicate, honeypot, or failed write is not a new conversion.
         if ($result === 'created') {
             do_action('sparksprint_public_lead_saved', 'website_inquiry');
             do_action('sparksprint_shortcode_lead_notice', 'website_inquiry');
-            if(self::field($_POST,'service')==='Website audit'&&wp_parse_url(wp_get_referer()?:'',PHP_URL_PATH)==='/free-website-seo-audit/'){
-                $candidate=bin2hex(random_bytes(16));if(set_transient('ss_audit_receipt_'.hash('sha256',$candidate),'created',300))$receipt=$candidate;
-            }
+            // First-party, PII-free signal only after new CRM row was saved.
+            do_action('sparksprint_public_conversion_created','lead_shortcode',self::field($_POST,'service'));
         }
-        self::public_redirect(is_wp_error($result) ? 'retry' : 'received',$receipt);
+        self::public_redirect(is_wp_error($result) ? 'retry' : 'received');
     }
 
     private static function fields($default_service='') {
@@ -453,3 +453,4 @@ final class SparkSprint_Leads {
 
 register_activation_hook(__FILE__, array('SparkSprint_Leads', 'install'));
 SparkSprint_Leads::boot();
+

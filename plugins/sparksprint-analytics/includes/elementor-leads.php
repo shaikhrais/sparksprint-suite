@@ -1,65 +1,146 @@
 <?php
-/** Explicit, consent-gated contact-form conversion configuration. */
+/** Owner-reviewed, consent-gated conversion sources. All provider writing remains disabled by default. */
 defined('ABSPATH') || exit;
 final class SparkSprint_Elementor_Leads {
     const OPTION='sparksprint_elementor_lead_v1';
     const GROUP='sparksprint_elementor_lead';
+    const COOKIE='ss_conversion_receipt_v2';
+    const SOURCES=['website_contact','website_audit','website_consultation','website_service'];
+    private static $receipt=null;
     static function settings(){
-        return wp_parse_args((array)get_option(self::OPTION,array()),array('enabled'=>0,'widget'=>'','path'=>'/contact-us/','measurement_id'=>'','audit_enabled'=>0,'meta_audit_enabled'=>0,'meta_pixel_id'=>''));
+        return wp_parse_args((array)get_option(self::OPTION,array()),array(
+            'transport'=>'disabled','routes'=>'','measurement_id'=>'','meta_pixel_id'=>'','analytics_enabled'=>0,'marketing_enabled'=>0,'reviewed'=>0
+        ));
     }
-    static function sanitize($input) {
-        $input=is_array($input)?$input:array();
-        $widget=is_string($input['widget']??null)?trim($input['widget']):'';
-        $path=is_string($input['path']??null)?trim($input['path']):'';
-        $id=is_string($input['measurement_id']??null)?trim($input['measurement_id']):'';
-        if(!preg_match('/\A[a-zA-Z0-9_-]{4,64}\z/D',$widget))$widget='';
-        if(!preg_match('#\A/(?:[a-zA-Z0-9_-]+/)+\z#D',$path))$path='';
-        if(!SparkSprint_Analytics::valid_id($id))$id='';
-        $pixel=is_string($input['meta_pixel_id']??null)?trim($input['meta_pixel_id']):'';
-        if(!preg_match('/\A[0-9]{8,24}\z/D',$pixel))$pixel='';
-        return array('enabled'=>($widget&&$path&&$id&&SparkSprint_SiteKit_Consent::enabled()&&in_array($input['enabled']??null,array(1,'1',true),true))?1:0,'widget'=>$widget,'path'=>$path,'measurement_id'=>$id,'audit_enabled'=>($id&&SparkSprint_SiteKit_Consent::enabled()&&in_array($input['audit_enabled']??null,[1,'1',true],true))?1:0,'meta_pixel_id'=>$pixel,'meta_audit_enabled'=>($pixel&&SparkSprint_SiteKit_Consent::enabled()&&in_array($input['meta_audit_enabled']??null,[1,'1',true],true))?1:0);
-    }
-    static function assets() {
-        $s=self::settings();
-        if(!SparkSprint_SiteKit_Consent::enabled()||!is_ssl()||is_admin()||is_user_logged_in()||is_preview()||is_feed()||post_password_required())return;
-        $s=self::sanitize($s);
-        $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
-        if(($s['audit_enabled']||$s['meta_audit_enabled'])&&$path==='/free-website-seo-audit/'){
-            $token=isset($_GET['ss_audit_receipt'])&&is_string($_GET['ss_audit_receipt'])?wp_unslash($_GET['ss_audit_receipt']):'';
-            if(preg_match('/^[a-f0-9]{32}$/D',$token)){
-                $key='ss_audit_receipt_'.hash('sha256',$token);
-                nocache_headers();
-                if(get_transient($key)==='created'&&delete_transient($key)){
-                    wp_enqueue_script('ss-audit-lead',plugins_url('../assets/audit-lead.js',__FILE__),[],SparkSprint_Analytics::VERSION,true);
-                    wp_add_inline_script('ss-audit-lead','window.ssAuditLeadConfig = '.wp_json_encode(['measurementId'=>$s['audit_enabled']?$s['measurement_id']:'','metaPixelId'=>$s['meta_audit_enabled']?$s['meta_pixel_id']:'','path'=>$path]).';','before');
-                }
-            }
+    /** Routes are exact public paths, one purpose|/path/ per line, no freeform user values. */
+    static function route_map($raw){
+        if(!is_string($raw))return [];
+        $routes=[];
+        foreach(preg_split('/\r\n|\r|\n/',$raw) as $line){
+            $pair=explode('|',trim($line),2);
+            if(count($pair)!==2||!in_array($pair[0],self::SOURCES,true))continue;
+            $path=$pair[1];
+            if(strlen($path)>200||!preg_match('#\A/(?:[a-zA-Z0-9_-]+/)+\z#D',$path)||preg_match('#/(?:wp-admin|wp-json|account|my-account|checkout|cart|staff|customer|portal)/#i',$path))continue;
+            // Two different purposes for one path are ambiguous, and must fail closed.
+            if(array_key_exists($path,$routes)&&$routes[$path]!==$pair[0])$routes[$path]='';
+            else $routes[$path]=$pair[0];
+            if(count($routes)>=100)break;
         }
-        if(!$s['enabled']||$path!==$s['path'])return;
-        wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),array('jquery'),SparkSprint_Analytics::VERSION,true);
-        wp_add_inline_script('ss-elementor-lead','window.ssElementorLeadConfig = '.wp_json_encode(array('widget'=>$s['widget'],'path'=>$s['path'],'measurementId'=>$s['measurement_id'])).';','before');
+        return array_filter($routes);
+    }
+    static function sanitize($input){
+        $input=is_array($input)?$input:[];
+        $routes=self::route_map($input['routes']??'');
+        $id=is_string($input['measurement_id']??null)?trim($input['measurement_id']):'';
+        $pixel=is_string($input['meta_pixel_id']??null)?trim($input['meta_pixel_id']):'';
+        if(!SparkSprint_Analytics::valid_id($id))$id='';
+        if(!preg_match('/\A[0-9]{8,24}\z/D',$pixel))$pixel='';
+        $mode=in_array($input['transport']??null,['direct','gtm'],true)?$input['transport']:'disabled';
+        $reviewed=in_array($input['reviewed']??null,[1,'1',true],true);
+        // Old direct settings/checkboxes are intentionally not inherited as authorization.
+        if(!$reviewed||!$routes||!SparkSprint_SiteKit_Consent::enabled())$mode='disabled';
+        return ['routes'=>implode("\n",array_map(static function($path,$source){return $source.'|'.$path;},array_keys($routes),$routes)),
+            'transport'=>$mode,'measurement_id'=>$id,'meta_pixel_id'=>$pixel,'reviewed'=>(int)$reviewed,
+            'analytics_enabled'=>($mode!=='disabled'&&($mode==='gtm'||$id)&&in_array($input['analytics_enabled']??null,[1,'1',true],true))?1:0,
+            'marketing_enabled'=>($mode!=='disabled'&&($mode==='gtm'||$pixel)&&in_array($input['marketing_enabled']??null,[1,'1',true],true))?1:0
+        ];
+    }
+    static function active(){
+        $s=self::sanitize(self::settings());
+        return $s['transport']!=='disabled'&&($s['analytics_enabled']||$s['marketing_enabled'])&&is_ssl()&&!is_user_logged_in()?$s:null;
+    }
+    /** Accept only a configured exact path on our own origin. Never transmit referring URLs. */
+    static function referer_path(){
+        $url=wp_parse_url(wp_get_referer()?:'');
+        $site=wp_parse_url(home_url('/'));
+        if(!is_array($url)||!is_array($site)||strtolower($url['scheme']??'')!=='https'||strtolower($url['host']??'')!==strtolower($site['host']??'')||($url['port']??443)!==($site['port']??443)||isset($url['user'])||isset($url['pass']))return '';
+        return $url['path']??'';
+    }
+    static function configured_source($path,$s){
+        return self::route_map($s['routes']??'')[$path]??'';
+    }
+    /** Explicit Elementor action configuration AND new CRM write are both required. */
+    static function elementor_marker($source,$service){
+        $s=self::active();if(!$s||!in_array($source,self::SOURCES,true)||$source!==self::configured_source(self::referer_path(),$s))return null;
+        if($source==='website_audit'&&$service!=='Website audit')return null;
+        return ['source'=>$source,'event_id'=>wp_generate_uuid4()];
+    }
+    /** Shortcode redirects carry a same-origin HttpOnly one-use receipt, not a URL token. */
+    static function issue($kind,$service){
+        $s=self::active();if(!$s||headers_sent())return;
+        $path=self::referer_path();$source=self::configured_source($path,$s);
+        if($kind==='consultation_request'&&$source!=='website_consultation')return;
+        if($kind==='lead_shortcode'&&(!in_array($source,['website_contact','website_audit','website_service'],true)||($source==='website_audit'&&$service!=='Website audit')))return;
+        if(!in_array($kind,['consultation_request','lead_shortcode'],true))return;
+        try{$token=bin2hex(random_bytes(16));}catch(Throwable $e){return;}
+        $key='ss_conversion_receipt_'.hash('sha256',$token);
+        if(!set_transient($key,['path'=>$path,'source'=>$source,'event_id'=>wp_generate_uuid4()],300))return;
+        if(!setcookie(self::COOKIE,$token,['expires'=>time()+300,'path'=>$path,'secure'=>true,'httponly'=>true,'samesite'=>'Lax']))delete_transient($key);
+    }
+    static function receipt_path(){
+        $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
+        return is_string($path)?$path:'';
+    }
+    static function nocache(){
+        if(isset($_COOKIE[self::COOKIE])){
+            if(!defined('DONOTCACHEPAGE'))define('DONOTCACHEPAGE',true);
+            nocache_headers();
+        }
+    }
+    static function take_receipt($path,$source){
+        $token=is_string($_COOKIE[self::COOKIE]??null)?$_COOKIE[self::COOKIE]:'';
+        if(!preg_match('/^[a-f0-9]{32}$/D',$token)||headers_sent())return null;
+        setcookie(self::COOKIE,'',['expires'=>time()-3600,'path'=>$path,'secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+        $key='ss_conversion_receipt_'.hash('sha256',$token);
+        $r=get_transient($key);
+        if(!is_array($r)||($r['path']??null)!==$path||($r['source']??null)!==$source||!is_string($r['event_id']??null)||!delete_transient($key))return null;
+        return ['source'=>$source,'event_id'=>$r['event_id']];
+    }
+    static function eligible($s){
+        return $s&&!is_admin()&&!is_preview()&&!is_feed()&&!is_404()&&!is_search()&&!post_password_required()&&is_page()&&get_post_status()==='publish';
+    }
+    static function capture_receipt(){
+        self::nocache();
+        $s=self::active();
+        if(!self::eligible($s))return;
+        $path=self::receipt_path();$source=self::configured_source($path,$s);
+        if($source)self::$receipt=self::take_receipt($path,$source);
+    }
+    static function assets(){
+        $s=self::active();
+        if(!self::eligible($s))return;
+        $path=self::receipt_path();$source=self::configured_source($path,$s);
+        if(!$source)return;
+        $marker=self::$receipt;
+        wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),['jquery'],SparkSprint_Analytics::VERSION,true);
+        wp_add_inline_script('ss-elementor-lead','window.ssConversionConfig = '.wp_json_encode([
+            'path'=>$path,'source'=>$source,'transport'=>$s['transport'],'analyticsEnabled'=>(bool)$s['analytics_enabled'],'marketingEnabled'=>(bool)$s['marketing_enabled'],
+            'measurementId'=>$s['measurement_id'],'metaPixelId'=>$s['meta_pixel_id'],'receipt'=>$marker
+        ]).';','before');
     }
     static function admin(){
         if(!current_user_can('manage_options'))wp_die('Permission denied.');
         $s=self::settings();
-        ?><div class="wrap"><h1>SparkSprint Contact Conversion</h1>
-        <p>Measures accepted Elementor contact form submissions using the existing GA4 stream. No second tag is loaded and no names, phone numbers, emails or form values are read. Requires the SparkSprint consent bridge and affirmative analytics consent. Verify exact widget identity, successful and failed submissions, and absence of duplicate events before enabling.</p>
-        <p>Consent bridge: <?php echo SparkSprint_SiteKit_Consent::enabled()?'Enabled':'Not enabled'; ?></p>
+        ?><div class="wrap"><h1>SparkSprint Conversion Tracking (review required)</h1>
+        <p>Default disabled. Only a server-confirmed new CRM lead or complete consultation request may be measured. Registration is separate and unavailable until a public registration success contract is verified. No second tag is installed; never configure both direct and GTM transports.</p>
+        <p>GTM transport emits ss_lead_analytics / ss_lead_marketing independently after consent. Configure only one matching GA4 or Meta tag per event, with provider consent checks. No production publication is performed here.</p>
         <form method="post" action="options.php"><?php settings_fields(self::GROUP); ?>
-          <table class="form-table">
-            <tr><th><label for="sslead-widget">Elementor contact widget ID</label></th><td><input id="sslead-widget" name="<?php echo esc_attr(self::OPTION); ?>[widget]" value="<?php echo esc_attr($s['widget']); ?>" maxlength="64"></td></tr>
-            <tr><th><label for="sslead-path">Reviewed page path</label></th><td><input id="sslead-path" name="<?php echo esc_attr(self::OPTION); ?>[path]" value="<?php echo esc_attr($s['path']); ?>"></td></tr>
-            <tr><th><label for="sslead-ga">Existing GA4 Measurement ID</label></th><td><input id="sslead-ga" name="<?php echo esc_attr(self::OPTION); ?>[measurement_id]" value="<?php echo esc_attr($s['measurement_id']); ?>" maxlength="22"></td></tr>
-            <tr><th>Enable live measurement</th><td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[enabled]" value="1" <?php checked(1,$s['enabled']); ?>> I verified this specific form and consent behavior.</label></td></tr>
-          <tr><th>Enable free audit conversion</th><td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[audit_enabled]" value="1" <?php checked(1,$s['audit_enabled']); ?>> I verified a newly saved audit lead and consent-gated analytics.</label></td></tr>
-          <tr><th><label for="sslead-meta">Existing Meta Pixel ID</label></th><td><input id="sslead-meta" name="<?php echo esc_attr(self::OPTION); ?>[meta_pixel_id]" value="<?php echo esc_attr($s['meta_pixel_id']); ?>" maxlength="24" inputmode="numeric"></td></tr>
-          <tr><th>Enable Meta audit conversion</th><td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION); ?>[meta_audit_enabled]" value="1" <?php checked(1,$s['meta_audit_enabled']); ?>> I verified the existing pixel, marketing consent, no competing automatic lead event, and cleared the audit receipt URL from outbound events.</label><p>Disabled by default. Does not install a second pixel, read form values, or send without marketing consent.</p></td></tr>
-          </table><?php submit_button(); ?></form></div><?php
+        <table class="form-table"><tr><th><label for="sslead-transport">Transport</label></th><td><select id="sslead-transport" name="<?php echo esc_attr(self::OPTION); ?>[transport]">
+        <?php foreach(['disabled'=>'Disabled','gtm'=>'GTM data layer only','direct'=>'Existing provider SDKs only'] as $mode=>$label):?><option value="<?php echo esc_attr($mode);?>" <?php selected($mode,$s['transport']);?>><?php echo esc_html($label);?></option><?php endforeach;?>
+        </select></td></tr>
+        <tr><th><label for="sslead-paths">Reviewed public route mappings</label></th><td><textarea id="sslead-paths" rows="6" cols="50" name="<?php echo esc_attr(self::OPTION); ?>[routes]"><?php echo esc_textarea($s['routes']);?></textarea><p>One exact purpose|/path/ per line: website_contact, website_audit, website_consultation or website_service. Review actual public page and Elementor CRM action purpose.</p></td></tr>
+        <tr><th><label for="sslead-ga">Existing GA4 Measurement ID (direct only)</label></th><td><input id="sslead-ga" maxlength="22" name="<?php echo esc_attr(self::OPTION); ?>[measurement_id]" value="<?php echo esc_attr($s['measurement_id']);?>"></td></tr>
+        <tr><th><label for="sslead-meta">Existing Meta Pixel ID (direct only)</label></th><td><input id="sslead-meta" maxlength="24" name="<?php echo esc_attr(self::OPTION); ?>[meta_pixel_id]" value="<?php echo esc_attr($s['meta_pixel_id']);?>"></td></tr>
+        <?php foreach(['analytics_enabled'=>'Enable analytics conversion','marketing_enabled'=>'Enable marketing conversion','reviewed'=>'I verified this configuration, provider tag ownership, consent and absence of competing automatic lead events.'] as $field=>$label):?>
+        <tr><th><?php echo esc_html($label);?></th><td><label><input type="checkbox" name="<?php echo esc_attr(self::OPTION);?>[<?php echo esc_attr($field);?>]" value="1" <?php checked(1,$s[$field]);?>> <?php echo esc_html($label);?></label></td></tr>
+        <?php endforeach;?></table><?php submit_button();?></form></div><?php
     }
     static function boot(){
-        add_action('admin_init',function(){register_setting(self::GROUP,self::OPTION,array('sanitize_callback'=>array(__CLASS__,'sanitize'),'show_in_rest'=>false));});
-        add_action('admin_menu',function(){add_options_page('SparkSprint Contact Conversion','SparkSprint Contact Conversion','manage_options','sparksprint-contact-conversion',array(__CLASS__,'admin'));});
-        add_action('wp_enqueue_scripts',array(__CLASS__,'assets'),101);
+        add_action('admin_init',function(){ register_setting(self::GROUP,self::OPTION,['sanitize_callback'=>[__CLASS__,'sanitize'],'show_in_rest'=>false]); });
+        add_action('admin_menu',function(){ add_options_page('SparkSprint Contact Conversion','SparkSprint Contact Conversion','manage_options','sparksprint-contact-conversion',[__CLASS__,'admin']); });
+        add_action('sparksprint_public_conversion_created',[__CLASS__,'issue'],10,2);
+        add_action('template_redirect',[__CLASS__,'capture_receipt'],0);
+        add_action('wp_enqueue_scripts',[__CLASS__,'assets'],101);
     }
 }
 SparkSprint_Elementor_Leads::boot();

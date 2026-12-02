@@ -45,3 +45,9 @@ expect( 0 === SparkSprint_Analytics::sanitize( $good )['enabled'], 'network-acti
 expect( ! SparkSprint_SiteKit_Consent::enabled(), 'Site Kit consent bridge disabled when consent API unavailable' );
 expect( 'existing' === SparkSprint_SiteKit_Consent::consent_type('existing'), 'disabled bridge leaves existing consent type untouched' );
 echo "Synthetic settings checks complete. Full WordPress integration not tested.\n";
+
+
+expect(SparkSprint_Elementor_Leads::route_map("website_contact|/contact-us/\nwebsite_audit|/free-website-seo-audit/\nwebsite_service|/social-media/")===['/contact-us/'=>'website_contact','/free-website-seo-audit/'=>'website_audit','/social-media/'=>'website_service'],'Exact public conversion routes accepted');
+expect(SparkSprint_Elementor_Leads::route_map("website_contact|/contact-us/\nwebsite_audit|/contact-us/\nwebsite_service|/my-account/\nwebsite_service|/service/?email=x\nregistration|/register/")===[],'Ambiguous, private, query-bearing and unverified registration routes rejected');
+$legacy=SparkSprint_Elementor_Leads::sanitize(['enabled'=>1,'widget'=>'old','path'=>'/contact-us/','audit_enabled'=>1,'meta_audit_enabled'=>1,'measurement_id'=>'G-ABC1234567','meta_pixel_id'=>'123456789']);
+expect($legacy['transport']==='disabled' && $legacy['analytics_enabled']===0 && $legacy['marketing_enabled']===0,'Legacy flags cannot enable new conversion transport automatically');
