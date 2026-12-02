@@ -20,7 +20,7 @@ final class SparkSprint_Elementor_Leads {
             $pair=explode('|',trim($line),2);
             if(count($pair)!==2||!in_array($pair[0],self::SOURCES,true))continue;
             $path=$pair[1];
-            if(strlen($path)>200||!preg_match('#\A/(?:[a-zA-Z0-9_-]+/)+\z#D',$path)||preg_match('#/(?:wp-admin|wp-json|account|my-account|checkout|cart|staff|customer|portal)/#i',$path))continue;
+            if(strlen($path)>200||!preg_match('#\A/(?:[a-zA-Z0-9_-]+/)+\z#D',$path)||preg_match('#/(?:wp-admin|wp-json|account|my-account|checkout|cart|staff|customer|portal|register|login)/#i',$path))continue;
             // Two different purposes for one path are ambiguous, and must fail closed.
             if(array_key_exists($path,$routes)&&$routes[$path]!==$pair[0])$routes[$path]='';
             else $routes[$path]=$pair[0];
@@ -41,6 +41,7 @@ final class SparkSprint_Elementor_Leads {
         if(!$reviewed||!$routes||!SparkSprint_SiteKit_Consent::enabled())$mode='disabled';
         if(method_exists('SparkSprint_SiteKit_Consent','isolated_host') && SparkSprint_SiteKit_Consent::isolated_host() &&
             ($mode!=='gtm'||!SparkSprint_SiteKit_Consent::staging_id()||!SparkSprint_SiteKit_Consent::stage_paths()))$mode='disabled';
+        if($mode==='gtm' && method_exists('SparkSprint_SiteKit_Consent','gtm_id') && (!SparkSprint_SiteKit_Consent::gtm_id() || !SparkSprint_SiteKit_Consent::gtm_paths()))$mode='disabled';
         return ['routes'=>implode("\n",array_map(static function($path,$source){return $source.'|'.$path;},array_keys($routes),$routes)),
             'transport'=>$mode,'measurement_id'=>$id,'meta_pixel_id'=>$pixel,'reviewed'=>(int)$reviewed,
             'analytics_enabled'=>($mode!=='disabled'&&($mode==='gtm'||$id)&&in_array($input['analytics_enabled']??null,[1,'1',true],true))?1:0,
@@ -121,12 +122,12 @@ final class SparkSprint_Elementor_Leads {
         if(!self::eligible($s))return;
         $path=self::receipt_path();$source=self::configured_source($path,$s);
         if(!$source)return;
-        $staged=method_exists('SparkSprint_SiteKit_Consent','staging_id') && SparkSprint_SiteKit_Consent::staging_id()!=='';
-        if($staged && !SparkSprint_SiteKit_Consent::stage_page_id())return;
+        $staged=method_exists('SparkSprint_SiteKit_Consent','gtm_id') && SparkSprint_SiteKit_Consent::gtm_id()!=='';
+        if($staged && !SparkSprint_SiteKit_Consent::gtm_page_id())return;
         $marker=self::$receipt;
         wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),$staged?['jquery','ss-sitekit-consent']:['jquery'],SparkSprint_Analytics::VERSION,true);
         wp_add_inline_script('ss-elementor-lead','window.ssConversionConfig = '.wp_json_encode([
-            'stagedGtm'=>$staged,'path'=>$path,'source'=>$source,'transport'=>$s['transport'],'analyticsEnabled'=>(bool)$s['analytics_enabled'],'marketingEnabled'=>(bool)$s['marketing_enabled'],
+            'stagedGtm'=>$staged,'productionGtm'=>$staged && SparkSprint_SiteKit_Consent::production_id()!=='','path'=>$path,'source'=>$source,'transport'=>$s['transport'],'analyticsEnabled'=>(bool)$s['analytics_enabled'],'marketingEnabled'=>(bool)$s['marketing_enabled'],
             'measurementId'=>$s['measurement_id'],'metaPixelId'=>$s['meta_pixel_id'],'receipt'=>$marker
         ]).';','before');
     }

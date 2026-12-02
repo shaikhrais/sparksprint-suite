@@ -2,6 +2,9 @@
 define('ABSPATH',__DIR__);
 define('SS_STAGE_GTM_ID','GTM-TEST1234');
 define('SS_STAGE_GTM_REVIEWED',true);
+define('SS_PROD_GTM_ID','GTM-P8FGFV2B');
+define('SS_PROD_GTM_REVIEWED',true);
+define('SS_PROD_GTM_PATHS',"/\n/contact-us/\n/register/\n/my-account/");
 define('SS_STAGE_GTM_PATHS',"/\n/free-website-seo-audit/\n/wp-admin/\n/my-account/");
 $host='ssstage.sparksprint.ca';$env='staging';$ssl=true;$conflicts=[];$active=[];$native=0;
 function add_action(...$args){} function add_filter(...$args){}
@@ -28,4 +31,10 @@ $env='staging';$ssl=false;check('',SparkSprint_SiteKit_Consent::staging_id(),'no
 $ssl=true;$conflicts=['Site Kit by Google'];check('',SparkSprint_SiteKit_Consent::staging_id(),'parallel tag owner blocked');
 $conflicts=[];$active=['facebook-for-woocommerce/facebook-for-woocommerce.php'];check('',SparkSprint_SiteKit_Consent::staging_id(),'parallel Meta plugin blocked');
 $active=[];$native=1;check('',SparkSprint_SiteKit_Consent::staging_id(),'native loader blocked');
-echo "Staging GTM server-side isolation checks passed.\n";
+$native=0;$host='sparksprint.ca';$env='production';
+check('GTM-P8FGFV2B',SparkSprint_SiteKit_Consent::production_id(),'explicit production configuration');
+check(['/','/contact-us/'],SparkSprint_SiteKit_Consent::production_paths(),'private and registration routes excluded');
+$active=['facebook-for-woocommerce/facebook-for-woocommerce.php'];check('',SparkSprint_SiteKit_Consent::production_id(),'competing Meta integration blocked');
+$active=[];$conflicts=['Site Kit by Google'];check('',SparkSprint_SiteKit_Consent::production_id(),'competing Google integration blocked');
+$conflicts=[];$host='ssstage.sparksprint.ca';check('',SparkSprint_SiteKit_Consent::production_id(),'staging cannot use production container');
+echo "Staging and production GTM server-side isolation checks passed.\n";

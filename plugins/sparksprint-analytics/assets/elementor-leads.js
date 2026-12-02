@@ -6,7 +6,7 @@
  const emitted=new Set(), pending=new WeakSet();
  function consent(category){
   try {
-   const saved=JSON.parse(localStorage.getItem('ss-sitekit-consent-choice-v1'));
+   const saved=JSON.parse(localStorage.getItem(c.productionGtm === true ? 'ss-gtm-consent-choice-v2' : 'ss-sitekit-consent-choice-v1'));
    return !!(saved&&saved[category]===true&&saved.until>Date.now()&&saved.until<=Date.now()+180*86400000&&typeof window.wp_has_consent==='function'&&window.wp_has_consent(category)===true);
   }catch(_){return false;}
  }

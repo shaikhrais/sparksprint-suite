@@ -10,9 +10,9 @@ function run(initial=null, fail=false, refuseMarketing=false){
  return {nodes,state,storage,calls,listeners,click:id=>nodes['ss-sitekit-'+id].events.click()};
 }
 const panel=markup.slice(markup.indexOf('<div id="ss-sitekit-panel"'), markup.indexOf('<button id="ss-sitekit-preferences"'));
-// Two production buttons must remain unconditional. Extra choices exist only inside the stage-page guard.
-const guarded=panel.match(/<\?php if \(self::stage_page_id\(\)\) : \?>([\s\S]*?)<\?php endif; \?>/);
-assert.ok(guarded,'staging-only controls must have a server-rendered guard');
+// Two production buttons must remain unconditional. Extra choices exist only inside the reviewed GTM-page guard.
+const guarded=panel.match(/<\?php if \(self::gtm_page_id\(\)\) : \?>([\s\S]*?)<\?php endif; \?>/);
+assert.ok(guarded,'reviewed GTM controls must have a server-rendered guard');
 assert.equal((guarded[1].match(/<button /g)||[]).length,2);
 assert.match(guarded[1],/id="ss-stage-analytics-only"/);
 assert.match(guarded[1],/id="ss-stage-marketing-only"/);

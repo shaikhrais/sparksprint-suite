@@ -8,7 +8,7 @@
   const accept = document.getElementById('ss-sitekit-save');
   const decline = document.getElementById('ss-sitekit-reject');
   if (!panel || !prefs || !status || !accept || !decline) return;
-  const key = 'ss-sitekit-consent-choice-v1';
+  const key = window.ssStageGtmConfig?.mode === 'production' && location.hostname === 'sparksprint.ca' && window.ssStageGtmConfig.id === 'GTM-P8FGFV2B' ? 'ss-gtm-consent-choice-v2' : 'ss-sitekit-consent-choice-v1';
   const maxAge = 180 * 86400000;
   const categories = ['statistics', 'statistics-anonymous', 'marketing', 'preferences'];
   function read() {
@@ -18,10 +18,11 @@
         x.until > Date.now() && x.until <= Date.now() + maxAge ? x : null;
     } catch (_) { return null; }
   }
-  // Only the isolated server-configured staging host may load this container.
+  // Host-specific server configuration is required; neither container may cross environments.
   const stage = window.ssStageGtmConfig;
-  const staged = !!(stage && /^GTM-[A-Z0-9]{4,20}$/.test(stage.id) && stage.id !== 'GTM-P8FGFV2B' &&
-    location.protocol === 'https:' && location.hostname === 'ssstage.sparksprint.ca');
+  const staged = !!(stage && /^GTM-[A-Z0-9]{4,20}$/.test(stage.id) && location.protocol === 'https:' &&
+    ((stage.mode === 'production' && stage.id === 'GTM-P8FGFV2B' && location.hostname === 'sparksprint.ca') ||
+     (stage.mode !== 'production' && stage.id !== 'GTM-P8FGFV2B' && location.hostname === 'ssstage.sparksprint.ca')));
   let loaded = false, last = null;
   function stageSync(s, m) {
     if (!staged) return;

@@ -1,0 +1,11 @@
+# Production GTM release gate
+
+Candidate Analytics 0.2.7 adds a separate explicit production configuration. It does not enable tracking by default and does not activate staged settings in production.
+
+- QA: GTM-WHFN3DBX only, staging host, never production.
+- Production: GTM-P8FGFV2B only, exact sparksprint.ca host and production WordPress environment. Requires explicit server configuration/review, HTTPS and exact eligible public route allowlist. Known competing Site Kit, Meta, Clarity and chat integrations block the loader. Never change these safeguards to achieve a green test.
+- Native/direct or GTM transport must not operate simultaneously. Production GTM mode uses a new consent preference key so legacy decisions do not silently grant new GTM consent. Registration, login, account, portal, checkout and restricted paths are excluded.
+- The approved production version must point to existing production GA4 G-1KPPN2LZ4Y and Meta Pixel 288910914152185, not QA IDs; keep GA4 and Meta consent checks separate. No CAPI, automatic advanced matching or Google Ads tag is implicitly enabled by this change.
+- WordPress and GTM configuration must be staged/reviewed and tested; do not bulk push staging or copy its database. Preserve existing commerce and CRM behavior. Export prior GTM configuration and record exact existing plugin archives, settings and host backup. Verify whether any required functionality depends on the conflicting plugins before removal; do not disable paid checkout or catalog operations indiscriminately.
+- Confirm all actual provider events, mobile and network payloads without personal data; on any failure, leave production configuration disabled or restore prior reviewed plugin/archive/settings and GTM version. Do not launch ads or spend until production acceptance passes.
+- Staging evidence December 2: all four enquiry routes stored CRM/consultation records and fired respective GTM tags. Meta sampled all four routes; GA4 DebugView showed two received leads before a later internal error. Analytics-only/marketing-only and withdrawal DOM behavior verified; onboarding creates a lead, not an account. Raw network/mobile checks and production acceptance remain outstanding. These staged results do not constitute deployment approval.
