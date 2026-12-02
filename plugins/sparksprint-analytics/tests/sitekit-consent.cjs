@@ -10,7 +10,13 @@ function run(initial=null, fail=false, refuseMarketing=false){
  return {nodes,state,storage,calls,listeners,click:id=>nodes['ss-sitekit-'+id].events.click()};
 }
 const panel=markup.slice(markup.indexOf('<div id="ss-sitekit-panel"'), markup.indexOf('<button id="ss-sitekit-preferences"'));
-assert.equal((panel.match(/<button /g)||[]).length,2);
+// Two production buttons must remain unconditional. Extra choices exist only inside the stage-page guard.
+const guarded=panel.match(/<\?php if \(self::stage_page_id\(\)\) : \?>([\s\S]*?)<\?php endif; \?>/);
+assert.ok(guarded,'staging-only controls must have a server-rendered guard');
+assert.equal((guarded[1].match(/<button /g)||[]).length,2);
+assert.match(guarded[1],/id="ss-stage-analytics-only"/);
+assert.match(guarded[1],/id="ss-stage-marketing-only"/);
+assert.equal((panel.replace(guarded[0],'').match(/<button /g)||[]).length,2);
 assert.equal(/type="checkbox"/.test(panel),false);assert.match(panel,/>Accept<\/button>/);assert.match(panel,/>Decline<\/button>/);
 const fresh=run();assert.equal(fresh.nodes['ss-sitekit-panel'].hidden,false);assert.equal(fresh.state.statistics,'deny');assert.equal(fresh.state.marketing,'deny');assert.equal(fresh.calls.some(c=>c[1]==='allow'),false);
 fresh.click('save');assert.deepEqual(fresh.state,{statistics:'allow','statistics-anonymous':'allow',marketing:'allow',preferences:'deny'});assert.equal(fresh.nodes['ss-sitekit-panel'].hidden,true);
