@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Win-back",
+  "subject": "How can we support your business now?",
+  "preheader": "How can we support your business now?",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "How can we support your business now?"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, it has been a while since we worked together. If your website or marketing needs have changed, reply and let us know. We can discuss an appropriate option."
+    },
+    {
+      "type": "visual",
+      "asset": "workspace"
+    },
+    {
+      "type": "feature",
+      "symbol": "spark",
+      "label": "What has changed?",
+      "text": "Share any updates to your business goals or service needs."
+    },
+    {
+      "type": "feature",
+      "symbol": "question",
+      "label": "Explore your options",
+      "text": "Ask about appropriate support without obligation."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ],
+  "design": "editorial"
+}

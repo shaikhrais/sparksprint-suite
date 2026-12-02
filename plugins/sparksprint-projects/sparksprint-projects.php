@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: SparkSprint Delivery Projects
- * Description: Private project and task tracker with administrator-managed assignments, dates and statuses.
- * Version: 0.1.0
+ * Description: Private project/task tracker and mapped customer milestone acceptance.
+ * Version: 0.2.2
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -12,6 +12,8 @@
 if (!defined('ABSPATH')) {
     exit;
 }
+require_once __DIR__.'/acceptance.php';
+require_once __DIR__.'/order-handoff.php';
 final class SparkSprint_Delivery_Projects {
     private const PROJECT = 'ss_delivery_project';
     private const TASK = 'ss_delivery_task';
@@ -19,6 +21,8 @@ final class SparkSprint_Delivery_Projects {
     private const TASK_STATUSES = ['todo', 'in_progress', 'blocked', 'review', 'completed', 'cancelled'];
 
     public static function init(): void {
+        SparkSprint_Project_Acceptance::boot();
+        SparkSprint_Project_Order_Handoff::boot();
         add_action('init', [self::class, 'register_types']);
         add_filter('wp_insert_post_data', [self::class, 'private_storage'], 10, 2);
         foreach ([self::PROJECT, self::TASK] as $type) {
@@ -78,6 +82,7 @@ final class SparkSprint_Delivery_Projects {
 
     public static function box(WP_Post $post): void {
         if (!current_user_can('manage_options') || !current_user_can('edit_post', $post->ID)) return;
+        if($post->post_type===self::PROJECT) printf('<p><a href="%s">Client onboarding and milestone reviews</a> (project #%d)</p>',esc_url(admin_url('admin.php?page=ss-project-acceptance')),$post->ID);
         wp_nonce_field('ss_delivery_update_' . $post->ID, 'ss_delivery_nonce');
         $status = self::meta($post->ID, 'status') ?: self::statuses($post->post_type)[0];
         $assignee = (int) self::meta($post->ID, 'assignee');

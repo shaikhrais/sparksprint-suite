@@ -1,0 +1,44 @@
+{
+  "clinic.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  },
+  "proposal.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  },
+  "real-estate.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  },
+  "index.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  },
+  "restaurant.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  },
+  "professional.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  },
+  "retail.html": {
+    "unique_ids": true,
+    "links_valid": true,
+    "mobile_viewport": true,
+    "noindex": true
+  }
+}

@@ -21,3 +21,11 @@ verify(Record::can_transition('active','cancelled'));
 verify(!Record::can_transition('cancelled','active'));
 verify(!Record::can_transition('active','draft'));
 echo "Subscription validation checks passed.\n";
+
+require __DIR__.'/../includes/class-renewal.php';
+function sanitize_textarea_field($v){return trim(strip_tags($v));}
+verify(\SparkSprint\Subscriptions\Renewal::period('2028-03-01','2028-03-31','Fictional scope')===['start'=>'2028-03-01','end'=>'2028-03-31','note'=>'Fictional scope']);
+verify(\SparkSprint\Subscriptions\Renewal::period('2028-03-31','2028-03-01','Fictional scope')===null);
+verify(\SparkSprint\Subscriptions\Renewal::period('2027-02-29','2027-03-31','Fictional scope')===null);
+verify(\SparkSprint\Subscriptions\Renewal::period('2028-03-01','2028-03-31','')===null);
+echo "Service period validation checks passed.\n";

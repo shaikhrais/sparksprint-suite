@@ -18,6 +18,7 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
     $check(has_action('admin_post_'.SparkSprint_Campaigns::ACTION), 'WP admin-post hook registered');
     $old_post=$_POST; $old_request=$_REQUEST; $old_get=$_GET; $old_method=$_SERVER['REQUEST_METHOD'] ?? 'GET';
     $title='Synthetic campaigns '.wp_generate_uuid4();
+    $scoped_title=$title.' customer'; $customer_profiles=array();
     $redirect_handler=static function($location,$status) { throw new RuntimeException('SS_REDIRECT:'.$status.':'.$location); };
     $die_handler=static function() { return static function($message,$title='',$args=array()) { throw new RuntimeException('SS_DIE:'.(is_string($message)?$message:'WP error')); }; };
     add_filter('wp_redirect',$redirect_handler,PHP_INT_MAX,2);
@@ -54,12 +55,44 @@ if (!defined('ABSPATH') || PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC
         $failure($step('completed',4));
         $success($step('completed',4,array('results'=>'No measured data; simulated only.')));
         $check($data($id)['results']==='No measured data; simulated only.','explicit no-data result stored');
+        $measurement=array('measurement_confirm'=>'1','measurement_reference'=>'Synthetic expense source only','measurement_date'=>'2026-01-01','measurement_spend'=>'100.00','measurement_clicks'=>'100','measurement_leads'=>'10','measurement_conversations'=>'12','measurement_qualified'=>'5','measurement_won'=>'2','measurement_paid'=>'1');
+        $failure($step('measure',5,array_merge($measurement,array('measurement_paid'=>'3'))));
+        $failure($step('measure',5,array_merge($measurement,array('measurement_spend'=>''))));
+        $success($step('measure',5,$measurement));
+        $check($data($id)['measurement']['expense_cents']===10000 && $data($id)['status']==='completed','actual expense recorded without changing status');
+        $cells=SparkSprint_Campaigns::board_cells($data($id)['measurement']);
+        $check($cells[7]==='10.0%'&&$cells[8]==='10.00'&&$cells[9]==='100.00','correct conversion CPL and CAC');
+        $check(SparkSprint_Campaigns::board_cells(null)===array_fill(0,11,'Not measured'),'missing data not invented');
+        $failure($step('measure',5,$measurement));
+        $_GET=array('ss_id'=>(string)$id);
+        ob_start();SparkSprint_Campaigns::screen();$board=ob_get_clean();
+        $check(strpos($board,'sscb-hero')!==false&&strpos($board,'sscb-card-purple')!==false&&strpos($board,'sscb-stage-grid')!==false&&strpos($board,'sscb-table')!==false,'premium campaign UI and stage graph rendered');
+        $check(strpos($board,'100.00')!==false&&strpos($board,'Lead conversion')!==false&&strpos($board,'Customer conversations')!==false,'actual metrics and workflow shortcuts visible');
+
+        $check(class_exists('SparkSprint_Customers'),'customer dependency available');
+        SparkSprint_Customers::register_post_type();
+        foreach(array('customer A','customer B') as $label) {
+            $profile=wp_insert_post(array('post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>$title.' '.$label),true);
+            $check(!is_wp_error($profile) && $profile>0,'synthetic business created');
+            $customer_profiles[]=(int)$profile;
+            update_post_meta($profile,SparkSprint_Customers::STATUS_META,'active');
+        }
+        $scoped=array_merge($fields,array('title'=>$scoped_title,'customer_id'=>(string)$customer_profiles[0]));
+        $failure($invoke(array_merge($scoped,array('customer_id'=>'-1'))));
+        $success($invoke($scoped));
+        $posts=get_posts(array('post_type'=>SparkSprint_Campaigns::TYPE,'post_status'=>'private','title'=>$scoped_title,'numberposts'=>2));
+        $check(count($posts)===1,'one scoped campaign saved'); $sid=$posts[0]->ID;
+        $check($data($sid)['customer_id']===$customer_profiles[0] && (int)get_post($sid)->post_parent===$customer_profiles[0],'campaign linked to exact customer');
+        $failure($invoke(array_merge($scoped,array('id'=>(string)$sid,'version'=>'1','customer_id'=>(string)$customer_profiles[1]))));
+        $check($data($sid)['customer_id']===$customer_profiles[0],'campaign cannot be transferred between customers');
 
     } finally {
         remove_filter('wp_redirect',$redirect_handler,PHP_INT_MAX);
         remove_filter('wp_die_handler',$die_handler,PHP_INT_MAX);
         $_POST=$old_post; $_REQUEST=$old_request; $_GET=$old_get; $_SERVER['REQUEST_METHOD']=$old_method;
-        foreach (get_posts(array('post_type'=>SparkSprint_Campaigns::TYPE,'post_status'=>'private','title'=>$title,'posts_per_page'=>-1,'fields'=>'ids')) as $id) wp_delete_post($id,true);
+        foreach(array($title,$scoped_title) as $cleanup_title)
+            foreach (get_posts(array('post_type'=>SparkSprint_Campaigns::TYPE,'post_status'=>'private','title'=>$cleanup_title,'posts_per_page'=>-1,'fields'=>'ids')) as $id) wp_delete_post($id,true);
+        foreach($customer_profiles as $id) wp_delete_post($id,true);
     }
     echo "campaigns: ".$assertions." WordPress assertions passed.\n";
 })();

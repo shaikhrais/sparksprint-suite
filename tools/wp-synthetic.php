@@ -17,11 +17,13 @@ define('WP_SITEURL','http://localhost.invalid');
 define('WP_ENVIRONMENT_TYPE','local');
 define('WP_HTTP_BLOCK_EXTERNAL',true);
 define('DISABLE_WP_CRON',true);
+define('SPARKSPRINT_CONTRACT_PDF_TEST_SIGNING',true);
 define('WP_DEBUG',true);
 define('WP_DEBUG_DISPLAY',true);
 if(!defined('ABSPATH')) define('ABSPATH',__DIR__.'/');
 require_once ABSPATH.'wp-settings.php';
 CFG;
+$cfg=str_replace("define('WP_ENVIRONMENT_TYPE','local');","define('WP_ENVIRONMENT_TYPE','local');\ndefine('SPARKSPRINT_CONTRACT_STORAGE_KEY','".base64_encode(random_bytes(32))."');",$cfg);
 if (false === file_put_contents($root.'/wp-config.php',$cfg,LOCK_EX)) { exit(4); }
 $_SERVER['HTTP_HOST']='localhost.invalid'; $_SERVER['REQUEST_URI']='/'; $_SERVER['REQUEST_METHOD']='GET'; $_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
 define('SPARKSPRINT_SYNTHETIC_CI',true);
@@ -34,7 +36,7 @@ add_filter('pre_wp_mail',static function(){return true;});
 $installation=wp_install('SparkSprint CI','ss_ci_admin','test@example.invalid',false,'','synthetic-ci-admin-only');
 wp_installing(false);
 wp_set_current_user((int)$installation['user_id']);
-$expected=array('analytics','audit','backup','booking','campaigns','commerce','content','customers','integrations','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','visitors','voip','website-manager','workflows');
+$expected=array('erp-master','analytics','audit','backup','booking','campaigns','commerce','content','customers','integrations','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','visitors','voip','website-manager','workflows','kanban','email-automation','messaging','meta-leads','role-dashboards','contracts');
 foreach($expected as $module){
   $slug='sparksprint-'.$module;
   $file=$slug.'/'.$slug.'.php';
@@ -63,4 +65,4 @@ switch_theme('sparksprint-agency');
 if(get_stylesheet()!=='sparksprint-agency'){throw new RuntimeException('Theme activation failed');}
 echo "Synthetic runtime results: $passed/".count($expected)." smoke suites passed. Failures: ".implode(', ',$failures)."\n";
 if($failures || $passed !== count($expected)) exit(1);
-echo "Synthetic WordPress: 28 module activations, 28 runtime smoke files and theme registration verified.\n";
+echo "Synthetic WordPress: 35 module activations, 35 runtime smoke files and theme registration verified.\n";

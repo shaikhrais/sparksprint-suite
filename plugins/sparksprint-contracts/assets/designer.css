@@ -1,0 +1,33 @@
+.ss-contract-designer{margin:20px 0;padding:16px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc}
+.ss-contract-designer summary{font-size:16px;font-weight:600;cursor:pointer}
+.ss-cd-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0}
+.ss-cd-grid{display:grid;grid-template-columns:minmax(130px,190px) minmax(220px,1fr) minmax(170px,220px);gap:12px;align-items:start}
+.ss-cd-panel,.ss-cd-document{padding:12px;background:#fff;border:1px solid #e2e8f0;border-radius:7px;min-width:0}
+.ss-cd-panel label{display:block;margin:8px 0}.ss-cd-panel :is(input:not([type=checkbox]),select){display:block;width:100%}
+.ss-cd-panel [data-cd-palette]{display:grid;grid-template-columns:1fr;gap:4px}.ss-cd-panel button{white-space:normal}
+.ss-cd-sheet{position:relative;max-width:100%;margin:auto;overflow:hidden;box-shadow:0 1px 5px #0002}
+.ss-cd-sheet canvas{display:block;width:100%;height:auto}.ss-cd-overlay{position:absolute;inset:0}
+.ss-cd-field{position:absolute;border:1px dashed #6a62dc;border-radius:2px;background:rgba(255,222,0,.30);color:#30238e;text-shadow:0 0 2px #fff,0 0 2px #fff;font-size:11px;overflow:hidden;cursor:move;touch-action:none;text-align:left}
+.ss-cd-field[data-owner=agency]{background:rgba(255,222,0,.30);border-color:#2563eb;color:#1e40af}.ss-cd-field[data-owner=system]{background:rgba(255,222,0,.30);border-color:#64748b;color:#334155}
+.ss-cd-field[aria-pressed=true]{outline:2px solid #4632da;outline-offset:1px;background:rgba(255,222,0,.30)}.ss-cd-field:focus-visible{outline:2px solid #0f172a;outline-offset:2px;background:rgba(255,222,0,.30)}.ss-cd-field:hover{background:rgba(255,222,0,.30)}
+[data-cd-list]{max-height:260px;overflow:auto;padding-left:18px}[data-cd-list] button{max-width:100%}
+@media(max-width:1000px){.ss-cd-grid{grid-template-columns:1fr}.ss-cd-panel [data-cd-palette]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.ss-cd-palette-field{touch-action:none;cursor:grab}.ss-cd-palette-dragging{cursor:grabbing;outline:2px solid #6a62dc}.ss-cd-resize{position:absolute;bottom:0;right:0;width:10px;height:10px;border-bottom:2px solid currentColor;border-right:2px solid currentColor;cursor:nwse-resize;touch-action:none}.ss-cd-field:disabled .ss-cd-resize{display:none}
+
+@media(min-width:1001px){.ss-cd-grid>aside:first-child{position:sticky;top:56px;max-height:calc(100vh - 80px);overflow:auto;overscroll-behavior:contain}}
+
+/* Keep the native WordPress footer after the long designer flow, never on top of controls. */
+body:has(#ss-contract-designer) #wpfooter{position:static!important;inset:auto!important;clear:both}
+
+/* Templates remain in the owner-only designer sidebar, not the client signing view. */
+.ss-cd-template-menu{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #e2e8f0}
+.ss-cd-template-menu h3{margin:0 0 8px}.ss-cd-template-menu select{max-width:100%;min-width:0}
+.ss-cd-template-menu [data-cd-template-load]{width:100%;margin:4px 0 8px}
+.ss-cd-template-menu span{display:block;font-size:11px;color:#64748b;line-height:1.4}
+@media(min-width:1001px){.ss-cd-grid{grid-template-columns:minmax(180px,230px) minmax(220px,1fr) minmax(170px,220px)}}
+
+.ss-cd-preset-group{grid-column:1/-1;margin:4px 0;border:1px solid #e2e8f0;border-radius:6px;padding:6px}
+.ss-cd-preset-group summary{font-size:12px;font-weight:600;cursor:pointer}
+.ss-cd-preset-list{display:grid;gap:4px;margin-top:8px}
+.ss-cd-preset-list button{text-align:left;min-width:0}

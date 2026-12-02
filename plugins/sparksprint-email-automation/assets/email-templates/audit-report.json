@@ -1,0 +1,54 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Audit report",
+  "subject": "Your website audit is ready",
+  "preheader": "Your website audit is ready",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Your website audit is ready"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, your reviewed audit is ready. We have prioritized the findings by impact. View your report at {{approved_report_url}}. If you'd like help understanding the recommendations, we can discuss them."
+    },
+    {
+      "type": "visual",
+      "asset": "web-review"
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Review your findings",
+      "text": "Read the report before deciding which improvements to pursue."
+    },
+    {
+      "type": "feature",
+      "symbol": "question",
+      "label": "Ask a question",
+      "text": "Tell us which recommendations you want to discuss."
+    },
+    {
+      "type": "cta",
+      "label": "View approved report",
+      "url": "{{approved_report_url}}"
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ],
+  "design": "executive"
+}

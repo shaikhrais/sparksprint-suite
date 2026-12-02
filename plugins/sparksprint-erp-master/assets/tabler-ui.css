@@ -1,0 +1,230 @@
+/* SparkSprint integration layer, loaded after original compatibility styles.
+   Official Tabler classes/variables supply visual primitives; existing module markup remains accessible. */
+.ss-tabler-scope{
+ --tblr-primary:#4632da;--tblr-primary-rgb:70,50,218;
+ --ssui-brand:var(--tblr-primary);--ssui-brand-hover:#3523b9;--ssui-brand-soft:#eeebff;
+ --ssui-bg:var(--tblr-bg-surface-secondary,#f4f6fa);--ssui-ink:var(--tblr-body-color,#182433);
+ --ssui-surface:var(--tblr-bg-surface,#fff);--ssui-line:var(--tblr-border-color,#e6e7e9);
+ --ssui-radius-sm:var(--tblr-border-radius,.25rem);--ssui-radius:var(--tblr-border-radius,.375rem);
+ --ssui-radius-lg:var(--tblr-border-radius-lg,.5rem);--ssui-shadow:0 1px 2px rgba(24,36,51,.04);
+ --ssui-font:var(--tblr-font-sans-serif,system-ui,sans-serif);
+}
+.ss-portal.ss-tabler-scope .ss-portal__workspace-layout{grid-template-columns:248px minmax(0,1fr)}
+.ss-portal.ss-tabler-scope .ss-portal__sidebar{background:var(--tblr-bg-surface,#fff);color:var(--ssui-ink);border-right:1px solid var(--ssui-line);padding:14px 12px;scrollbar-color:#cdd4dd transparent}
+.ss-portal.ss-tabler-scope .ss-portal__sidebar .ss-portal__menu>summary{background:var(--ssui-bg);color:var(--ssui-ink)}
+.ss-portal.ss-tabler-scope .ss-portal__app-brand{color:var(--ssui-ink);padding:10px 8px 14px}
+.ss-portal.ss-tabler-scope .ss-portal__app-brand img{background:transparent;padding:0}
+.ss-portal.ss-tabler-scope .ss-portal__app-account{background:var(--ssui-bg);border:1px solid var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__app-account strong,.ss-portal.ss-tabler-scope .ss-portal__role-badge{color:var(--ssui-ink)}
+.ss-portal.ss-tabler-scope .ssui-user-mark{background:var(--ssui-brand-soft);color:var(--ssui-brand)}
+.ss-portal.ss-tabler-scope .ss-portal__app-account .ss-portal__button{background:white;color:var(--ssui-ink);border:1px solid var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__skip,.ss-portal.ss-tabler-scope .ss-portal__view-nav a{color:var(--ssui-muted)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-group,.ss-portal.ss-tabler-scope .ss-portal__view-nav{border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__side-nav h2{color:var(--ssui-muted);font-size:10px}
+.ss-portal.ss-tabler-scope .ss-portal__side-nav li a,.ss-portal.ss-tabler-scope .ss-portal__menu-icon{color:var(--ssui-ink)}
+.ss-portal.ss-tabler-scope .ss-portal__side-nav li a:hover,.ss-portal.ss-tabler-scope .ss-portal__side-nav li a[aria-current=page],.ss-portal.ss-tabler-scope .ss-portal__view-nav a[aria-current=page]{background:var(--ssui-brand-soft);color:var(--ssui-brand);box-shadow:none}
+.ss-portal.ss-tabler-scope .ss-portal__nav-origin,.ss-portal.ss-tabler-scope .ss-portal__disabled,.ss-portal.ss-tabler-scope .ss-portal__disabled small{color:var(--ssui-muted);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-search label{color:var(--ssui-muted)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-search input[type=search]{background:#fff;color:var(--ssui-ink);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ss-portal__nav-search input::placeholder{color:var(--ssui-muted)}
+.ss-portal.ss-tabler-scope .ssui-toolbar{min-height:56px;box-shadow:none}
+.ss-portal.ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__card,.ss-portal__workflow-card,.ssui-panel){border-radius:var(--tblr-card-border-radius,var(--ssui-radius));box-shadow:var(--ssui-shadow);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ssui-btn.btn-primary,.ss-portal.ss-tabler-scope .ssrd-button.btn-primary{background:var(--tblr-primary);border-color:var(--tblr-primary);color:white}
+.ss-portal.ss-tabler-scope .ssui-btn.btn-outline-secondary{background:white;color:var(--ssui-ink);border-color:var(--ssui-line)}
+.ss-portal.ss-tabler-scope .ssrd-kpi h3{font-size:12px;font-weight:600}
+.ss-portal.ss-tabler-scope .ssrd-kpi strong{font-weight:600}
+.ss-tabler-scope .ss-backend-group.card{border-radius:var(--tblr-card-border-radius,.5rem)}
+@media(max-width:782px){.ss-portal.ss-tabler-scope .ss-portal__workspace-layout{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.ss-tabler-scope *{scroll-behavior:auto}}
+
+/* Shared inner-page layout: scoped to ERP and existing portal roles only.
+   No controls are moved, removed, renamed or submitted by the adapter. */
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory){
+ box-sizing:border-box;max-width:1440px;margin:0 auto 24px;padding:clamp(16px,2.2vw,28px);
+ background:var(--ssui-surface,#fff);border:1px solid var(--ssui-line,#e6e7e9);
+ border-radius:8px;box-shadow:0 1px 2px #1824330a;min-width:0;
+}
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>h1{
+ margin:0 0 10px;padding:0;font-size:24px;line-height:1.35
+}
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>h2{
+ margin:24px 0 10px;font-size:18px;line-height:1.4
+}
+body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>p{line-height:1.6;max-width:88ch}
+.ss-tabler-scope .ss-inner-form{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px;
+ align-items:start;padding:20px;margin:14px 0 24px;max-width:100%;min-width:0;
+ border:1px solid var(--ssui-line,#e6e7e9);border-radius:8px;background:var(--ssui-surface,#fff);
+}
+.ss-tabler-scope .ss-inner-form>*{grid-column:1/-1;min-width:0;margin:0}
+.ss-tabler-scope .ss-inner-form>.ss-inner-field{grid-column:auto}
+.ss-tabler-scope .ss-inner-form>.ss-inner-wide{grid-column:1/-1}
+.ss-tabler-scope .ss-inner-field>label,.ss-tabler-scope label.ss-inner-field{
+ display:block;font-size:13px;font-weight:600;color:var(--ssui-ink,#182433);line-height:1.5
+}
+.ss-tabler-scope .ss-inner-field :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){
+ display:block;width:100%;min-width:0;max-width:100%;margin:6px 0 0;min-height:38px;
+ border-radius:6px;font-size:14px
+}
+.ss-tabler-scope .ss-inner-field textarea{min-height:104px;resize:vertical}
+.ss-tabler-scope .ss-inner-form>:is(button,input[type=submit],.button){justify-self:start;max-width:100%;white-space:normal}
+.ss-tabler-scope .ss-inner-form .description{color:var(--ssui-muted,#64748b);font-weight:400}
+body.ss-backend-ui #wpbody-content .wrap .form-table{margin:12px 0 20px}
+body.ss-backend-ui #wpbody-content .wrap .form-table th{width:clamp(160px,22%,240px);vertical-align:top;padding-top:17px}
+body.ss-backend-ui #wpbody-content .wrap .form-table td :is(input.regular-text,textarea,select){max-width:100%}
+body.ss-backend-ui #wpbody-content .wrap .widefat:not(.wp-list-table){border-collapse:separate;border-spacing:0}
+body.ss-backend-ui #wpbody-content .wrap .widefat:not(.wp-list-table) tbody tr:hover{background:#f8fafc}
+.ss-portal.ss-tabler-scope .ss-portal__workspace-content .ss-inner-form{background:#fff}
+@media(max-width:782px){
+ body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory){margin:0 0 16px;padding:14px;max-width:100%}
+ .ss-tabler-scope .ss-inner-form{grid-template-columns:minmax(0,1fr);padding:14px;gap:14px}
+ body.ss-backend-ui #wpbody-content .wrap .form-table th{width:auto;padding-top:12px}
+}
+@media(min-width:1200px){
+ body.ss-backend-ui #wpbody-content>.wrap:not(#ss-backend-directory)>.ss-inner-form{max-width:1024px}
+}
+
+/* Central control normalization, including implicit HTML text inputs and compact native forms.
+   Use Tabler typography, focus and radius tokens; do not resize native list-table actions. */
+body.ss-backend-ui #wpbody-content .wrap :is(input,textarea,select).ss-tabler-field,
+.ss-portal.ss-tabler-scope .ss-portal__workspace-content :is(input,textarea,select).ss-tabler-field {
+ font-family:var(--tblr-font-sans-serif,system-ui,sans-serif);
+ font-size:var(--tblr-font-size-base,14px);
+ line-height:1.5;min-height:38px;max-width:100%;box-sizing:border-box;
+ border:var(--tblr-border-width,1px) solid var(--tblr-border-color,#dce1e7);
+ border-radius:var(--tblr-border-radius,6px);
+ background-color:var(--tblr-bg-forms,#fff);color:var(--tblr-body-color,#182433);
+ padding:8px 12px;box-shadow:var(--tblr-box-shadow-input,0 1px 2px rgba(24,36,51,.04));
+}
+body.ss-backend-ui #wpbody-content .wrap select.ss-tabler-field,
+.ss-portal.ss-tabler-scope select.ss-tabler-field{padding-right:32px}
+body.ss-backend-ui #wpbody-content .wrap textarea.ss-tabler-field,
+.ss-portal.ss-tabler-scope textarea.ss-tabler-field{min-height:90px;resize:vertical}
+body.ss-backend-ui #wpbody-content .wrap .ss-tabler-field:focus,
+.ss-portal.ss-tabler-scope .ss-tabler-field:focus{
+ border-color:var(--tblr-primary,#4632da);outline:2px solid rgba(70,50,218,.18);outline-offset:1px;
+}
+body.ss-backend-ui #wpbody-content .wrap .ss-tabler-field:disabled,
+.ss-portal.ss-tabler-scope .ss-tabler-field:disabled{background-color:var(--tblr-bg-surface-secondary,#f4f6fa);opacity:.75}
+body.ss-backend-ui #wpbody-content .wrap .ss-inner-form>.ss-inner-field:has(input[name=title]){grid-column:1/-1}
+
+/* Shared transition manager: non-blocking delayed skeleton/progress feedback, no layout shift. */
+.ss-transition-indicator{
+ position:fixed;inset:auto 18px 18px auto;z-index:1100;pointer-events:none;
+ width:112px;padding:12px;display:grid;gap:6px;border-radius:10px;
+ background:#fff;border:1px solid #e6e7e9;box-shadow:0 8px 24px #18243318;
+}
+.ss-transition-indicator span{display:block;height:6px;border-radius:6px;background:#e8e5fb;overflow:hidden}
+.ss-transition-indicator span:nth-child(2){width:76%}
+.ss-transition-indicator span:nth-child(3){width:54%}
+.ss-transition-indicator span::after{content:"";display:block;width:45%;height:100%;border-radius:inherit;background:#6855df;animation:ss-transition-progress 1.15s ease-in-out infinite alternate}
+.ss-transition-indicator span:nth-child(2)::after{animation-delay:120ms}
+.ss-transition-indicator span:nth-child(3)::after{animation-delay:240ms}
+@keyframes ss-transition-progress{from{transform:translateX(-10%);opacity:.45}to{transform:translateX(125%);opacity:.9}}
+@media(prefers-reduced-motion:no-preference){
+ .ss-tabler-scope :is(.btn,.nav-link,.ss-tabler-field){transition:background-color 140ms ease,border-color 140ms ease,box-shadow 140ms ease,color 140ms ease}
+ .ss-tabler-scope :is(.card,.ssui-panel){transition:box-shadow 180ms ease,border-color 180ms ease}
+}
+@media(prefers-reduced-motion:reduce){.ss-transition-indicator span::after{animation:none;transform:none;opacity:.7}}
+@media(max-width:600px){.ss-transition-indicator{right:10px;bottom:10px;width:90px}}
+
+/* Expressive motion tokens. Brief, bounded movement; no extra requests or libraries.
+   Cards and data stay readable during entrance; functional controls never wait for motion. */
+.ss-tabler-scope{
+ --ss-motion-fast:140ms;--ss-motion-normal:240ms;--ss-motion-expressive:340ms;
+ --ss-motion-ease:cubic-bezier(.2,0,.38,.9);
+ --ss-motion-enter:cubic-bezier(0,0,.3,1);
+ --ss-motion-pop:cubic-bezier(.23,1.35,.42,1);
+}
+@keyframes ss-motion-card{from{opacity:.68}to{opacity:1}}
+@keyframes ss-motion-chart{from{opacity:.45;transform:scaleX(.94)}to{opacity:1;transform:scaleX(1)}}
+@keyframes ss-motion-icon{0%{transform:scale(.88)}65%{transform:scale(1.09)}100%{transform:scale(1)}}
+@keyframes ss-motion-dialog{from{opacity:.65;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes ss-motion-backdrop{from{opacity:.2}to{opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card){
+  animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter) backwards;
+ }
+ .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card):nth-child(3n+2){animation-delay:30ms}
+ .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card):nth-child(3n){animation-delay:60ms}
+ .ss-tabler-scope :is(.ssadv-chart-bars meter,.ssrd-card progress,.ssrd-card meter){
+  transform-origin:left center;animation:ss-motion-chart var(--ss-motion-expressive) var(--ss-motion-enter) backwards;
+ }
+ .ss-tabler-scope :is(.ssrd-kpi-symbol,.ssui-user-mark){animation:ss-motion-icon var(--ss-motion-expressive) var(--ss-motion-pop)}
+ .ss-tabler-scope :is(dialog[open],.ssui-panel dialog[open]){animation:ss-motion-dialog var(--ss-motion-normal) var(--ss-motion-enter)}
+ .ss-tabler-scope dialog[open]::backdrop{animation:ss-motion-backdrop var(--ss-motion-normal) var(--ss-motion-ease)}
+ .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button,.ss-erp-category-link):not(:disabled):not([aria-disabled=true]){transition:transform var(--ss-motion-fast) var(--ss-motion-ease),background-color var(--ss-motion-fast) ease,border-color var(--ss-motion-fast) ease,color var(--ss-motion-fast) ease}
+ .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button):not(:disabled):not([aria-disabled=true]):active{transform:scale(.98)}
+ .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action) .ssui-icon{transition:transform var(--ss-motion-fast) var(--ss-motion-pop)}
+ @media(hover:hover) and (pointer:fine){
+  .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-erp-guide-step):hover{border-color:var(--ssui-brand,#4632da);box-shadow:0 6px 18px #1824330d}
+  .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action):hover .ssui-icon{transform:translateY(-1px) rotate(-4deg) scale(1.08)}
+ }
+}
+@media print{
+ .ss-tabler-scope *,.ss-tabler-scope *::before,.ss-tabler-scope *::after{animation:none!important;transition:none!important}
+ .ss-transition-indicator{display:none!important}
+}
+
+/* Device motion preferences. Off means static UI, never hidden or disabled data. */
+html[data-ss-motion-speed=fast] .ss-tabler-scope{--ss-motion-fast:98ms;--ss-motion-normal:168ms;--ss-motion-expressive:238ms}
+html[data-ss-motion-speed=relaxed] .ss-tabler-scope{--ss-motion-fast:196ms;--ss-motion-normal:336ms;--ss-motion-expressive:476ms}
+html[data-ss-motion-speed=fast] .ss-transition-indicator span::after{animation-duration:.805s}
+html[data-ss-motion-speed=relaxed] .ss-transition-indicator span::after{animation-duration:1.61s}
+html[data-ss-motion-all=off] .ss-tabler-scope *,
+html[data-ss-motion-all=off] .ss-tabler-scope *::before,
+html[data-ss-motion-all=off] .ss-tabler-scope *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html:is([data-ss-motion-all=off],[data-ss-motion-loading=off]) .ss-transition-indicator span::after{animation:none;transform:none;opacity:.7}
+html[data-ss-motion-cards=off] .ss-tabler-scope :is(.ssrd-kpi,.ssrd-card,.ss-portal__workflow-card,.ss-portal__guided-card,.ss-erp-guide-step,.ssks-mini-card){animation:none!important;transition:none!important}
+html[data-ss-motion-charts=off] .ss-tabler-scope :is(.ssadv-chart-bars meter,.ssrd-card progress,.ssrd-card meter){animation:none!important}
+html[data-ss-motion-icons=off] .ss-tabler-scope :is(.ssrd-kpi-symbol,.ssui-user-mark,.ssui-icon){animation:none!important;transition:none!important}
+html:is([data-ss-motion-all=off],[data-ss-motion-icons=off]) .ss-tabler-scope :is(.ssui-icon-button,.ss-portal__side-nav a,.ssrd-kpi-action):hover .ssui-icon{transform:none}
+html[data-ss-motion-dialogs=off] .ss-tabler-scope dialog[open],
+html[data-ss-motion-dialogs=off] .ss-tabler-scope dialog[open]::backdrop{animation:none!important}
+html[data-ss-motion-buttons=off] .ss-tabler-scope :is(.btn,.ssui-icon-button){transition:none!important}
+html:is([data-ss-motion-all=off],[data-ss-motion-buttons=off]) .ss-tabler-scope :is(button.btn,a.btn,.ssui-icon-button):active{transform:none}
+.ss-motion-settings{display:block;width:fit-content;max-width:100%;margin:8px 0 12px auto;font:14px/1.45 system-ui,sans-serif;color:#182433}
+.ss-motion-settings summary{cursor:pointer;display:block;background:#4632da;color:white;border-radius:10px;padding:10px 14px;font-weight:650;box-shadow:0 3px 12px #18243326;text-align:center}
+.ss-motion-settings summary:focus-visible{outline:3px solid #9085ff;outline-offset:2px}
+.ss-motion-settings__body{margin-top:8px;width:min(300px,calc(100vw - 48px));box-sizing:border-box;max-height:min(65vh,420px);overflow:auto;padding:16px;background:#fff;border:1px solid #e0e4ea;border-radius:12px;box-shadow:0 8px 28px #18243326}
+.ss-motion-settings__body p{margin:6px 0 12px;color:#536276;font-size:12px}
+.ss-motion-settings__body label{display:flex;gap:8px;align-items:center;margin:8px 0;justify-content:flex-start}
+.ss-motion-settings__body input{accent-color:#4632da;flex:none}
+.ss-motion-settings__body select{margin-left:auto;max-width:70%;font:inherit}
+.ss-motion-settings__body button{font:inherit;background:#f1efff;color:#3523b9;border:1px solid #dfdafa;border-radius:6px;padding:7px 12px;cursor:pointer}
+@media print{.ss-motion-settings{display:none!important}}
+
+/* Additional shared component-family assignments, no animated layout dimensions. */
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-forms=off]) .ss-tabler-scope :is(input,select,textarea).ss-tabler-field{transition:border-color var(--ss-motion-fast) ease,box-shadow var(--ss-motion-fast) ease,background-color var(--ss-motion-fast) ease}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-tables=off]) .ss-tabler-scope :is(.ssui-table,.ssrd-table,.wp-list-table,.ssks-list,.ssks-timeline,.ssks-steps){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-navigation=off]) .ss-tabler-scope :is(.ss-portal__side-nav a,.ssui-tabs button,.ssks-bottom a,.ssks-group button,.ss-erp-category-link){transition:background-color var(--ss-motion-fast) ease,color var(--ss-motion-fast) ease,border-color var(--ss-motion-fast) ease}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-feedback=off]) .ss-tabler-scope :is(.ssui-alert,.ssks-alert,.notice,.ssks-output[role=status]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-disclosures=off]) .ss-tabler-scope details:not(.ss-motion-settings)[open] > :not(summary){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-media=off]) .ss-tabler-scope :is(.ssks-media,.ssks-avatar){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-layout=off]) .ss-tabler-scope :is(.ssks-box,.ssks-minigrid,.ssks-flexgrid,.ssks-stack,.ssks-masonry,.ssks-display){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-badges=off]) .ss-tabler-scope :is(.ssui-badge,.ssrd-badge,.ss-erp-guide-badge){animation:ss-motion-card var(--ss-motion-fast) var(--ss-motion-enter)}
+}
+html[data-ss-motion-forms=off] .ss-tabler-scope .ss-tabler-field{transition:none!important}
+html[data-ss-motion-navigation=off] .ss-tabler-scope :is(.ss-portal__side-nav a,.ssui-tabs button,.ssks-bottom a,.ssks-group button,.ss-erp-category-link){transition:none!important}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-charts=off]) .ss-tabler-scope :is(.ssks-library svg[role=img],.ssks-mini-card progress,.ssks-example meter,.ssks-example progress){animation:ss-motion-card var(--ss-motion-expressive) var(--ss-motion-enter)}
+}
+
+/* Every kitchen-sink family receives its group assignment, including native controls. */
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-disclosures=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Accordion"],[data-ssks-family="Drawers"],[data-ssks-family="Menus"],[data-ssks-family="Popover"],[data-ssks-family="Popper"],[data-ssks-family="Speed dial"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-feedback=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Alert"],[data-ssks-family="Snackbars"],[data-ssks-family="Tooltips"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-navigation=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="App bar"],[data-ssks-family="Bottom navigation"],[data-ssks-family="Breadcrumbs"],[data-ssks-family="Links"],[data-ssks-family="Pagination"],[data-ssks-family="Tabs"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-forms=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Autocomplete"],[data-ssks-family="Checkboxes"],[data-ssks-family="Number field"],[data-ssks-family="Radio buttons"],[data-ssks-family="Rating"],[data-ssks-family="Selects"],[data-ssks-family="Slider"],[data-ssks-family="Switches"],[data-ssks-family="Text fields"],[data-ssks-family="Transfer list"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-media=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Avatars"],[data-ssks-family="Image list"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-dialogs=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Backdrop"],[data-ssks-family="Dialogs"],[data-ssks-family="Modal"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-badges=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Badges"],[data-ssks-family="Chips"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-layout=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Box"],[data-ssks-family="Container"],[data-ssks-family="Dividers"],[data-ssks-family="Grid"],[data-ssks-family="Grid legacy"],[data-ssks-family="Masonry"],[data-ssks-family="Stack"],[data-ssks-family="Typography"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-buttons=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Button group"],[data-ssks-family="Buttons"],[data-ssks-family="Floating action button"],[data-ssks-family="Toggle button"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-cards=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Cards"],[data-ssks-family="Paper"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-tables=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Lists"],[data-ssks-family="Steppers"],[data-ssks-family="Table"],[data-ssks-family="Timeline"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-charts=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Progress"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-loading=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Skeleton"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+ html:not([data-ss-motion-all=off]):not([data-ss-motion-page=off]) .ss-tabler-scope .ssks-example:is([data-ssks-family="Transitions"]){animation:ss-motion-card var(--ss-motion-normal) var(--ss-motion-enter)}
+}

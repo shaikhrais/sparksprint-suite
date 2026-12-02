@@ -1,13 +1,19 @@
 <?php
 /**
  * Plugin Name: SparkSprint Mail
- * Description: Private Hostinger mailbox workspace. Inbox and Sent read-only; manual, confirmed single-message delivery.
- * Version: 0.1.0
+ * Description: Private Hostinger mailbox workspace, staff assignment registry, scoped Inbox/Sent and independently enabled manual staff sending.
+ * Version: 0.2.9
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/includes/mailboxes.php';
+require_once __DIR__.'/includes/provider-vault.php';
+require_once __DIR__.'/includes/hostinger-api.php';
+require_once __DIR__.'/includes/mail-tasks.php';
+require_once __DIR__.'/includes/staff-send.php';
+require_once __DIR__.'/includes/form-notifications.php';
 final class SparkSprint_Mail {
     const PAGE = 'ss-mail';
     const IMAP = '{imap.hostinger.com:993/imap/ssl/validate-cert}';
@@ -16,6 +22,11 @@ final class SparkSprint_Mail {
     const MAX_BODY = 65536;
     const MAX_FETCH = 131072;
     public static function boot() {
+        SparkSprint_Mailboxes::boot();
+        SparkSprint_Hostinger_Mail_API::boot();
+        SparkSprint_Mail_Tasks::boot();
+        SparkSprint_Staff_Mail_Send::boot();
+        SparkSprint_Form_Notifications::boot();
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_mail_preview',array(__CLASS__,'preview'));
         add_action('admin_post_ss_mail_send',array(__CLASS__,'send'));
@@ -54,8 +65,10 @@ final class SparkSprint_Mail {
         return self::configured() && defined('SPARKSPRINT_MAIL_ENABLE_INBOX') && SPARKSPRINT_MAIL_ENABLE_INBOX === true && function_exists('imap_open');
     }
     private static function send_enabled() {
-        return self::configured() && defined('SPARKSPRINT_MAIL_ENABLE_SEND') && SPARKSPRINT_MAIL_ENABLE_SEND === true;
+        return SparkSprint_Hostinger_Mail_API::owner_send_enabled() || self::configured() && SPARKSPRINT_MAIL_USER===SparkSprint_Hostinger_Mail_API::SYSTEM_SENDER && defined('SPARKSPRINT_MAIL_ENABLE_SEND') && SPARKSPRINT_MAIL_ENABLE_SEND === true;
     }
+    private static $owner_dispatching=false;
+    public static function owner_dispatching(){return self::$owner_dispatching===true;}
     private static function blocked($reference) {
         return class_exists('SparkSprint_Notifications') && is_callable(array('SparkSprint_Notifications','blocked')) &&
             SparkSprint_Notifications::blocked($reference,'email');
@@ -113,7 +126,12 @@ final class SparkSprint_Mail {
         if (!self::send_enabled()) self::back('not_configured');
         if (self::blocked($draft['reference'])) self::back('blocked');
         if (!self::consume($draft)) self::back('expired');
-        // Never send automatically and never retry after an uncertain SMTP result.
+        // Never send automatically and never retry after an uncertain provider result.
+        if(SparkSprint_Hostinger_Mail_API::owner_send_enabled()){
+            self::$owner_dispatching=true;
+            try{$accepted=SparkSprint_Hostinger_Mail_API::send_owner($draft);}finally{self::$owner_dispatching=false;}
+            self::back($accepted?'accepted':'uncertain');
+        }
         self::back(self::smtp($draft) ? 'accepted' : 'uncertain');
     }
     private static function smtp($draft) {
@@ -158,18 +176,26 @@ final class SparkSprint_Mail {
         $matches=array_unique($matches);
         return count($matches)===1 ? reset($matches) : '';
     }
-    // Explicit POST only, caller is the administrator page. Never mutate server mail state.
-    private static function mailbox($folder, $callback) {
-        if (!self::inbox_enabled() || !in_array($folder,array('inbox','sent'),true)) return false;
+    // Explicit authorized read only; all mailbox connections remain on the fixed TLS Hostinger endpoint.
+    private static function mailbox($folder, $callback, $assigned_address = '') {
+        if (!in_array($folder,array('inbox','sent'),true)) return false;
+        if ($assigned_address === '') {
+            if (!current_user_can('manage_options') || !self::inbox_enabled()) return false;
+            $username=SPARKSPRINT_MAIL_USER; $password=SPARKSPRINT_MAIL_PASSWORD;
+        } else {
+            if (!SparkSprint_Mailboxes::can_access_address(get_current_user_id(),$assigned_address) || !SparkSprint_Mailboxes::imap_ready($assigned_address)) return false;
+            $username=$assigned_address; $password=SPARKSPRINT_MAIL_ASSIGNED_PASSWORDS[$assigned_address];
+        }
         $connection = false;
         try {
-            $connection = @imap_open(self::IMAP . 'INBOX',SPARKSPRINT_MAIL_USER,SPARKSPRINT_MAIL_PASSWORD,OP_READONLY,1);
+            $name='INBOX';
+            $connection = @imap_open(self::IMAP . $name,$username,$password,OP_READONLY,1);
             if (!$connection) return false;
             if ($folder==='sent') {
                 $name=self::sent_folder(@imap_list($connection,self::IMAP,'*'));
                 if (!$name || !@imap_reopen($connection,self::IMAP.$name,OP_READONLY,1)) return false;
             }
-            return $callback($connection);
+            return $callback($connection,$name);
         } catch (Throwable $e) {
             return false;
         } finally {
@@ -217,8 +243,8 @@ final class SparkSprint_Mail {
         // Conservative UTF-8-only preview; other character encodings are not guessed.
         return self::clean_body($raw);
     }
-    private static function message_list($folder) {
-        return self::mailbox($folder,static function($connection) {
+    private static function message_list($folder,$assigned_address='') {
+        return self::mailbox($folder,static function($connection,$folder_name) {
             $count=@imap_num_msg($connection);
             if (!is_int($count)) return false;
             if ($count===0) return array();
@@ -233,11 +259,12 @@ final class SparkSprint_Mail {
                 $out[]=array('uid'=>$uid,'from'=>self::header($row->from ?? ''),'to'=>self::header($row->to ?? ''),'subject'=>self::header($row->subject ?? ''),'date'=>self::header($row->date ?? ''));
             }
             return $out;
-        });
+        },$assigned_address);
     }
-    private static function message($folder,$uid) {
+    private static function message($folder,$uid,$assigned_address='') {
         if (!is_int($uid) || $uid<=0) return false;
-        return self::mailbox($folder,static function($connection) use ($uid) {
+        return self::mailbox($folder,static function($connection,$folder_name) use ($uid) {
+            $first_status=@imap_status($connection,self::IMAP.$folder_name,SA_UIDVALIDITY);
             $overview=@imap_fetch_overview($connection,(string)$uid,FT_UID);
             if (!is_array($overview) || count($overview)!==1 || (int)($overview[0]->uid ?? 0)!==$uid) return false;
             $row=$overview[0];
@@ -255,8 +282,21 @@ final class SparkSprint_Mail {
                     $sender=self::address($addresses[0]->mailbox.'@'.$addresses[0]->host);
                 }
             }
-            return array('uid'=>$uid,'from'=>self::header($row->from ?? ''),'to'=>self::header($row->to ?? ''),'subject'=>self::header($row->subject ?? ''),'date'=>self::header($row->date ?? ''),'body'=>$body,'sender'=>$sender);
-        });
+            // UID is stable only within the actual selected folder's UIDVALIDITY epoch.
+            $status=@imap_status($connection,self::IMAP.$folder_name,SA_UIDVALIDITY);
+            $validity=is_object($status) && is_object($first_status) && isset($status->uidvalidity,$first_status->uidvalidity) && is_int($status->uidvalidity) && $status->uidvalidity>0 && $status->uidvalidity===$first_status->uidvalidity ? $status->uidvalidity : 0;
+            return array('uid'=>$uid,'uidvalidity'=>$validity,'from'=>self::header($row->from ?? ''),'to'=>self::header($row->to ?? ''),'subject'=>self::header($row->subject ?? ''),'date'=>self::header($row->date ?? ''),'body'=>$body,'sender'=>$sender);
+        },$assigned_address);
+    }
+    /** Current authenticated staff's assigned mailbox only. No staff send surface. */
+    public static function assigned_read($address,$folder,$uid=0) {
+        $address=SparkSprint_Mailboxes::normalize($address);
+        if (!$address || !in_array($folder,array('inbox','sent'),true) || !is_int($uid) || $uid<0 || !SparkSprint_Mailboxes::can_access_address(get_current_user_id(),$address)) return false;
+        // Explicit API configuration takes precedence; never fall back to another mailbox on failure.
+        if(SparkSprint_Hostinger_Mail_API::configured($address))
+            $result=SparkSprint_Hostinger_Mail_API::read($address,$folder,$uid,true);
+        else $result=$uid ? self::message($folder,$uid,$address) : self::message_list($folder,$address);
+        return SparkSprint_Mailboxes::can_access_address(get_current_user_id(),$address) ? $result : false;
     }
     private static function read_form($folder,$operation,$label,$uid=0) {
         echo '<form style="display:inline-block;margin:4px" method="post" action="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'"><input type="hidden" name="ss_mail_op" value="'.esc_attr($operation).'"><input type="hidden" name="folder" value="'.esc_attr($folder).'">';
@@ -269,20 +309,37 @@ final class SparkSprint_Mail {
         wp_nonce_field('ss_mail_preview');
         echo '<p><label>Internal business reference <input required name="reference" maxlength="80" pattern="[A-Za-z0-9_-]+"></label> (use the same reference as consent/opt-out records)</p>';
         echo '<p><label>Recipient (one email address) <input required type="email" name="to" maxlength="254" value="'.esc_attr($to).'"></label></p><p><label>Subject <input required name="subject" maxlength="250" value="'.esc_attr($subject).'"></label></p><p><label>Message<br><textarea class="large-text" rows="12" required name="body" maxlength="'.self::MAX_BODY.'">'.esc_textarea($body).'</textarea></label></p>';
-        submit_button('Preview message (not sent)');
+        echo '<p>Send opens the final confirmation before any email is transmitted.</p>'; submit_button('Send… (review first)');
         echo '</form>';
     }
     public static function screen() {
         if (!current_user_can('manage_options')) wp_die('Access denied.','',array('response'=>403));
         nocache_headers();
-        echo '<div class="wrap"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail, credentials forms or saved copies of incoming messages.</p>';
-        echo '<p>Hostinger mailbox: '.(self::configured() ? 'Credentials present on server (not displayed)' : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Sending: '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
+        echo '<div class="wrap ss-mail-owner"><h1>SparkSprint Mail Suite</h1><p>Private administrator-only mailbox. Incoming and Sent mail stay on the provider; plain-text preview only. No attachments, remote images, automatic sends, bulk mail or saved copies of incoming messages.</p>';
+        self::workspace_style();
+        $configured=SparkSprint_Hostinger_Mail_API::configured_addresses();
+        $verified=0;
+        foreach($configured as $address)if(SparkSprint_Hostinger_Mail_API::connected($address))$verified++;
+        echo '<aside class="ss-mail-notice"><strong>Connection state</strong><p>Configured API addresses: '.count($configured).' · Previously verified exact addresses: '.$verified.'. This does not test current provider connectivity.</p><p>Staff API sending is separately enabled per mailbox. Manual system sender: '.(self::send_enabled()?'Enabled (connection not tested)':'Disabled').'.</p></aside>';
+        $steps=array('ss-mail-configuration'=>'1. Provider setup','ss-mail-connections'=>'2. Verify accounts','ss-mail-assignment'=>'3. Assign roles','ss-mail-folders'=>'4. Inbox / Sent','ss-mail-followup'=>'5. Follow-up','ss-mail-compose'=>'6. Compose & confirm');
+        echo '<nav class="ss-mail-steps" aria-label="Mailbox workflow"><ol>';
+        foreach($steps as $id=>$label)echo '<li><a href="#'.esc_attr($id).'">'.esc_html($label).'</a></li>';
+        echo '</ol></nav>';
+        self::workspace_section('ss-mail-configuration','1. Provider configuration','Hostinger mailbox access uses a dedicated private server-side vault outside the public webroot. Only administrators can connect each selected address. Initial page load makes no provider request.');
+        echo '<p>Legacy owner IMAP/SMTP mailbox: '.(self::configured() ? 'Credentials present on server (not displayed); mailbox reference '.esc_html(substr(hash('sha256',strtolower(trim(SPARKSPRINT_MAIL_USER))),0,12)) : 'Not configured').' | Inbox: '.(self::inbox_enabled() ? 'Enabled (connection not tested)' : 'Unavailable or disabled').' | Manual system sender (info@sparksprint.ca): '.(self::send_enabled() ? 'Enabled (connection not tested)' : 'Disabled').'</p>';
+        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. This module does not alter site-wide WordPress mail.</p>';SparkSprint_Form_Notifications::settings(); SparkSprint_Hostinger_Mail_API::owner_send_settings();echo '</section>';
+        self::workspace_section('ss-mail-connections','2. Verify selected accounts','Only explicitly configured addresses may be verified. Previously verified means local evidence exists; the exact address is checked again before every API read. Use the mailbox-specific Inbox and Sent controls below.');
+        SparkSprint_Hostinger_Mail_API::owner_panel();
+        echo '</section>';
+        self::workspace_section('ss-mail-assignment','3. Assign dedicated accounts to staff','Provider verification alone grants no staff access. Record exact hPanel provisioning, then assign one eligible staff account. Assigned staff can read only their own mailbox; manual sending requires separately configured staff transport and confirmation. The owner system sender is never assigned.');
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mailboxes::PAGE)).'">Mailbox requests &amp; assignments</a></p></section>';
         $result=isset($_GET['result']) && is_string($_GET['result']) ? sanitize_key(wp_unslash($_GET['result'])) : '';
         $messages=array('preview'=>'Preview created. No message sent.','invalid'=>'Invalid or incomplete fields/confirmation. No message sent.','blocked'=>'Local opt-out found. No message sent.','failed'=>'Could not save preview.','expired'=>'Preview expired or changed. No message sent.','not_configured'=>'Sending disabled or credentials absent. No message sent.','discarded'=>'Preview discarded.','accepted'=>'SMTP accepted the single message; delivery is not verified.','uncertain'=>'SMTP result was not confirmed. Check your mailbox before any manual retry.');
         if (isset($messages[$result])) echo '<p role="status">'.esc_html($messages[$result]).'</p>';
+        self::workspace_section('ss-mail-folders','4. Legacy owner Inbox and Sent','These controls read the separately configured owner IMAP mailbox, not the selected API account above. A connection is attempted only when an authorized folder or message is requested.');
         self::read_form('inbox','list','Inbox');
         self::read_form('sent','list','Sent');
-        echo '<a class="button" href="'.esc_url(admin_url('admin.php?page='.self::PAGE)).'">Compose</a>';
+        echo '<a class="button" href="'.esc_url(admin_url('admin.php?page='.self::PAGE).'#ss-mail-compose').'">Compose</a>';
         $op=self::input('ss_mail_op');
         $compose=array('','','');
         if ($op!=='') {
@@ -308,6 +365,7 @@ final class SparkSprint_Mail {
                 else {
                     echo '<h2>'.esc_html($message['subject']).'</h2><p>From: '.esc_html($message['from']).'<br>To: '.esc_html($message['to']).'<br>Date: '.esc_html($message['date']).'</p>';
                     echo '<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'.esc_html($message['body']!=='' ? $message['body'] : 'No supported bounded UTF-8 plain-text preview (HTML and attachments are not fetched).').'</pre>';
+                    if (!empty($message['uidvalidity']) && defined('SPARKSPRINT_MAIL_USER')) SparkSprint_Mail_Tasks::create_form($folder,$message['uid'],$message['uidvalidity'],SPARKSPRINT_MAIL_USER);
                     self::read_form($folder,'reply','Prepare reply',$message['uid']);
                     self::read_form($folder,'forward','Prepare forward',$message['uid']);
                     if ($op==='reply' || $op==='forward') {
@@ -319,9 +377,14 @@ final class SparkSprint_Mail {
                 }
             } else echo '<p>Invalid mailbox action.</p>';
         }
+        echo '</section>';
+        self::workspace_section('ss-mail-followup','5. Track email follow-ups','Create an internal task from a supported message with its verified mailbox reference. API message task references are not supported at present. Tasks do not store message text or trigger mail.');
+        echo '<p><a class="button" href="'.esc_url(admin_url('admin.php?page='.SparkSprint_Mail_Tasks::PAGE)).'">Mail follow-ups</a></p></section>';
+        self::workspace_section('ss-mail-compose','6. Compose and confirm','Send from info@sparksprint.ca. Review the exact recipient and message, then confirm sending. Provider acceptance is not delivery.');
+        if(!self::send_enabled())echo '<p role="status"><strong>Sending is not enabled.</strong> Enable owner sending under Provider configuration before sending.</p>';
         $draft=self::pending();
         if ($draft) {
-            echo '<section style="background:white;border:1px solid #ccd0d4;padding:15px"><h2>Review exact message (expires in 15 minutes)</h2><p>Recipient: <strong>'.esc_html($draft['to']).'</strong><br>Subject: '.esc_html($draft['subject']).'<br>Business reference: '.esc_html($draft['reference']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
+            echo '<section class="ss-mail-confirm"><h2>Review exact message (expires in 15 minutes)</h2><p>Recipient: <strong>'.esc_html($draft['to']).'</strong><br>Subject: '.esc_html($draft['subject']).'<br>Business reference: '.esc_html($draft['reference']).'</p><pre style="white-space:pre-wrap">'.esc_html($draft['body']).'</pre>';
             if (self::send_enabled() && !self::blocked($draft['reference'])) {
                 echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_mail_send"><input type="hidden" name="token" value="'.esc_attr($draft['token']).'">';
                 wp_nonce_field('ss_mail_send_'.$draft['token']);
@@ -335,7 +398,13 @@ final class SparkSprint_Mail {
             echo '</form></section>';
         }
         self::composer($compose[0],$compose[1],$compose[2]);
-        echo '<p>Provider settings: TLS IMAP imap.hostinger.com:993; TLS SMTP smtp.hostinger.com:465. No live mailbox configuration has been performed. This module does not alter site-wide WordPress mail.</p></div>';
+        echo '</section></div>';
+    }
+    private static function workspace_section($id,$title,$description) {
+        echo '<section class="ss-mail-section" id="'.esc_attr($id).'" aria-labelledby="'.esc_attr($id).'-heading"><header><h2 id="'.esc_attr($id).'-heading">'.esc_html($title).'</h2><p>'.esc_html($description).'</p></header>';
+    }
+    private static function workspace_style() {
+        echo '<style>.ss-mail-owner{max-width:1240px;color:#17334a}.ss-mail-owner .ss-mail-notice{background:#fff8e9;border:1px solid #ead7a7;border-radius:10px;padding:1rem;margin:1rem 0}.ss-mail-owner .ss-mail-notice p{margin:.4rem 0}.ss-mail-owner .ss-mail-steps ol{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;padding:0;margin:.8rem 0}.ss-mail-owner .ss-mail-steps li{margin:0}.ss-mail-owner .ss-mail-steps a{display:block;padding:.85rem;border:1px solid #d6e2ed;background:#fff;border-radius:8px;text-decoration:none;font-weight:600;color:#195fa7}.ss-mail-owner .ss-mail-steps a:hover{border-color:#195fa7;background:#f2f8ff}.ss-mail-owner .ss-mail-section{scroll-margin-top:56px;background:#fff;border:1px solid #d6e2ed;border-radius:12px;margin:1rem 0;padding:clamp(14px,2vw,26px);box-sizing:border-box;overflow-wrap:anywhere}.ss-mail-owner .ss-mail-section:target{outline:2px solid #206bc4;outline-offset:2px}.ss-mail-owner .ss-mail-section>header{border-bottom:1px solid #d6e2ed;padding-bottom:.6rem;margin-bottom:1rem}.ss-mail-owner .ss-mail-section>header h2{font-size:1.4rem;margin:.2rem 0}.ss-mail-owner .ss-mail-section article,.ss-mail-owner .ss-mail-confirm{border:1px solid #d6e2ed;border-radius:8px;padding:1rem;margin:.7rem 0;background:#f8fafc}.ss-mail-owner .ss-mail-confirm{border-left:4px solid #b58a28;background:#fff9eb}.ss-mail-owner .ss-mail-confirm pre{white-space:pre-wrap;overflow-wrap:anywhere}.ss-mail-owner input:not([type=checkbox]),.ss-mail-owner textarea{max-width:100%;box-sizing:border-box}.ss-mail-owner form{max-width:100%}.ss-mail-owner table{display:block;max-width:100%;overflow-x:auto}.ss-mail-owner a:focus-visible,.ss-mail-owner button:focus-visible{outline:2px solid #206bc4;outline-offset:2px}@media(max-width:650px){.ss-mail-owner .ss-mail-steps ol{grid-template-columns:1fr}.ss-mail-owner .ss-mail-section{padding:12px}}</style>';
     }
 }
 SparkSprint_Mail::boot();

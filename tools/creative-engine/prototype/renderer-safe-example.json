@@ -1,0 +1,13 @@
+{
+  "schema": "sparksprint-creative-scene/1",
+  "canvas": {"width":1080,"height":1080},
+  "scene": {
+    "format":"square","bg":"#24214c","fg":"#ffffff","accent":"#06d9fa","background":"solid",
+    "eyebrow":"WEB + SOCIAL  /  ONE STRATEGY","headline":"Turn attention into action.",
+    "description":"A stronger website. Consistent social content. A clearer path from discovery to inquiry.",
+    "font":"sans","weight":"700","scale":100,"cta":"Request a website audit","footerText":"sparksprint.ca",
+    "brandText":"SparkSprint Media","imageFit":"cover","layoutStyle":"center","shape":"none","shapeOpacity":55,
+    "margin":7,"motion":"slide","easing":"linear","duration":6,"entrance":1.2
+  },
+  "assets":{"logo":null,"image":null}
+}

@@ -1,0 +1,630 @@
+{
+  "schema_version": 1,
+  "status": "draft_only",
+  "blueprints": [
+    {
+      "key": "new_audit_enquiry",
+      "title": "New audit enquiry",
+      "category": "acquisition",
+      "priority": "P0",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "New audit inquiry recorded with verified express marketing consent",
+      "evidence": [
+        "Lead exists in CRM",
+        "Consent recorded with permitted marketing purpose",
+        "Audit request confirmed"
+      ],
+      "timing": "Day 0 welcome; after 48 hours progress; after another 72 hours one helpful tip.",
+      "stop_conditions": [
+        "Reply or consultation booked",
+        "Consent withdrawn or suppressed",
+        "Audit request closed"
+      ],
+      "metric": "Qualified consultations",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Welcome",
+          "subject": "Thanks for requesting your website audit",
+          "body": "Hi {{first_name}}, thank you for requesting a website audit. We'll review your website's mobile experience, visibility and enquiry journey. What is your main online business goal? Reply if you would like us to focus on it."
+        },
+        {
+          "delay_hours": 48,
+          "label": "Audit progress",
+          "subject": "One priority for your website audit",
+          "body": "Hi {{first_name}}, we're reviewing your site. A clear mobile experience and a visible contact path can help visitors take the next step. We will send the findings once verified."
+        },
+        {
+          "delay_hours": 72,
+          "label": "Helpful tip",
+          "subject": "One quick website improvement to consider",
+          "body": "Hi {{first_name}}, a visible contact button and readable mobile layout can make your site easier to use. We will send verified findings once the review is complete."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "audit_ready",
+      "title": "Audit ready",
+      "category": "acquisition",
+      "priority": "P0",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Owner-approved audit report available",
+      "evidence": [
+        "Approved report exists",
+        "Approved report URL matches the intended contact",
+        "Current express marketing consent"
+      ],
+      "timing": "Report ready; 72 hours later share one finding; 96 hours later invite discussion.",
+      "stop_conditions": [
+        "Report reviewed or consultation booked",
+        "Reply, suppression or consent withdrawal",
+        "Report no longer approved"
+      ],
+      "metric": "Report-to-consultation conversion",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Audit report",
+          "subject": "Your website audit is ready",
+          "body": "Hi {{first_name}}, your reviewed audit is ready. We have prioritized the findings by impact. View your report at {{approved_report_url}}. If you'd like help understanding the recommendations, we can discuss them."
+        },
+        {
+          "delay_hours": 72,
+          "label": "Discuss one finding",
+          "subject": "What would you improve first?",
+          "body": "Hi {{first_name}}, after reviewing your approved audit, we can discuss which finding matters most to your goals. You can review it at {{approved_report_url}}."
+        },
+        {
+          "delay_hours": 96,
+          "label": "Invite discussion",
+          "subject": "Would a brief audit review help?",
+          "body": "Hi {{first_name}}, if you would like to review your audit findings together, reply when convenient. No obligation."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "consultation_followup",
+      "title": "Consultation follow-up",
+      "category": "conversion",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Consultation completed",
+      "evidence": [
+        "Completed appointment",
+        "Account manager confirmed the agreed goals",
+        "Current express marketing consent"
+      ],
+      "timing": "Day 0 recap; day 3 clarify priorities; day 7 invitation.",
+      "stop_conditions": [
+        "Proposal requested or declined",
+        "Reply or suppression",
+        "Consent withdrawn"
+      ],
+      "metric": "Consultation-to-proposal rate",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Consultation recap",
+          "subject": "Your next steps with SparkSprint",
+          "body": "Hi {{first_name}}, thank you for meeting. We discussed {{approved_business_goal}}. Our suggested next step is {{approved_next_step}}. Let us know if anything needs clarification."
+        },
+        {
+          "delay_hours": 72,
+          "label": "Clarify priorities",
+          "subject": "Any priorities we missed?",
+          "body": "Hi {{first_name}}, we want the next steps to reflect your real business goals. If your priorities have changed, please let us know."
+        },
+        {
+          "delay_hours": 96,
+          "label": "Invitation",
+          "subject": "Ready to discuss your next step?",
+          "body": "Hi {{first_name}}, if you would like a proposal based on our discussion, reply and we can prepare the scope for review."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "proposal_conversion",
+      "title": "Proposal conversion",
+      "category": "conversion",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Proposal delivered and verified",
+      "evidence": [
+        "Proposal version and delivery confirmed",
+        "Proposal is open and not expired",
+        "Current express marketing consent"
+      ],
+      "timing": "Two days after delivery, then day 5 and day 10.",
+      "stop_conditions": [
+        "Proposal accepted, rejected or expired",
+        "Reply or suppression",
+        "Consent withdrawn"
+      ],
+      "metric": "Accepted proposals",
+      "steps": [
+        {
+          "delay_hours": 48,
+          "label": "Proposal follow-up",
+          "subject": "Any questions about your proposal?",
+          "body": "Hi {{first_name}}, have you had a chance to review the proposal? If scope, timeline or pricing needs clarification, reply and we can discuss the options. No pressure."
+        },
+        {
+          "delay_hours": 72,
+          "label": "Clarify scope",
+          "subject": "Can we clarify the proposed scope?",
+          "body": "Hi {{first_name}}, if you have questions about the deliverables, timing, or pricing, I can help explain the proposal."
+        },
+        {
+          "delay_hours": 120,
+          "label": "Last check-in",
+          "subject": "Final check-in on your proposal",
+          "body": "Hi {{first_name}}, we are closing the follow-up on your proposal for now. Reply if you would like to revisit it."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "approved_offer",
+      "title": "Offer or discount",
+      "category": "commerce",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Owner-approved offer for an eligible opted-in prospect",
+      "evidence": [
+        "Approved coupon, terms, expiry and use limit",
+        "Product eligibility and contribution confirmed",
+        "Current express marketing consent"
+      ],
+      "timing": "Offer after eligibility check; optional reminder only after approval and before expiry.",
+      "stop_conditions": [
+        "Offer expired, redeemed or revoked",
+        "Order paid",
+        "Reply or consent withdrawn"
+      ],
+      "metric": "Coupon redemptions and gross contribution",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Approved offer",
+          "subject": "A limited offer for your selected service",
+          "body": "Hi {{first_name}}, if this service fits your needs, use {{approved_coupon_code}} for {{approved_discount}} on {{eligible_service}} until {{expiry_date}}. Terms: {{approved_offer_terms}}. No automatic renewal at the discounted rate unless expressly included."
+        },
+        {
+          "delay_hours": 24,
+          "label": "Optional expiry reminder",
+          "subject": "A reminder about your approved offer",
+          "body": "Hi {{first_name}}, if you still wish to use the approved offer for {{eligible_service}}, the stated expiry is {{expiry_date}}. Terms: {{approved_offer_terms}}."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "incomplete_checkout",
+      "title": "Incomplete checkout",
+      "category": "commerce",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Verified incomplete cart and explicit marketing consent",
+      "evidence": [
+        "Cart remains active and unpaid",
+        "Cart belongs to authorized contact",
+        "Current express marketing consent"
+      ],
+      "timing": "After 24 hours one reminder; optional owner-approved follow-up no sooner than another 48 hours.",
+      "stop_conditions": [
+        "Order paid, cart expired or deleted",
+        "Reply or suppression",
+        "Consent withdrawn"
+      ],
+      "metric": "Recovered paid orders",
+      "steps": [
+        {
+          "delay_hours": 24,
+          "label": "Checkout recovery",
+          "subject": "Need help completing your order?",
+          "body": "Hi {{first_name}}, your selected service may still be in your cart. If you want to continue, use {{approved_checkout_url}}. If you have questions about what is included, reply and we'll help."
+        },
+        {
+          "delay_hours": 48,
+          "label": "Optional approved offer",
+          "subject": "Would an approved offer help?",
+          "body": "Hi {{first_name}}, an approved offer for {{eligible_service}} is {{approved_discount}} using {{approved_coupon_code}} until {{expiry_date}}. Terms: {{approved_offer_terms}}. Only if the service fits your needs."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "customer_onboarding",
+      "title": "Customer onboarding",
+      "category": "onboarding",
+      "priority": "P0",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Confirmed paid order",
+      "evidence": [
+        "Paid order verified",
+        "Customer account linked",
+        "Project onboarding authorized"
+      ],
+      "timing": "Immediately after verified paid order; after 48 hours review onboarding completion.",
+      "stop_conditions": [
+        "Order refunded or canceled",
+        "Brief completed and acknowledged",
+        "Customer support issue requires human review"
+      ],
+      "metric": "Onboarding completion",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Onboarding",
+          "subject": "Welcome to your SparkSprint project",
+          "body": "Hi {{first_name}}, your confirmed order is ready for onboarding. Please complete your business brief in your private workspace. Your account manager will confirm next steps."
+        },
+        {
+          "delay_hours": 48,
+          "label": "Kickoff checklist",
+          "subject": "Your project kickoff checklist",
+          "body": "Hi {{first_name}}, please check your private workspace for the confirmed brief, access requirements and project milestones. Your account manager can help if anything is unclear."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "monthly_review",
+      "title": "Monthly service review",
+      "category": "retention",
+      "priority": "P1",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Confirmed active service and approved monthly report",
+      "evidence": [
+        "Active paid service verified",
+        "Approved report for correct account",
+        "Report link verified"
+      ],
+      "timing": "Once per eligible reporting cycle; optional individual review.",
+      "stop_conditions": [
+        "Client acknowledged",
+        "Issue opened or account paused",
+        "Contract canceled"
+      ],
+      "metric": "Renewals and retention",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Monthly report",
+          "subject": "Your monthly service review",
+          "body": "Hi {{first_name}}, your approved monthly report covers completed work, verified metrics and upcoming priorities. View {{approved_report_url}} and share any questions."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "renewal_reminder",
+      "title": "Renewal reminder",
+      "category": "retention",
+      "priority": "P0",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Verified upcoming subscription renewal date",
+      "evidence": [
+        "Subscription active and renewal date verified",
+        "Plan price and contract details confirmed",
+        "No cancellation or paid renewal already recorded"
+      ],
+      "timing": "First notice 14 days before renewal; second notice three days before only if still due.",
+      "stop_conditions": [
+        "Paid, canceled or renewed",
+        "Subscription suspended",
+        "Billing dispute opened"
+      ],
+      "metric": "Renewal rate and churn",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Renewal",
+          "subject": "Your upcoming subscription renewal",
+          "body": "Hi {{first_name}}, your subscription renewal is scheduled for {{renewal_date}}. Please review your plan and terms in your private account. Contact your account manager if you need help."
+        },
+        {
+          "delay_hours": 264,
+          "label": "Upcoming renewal check",
+          "subject": "Reminder about your upcoming renewal",
+          "body": "Hi {{first_name}}, your verified renewal date is {{renewal_date}}. Your plan and terms are available in your private account. Contact your account manager if you have questions."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "upsell_cross_sell",
+      "title": "Relevant upsell or cross-sell",
+      "category": "growth",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Verified adjacent business need and opt-in",
+      "evidence": [
+        "Existing account and relevant need verified",
+        "Suggested service scope owner-reviewed",
+        "Current express marketing consent"
+      ],
+      "timing": "One relevant offer; optional follow-up after five days.",
+      "stop_conditions": [
+        "Interested or declined",
+        "Reply, suppression or consent withdrawal",
+        "Need resolved"
+      ],
+      "metric": "Incremental gross contribution",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Relevant service",
+          "subject": "An option for your next business goal",
+          "body": "Hi {{first_name}}, based on the approved goal of {{approved_business_goal}}, we can discuss {{service_name}} if it would be useful. Let us know if you would like details."
+        },
+        {
+          "delay_hours": 120,
+          "label": "One follow-up",
+          "subject": "Would you like more details?",
+          "body": "Hi {{first_name}}, if you would like to explore {{service_name}}, we can discuss the scope. Otherwise, we will close this follow-up."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "win_back",
+      "title": "Win-back",
+      "category": "retention",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Inactive former customer with current express marketing consent",
+      "evidence": [
+        "Inactive or canceled relationship confirmed",
+        "Current express marketing consent not inferred from history",
+        "Prior suppression and contact frequency reviewed"
+      ],
+      "timing": "After 30 days ask once; owner may review an optional relevant offer.",
+      "stop_conditions": [
+        "Reply, unsubscribe or suppression",
+        "Customer reactivated",
+        "No response after one follow-up"
+      ],
+      "metric": "Reactivated paying customers",
+      "steps": [
+        {
+          "delay_hours": 720,
+          "label": "Win-back",
+          "subject": "How can we support your business now?",
+          "body": "Hi {{first_name}}, it has been a while since we worked together. If your website or marketing needs have changed, reply and let us know. We can discuss an appropriate option."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "newsletter_education",
+      "title": "Newsletter and education",
+      "category": "education",
+      "priority": "P1",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Verified newsletter purpose consent",
+      "evidence": [
+        "Newsletter subscription evidence",
+        "Owner-approved educational content",
+        "Suppression and frequency cap reviewed"
+      ],
+      "timing": "Monthly only with current consent and a reviewed editorial calendar; no automatic recurrence.",
+      "stop_conditions": [
+        "Unsubscribe, bounce or complaint",
+        "Consent expires or withdrawn",
+        "Frequency cap reached"
+      ],
+      "metric": "Qualified replies and consultations",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Education",
+          "subject": "Three simple ways to improve your website",
+          "body": "Hi {{first_name}}, this month's checklist: check mobile readability, ensure visitors can find contact details, and review the accuracy of your service pages. If you would like a review, visit sparksprint.ca."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "partner_intro",
+      "title": "Agency partner introduction",
+      "category": "growth",
+      "priority": "P2",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Partner requests agency partnership information and explicitly opts in",
+      "evidence": [
+        "Partner inquiry confirmed",
+        "Current express marketing consent",
+        "Owner-approved partner information"
+      ],
+      "timing": "One introduction; optional follow-up after seven days.",
+      "stop_conditions": [
+        "Partner responds or declines",
+        "Suppression or consent withdrawal",
+        "Partner relationship recorded"
+      ],
+      "metric": "Qualified partner conversations",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Partner introduction",
+          "subject": "Explore a SparkSprint partnership",
+          "body": "Hi {{first_name}}, thank you for your interest in working with SparkSprint. We can discuss services, responsibilities, and expectations to see if a partnership is suitable."
+        },
+        {
+          "delay_hours": 168,
+          "label": "One follow-up",
+          "subject": "Would you like to discuss a partnership?",
+          "body": "Hi {{first_name}}, if you are still interested, reply with your preferred next step. We will otherwise close the follow-up."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "project_milestone",
+      "title": "Project milestone update",
+      "category": "delivery",
+      "priority": "P0",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Verified project milestone ready for review",
+      "evidence": [
+        "Active customer project",
+        "Milestone and assigned account verified",
+        "Approval or delivery evidence available"
+      ],
+      "timing": "One update after milestone status confirmed.",
+      "stop_conditions": [
+        "Milestone reviewed or superseded",
+        "Project canceled",
+        "Support issue requires human attention"
+      ],
+      "metric": "Milestone review completion",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Milestone update",
+          "subject": "Your project milestone is ready for review",
+          "body": "Hi {{first_name}}, a confirmed milestone for your project is ready for review in your private workspace. Your account manager can clarify the next steps."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "customer_feedback",
+      "title": "Customer feedback request",
+      "category": "retention",
+      "priority": "P2",
+      "purpose": "marketing",
+      "channel": "email",
+      "trigger": "Completed service and explicit feedback marketing consent",
+      "evidence": [
+        "Service completion verified",
+        "Current express marketing consent",
+        "No open dispute or support escalation"
+      ],
+      "timing": "One feedback request after completion.",
+      "stop_conditions": [
+        "Feedback submitted or declined",
+        "Suppression or consent withdrawn",
+        "Dispute opened"
+      ],
+      "metric": "Consented feedback completions",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Feedback request",
+          "subject": "How was your SparkSprint experience?",
+          "body": "Hi {{first_name}}, if you would like to share feedback on your completed service, reply with what worked well and what we could improve. Your feedback is optional."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "support_resolution",
+      "title": "Support resolution confirmation",
+      "category": "delivery",
+      "priority": "P1",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Verified resolved support request",
+      "evidence": [
+        "Customer owns support request",
+        "Resolution documented and confirmed",
+        "No active escalation"
+      ],
+      "timing": "One confirmation of the recorded resolution.",
+      "stop_conditions": [
+        "Customer acknowledges",
+        "Ticket reopened",
+        "Resolution changed"
+      ],
+      "metric": "Support resolution acknowledgement",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Resolution confirmation",
+          "subject": "Update on your support request",
+          "body": "Hi {{first_name}}, your support request has a documented resolution in your private workspace. If the problem remains, please contact your account manager so we can review the issue."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "service_access_request",
+      "title": "Service access request",
+      "category": "onboarding",
+      "priority": "P0",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Authorized project requires service access",
+      "evidence": [
+        "Paid or otherwise authorized project",
+        "Specific access need owner-reviewed",
+        "Secure private workspace available"
+      ],
+      "timing": "One notice directing the client to the private workspace; never collect secrets by email.",
+      "stop_conditions": [
+        "Access received and verified",
+        "Scope changed or project closed",
+        "Access request revoked"
+      ],
+      "metric": "Authorized access completion",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Access request",
+          "subject": "Your project access checklist",
+          "body": "Hi {{first_name}}, the private workspace has a checklist of the service access required for your project. Please do not reply with passwords or secret keys. Your account manager can guide you through the approved process."
+        }
+      ],
+      "status": "draft_only"
+    },
+    {
+      "key": "education_webinar",
+      "title": "Education event confirmation",
+      "category": "education",
+      "priority": "P2",
+      "purpose": "transactional",
+      "channel": "email",
+      "trigger": "Person explicitly registers for an educational event",
+      "evidence": [
+        "Confirmed event registration",
+        "Event remains scheduled",
+        "Email purpose limited to registration information"
+      ],
+      "timing": "One confirmation of requested event information.",
+      "stop_conditions": [
+        "Registration canceled",
+        "Event canceled or completed",
+        "Recipient requests no further notices"
+      ],
+      "metric": "Confirmed event registrations",
+      "steps": [
+        {
+          "delay_hours": 0,
+          "label": "Registration confirmation",
+          "subject": "Your education session registration",
+          "body": "Hi {{first_name}}, thank you for registering. Your confirmed session details are available in your account or registration confirmation. Contact us if you need assistance."
+        }
+      ],
+      "status": "draft_only"
+    }
+  ]
+}

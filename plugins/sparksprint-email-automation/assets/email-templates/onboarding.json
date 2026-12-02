@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Onboarding",
+  "subject": "Welcome to your SparkSprint project",
+  "preheader": "Welcome to your SparkSprint project",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Welcome to your SparkSprint project"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, your confirmed order is ready for onboarding. Please complete your business brief in your private workspace. Your account manager will confirm next steps."
+    },
+    {
+      "type": "visual",
+      "asset": "workspace"
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Business brief",
+      "text": "Gather your business goals, brand information and priorities."
+    },
+    {
+      "type": "feature",
+      "symbol": "check",
+      "label": "Account manager",
+      "text": "Confirm next steps with your assigned contact."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ],
+  "design": "hero"
+}

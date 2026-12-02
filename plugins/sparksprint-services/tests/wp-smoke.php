@@ -10,6 +10,9 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         echo "PASS: $description\n";
     };
     $admin = get_current_user_id();
+    $landing=do_shortcode('[sparksprint_social_landing]');
+    $assert(strpos($landing,'ss-social-landing')!==false && strpos($landing,'ss-social-inquiry')!==false && strpos($landing,'ORIGINAL CONCEPT WORK')!==false && strpos($landing,'{{asset}}')===false,'Social landing uses actual scoped assets and inquiry section');
+    $assert(strpos($landing,'name="ss_social_plan"')!==false && strpos($landing,'reply_consent')!==false,'Social inquiry delegates to genuine consent-aware CRM form');
     $assert(current_user_can('manage_options'), 'Synthetic administrator available');
     $suffix = substr(str_replace('-', '', wp_generate_uuid4()), 0, 12);
     $posts = [];
@@ -56,6 +59,33 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $save($published,'2e3');
         remove_filter('redirect_post_location',['SparkSprint_Services','invalid_price_redirect']);
         $assert((int)get_post_meta($published,SparkSprint_Services::PRICE_META,true)===29995,'Invalid amount preserves stored price');
+        // Real native customer-service workflow; only fictional disposable records.
+        $_POST=[];
+        SparkSprint_Service_Requests::register();
+        $owners=[];
+        foreach(['alpha','beta'] as $label){
+            $uid=wp_insert_user(['user_login'=>'service-'.$label.'-'.$suffix,'user_pass'=>wp_generate_password(),'role'=>'sparksprint_customer']);
+            $assert(!is_wp_error($uid)&&$uid,'Mapped synthetic customer');$users[]=(int)$uid;$owners[]=(int)$uid;
+            $biz=wp_insert_post(['post_type'=>SparkSprint_Customers::POST_TYPE,'post_status'=>'private','post_title'=>'Synthetic '.$label,
+              'meta_input'=>[SparkSprint_Customers::USER_META=>(string)$uid,SparkSprint_Customers::STATUS_META=>'active']],true);
+            $assert(!is_wp_error($biz)&&$biz,'Mapped synthetic business');$posts[]=(int)$biz;
+        }
+        $offer=SparkSprint_Service_Requests::offer($published);
+        $assert($offer&&$offer['snapshot']['price_cents']===29995,'Exact current offer captured');
+        wp_set_current_user($owners[0]);
+        $assert(!SparkSprint_Service_Requests::submit($published,str_repeat('0',64),'Synthetic'),'Stale offer refused');
+        $rid=SparkSprint_Service_Requests::submit($published,$offer['fingerprint'],'Synthetic scope question');
+        $assert($rid>0,'Native private service request persisted');$posts[]=$rid;
+        $assert(SparkSprint_Service_Requests::read($rid)['snapshot']===$offer['snapshot'],'Immutable captured offer');
+        $assert(!SparkSprint_Service_Requests::submit($published,$offer['fingerprint'],'Duplicate'),'Duplicate active request refused');
+        wp_set_current_user($owners[1]);
+        $assert(SparkSprint_Service_Requests::read($rid)===null,'Unrelated customer cannot see request');
+        wp_set_current_user($admin);
+        $assert(SparkSprint_Service_Requests::review($rid,1,'review','Synthetic quote review'),'Administrator review persisted');
+        $assert(!SparkSprint_Service_Requests::review($rid,1,'declined','Stale decision'),'Stale review refused');
+        wp_set_current_user($owners[0]);
+        $assert(SparkSprint_Service_Requests::read($rid)['status']==='review','Customer sees own current review');
+        wp_set_current_user($admin);
         $_POST=[];
         wp_update_post(['ID'=>$published,'post_password'=>'SYNTHETIC-TEST']);
         $assert(strpos(do_shortcode('[sparksprint_services]'),$title)===false,'Password-protected published package omitted');

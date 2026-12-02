@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Approved offer",
+  "subject": "A limited offer for your selected service",
+  "preheader": "A limited offer for your selected service",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "A limited offer for your selected service"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, if this service fits your needs, use {{approved_coupon_code}} for {{approved_discount}} on {{eligible_service}} until {{expiry_date}}. Terms: {{approved_offer_terms}}. No automatic renewal at the discounted rate unless expressly included."
+    },
+    {
+      "type": "visual",
+      "asset": "workspace"
+    },
+    {
+      "type": "feature",
+      "symbol": "offer",
+      "label": "Offer details",
+      "text": "Review the approved offer and eligibility before deciding."
+    },
+    {
+      "type": "feature",
+      "symbol": "calendar",
+      "label": "Valid through",
+      "text": "See the expiration date and offer terms above."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ],
+  "design": "offer"
+}

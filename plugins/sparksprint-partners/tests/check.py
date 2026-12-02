@@ -9,6 +9,10 @@ checks = {
     "optimistic concurrency": "revision" in src and "['%d','%d']" in src,
     "native escaping and redirects": "esc_html(" in src and "esc_attr(" in src and "wp_safe_redirect" in src,
     "activation schema": "register_activation_hook" in src and "dbDelta(" in src,
+    "additive migration and version": "SCHEMA_VERSION='2'" in src and "SHOW COLUMNS" in src and "admin_init" in src,
+    "owner and due gate": "user_can($user,self::CAP)" in src and "followup_due" in src and "next_action" in src,
+    "onboarding/source gates": "Record::onboarding" in src and "Record::source" in src,
+    "due filter excludes terminal": "status NOT IN" in src and "followup_due<=%s" in src,
     "no anonymous or REST handlers": all(x not in src for x in ("admin_post_nopriv", "register_rest_route", "wp_ajax_nopriv")),
     "no sending or payment logic": all(x not in src for x in ("wp_mail(", "wp_remote_post(", "curl_exec(", "wp_schedule_event(")),
 }

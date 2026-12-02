@@ -1,0 +1,57 @@
+{
+  "title": "Website audit welcome",
+  "subject": "Welcome, {{first_name}}",
+  "preheader": "Your website audit request",
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Your website audit"
+    },
+    {
+      "type": "text",
+      "text": "Hello {{first_name}}, thank you for requesting an audit. Our team will review the website and share clear, practical priorities once verified."
+    },
+    {
+      "type": "visual",
+      "asset": "web-review"
+    },
+    {
+      "type": "feature",
+      "symbol": "search",
+      "label": "Review",
+      "text": "We look at the public website experience."
+    },
+    {
+      "type": "feature",
+      "symbol": "check",
+      "label": "Prioritize",
+      "text": "Recommendations focus on practical next steps."
+    },
+    {
+      "type": "cta",
+      "label": "Explore our services",
+      "url": "https://sparksprint.ca/services/"
+    },
+    {
+      "type": "separator"
+    },
+    {
+      "type": "footer",
+      "text": "Manage your marketing preferences at any time."
+    }
+  ],
+  "design": "hero"
+}
