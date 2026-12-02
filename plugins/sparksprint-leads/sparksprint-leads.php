@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Leads
  * Description: Private, consent-aware inquiry register and manual lead management. No sending or tracking.
- * Version: 0.1.0
+ * Version: 0.1.7
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -14,20 +14,64 @@ if (!defined('ABSPATH')) {
 }
 
 final class SparkSprint_Leads {
-    const VERSION = '0.1.0';
+    const VERSION = '0.1.7';
     const PAGE = 'sparksprint-leads';
     const CAP = 'manage_options';
     const CONSENT_VERSION = '2026-11-27-v1';
 
     public static function boot() {
         add_action('admin_menu', array(__CLASS__, 'menu'));
+        add_action('elementor_pro/forms/actions/register',array(__CLASS__,'register_elementor'));
         add_shortcode('sparksprint_lead_form', array(__CLASS__, 'form'));
+        add_action('template_redirect',array(__CLASS__,'audit_nocache'),0);
         add_action('admin_post_nopriv_sparksprint_lead_submit', array(__CLASS__, 'submit'));
         add_action('admin_post_sparksprint_lead_submit', array(__CLASS__, 'submit'));
         add_action('admin_post_sparksprint_lead_create', array(__CLASS__, 'admin_create'));
         add_action('admin_post_sparksprint_lead_update', array(__CLASS__, 'admin_update'));
     }
 
+    public static function audit_nocache(){if(wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH)==='/free-website-seo-audit/'){if(!defined('DONOTCACHEPAGE'))define('DONOTCACHEPAGE',true);nocache_headers();}}
+    /** Explicit opt-in Elementor action; never reads unrelated forms. */
+    public static function register_elementor($registrar) {
+        if(!class_exists('\\ElementorPro\\Modules\\Forms\\Classes\\Action_Base'))return;
+        require_once __DIR__.'/includes/elementor-inquiry.php';
+        $registrar->register(new SparkSprint_Elementor_Inquiry_Action());
+    }
+    /** Convert only configured and validated Elementor fields; no inferred marketing permission. */
+    public static function elementor_input($fields,$service='Other') {
+        if(!is_array($fields)||count($fields)>16||!in_array($service,self::services(),true))return null;
+        $out=['business'=>'','email'=>'','contact_name'=>'','phone'=>'','website'=>'','service'=>$service,'inquiry_message'=>'','reply_consent'=>'','marketing_consent'=>'0'];
+        $emails=0;
+        foreach($fields as $key=>$field){
+            if(!is_string($key)||!is_array($field)||!is_string($field['type']??null))return null;
+            $type=$field['type'];$value=$field['value']??null;
+            if($key==='ss_reply_consent'&&$type==='checkbox'){
+                if($value==='1'||$value===['1'])$out['reply_consent']='1';
+                continue;
+            }
+            if(!is_string($value)||strlen($value)>8000)continue;
+            if($key==='ss_business'&&$type==='text')$out['business']=$value;
+            elseif($type==='email'){$emails++;$out['email']=$value;}
+            elseif($key==='name'&&$type==='text')$out['contact_name']=$value;
+            elseif($type==='tel')$out['phone']=$value;
+            elseif($key==='ss_website'&&in_array($type,['url','text'],true))$out['website']=$value;
+            elseif($type==='textarea')$out['inquiry_message']=$value;
+        }
+        return $emails===1&&$out['business']!==''&&$out['reply_consent']==='1'?wp_slash($out):null;
+    }
+    public static function elementor_capture($fields,$service) {
+        return in_array(self::elementor_capture_result($fields,$service),array('created','duplicate'),true);
+    }
+    public static function elementor_capture_result($fields,$service) {
+        $input=self::elementor_input($fields,$service);if(!$input)return false;
+        $ip=$_SERVER['REMOTE_ADDR']??'';if(!is_string($ip)||!filter_var($ip,FILTER_VALIDATE_IP))$ip='unknown';
+        $bucket='sslead_elementor_'.substr(hash_hmac('sha256',$ip,wp_salt('nonce')),0,32);
+        $n=(int)get_transient($bucket);if($n>=10)return false;
+        if(!set_transient($bucket,$n+1,600))return false;
+        $result=self::create($input,true);
+        if($result==='created')do_action('sparksprint_public_lead_saved','website_inquiry');
+        return in_array($result,array('created','duplicate'),true)?$result:false;
+    }
     public static function table() {
         global $wpdb;
         return $wpdb->prefix . 'sparksprint_leads';
@@ -91,6 +135,28 @@ final class SparkSprint_Leads {
         return function_exists('mb_substr') ? mb_substr($value, 0, $length) : substr($value, 0, $length);
     }
 
+    public static function social_plan($raw) {
+        if(!is_string($raw)||$raw===''||strlen($raw)>2048)return '';
+        $p=json_decode($raw,true);
+        if(!is_array($p)||!isset($p['posts'],$p['platforms'],$p['extras'])||!in_array($p['posts'],array('4 posts','8 posts','12 posts','Custom volume'),true)||!is_array($p['platforms'])||!is_array($p['extras']))return '';
+        $platforms=array('Instagram','Facebook','LinkedIn','TikTok','YouTube','Pinterest','Google Business Profile');
+        $extras=array('Short videos','Landing page','SEO review','Advertising management','Graphic design','Email marketing');
+        foreach(array('platforms'=>$platforms,'extras'=>$extras) as $key=>$allowed){
+            if(count($p[$key])>count($allowed))return '';
+            foreach($p[$key] as $v)if(!is_string($v)||!in_array($v,$allowed,true))return '';
+        }
+        return 'Requested social media plan (quote only): '.$p['posts'].' per month; Platforms: '.(implode(', ',array_unique($p['platforms']))?:'None selected').'; Extras: '.(implode(', ',array_unique($p['extras']))?:'None selected');
+    }
+
+    /** Validation only; the plugin does not fetch or verify website reachability. */
+    public static function normalize_website($raw) {
+        if(!is_string($raw))return null;
+        $raw=trim($raw);
+        if($raw==='')return '';
+        $url=esc_url_raw($raw,array('http','https'));
+        return $url&&wp_parse_url($url,PHP_URL_HOST)&&strlen($url)<=500?$url:null;
+    }
+
     public static function validate($input, $public) {
         $email_raw = trim(self::field($input, 'email'));
         $email = strtolower(sanitize_email($email_raw));
@@ -105,9 +171,8 @@ final class SparkSprint_Leads {
         if ($public && self::field($input, 'reply_consent') !== '1') {
             return new WP_Error('consent', 'Permission to reply is required for this inquiry.');
         }
-        $website_raw = trim(self::field($input, 'website'));
-        $website = $website_raw === '' ? '' : esc_url_raw($website_raw, array('http', 'https'));
-        if ($website_raw !== '' && (!$website || !wp_parse_url($website, PHP_URL_HOST) || strlen($website) > 500)) {
+        $website = self::normalize_website(self::field($input,'website'));
+        if ($website === null) {
             return new WP_Error('invalid_url', 'Enter a valid website URL, or leave it blank.');
         }
         return array(
@@ -127,6 +192,7 @@ final class SparkSprint_Leads {
             'consent_at' => $public ? current_time('mysql', true) : null,
             'created_at' => current_time('mysql', true),
             'updated_at' => current_time('mysql', true),
+            'notes' => $public ? self::limit(trim(($service==='Social media'?self::social_plan(self::field($input,'ss_social_plan')):'').' '.sanitize_textarea_field(self::field($input,'inquiry_message'))),2000) : '',
         );
     }
 
@@ -155,7 +221,9 @@ final class SparkSprint_Leads {
     private static function public_redirect($status) {
         $referer = wp_get_referer();
         $base = wp_validate_redirect($referer ?: home_url('/'), home_url('/'));
-        wp_safe_redirect(add_query_arg('ss_lead', $status, remove_query_arg('ss_lead', $base)), 303);
+        $args=['ss_lead'=>$status];
+        nocache_headers();
+        wp_safe_redirect(add_query_arg($args,remove_query_arg(['ss_lead','ss_audit_receipt'],$base)),303);
         exit;
     }
 
@@ -181,10 +249,18 @@ final class SparkSprint_Leads {
             set_transient($bucket, $attempts + 1, 10 * MINUTE_IN_SECONDS);
         }
         $result = self::create($_POST, true);
+        // Internal success signal only: no personal data or external tracking.
+        // A duplicate, honeypot, or failed write is not a new conversion.
+        if ($result === 'created') {
+            do_action('sparksprint_public_lead_saved', 'website_inquiry');
+            do_action('sparksprint_shortcode_lead_notice', 'website_inquiry');
+            // First-party, PII-free signal only after new CRM row was saved.
+            do_action('sparksprint_public_conversion_created','lead_shortcode',self::field($_POST,'service'));
+        }
         self::public_redirect(is_wp_error($result) ? 'retry' : 'received');
     }
 
-    private static function fields() {
+    private static function fields($default_service='') {
         $fields = array('business' => array('Business name', 'text', 191, true),
             'contact_name' => array('Contact name', 'text', 191, false),
             'email' => array('Business email', 'email', 254, true),
@@ -198,12 +274,12 @@ final class SparkSprint_Leads {
         }
         echo '<p><label>Service<br><select name="service" required><option value="">Choose a service</option>';
         foreach (self::services() as $service) {
-            printf('<option value="%s">%s</option>', esc_attr($service), esc_html($service));
+            printf('<option value="%s"%s>%s</option>', esc_attr($service), $service===$default_service?' selected':'', esc_html($service));
         }
         echo '</select></label></p>';
     }
 
-    public static function form() {
+    public static function form($atts=array()) {
         ob_start();
         $notice = sanitize_key(self::field($_GET, 'ss_lead'));
         if ($notice === 'received') {
@@ -211,10 +287,16 @@ final class SparkSprint_Leads {
         } elseif ($notice === 'retry') {
             echo '<p role="alert">We could not record this inquiry. Please refresh, check your fields and try again later.</p>';
         }
-        printf('<form method="post" action="%s" class="sparksprint-lead-form">', esc_url(admin_url('admin-post.php')));
+        $social_mode=is_array($atts)&&($atts['social_plan']??'')==='1';
+        $audit_mode=is_array($atts)&&($atts['audit']??'')==='1'&&!$social_mode;
+        if($audit_mode)echo '<style>.ss-audit-form{max-width:760px;margin:20px auto;padding:24px;border:1px solid #64748b;border-radius:12px;background:#f8fafc;color:#162438;box-sizing:border-box}.ss-audit-form label{font-weight:650;color:#1e293b}.ss-audit-form input:not([type=hidden]):not([type=checkbox]){display:block;width:100%;border:1px solid #64748b;border-radius:7px;padding:10px;box-sizing:border-box;background:white;color:#162438}.ss-audit-form input::placeholder{color:#475569;opacity:1}.ss-audit-form input:focus-visible,.ss-audit-form button:focus-visible{outline:2px solid #4632da;outline-offset:2px}.ss-audit-form button{background:#4632da;color:white;padding:12px 20px;border:1px solid #4632da;border-radius:8px;font-weight:650}.ss-audit-form p{margin:12px 0}</style>';
+        printf('<form method="post" action="%s" class="sparksprint-lead-form%s">', esc_url(admin_url('admin-post.php')),$audit_mode?' ss-audit-form':'');
         echo '<input type="hidden" name="action" value="sparksprint_lead_submit">';
         wp_nonce_field('sparksprint_lead_submit', 'ss_lead_nonce');
-        self::fields();
+        if($audit_mode){
+            echo '<input type="hidden" name="service" value="Website audit"><p><label>Business name<br><input name="business" type="text" maxlength="191" required></label></p><p><label>Business email<br><input name="email" type="email" maxlength="254" required></label></p><p><label>Website URL<br><input name="website" type="url" maxlength="500" required placeholder="https://yourwebsite.ca/"></label></p><p><label>Contact name (optional)<br><input name="contact_name" maxlength="191"></label></p><p><label>Phone (optional)<br><input name="phone" type="tel" maxlength="60"></label></p>';
+        }else self::fields($social_mode?'Social media':'');
+        if($social_mode)echo '<input type="hidden" name="ss_social_plan" value=""><p>For this quotation request, choose Social media as the service.</p>';
         echo '<p>Business contact details only. Do not submit medical, patient, financial or other sensitive information.</p>';
         $policy = get_privacy_policy_url();
         if ($policy) {
@@ -223,7 +305,7 @@ final class SparkSprint_Leads {
         echo '<p><label><input type="checkbox" name="reply_consent" value="1" required> I agree to be contacted about this business inquiry.</label></p>';
         echo '<p><label><input type="checkbox" name="marketing_consent" value="1"> Optional: I agree to receive marketing updates from this business. I can withdraw consent at any time.</label></p>';
         echo '<div hidden aria-hidden="true"><label>Leave blank <input name="website_confirm" tabindex="-1" autocomplete="off"></label></div>';
-        echo '<p><button type="submit">Request a consultation</button></p></form>';
+        echo '<p><button type="submit">'.($audit_mode?'Request my free audit':'Request a consultation').'</button></p></form>';
         return ob_get_clean();
     }
 
@@ -276,6 +358,12 @@ final class SparkSprint_Leads {
             'notes' => self::limit(sanitize_textarea_field(self::field($_POST, 'notes')), 4000),
             'updated_at' => current_time('mysql', true),
         );
+        // Old forms without this field leave the stored URL unchanged; never touch consent on correction.
+        if(isset($_POST['website'])){
+            $website=self::normalize_website(is_string($_POST['website'])?wp_unslash($_POST['website']):null);
+            if($website===null)self::admin_redirect('invalid');
+            $data['website']=$website;
+        }
         if (!$lead->opted_out && self::field($_POST, 'opted_out') === '1') {
             $data['opted_out'] = 1;
             $data['opted_out_at'] = current_time('mysql', true);
@@ -307,7 +395,7 @@ final class SparkSprint_Leads {
         $page = min($page, $pages);
         $rows = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$table} ORDER BY id DESC LIMIT %d OFFSET %d", 20, ($page - 1) * 20));
         printf('<p>%d records. Page %d of %d.</p>', $count, $page, $pages);
-        echo '<table class="widefat striped"><thead><tr><th>Business / contact</th><th>Service / source</th><th>Permissions</th><th>Manual lead management</th></tr></thead><tbody>';
+        echo '<table class="widefat striped" data-ss-record-table="Lead register" data-ss-record-columns="0,1,2"><thead><tr><th>Business / contact</th><th>Service / source</th><th>Permissions</th><th>Manual lead management</th></tr></thead><tbody>';
         foreach ($rows as $row) {
             printf('<tr><td><strong>%s</strong><br>Lead #%d<br>%s<br>%s<br>%s<br>%s<br>%s<br>%s</td>',
                 esc_html($row->business), (int) $row->id, esc_html($row->contact_name), esc_html($row->email), esc_html($row->phone), esc_html($row->website), esc_html($row->industry), esc_html($row->location));
@@ -339,6 +427,7 @@ final class SparkSprint_Leads {
                 printf('<option value="%s" %s>%s</option>', esc_attr($status), selected($row->status, $status, false), esc_html($status));
             }
             printf('</select></label><br><label>Follow-up date <input type="date" name="followup" value="%s"></label><br><label>Notes (business data only)<br><textarea name="notes" maxlength="4000" rows="3" cols="35">%s</textarea></label><br>', esc_attr($row->followup ?? ''), esc_textarea($row->notes ?? ''));
+            printf('<label>Website (clean public HTTP(S) URL for manual audit)<input type="url" name="website" maxlength="500" value="%s"></label><br>',esc_attr($row->website));
             if (!$row->opted_out) {
                 echo '<label><input type="checkbox" name="opted_out" value="1"> Record do-not-contact request (cannot be reversed here)</label><br>';
             }
@@ -364,3 +453,4 @@ final class SparkSprint_Leads {
 
 register_activation_hook(__FILE__, array('SparkSprint_Leads', 'install'));
 SparkSprint_Leads::boot();
+

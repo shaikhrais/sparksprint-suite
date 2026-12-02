@@ -1,0 +1,41 @@
+# SparkSprint tracking audit and staging acceptance
+Date: 2026-12-02. Production inspection read-only. No GTM publishing, production tracking settings changes, ad launch or spend approved.
+
+## Observed baseline
+- GTM-P8FGFV2B: authenticated Spark Sprint account, account 6209493087, container 173244104. Published version 1 Empty Container (2023-12-15); default workspace zero changes. Tag Assistant connected to /free-website-seo-audit/ and reported GTM-P8FGFV2B not found.
+- On-page Google tag GT-WV3CJ3R (Site Kit), destinations G-1KPPN2LZ4Y and AW-11434532273. Tag Assistant recorded Google Ads Page View and Remarketing hits; signed-in context only. Script defaults for analytics_storage, ad_storage, ad_user_data and ad_personalization denied; Tag Assistant page-level update/current state granted. Anonymous accept/reject/withdrawal remains NOT RUN.
+- Meta Pixel 288910914152185 under Spark Sprint Media ad account 201534403022408, business 2256123337917244. WooCommerce partner browser and server PageView entries with matching event IDs, deduplicated in Events Manager. Active warning requires domain confirmation for sparksprint.ca. No Lead test verified. DOM contains a noscript image request target facebook.com/tr with same pixel ID, PageView and noscript=1. It is outside ordinary JS flow; presence alone does not prove request transmission.
+- WordPress SparkSprint Analytics independent loader blocked by active Site Kit. Consent bridge enabled and explicitly not a universal blocker. Contact/audit GA4 and Meta audit conversion switches disabled; GA4 target configured, Meta audit target blank. MS Clarity standalone plugin inactive, no Clarity detected in sampled signed-in DOM; project ID and whole-site runtime unverified.
+- Google Analytics Admin account 295593525/property 418893022 showed internal error on retry. DebugView and stream settings BLOCKED. Raw browser HAR unavailable; Tag Assistant Hits Sent, Events Manager, and DOM evidence are not a full network capture.
+- Source audit found prior generic Elementor success could count duplicate inquiries; audit receipt was in query string and could be observed by earlier loaders. Public registration is an onboarding enquiry, not actual self-service registration. Don't infer account creation.
+- Older main 97a0253 audit predates development branch. Latest code alone does not prove actual delivery.
+
+## Staged implementation and GTM mapping
+Candidate aac4b351e05077591fe0dde44bad05900128b322 (supersedes dabbf7e). Analytics 0.2.5, Leads 0.1.7, Booking 0.1.2; exact CI 46908345769.
+- New created-only server receipt and allowed origin/path checks; ignore duplicate, rejected and honeypot flows. Receipt in short-lived HttpOnly cookie, no URL token. Disabled/direct/GTM transport with no live provider IDs by default. Dedicated event paths `ss_lead_analytics` and `ss_lead_marketing` use separately granted consent, fixed source, random event_id, canonical page_location and blank page_referrer.
+- Configure in a **separate staging-only GTM container, GA4 stream and Meta dataset**; don't publish live container. Custom event trigger ss_lead_analytics -> GA4 generate_lead, require analytics storage/permission again at tag. ss_lead_marketing -> Meta Lead, require marketing permission and use same event_id if browser/server duplicate. No arbitrary form text, email, telephone, contact name, CRM IDs, receipt tokens or full URL query strings. Registration separate sign_up / CompleteRegistration only after verified new eligible account creation; registration is blocked pending real flow.
+- Centralize optional tracking in one reviewed owner: stage Site Kit tag-output disable and WooCommerce tracking/automatic matching/CAPI disable without disabling commerce/catalog functionality; remove ungated noscript tracking from staged source. Do not disable CRM, payment/checkout or chat. No production settings changes. Default deny before any optional scripts; independently grant analytics and marketing. On withdrawal stop dispatch, revoke provider consent, clear relevant supported first-party tracking data, reload no optional tags. No retroactive conversions. Verify each provider actual browser requests.
+- Staging host and destinations have not yet been verified. Do not copy production credentials/data into staging. Existing WordPress synthetic workflow is not provider delivery proof.
+
+## Acceptance matrix (required, no fabricated passes)
+| Case | Baseline or stage |
+| --- | --- |
+| Account/container and Meta PageView ownership | PASS (observed narrowly) |
+| Live GTM inserted and nonempty | FAIL |
+| Conversion switches/live successful Leads | FAIL (switches off, no qualified events demonstrated) |
+| Meta domain confirmation | FAIL, active diagnostic |
+| Facebook noscript consent isolation | FAIL evidence gate, bypass request not proven |
+| GA4 DebugView | BLOCKED |
+| Every route, duplicate source and Clarity ID | PARTIAL |
+| Source fixed success-only behavior / fixture tests | PASS for reported local Node fixtures; CI pending |
+| Anonymous desktop/mobile pre-consent, reject, accept, withdraw | NOT RUN |
+| Staging contact/audit/consultation/service CRM + actual provider delivery | NOT RUN |
+| Failed/honeypot/repeated submission and reload, raw HAR PII review | fixture coverage only; provider/browser NOT RUN |
+| Customer registration | BLOCKED (no verified public self-service path) |
+| Advertising readiness | NO-GO |
+
+## Deployment and rollback plan
+1. Finish exact CI and artifact hashes. Validate actual isolated hosting copy and test-only providers, consent and successful CRM capture with synthetic records, desktop/mobile and screenshot/HAR evidence; test duplicate and rejected flows. Check no provider payload contains personal/receipt/transaction data. Never rely on email receipt alone.
+2. Record production plugin versions and backup with tested restore. Export provider config and GTM prior live version separately.
+3. Obtain explicit owner approval to deploy reviewed plugin packages and publish GTM. Coordinate provider source de-duplication with approved GTM version. Verify read-only live behavior first.
+4. If errors, leakage, duplicate events, or broken CRM flow, disable measurement, restore prior archives/settings and GTM version, verify lead form functionality. No advertising spend until readiness checks pass.
