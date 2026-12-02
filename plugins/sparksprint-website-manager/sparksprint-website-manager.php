@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Website Manager
  * Description: Administrator-only published-page technical SEO, sitemap and basic performance reports.
- * Version: 0.5.7
+ * Version: 0.5.8
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -20,7 +20,7 @@ require_once __DIR__.'/includes/dashboard-access.php';
 require_once __DIR__.'/includes/screenshot-pdf.php';
 
 final class SparkSprint_Website_Manager {
-    const VERSION='0.5.7';
+    const VERSION='0.5.8';
     const CAP='manage_options';
     const PAGE='sparksprint-website-manager';
     const OPTION='sparksprint_website_audit_v1';
@@ -119,7 +119,7 @@ final class SparkSprint_Website_Manager {
             SparkSprint_Report_History::download_form('',$name);echo '</article>';
         }
         echo '</div></section>';
-        echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a></p>';
+        echo '<h3>Page-level measurements</h3><p>Results are sorted by slowest successful fetch. Reload after a batch for the full updated table. <a href="'.esc_url(admin_url('tools.php?page='.self::PAGE)).'">Full SEO findings</a> · <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Mobile and desktop PageSpeed Insights</a> · <a href="'.esc_url(admin_url('tools.php?page=sparksprint-google-pagespeed')).'">Run and save Google lab results</a></p>';
         self::render_performance_table($rows);
         SparkSprint_Website_Health_Center::render($state); SparkSprint_AI_Readiness::render($state); SparkSprint_Indexing_Controls::render(); self::render_link_findings($state); if(class_exists('SparkSprint_Indexing_Evidence'))SparkSprint_Indexing_Evidence::render();
         echo '<h3>HTTP failures and exclusions</h3><div class="sswa-table"><table><thead><tr><th>Page</th><th>HTTP</th><th>Fetch ms</th><th>Finding</th></tr></thead><tbody>';
@@ -486,3 +486,93 @@ SparkSprint_Hosting_Privacy_Evidence::boot();
 
 require_once __DIR__.'/includes/accessibility-evidence.php';
 SparkSprint_Accessibility_Evidence::boot();
+
+/** Read-only, owner-initiated Google PageSpeed Insights lab evidence. */
+final class SparkSprint_Google_PageSpeed {
+    const PAGE='sparksprint-google-pagespeed';
+    const OPTION='sparksprint_google_pagespeed_v1';
+    static function boot(){
+        add_action('admin_menu',array(__CLASS__,'menu'));
+        add_action('admin_post_ss_google_pagespeed_run',array(__CLASS__,'run'));
+    }
+    static function menu(){add_management_page('Google PageSpeed Insights','SS Google PageSpeed','manage_options',self::PAGE,array(__CLASS__,'screen'));}
+    static function urls(){
+        $home=home_url('/');
+        $urls=array();
+        $front=(int)get_option('page_on_front');
+        if(SparkSprint_Website_Manager::public_page_url($home,$home)&&(!$front||get_option('show_on_front')!=='page'||(get_post_status($front)==='publish'&&get_post_field('post_password',$front)==='')))$urls[$home]=$home;
+        $ids=get_posts(array('post_type'=>'page','post_status'=>'publish','has_password'=>false,'numberposts'=>100,'fields'=>'ids','no_found_rows'=>true));
+        foreach($ids as $id){
+            $url=get_permalink($id);
+            if(SparkSprint_Website_Manager::public_page_url($url,$home))$urls[$url]=get_the_title($id).' — '.$url;
+        }
+        return $urls;
+    }
+    static function normalize($data){
+        if(!is_array($data)||!empty($data['error'])||!empty($data['lighthouseResult']['runtimeError']))return null;
+        $l=$data['lighthouseResult']??array();$scores=array();$metrics=array();$findings=array();
+        foreach(array('performance','accessibility','best-practices','seo') as $k){
+            $v=$l['categories'][$k]['score']??null;
+            $scores[$k]=is_numeric($v)&&$v>=0&&$v<=1?(int)round($v*100):null;
+        }
+        if($scores['performance']===null)return null;
+        foreach(array('first-contentful-paint','largest-contentful-paint','speed-index','total-blocking-time','cumulative-layout-shift') as $k){
+            $v=$l['audits'][$k]['displayValue']??'';
+            if(is_string($v)&&$v!=='')$metrics[$k]=sanitize_text_field($v);
+        }
+        foreach((array)($l['audits']??array()) as $k=>$v){
+            if(count($findings)>=12)break;
+            if(!is_array($v)||!is_numeric($v['score']??null)||$v['score']>=0.9||empty($v['title']))continue;
+            $findings[]=array('title'=>sanitize_text_field($v['title']),'value'=>sanitize_text_field($v['displayValue']??''));
+        }
+        return array('scores'=>$scores,'metrics'=>$metrics,'findings'=>$findings,'lighthouse'=>sanitize_text_field($l['lighthouseVersion']??''),'final_url'=>esc_url_raw($l['finalDisplayedUrl']??($l['finalUrl']??'')));
+    }
+    static function run(){
+        if(!current_user_can('manage_options'))wp_die('Access denied.','',array('response'=>403));
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('POST required.','',array('response'=>405));
+        check_admin_referer('ss_google_pagespeed_run');
+        $url=isset($_POST['url'])&&is_string($_POST['url'])?wp_unslash($_POST['url']):'';
+        $strategy=isset($_POST['strategy'])&&is_string($_POST['strategy'])?wp_unslash($_POST['strategy']):'';
+        if(!isset(self::urls()[$url])||!in_array($strategy,array('mobile','desktop'),true))wp_die('Select an eligible public page and device.','',array('response'=>400));
+        if(get_transient('ss_psi_busy'))wp_die('A recent request is still running. Try again in a minute.','',array('response'=>429));
+        set_transient('ss_psi_busy',1,90);
+        $api='https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url='.rawurlencode($url).'&strategy='.$strategy.'&category=performance&category=accessibility&category=best-practices&category=seo';
+        if(defined('SPARKSPRINT_PAGESPEED_API_KEY')&&is_string(SPARKSPRINT_PAGESPEED_API_KEY)&&SPARKSPRINT_PAGESPEED_API_KEY!=='')$api.='&key='.rawurlencode(SPARKSPRINT_PAGESPEED_API_KEY);
+        $response=wp_safe_remote_get($api,array('timeout'=>55,'redirection'=>0,'sslverify'=>true,'limit_response_size'=>4194304,'headers'=>array('Accept'=>'application/json')));
+        $status=is_wp_error($response)?0:(int)wp_remote_retrieve_response_code($response);
+        $result=$status===200?self::normalize(json_decode(wp_remote_retrieve_body($response),true)):null;
+        $rows=get_option(self::OPTION,array());if(!is_array($rows))$rows=array();
+        $id=hash('sha256',$url.'|'.$strategy);
+        $rows[$id]=array('url'=>$url,'device'=>$strategy,'attempted'=>gmdate('Y-m-d H:i:s').' UTC','status'=>$status,'result'=>$result);
+        if(count($rows)>200)$rows=array_slice($rows,-200,null,true);
+        update_option(self::OPTION,$rows,false);
+        delete_transient('ss_psi_busy');
+        wp_safe_redirect(admin_url('tools.php?page='.self::PAGE));exit;
+    }
+    static function screen(){
+        if(!current_user_can('manage_options'))wp_die('Access denied.','',array('response'=>403));
+        echo '<div class="wrap"><h1>Google PageSpeed Insights</h1><p>Request a real Lighthouse lab test from Google for a selected public SparkSprint page. Only the public URL and device are sent. No private pages, visitor data or automatic fixes. Scores may vary; real-user Core Web Vitals are separate.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_google_pagespeed_run">';
+        wp_nonce_field('ss_google_pagespeed_run');
+        echo '<label>Published page <select name="url">';
+        foreach(self::urls() as $url=>$label)echo '<option value="'.esc_attr($url).'">'.esc_html($label).'</option>';
+        echo '</select></label> <label>Device <select name="strategy"><option value="mobile">Mobile</option><option value="desktop">Desktop</option></select></label> ';
+        submit_button('Run Google test','primary','submit',false);
+        echo '</form><p>Google may rate-limit requests without an API key. <a href="https://pagespeed.web.dev/" target="_blank" rel="noopener noreferrer">Open official PageSpeed Insights</a>.</p><h2>Saved Google results</h2>';
+        $rows=get_option(self::OPTION,array());
+        if(!is_array($rows)||!$rows)echo '<p>Not measured yet.</p>';
+        else foreach(array_reverse($rows) as $row){
+            echo '<section style="background:#fff;border:1px solid #ccd0d4;padding:16px;margin:12px 0"><h3>'.esc_html(($row['device']??'').' — '.($row['url']??'')).'</h3><p>'.esc_html($row['attempted']??'').'</p>';
+            $r=$row['result']??null;
+            if(!$r){echo '<p>Not measured — Google request unavailable (HTTP '.esc_html((string)($row['status']??0)).').</p></section>';continue;}
+            echo '<p>Lab scores · Lighthouse '.esc_html($r['lighthouse']).' · Final URL: '.esc_html($r['final_url']).'</p><ul>';
+            foreach($r['scores'] as $k=>$v)echo '<li><strong>'.esc_html(ucwords(str_replace('-',' ',$k))).':</strong> '.esc_html($v===null?'Unavailable':(string)$v.'/100').'</li>';
+            echo '</ul><h4>Lab metrics</h4><ul>';
+            foreach($r['metrics'] as $k=>$v)echo '<li>'.esc_html($k.': '.$v).'</li>';
+            echo '</ul><h4>Google findings</h4><ul>';
+            foreach($r['findings'] as $v)echo '<li>'.esc_html($v['title'].' '.$v['value']).'</li>';
+            echo '</ul></section>';
+        }
+        echo '</div>';
+    }
+}
+SparkSprint_Google_PageSpeed::boot();
