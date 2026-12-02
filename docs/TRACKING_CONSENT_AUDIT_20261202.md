@@ -1,5 +1,5 @@
 # SparkSprint tracking audit and staging acceptance
-Date: 2026-12-02. Production inspection read-only. No GTM publishing, production tracking settings changes, ad launch or spend approved.
+Date: 2026-12-02. Initial inspection was read-only. Later owner-approved changes are recorded below; no GTM publishing or ad launch/spend. All baseline observations below are historical, not current acceptance results.
 
 ## Observed baseline
 - GTM-P8FGFV2B: authenticated Spark Sprint account, account 6209493087, container 173244104. Published version 1 Empty Container (2023-12-15); default workspace zero changes. Tag Assistant connected to /free-website-seo-audit/ and reported GTM-P8FGFV2B not found.
@@ -17,7 +17,7 @@ Main merge d97bc3e632dc64874b1827fe0f911fdc231adb39 from scoped PR #18; exact ma
 - Centralize optional tracking in one reviewed owner: stage Site Kit tag-output disable and WooCommerce tracking/automatic matching/CAPI disable without disabling commerce/catalog functionality; remove ungated noscript tracking from staged source. Do not disable CRM, payment/checkout or chat. No production settings changes. Default deny before any optional scripts; independently grant analytics and marketing. On withdrawal stop dispatch, revoke provider consent, clear relevant supported first-party tracking data, reload no optional tags. No retroactive conversions. Verify each provider actual browser requests.
 - Hostinger confirms an existing separately managed staging host ssstage.sparksprint.ca, created November 27, 2026. Both direct WP admin and official Hostinger Staging Admin Panel redirect were blocked by HTTP authentication in the browser. Test-only provider destinations are not verified. Do not copy production credentials/data into staging. Existing WordPress synthetic workflow is not provider delivery proof.
 
-## Acceptance matrix (required, no fabricated passes)
+## Historical acceptance matrix (superseded where indicated below)
 | Case | Baseline or stage |
 | --- | --- |
 | Account/container and Meta PageView ownership | PASS (observed narrowly) |
@@ -33,6 +33,15 @@ Main merge d97bc3e632dc64874b1827fe0f911fdc231adb39 from scoped PR #18; exact ma
 | Failed/honeypot/repeated submission and reload, raw HAR PII review | fixture coverage only; provider/browser NOT RUN |
 | Customer registration | BLOCKED (no verified public self-service path) |
 | Advertising readiness | NO-GO |
+
+## Verified follow-up and remaining readiness gates (2026-12-02, 16:17 UTC)
+- Owner-approved Meta domain allowlist saved as sparksprint.ca and subdomains; readback confirmed. Diagnostic clearance and staging exclusion not proven.
+- Owner-approved WordPress WPCode PHP snippet 742 active. Source and fixture committed in 5dcecaa74c61e24d4d6cd3c72961c87badeaa3db; signed-in homepage and audit page both showed zero matching Meta noscript/img elements after reload. This is DOM evidence only, not anonymous network or consent proof. Rollback: deactivate snippet 742.
+- GTM unpublished workspace contains the analytics and marketing custom event triggers and paused GA4 event/base tags. No published changes. Live GTM insertion remains unverified/failed at last Tag Assistant check. Do not duplicate Site Kit or WooCommerce.
+- CI checkout runtime updated to actions/checkout@v6.0.3 on main commit 00fc17eb9d1edc40913202c346785d20da2c847f. Build 235 run 46921889039 attempt 2: standalone job 143612440187 and wordpress-synthetic job 143612440479 both passed, 28/28 WordPress smoke checks, no failed steps or checkout Node 20 warnings. CI is not proof of live analytics delivery.
+- Live conversion switches remain disabled deliberately; actual GA4 DebugView, staging access, anonymous consent, registration and provider delivery remain unverified. No advertising spend is authorized or recommended until these gates pass.
+- Updated 25-case matrix: PASS (narrow evidence) #1 inventory, #2 GTM ownership, #4 Google destinations, #8 Meta PageView, #9 saved allowlist, #10 signed-in noscript removal, #13 consent bridge, #15 main merge, #16 JS fixtures, #17 CI. FAIL #3 live GTM, #14 live conversion switches, #25 advertising readiness. BLOCKED/NOT RUN #5 DebugView, #18 staging access, #19 anonymous consent, #20 qualifying CRM flow, #21 registration, #24 provider conversion. PARTIAL #6 consent defaults, #7 network evidence, #11 Clarity, #12 duplicate sources, #22 failure/dedup, #23 PII.
+- Do not report a failed readiness gate as a failed GitHub Actions test. The previously delivered PDF predates the latest CI rerun; these facts supersede the historical matrix for #9 and #10.
 
 ## Deployment and rollback plan
 1. Exact main CI passed; verify staging artifact hashes before installation. Validate actual isolated hosting copy and test-only providers, consent and successful CRM capture with synthetic records, desktop/mobile and screenshot/HAR evidence; test duplicate and rejected flows. Check no provider payload contains personal/receipt/transaction data. Never rely on email receipt alone.
