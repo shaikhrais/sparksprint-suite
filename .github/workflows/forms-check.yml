@@ -1,0 +1,18 @@
+name: SparkSprint Forms checks
+on:
+  push:
+    paths:
+      - 'plugins/sparksprint-forms/**'
+      - '.github/workflows/forms-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  forms:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - name: Check Forms PHP syntax
+        run: find plugins/sparksprint-forms -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Run standalone schema fixtures
+        run: php plugins/sparksprint-forms/tests/schema-test.php
