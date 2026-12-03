@@ -39,10 +39,19 @@ check(strpos($html, 'for="fixture-email"') !== false && strpos($html, 'aria-desc
 check(strpos($html, 'selected="selected"') !== false, 'selected field value retained');
 check(strpos($html, 'Hello &amp; goodbye') !== false, 'text safely escaped for display');
 
-function get_option($key, $default = false) { return $GLOBALS['fixture_option'] ?? $default; }
+function get_option($key, $default = false) { return $GLOBALS['fixture_options'][$key] ?? ($key === 'sparksprint_forms_draft_schema' ? ($GLOBALS['fixture_option'] ?? $default) : $default); }
 require __DIR__ . '/../includes/class-form-builder.php';
 check(count(SparkSprint_Form_Builder::draft()) === 5, 'default builder schema available');
 $GLOBALS['fixture_option'] = [['id'=>'customer','label'=>'Customer','type'=>'text','required'=>true]];
 check(isset(SparkSprint_Form_Builder::draft()['customer']), 'stored draft schema read back');
 $GLOBALS['fixture_option'] = [['id'=>'invalid id','label'=>'Invalid','type'=>'text']];
 check(count(SparkSprint_Form_Builder::draft()) === 5, 'invalid draft falls back to defaults');
+
+$GLOBALS['fixture_options'] = [
+    SparkSprint_Form_Builder::CATALOG => ['form_a'=>'Audit','form_b'=>'Booking'],
+    SparkSprint_Form_Builder::OPTION . '_form_a' => [['id'=>'website','type'=>'url','label'=>'Website']],
+    SparkSprint_Form_Builder::OPTION . '_form_b' => [['id'=>'date','type'=>'date','label'=>'Appointment']]
+];
+check(count(SparkSprint_Form_Builder::catalog()) === 3, 'multiple named drafts listed');
+check(isset(SparkSprint_Form_Builder::draft('form_a')['website']), 'audit draft schema isolated');
+check(isset(SparkSprint_Form_Builder::draft('form_b')['date']), 'booking draft schema isolated');
