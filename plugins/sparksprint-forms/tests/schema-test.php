@@ -38,3 +38,11 @@ check(strpos($html, 'name="ss_fields[email]"') !== false, 'field names bound to 
 check(strpos($html, 'for="fixture-email"') !== false && strpos($html, 'aria-describedby="fixture-email-error"') !== false, 'accessible label and error binding');
 check(strpos($html, 'selected="selected"') !== false, 'selected field value retained');
 check(strpos($html, 'Hello &amp; goodbye') !== false, 'text safely escaped for display');
+
+function get_option($key, $default = false) { return $GLOBALS['fixture_option'] ?? $default; }
+require __DIR__ . '/../includes/class-form-builder.php';
+check(count(SparkSprint_Form_Builder::draft()) === 5, 'default builder schema available');
+$GLOBALS['fixture_option'] = [['id'=>'customer','label'=>'Customer','type'=>'text','required'=>true]];
+check(isset(SparkSprint_Form_Builder::draft()['customer']), 'stored draft schema read back');
+$GLOBALS['fixture_option'] = [['id'=>'invalid id','label'=>'Invalid','type'=>'text']];
+check(count(SparkSprint_Form_Builder::draft()) === 5, 'invalid draft falls back to defaults');
