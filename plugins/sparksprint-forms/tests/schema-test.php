@@ -26,3 +26,15 @@ check(count($r['errors']) === 4, 'validation errors collected together on submit
 check($r['values']['notes'] === '', 'optional field can remain blank');
 try { SparkSprint_Form_Schema::normalize([$fields[0],$fields[0]]); throw new RuntimeException('duplicate field accepted'); }
 catch (InvalidArgumentException $e) { echo "PASS: duplicate schema identifier rejected\n"; }
+
+function esc_attr($v) { return htmlspecialchars($v, ENT_QUOTES, 'UTF-8'); }
+function esc_html($v) { return esc_attr($v); }
+function esc_textarea($v) { return esc_attr($v); }
+function checked($v, $other, $echo = false) { return $v === $other ? ' checked="checked"' : ''; }
+function selected($v, $other, $echo = false) { return $v === $other ? ' selected="selected"' : ''; }
+require __DIR__ . '/../includes/class-form-renderer.php';
+$html = SparkSprint_Form_Renderer::fields($schema, 'fixture', ['service'=>'SEO','notes'=>'Hello & goodbye'], ['email'=>'Required']);
+check(strpos($html, 'name="ss_fields[email]"') !== false, 'field names bound to schema');
+check(strpos($html, 'for="fixture-email"') !== false && strpos($html, 'aria-describedby="fixture-email-error"') !== false, 'accessible label and error binding');
+check(strpos($html, 'selected="selected"') !== false, 'selected field value retained');
+check(strpos($html, 'Hello &amp; goodbye') !== false, 'text safely escaped for display');
