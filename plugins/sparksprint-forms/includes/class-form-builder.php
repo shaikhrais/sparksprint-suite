@@ -106,6 +106,7 @@ final class SparkSprint_Form_Builder {
         wp_nonce_field('sparksprint_forms_new_draft');
         echo '<label>New form name <input name="ss_form_label" maxlength="180" required></label> <button class="button">Create draft</button></form>';
         $status = isset($_GET['ss_builder']) && is_string($_GET['ss_builder']) ? sanitize_key(wp_unslash($_GET['ss_builder'])) : '';
+        if ($status === 'published') echo '<div class="notice notice-success"><p>Published revision saved.</p></div>';
         if ($status === 'saved') echo '<div class="notice notice-success"><p>Draft saved.</p></div>';
         if ($status === 'error') echo '<div class="notice notice-error"><p>Draft was not saved. Check field identifiers, labels, types and choices.</p></div>';
         echo '<h2>Form builder — draft</h2><p>Edit fields below. Use a unique lowercase identifier. Choices use one option per line. This draft does not change any live form.</p>';
@@ -129,5 +130,6 @@ final class SparkSprint_Form_Builder {
         echo '<h2>Saved form preview</h2><p>Preview only. No submission or data storage.</p><div style="max-width:640px"><fieldset disabled>';
         echo SparkSprint_Form_Renderer::fields($draft, 'ss-builder-preview');
         echo '</fieldset></div>';
+        SparkSprint_Form_Revisions::controls($key);
     }
 }
