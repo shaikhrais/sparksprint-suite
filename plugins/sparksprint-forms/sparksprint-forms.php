@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Forms
  * Description: Central registry for public enquiry forms; delegates validation and storage to existing SparkSprint CRM and Booking controllers.
- * Version: 0.1.2
+ * Version: 0.1.3
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -13,9 +13,10 @@ if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/includes/class-form-schema.php';
 require_once __DIR__ . '/includes/class-form-renderer.php';
 require_once __DIR__ . '/includes/class-form-builder.php';
+require_once __DIR__ . '/includes/class-form-revisions.php';
 
 final class SparkSprint_Forms {
-    const VERSION = '0.1.2';
+    const VERSION = '0.1.3';
 
     public static function definitions(): array {
         return [
@@ -30,6 +31,7 @@ final class SparkSprint_Forms {
     public static function boot(): void {
         add_shortcode('sparksprint_form', [self::class, 'render']);
         SparkSprint_Form_Builder::boot();
+        SparkSprint_Form_Revisions::boot();
         add_action('admin_menu', [self::class, 'menu']);
     }
 
