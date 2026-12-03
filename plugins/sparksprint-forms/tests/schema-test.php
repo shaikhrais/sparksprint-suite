@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') exit;
 define('ABSPATH', __DIR__);
 function is_email($v) { return filter_var($v, FILTER_VALIDATE_EMAIL); }
 function wp_parse_url($v, $part) { return parse_url($v, $part); }
