@@ -55,3 +55,10 @@ $GLOBALS['fixture_options'] = [
 check(count(SparkSprint_Form_Builder::catalog()) === 3, 'multiple named drafts listed');
 check(isset(SparkSprint_Form_Builder::draft('form_a')['website']), 'audit draft schema isolated');
 check(isset(SparkSprint_Form_Builder::draft('form_b')['date']), 'booking draft schema isolated');
+
+require __DIR__ . '/../includes/class-form-revisions.php';
+$snapshot = SparkSprint_Form_Revisions::snapshot('Audit', array_values(SparkSprint_Form_Builder::draft('form_a')), str_repeat('a',32));
+$GLOBALS['fixture_options'][SparkSprint_Form_Revisions::PREFIX . 'form_a'] = $snapshot;
+$GLOBALS['fixture_options'][SparkSprint_Form_Builder::OPTION . '_form_a'] = [['id'=>'changed','type'=>'text','label'=>'Changed']];
+check(isset(SparkSprint_Form_Revisions::current('form_a')['fields']['website']), 'published schema remains separate from edited draft');
+check(SparkSprint_Form_Revisions::current('form_b') === null, 'unpublished forms have no public revision');
