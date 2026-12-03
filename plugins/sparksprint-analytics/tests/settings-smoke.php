@@ -64,3 +64,26 @@ expect(SparkSprint_Tracking_Ownership::conflicts('google')===[], 'non-Google sou
 expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===['Meta for WooCommerce','Microsoft Clarity'], 'central GTM inventory includes non-Google sources');
 $GLOBALS['network']['active_sitewide_plugins'] = ['facebook-chat-plugin/facebook-chat-plugin.php'=>time()];
 expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===['Meta for WooCommerce','Microsoft Clarity','Facebook Chat'], 'central inventory includes network-active chat');
+
+// Production-only reviewed source exceptions must fail closed on configuration drift.
+define('SS_PROD_GTM_REVIEWED_SOURCES', true);
+function wp_get_environment_type(){return $GLOBALS['env'] ?? 'production';}
+function home_url($path){return 'https://'.($GLOBALS['host'] ?? 'sparksprint.ca').$path;}
+function has_filter($hook,$callback){return $GLOBALS['pixel_filter'] ?? false;}
+function apply_filters($hook,$value){return $GLOBALS['pixel_value'] ?? $value;}
+$GLOBALS['network'] = [];
+$GLOBALS['opts']['active_plugins']=['google-site-kit/google-site-kit.php','facebook-for-woocommerce/facebook-for-woocommerce.php'];
+expect(count(SparkSprint_Tracking_Ownership::conflicts('gtm'))===2,'unverified source settings block GTM');
+$GLOBALS['opts']['googlesitekit_analytics-4_settings']=['useSnippet'=>false];
+$GLOBALS['opts']['googlesitekit_active_modules']=['site-verification','search-console','analytics-4','pagespeed-insights'];
+$GLOBALS['opts']['googlesitekit_conversion_tracking']=['enabled'=>false];
+$GLOBALS['pixel_filter']=PHP_INT_MAX; $GLOBALS['pixel_value']=false;
+expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===[],'reviewed reporting-only and explicitly suppressed sources accepted in production');
+expect(SparkSprint_Tracking_Ownership::conflicts('google')===['Site Kit by Google'],'legacy Google mode stays blocked');
+$GLOBALS['opts']['googlesitekit_active_modules'][]='adsense';
+expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===['Site Kit by Google'],'additional module blocks GTM');
+array_pop($GLOBALS['opts']['googlesitekit_active_modules']);
+$GLOBALS['pixel_value']=true;
+expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===['Meta for WooCommerce'],'filter output drift blocks GTM');
+$GLOBALS['pixel_value']=false; $GLOBALS['env']='staging';
+expect(count(SparkSprint_Tracking_Ownership::conflicts('gtm'))===2,'production exception cannot apply to staging');

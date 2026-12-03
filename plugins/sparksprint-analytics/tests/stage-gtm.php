@@ -36,6 +36,7 @@ $native=0;$host='sparksprint.ca';$env='production';
 check('GTM-P8FGFV2B',SparkSprint_SiteKit_Consent::production_id(),'explicit production configuration');
 check(['/','/contact-us/'],SparkSprint_SiteKit_Consent::production_paths(),'private and registration routes excluded');
 $active=['facebook-for-woocommerce/facebook-for-woocommerce.php'];check('',SparkSprint_SiteKit_Consent::production_id(),'competing Meta integration blocked');
-$active=[];$conflicts=['Site Kit by Google'];check('',SparkSprint_SiteKit_Consent::production_id(),'competing Google integration blocked');
+$active=['google-site-kit/google-site-kit.php'];check('',SparkSprint_SiteKit_Consent::production_id(),'competing Google integration blocked');
+$active=[];
 $conflicts=[];$host='ssstage.sparksprint.ca';check('',SparkSprint_SiteKit_Consent::production_id(),'staging cannot use production container');
 echo "Staging and production GTM server-side isolation checks passed.\n";

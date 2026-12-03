@@ -90,3 +90,6 @@ Production rollback: revert all three packages together to previously verified v
 
 ### Central tracking ownership (0.2.8 candidate)
 `SparkSprint_Tracking_Ownership` inventories known active tracking integrations (including network-active plugins). The Google-only legacy loader and GTM mode share that inventory. Both staging and production GTM now reject active known Google, Meta, Clarity and chat loaders. The consent API bridge and successful-CRM-receipt conversion dispatcher remain separate responsibilities. An inventory is not proof of actual browser traffic; verify provider settings and network behavior before migration. No production gate is removed or enabled automatically.
+
+### Reviewed production sources (0.2.9 candidate)
+The production-only `SS_PROD_GTM_REVIEWED_SOURCES` constant defaults absent. Set it only after confirming actual anonymous browser and provider suppression. Site Kit may remain connected solely for reporting if its exact stored Analytics snippet and conversion switch are false and no unknown/tag-capable modules are active. Meta for WooCommerce may remain connected if the documented disabling filter is installed at maximum priority and evaluates false. Other sources still block GTM; staging and native GA behavior are unchanged. Configuration checks are not a substitute for live network evidence.

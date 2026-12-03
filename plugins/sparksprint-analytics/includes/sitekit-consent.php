@@ -26,8 +26,7 @@ final class SparkSprint_SiteKit_Consent {
             !defined('SS_PROD_GTM_REVIEWED') || SS_PROD_GTM_REVIEWED !== true ||
             !function_exists('wp_get_environment_type') || wp_get_environment_type() !== 'production' ||
             !function_exists('home_url') || strtolower((string)wp_parse_url(home_url('/'), PHP_URL_HOST)) !== 'sparksprint.ca' ||
-            !is_ssl() || SparkSprint_Analytics::active_conflicts() ||
-            !empty(SparkSprint_Analytics::settings()['enabled'])) return '';
+            !is_ssl() || !empty(SparkSprint_Analytics::settings()['enabled'])) return '';
         if (SparkSprint_Tracking_Ownership::conflicts('gtm')) return '';
         return SS_PROD_GTM_ID;
     }
