@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Forms
  * Description: Central registry for public enquiry forms; delegates validation and storage to existing SparkSprint CRM and Booking controllers.
- * Version: 0.1.0
+ * Version: 0.1.1
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -10,8 +10,11 @@
  */
 if (!defined('ABSPATH')) exit;
 
+require_once __DIR__ . '/includes/class-form-schema.php';
+require_once __DIR__ . '/includes/class-form-renderer.php';
+
 final class SparkSprint_Forms {
-    const VERSION = '0.1.0';
+    const VERSION = '0.1.1';
 
     public static function definitions(): array {
         return [
@@ -55,7 +58,17 @@ final class SparkSprint_Forms {
         foreach (self::definitions() as $key => $form) {
             printf('<tr><td>%s</td><td><code>%s</code></td><td>%s</td></tr>', esc_html($form['label']), esc_html('[sparksprint_form type="' . $key . '"]'), shortcode_exists($form['shortcode']) ? 'Yes' : 'No');
         }
-        echo '</tbody></table><p>Registration, account, contract and payment forms are outside this public enquiry registry.</p></div>';
+        echo '</tbody></table><p>Registration, account, contract and payment forms are outside this public enquiry registry.</p>';
+        $schema = SparkSprint_Form_Schema::normalize([
+            ['id'=>'name','type'=>'text','label'=>'Contact name','required'=>true],
+            ['id'=>'email','type'=>'email','label'=>'Email','required'=>true],
+            ['id'=>'service','type'=>'select','label'=>'Service','choices'=>['SEO','Website design','Social media','Other']],
+            ['id'=>'message','type'=>'textarea','label'=>'Message'],
+            ['id'=>'consent','type'=>'checkbox','label'=>'I agree to be contacted about this enquiry.','required'=>true]
+        ]);
+        echo '<h2>Standalone field preview</h2><p>Preview only. Values are not submitted or saved.</p><div class="ss-forms-preview" style="max-width:640px"><fieldset disabled>';
+        echo SparkSprint_Form_Renderer::fields($schema, 'ss-preview');
+        echo '</fieldset></div></div>';
     }
 }
 SparkSprint_Forms::boot();
