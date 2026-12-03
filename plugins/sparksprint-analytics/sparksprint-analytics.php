@@ -2,16 +2,17 @@
 /**
  * Plugin Name: SparkSprint Analytics
  * Description: Independent, consent-first Google Analytics 4 integration for reviewed public pages.
- * Version: 0.2.7
+ * Version: 0.2.8
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  * Text Domain: sparksprint-analytics
  */
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/includes/tracking-ownership.php';
 
 final class SparkSprint_Analytics {
-    const VERSION = '0.2.7';
+    const VERSION = '0.2.8';
     const OPTION  = 'sparksprint_analytics_settings';
     const GROUP   = 'sparksprint_analytics_group';
     const SLUG    = 'sparksprint-analytics';
@@ -59,25 +60,7 @@ final class SparkSprint_Analytics {
     }
 
     public static function active_conflicts() {
-        $installed = (array) get_option( 'active_plugins', array() );
-        if ( is_multisite() ) {
-            $installed = array_merge( $installed, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
-        }
-        $known = array(
-            'google-site-kit' => 'Site Kit by Google',
-            'woocommerce-google-adwords-conversion-tracking-tag' => 'Pixel Manager for WooCommerce',
-            'google-analytics-for-wordpress' => 'MonsterInsights',
-            'duracelltomi-google-tag-manager' => 'GTM4WP',
-            'ga-google-analytics' => 'GA Google Analytics',
-        );
-        $directories = array();
-        foreach ( $installed as $basename ) {
-            if ( is_string( $basename ) ) {
-                $parts = explode( '/', $basename );
-                $directories[] = $parts[0];
-            }
-        }
-        return array_values( array_intersect_key( $known, array_flip( $directories ) ) );
+        return SparkSprint_Tracking_Ownership::conflicts('google');
     }
 
     public static function sanitize( $input ) {

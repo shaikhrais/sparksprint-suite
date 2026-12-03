@@ -1,6 +1,7 @@
 <?php
 /** Consent API bridge with explicit, host-isolated GTM loaders. */
 defined('ABSPATH') || exit;
+require_once __DIR__ . '/tracking-ownership.php';
 final class SparkSprint_SiteKit_Consent {
     const OPTION = 'sparksprint_sitekit_consent_v1';
     const GROUP = 'sparksprint_sitekit_consent';
@@ -16,11 +17,7 @@ final class SparkSprint_SiteKit_Consent {
             !self::isolated_host() ||
             !is_ssl() || SparkSprint_Analytics::active_conflicts() ||
             !empty(SparkSprint_Analytics::settings()['enabled'])) return '';
-        $active = (array)get_option('active_plugins', []);
-        if (is_multisite()) $active = array_merge($active, array_keys((array)get_site_option('active_sitewide_plugins', [])));
-        foreach ($active as $file) {
-            if (is_string($file) && in_array(explode('/', $file)[0], ['facebook-for-woocommerce','clarity','microsoft-clarity'], true)) return '';
-        }
+        if (SparkSprint_Tracking_Ownership::conflicts('gtm')) return '';
         return SS_STAGE_GTM_ID;
     }
     /** Production cannot be authorized by copied database settings or staging constants. */
@@ -31,11 +28,7 @@ final class SparkSprint_SiteKit_Consent {
             !function_exists('home_url') || strtolower((string)wp_parse_url(home_url('/'), PHP_URL_HOST)) !== 'sparksprint.ca' ||
             !is_ssl() || SparkSprint_Analytics::active_conflicts() ||
             !empty(SparkSprint_Analytics::settings()['enabled'])) return '';
-        $active = (array)get_option('active_plugins', []);
-        if (is_multisite()) $active = array_merge($active, array_keys((array)get_site_option('active_sitewide_plugins', [])));
-        foreach ($active as $file) {
-            if (is_string($file) && in_array(explode('/', $file)[0], ['facebook-for-woocommerce','clarity','microsoft-clarity','facebook-messenger-customer-chat','facebook-chat-plugin'], true)) return '';
-        }
+        if (SparkSprint_Tracking_Ownership::conflicts('gtm')) return '';
         return SS_PROD_GTM_ID;
     }
     static function production_paths() {

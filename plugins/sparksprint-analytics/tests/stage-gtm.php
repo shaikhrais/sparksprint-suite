@@ -30,6 +30,7 @@ $host='ssstage.sparksprint.ca';$env='production';check('',SparkSprint_SiteKit_Co
 $env='staging';$ssl=false;check('',SparkSprint_SiteKit_Consent::staging_id(),'non-HTTPS blocked');
 $ssl=true;$conflicts=['Site Kit by Google'];check('',SparkSprint_SiteKit_Consent::staging_id(),'parallel tag owner blocked');
 $conflicts=[];$active=['facebook-for-woocommerce/facebook-for-woocommerce.php'];check('',SparkSprint_SiteKit_Consent::staging_id(),'parallel Meta plugin blocked');
+$active=['facebook-messenger-customer-chat/facebook-messenger-customer-chat.php'];check('',SparkSprint_SiteKit_Consent::staging_id(),'parallel Facebook Chat integration blocked');
 $active=[];$native=1;check('',SparkSprint_SiteKit_Consent::staging_id(),'native loader blocked');
 $native=0;$host='sparksprint.ca';$env='production';
 check('GTM-P8FGFV2B',SparkSprint_SiteKit_Consent::production_id(),'explicit production configuration');

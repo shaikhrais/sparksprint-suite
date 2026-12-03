@@ -57,3 +57,10 @@ expect(SparkSprint_Elementor_Leads::same_origin_path('/contact-us/?utm_source=ad
 expect(SparkSprint_Elementor_Leads::same_origin_path('https://fixture.invalid/contact-us/','https://fixture.invalid/')==='/contact-us/','Absolute same-origin referer accepted');
 foreach(['//evil.invalid/contact-us/','https://evil.invalid/contact-us/','http://fixture.invalid/contact-us/','contact-us/','https://fixture.invalid:444/contact-us/'] as $bad_ref)
     expect(SparkSprint_Elementor_Leads::same_origin_path($bad_ref,'https://fixture.invalid/')==='','Cross-origin/noncanonical referer rejected');
+
+$GLOBALS['network'] = [];
+$GLOBALS['opts']['active_plugins'] = ['facebook-for-woocommerce/facebook-for-woocommerce.php','microsoft-clarity/microsoft-clarity.php'];
+expect(SparkSprint_Tracking_Ownership::conflicts('google')===[], 'non-Google sources do not change legacy Google-only inventory');
+expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===['Meta for WooCommerce','Microsoft Clarity'], 'central GTM inventory includes non-Google sources');
+$GLOBALS['network']['active_sitewide_plugins'] = ['facebook-chat-plugin/facebook-chat-plugin.php'=>time()];
+expect(SparkSprint_Tracking_Ownership::conflicts('gtm')===['Meta for WooCommerce','Microsoft Clarity','Facebook Chat'], 'central inventory includes network-active chat');
