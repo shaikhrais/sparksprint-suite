@@ -25,9 +25,9 @@ Started 2026-12-04 20:46 UTC after owner clarified live production verification 
 | C28 | PARTIAL | Actual admin session preserved; real customer cart/form behavior not exercised. |
 | C29 | PASS | Current anonymous public fresh/reject no recognized optional cookie or tracking. |
 | C40 | PARTIAL | Current public responses no optional Set-Cookie headers; no actual production cooperating optional server positive control. |
-| C41 | PENDING | Current admin bounded static scanner repeat pending. |
+| C41 | PASS | Current production admin Start new scan: 5/29 public routes, home/privacy/about/services/clients HTTP200. |
 | C42 | PARTIAL | Current real metadata captured; unknown classification only controlled. |
-| C43 | PENDING | Current public dynamic capture metadata-only; static scanner repeat pending. |
+| C43 | PASS | Current authorized five-page static scanner displays response status, metadata-only XFN link and cookie names, no values; dynamic browser inventory metadata-only also verified. |
 | C44 | PASS | Current live 17-row policy, conditional vendor entries explicitly labeled, withdrawal instructions preserved. |
 | C45 | PASS | Current desktop/mobile screenshots equal accept/reject prominence. |
 | C46 | PENDING | Current production keyboard repeat pending. |
@@ -38,7 +38,7 @@ Started 2026-12-04 20:46 UTC after owner clarified live production verification 
 | C51 | NOT LIVE-VERIFIED | Exact release source/build evidence is not a live visitor test. |
 | C52 | PARTIAL | Current live reports separate metadata/requests/receipt evidence; strict all-live acceptance register incomplete. |
 
-Current baseline: **17 PASS, 3 PENDING, 5 PARTIAL, 9 NOT LIVE-VERIFIED**. Production verification is not established by controlled results. No unsafe stress, deliberate live corruption, unauthorized access, real lead submission or provider activation. This report will be updated as actual current-release tests complete.
+Current baseline: **19 PASS, 1 PENDING, 5 PARTIAL, 9 NOT LIVE-VERIFIED**. Production verification is not established by controlled results. No unsafe stress, deliberate live corruption, unauthorized access, real lead submission or provider activation. This report will be updated as actual current-release tests complete.
 
 Current release evidence sources:
 - [Run 4 layout](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47406774826)
@@ -56,3 +56,5 @@ Current release evidence sources:
 21:08 UTC: [granular run 6](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47425358720) confirmed preferences-only true/false/false stored and reloaded, HTTP200, no known tracking. Test harness did not complete marketing-open; isolate marketing-only in a fresh browser at next spaced run. No new full pass yet.
 
 21:17 UTC: [marketing-only run 7](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47427010841) succeeded; false/false/true persisted and restored, HTTP200, current asset and root. C07 now passed. Next: bounded admin static scanner for C41/C43.
+
+21:27 UTC: current production WordPress consent manager Start new scan completed five published routes (/, /privacy-policy/, /about/, /services/, /clients/); each HTTP200. Only XFN gmpg.org metadata hint, no response-cookie names in these rows, no values. C41/C43 passed. Next keyboard accessibility.
