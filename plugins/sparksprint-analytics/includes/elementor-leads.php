@@ -35,16 +35,18 @@ final class SparkSprint_Elementor_Leads {
         $pixel=is_string($input['meta_pixel_id']??null)?trim($input['meta_pixel_id']):'';
         if(!SparkSprint_Analytics::valid_id($id))$id='';
         if(!preg_match('/\A[0-9]{8,24}\z/D',$pixel))$pixel='';
-        $mode=in_array($input['transport']??null,['direct','gtm'],true)?$input['transport']:'disabled';
+        $mode=in_array($input['transport']??null,['direct','gtm','local_meta'],true)?$input['transport']:'disabled';
         $reviewed=in_array($input['reviewed']??null,[1,'1',true],true);
         // Old direct settings/checkboxes are intentionally not inherited as authorization.
-        if(!$reviewed||!$routes||!SparkSprint_SiteKit_Consent::enabled())$mode='disabled';
-        if(method_exists('SparkSprint_SiteKit_Consent','isolated_host') && SparkSprint_SiteKit_Consent::isolated_host() &&
+        $legacy=SparkSprint_SiteKit_Consent::enabled();
+        $local_meta=$mode==='local_meta'&&class_exists('SSCM_Local')&&method_exists('SSCM_Local','meta_configured')&&$pixel!==''&&SSCM_Local::meta_configured()===$pixel&&!$legacy;
+        if(!$reviewed||!$routes||($mode==='local_meta'?!$local_meta:!$legacy))$mode='disabled';
+        if($mode!=='local_meta'&&method_exists('SparkSprint_SiteKit_Consent','isolated_host') && SparkSprint_SiteKit_Consent::isolated_host() &&
             ($mode!=='gtm'||!SparkSprint_SiteKit_Consent::staging_id()||!SparkSprint_SiteKit_Consent::stage_paths()))$mode='disabled';
         if($mode==='gtm' && method_exists('SparkSprint_SiteKit_Consent','gtm_id') && (!SparkSprint_SiteKit_Consent::gtm_id() || !SparkSprint_SiteKit_Consent::gtm_paths()))$mode='disabled';
         return ['routes'=>implode("\n",array_map(static function($path,$source){return $source.'|'.$path;},array_keys($routes),$routes)),
             'transport'=>$mode,'measurement_id'=>$id,'meta_pixel_id'=>$pixel,'reviewed'=>(int)$reviewed,
-            'analytics_enabled'=>($mode!=='disabled'&&($mode==='gtm'||$id)&&in_array($input['analytics_enabled']??null,[1,'1',true],true))?1:0,
+            'analytics_enabled'=>($mode!=='local_meta'&&$mode!=='disabled'&&($mode==='gtm'||$id)&&in_array($input['analytics_enabled']??null,[1,'1',true],true))?1:0,
             'marketing_enabled'=>($mode!=='disabled'&&($mode==='gtm'||$pixel)&&in_array($input['marketing_enabled']??null,[1,'1',true],true))?1:0
         ];
     }
@@ -122,10 +124,11 @@ final class SparkSprint_Elementor_Leads {
         if(!self::eligible($s))return;
         $path=self::receipt_path();$source=self::configured_source($path,$s);
         if(!$source)return;
-        $staged=method_exists('SparkSprint_SiteKit_Consent','gtm_id') && SparkSprint_SiteKit_Consent::gtm_id()!=='';
+        if($s['transport']==='local_meta'&&(!class_exists('SSCM_Local')||!SSCM_Local::tracker_context()))return;
+        $staged=$s['transport']!=='local_meta'&&method_exists('SparkSprint_SiteKit_Consent','gtm_id') && SparkSprint_SiteKit_Consent::gtm_id()!=='';
         if($staged && !SparkSprint_SiteKit_Consent::gtm_page_id())return;
         $marker=self::$receipt;
-        wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),$staged?['jquery','ss-sitekit-consent']:['jquery'],SparkSprint_Analytics::VERSION,true);
+        wp_enqueue_script('ss-elementor-lead',plugins_url('../assets/elementor-leads.js',__FILE__),$s['transport']==='local_meta'?['jquery','sscm-local']:($staged?['jquery','ss-sitekit-consent']:['jquery']),SparkSprint_Analytics::VERSION,true);
         wp_add_inline_script('ss-elementor-lead','window.ssConversionConfig = '.wp_json_encode([
             'stagedGtm'=>$staged,'productionGtm'=>$staged && SparkSprint_SiteKit_Consent::production_id()!=='','path'=>$path,'source'=>$source,'transport'=>$s['transport'],'analyticsEnabled'=>(bool)$s['analytics_enabled'],'marketingEnabled'=>(bool)$s['marketing_enabled'],
             'measurementId'=>$s['measurement_id'],'metaPixelId'=>$s['meta_pixel_id'],'receipt'=>$marker
@@ -139,7 +142,7 @@ final class SparkSprint_Elementor_Leads {
         <p>GTM transport emits ss_lead_analytics / ss_lead_marketing independently after consent. Configure only one matching GA4 or Meta tag per event, with provider consent checks. No production publication is performed here.</p>
         <form method="post" action="options.php"><?php settings_fields(self::GROUP); ?>
         <table class="form-table"><tr><th><label for="sslead-transport">Transport</label></th><td><select id="sslead-transport" name="<?php echo esc_attr(self::OPTION); ?>[transport]">
-        <?php foreach(['disabled'=>'Disabled','gtm'=>'GTM data layer only','direct'=>'Existing provider SDKs only'] as $mode=>$label):?><option value="<?php echo esc_attr($mode);?>" <?php selected($mode,$s['transport']);?>><?php echo esc_html($label);?></option><?php endforeach;?>
+        <?php foreach(['disabled'=>'Disabled','gtm'=>'GTM data layer only','direct'=>'Existing provider SDKs only','local_meta'=>'Local Consent Manager Meta only'] as $mode=>$label):?><option value="<?php echo esc_attr($mode);?>" <?php selected($mode,$s['transport']);?>><?php echo esc_html($label);?></option><?php endforeach;?>
         </select></td></tr>
         <tr><th><label for="sslead-paths">Reviewed public route mappings</label></th><td><textarea id="sslead-paths" rows="6" cols="50" name="<?php echo esc_attr(self::OPTION); ?>[routes]"><?php echo esc_textarea($s['routes']);?></textarea><p>One exact purpose|/path/ per line: website_contact, website_audit, website_consultation or website_service. Review actual public page and Elementor CRM action purpose.</p></td></tr>
         <tr><th><label for="sslead-ga">Existing GA4 Measurement ID (direct only)</label></th><td><input id="sslead-ga" maxlength="22" name="<?php echo esc_attr(self::OPTION); ?>[measurement_id]" value="<?php echo esc_attr($s['measurement_id']);?>"></td></tr>
