@@ -95,3 +95,6 @@ Production smoke is now manual-dispatch only (no automatic live runs on code edi
 
 ## Live receipt-outage pass, 2026-12-04 20:18 UTC
 After cooldown, single explicit receipt-outage run [47416944269](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47416944269) succeeded: HTTP200, live 0.1.9, native browser offline during save, error message observed, no optional grant or known tracking. C18 now live evidence-qualified; cumulative 30/34 (18 live, 10 controlled, 2 mixed), four partial C40,C42,C44,C49. No production provider settings changed. Wait for next bounded scenario before further live requests.
+
+## Cold cache evidence, 2026-12-04 20:27 UTC
+[Bounded cold-cache run 2](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47418609670) succeeded, all three independent anonymous routes home, privacy-policy and about HTTP200, exactly one 0.1.9 consent asset/root, no known tracking and no Set-Cookie response metadata; cache headers absent, warm cache variants not proved. C49 functional qualified within its specified cold navigation scope. Current 31/34 cumulative evidence-qualified (19 live, 10 controlled, 2 mixed), three partial C40,C42,C44. Next separate inventory scenario after cool-down spacing; conditional policy draft prepared with vendor-documented rows, no new public wording without approval.
