@@ -1,8 +1,8 @@
 # SparkSprint cookie standards audit — 52 checks
-As of 2026-12-04 16:58 UTC. Production v0.1.5 installed; newest production browser QA pending. Partial/off results do not count as passes.
+As of 2026-12-04 17:30 UTC. Production v0.1.5 installed; Cookie Policy published; Google destination inspection pending. Partial/off results do not count as passes.
 
-- PASS: 22
-- PARTIAL: 25
+- PASS: 23
+- PARTIAL: 24
 - FAIL: 1
 - NOT TESTED: 0
 - OFF: 4
@@ -52,10 +52,10 @@ As of 2026-12-04 16:58 UTC. Production v0.1.5 installed; newest production brows
 | C41 | PASS | Static scanner 28/28 HTTP 200, source same-origin/public and bounded, no redirected external fetch. |
 | C42 | PARTIAL | Owner-run dynamic inventory code deployed; fresh previous scan 5/5, consented 2/5 then HTTP429. Run9 verified detailed metadata in six states; wider inventory pending. |
 | C43 | PASS | Static/browser inventory emits cookie names and scope attributes, not values; synthetic metadata test pass. |
-| C44 | PARTIAL | Cookie Policy draft page created, shortcode and factual content saved. Publish after reviewed inventory. |
-| C45 | PARTIAL | Candidate WCAG browser fixture passed four layouts and equal accept/reject styling; live theme pending. |
-| C46 | PARTIAL | Candidate keyboard traversal/focus visibility passed synthetic browser; live theme pending. |
-| C47 | PARTIAL | Candidate 320px, mobile and zoom synthetic fits; live theme pending. |
+| C44 | PARTIAL | Owner-approved Cookie Policy published and verified at https://sparksprint.ca/cookie-policy/; 10 inventory rows, retention and withdrawal disclosure. Conditional login/cart inventory and direct banner link remain. |
+| C45 | PASS | Candidate four layouts passed; signed-in production desktop confirmed identical accept/reject font, colors, borders, 44.8px target height and effectively equal widths (~293px). |
+| C46 | PARTIAL | Candidate full keyboard traversal passed; production desktop reopen focuses Reject, Tab reaches Accept with solid visible focus; granular controls exposed. Full live traversal and assistive technology review pending. |
+| C47 | PARTIAL | Candidate 320px, mobile and zoom synthetic fits; production desktop granular panel fits 1363×936 viewport without horizontal overflow. Signed-in Hostinger agent can obscure reopen until closed; anonymous mobile review pending. |
 | C48 | PARTIAL | Candidate 4 layouts synthetic contrast, 200% text and reduced-motion checks passed; manual live verification pending. |
 | C49 | PARTIAL | v0.1.5 initial HTML and both anonymous audits show one current banner, no Identity/native Google tag/CookieYes. Wider cache route checks remain. |
 | C50 | PARTIAL | Backup confirmed and old CMP retained inactive; rollback drill and essential flows unverified. |
@@ -74,6 +74,8 @@ As of 2026-12-04 16:58 UTC. Production v0.1.5 installed; newest production brows
 - [Browser inventory](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47379532820): fresh 5/5, consented 2/5 then HTTP429. Pipeline was incorrectly green due shell tee lacking pipefail; fixed for future manual runs. Fresh Google Identity auth cookie metadata and script/stylesheet; consented Google syndication/Google endpoint host observed, exact purpose unresolved. Do not retry rapidly or bypass site limits.
 - [Candidate accessibility](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47379532753): all 4 synthetic layouts passed. [Candidate integration CI 312](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47379918363) both jobs passed after fresh WP bootstrap with official API, MariaDB/synthetic fixtures. Candidate latest commit 73279af6aa7d3668dbbe3ad2823c7f337f737a8b adds documented Site Kit module tag blocking on non-login pages; CI pending.
 
-- v0.1.5 production update succeeded after [CI 313](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47380375264) and [accessibility run 2](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47380375255). Public audit-route HTML HTTP200 showed 0.1.5 asset, one local banner and zero Google Identity/Google tag hints/CookieYes. Ten reviewed cookie entries saved. Cookie Policy draft exists; public publication awaiting owner approval. [Sequential production retest](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157) underway; existing fail rows are not closed until runtime evidence.
+- v0.1.5 production update succeeded after [CI 313](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47380375264) and [accessibility run 2](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47380375255). Public audit-route HTML HTTP200 showed 0.1.5 asset, one local banner and zero Google Identity/Google tag hints/CookieYes. Ten reviewed cookie entries saved. Cookie Policy was drafted; later approved, published and verified at the live URL. [Sequential production retest](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157) underway; existing fail rows are not closed until runtime evidence.
 
-- [Sequential v0.1.5 run 9](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157): eight of twelve strict state/device cases pass; analytics-only and accept-all in both browsers fail solely on an unexpected AW- Ads destination. GA4 page_view, redaction, consent ordering, cookie security/expiry/cleanup and zero Google Identity on the audit page all verified. Google Analytics account inspection awaiting sign-in. Do not rewrite CMP to mask provider destinations or enable ads; confirm linked tag destinations first.
+- [Sequential v0.1.5 run 9](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157): eight of twelve strict state/device cases pass; analytics-only and accept-all in both browsers fail solely on an unexpected AW- Ads destination. GA4 page_view, redaction, consent ordering, cookie security/expiry/cleanup and zero Google Identity on the audit page all verified. Google Analytics business account sign-in verified; Admin currently returns internal error. Do not rewrite CMP to mask provider destinations or enable ads; confirm linked tag destinations first.
+
+- 17:27 UTC: [Cookie Policy](https://sparksprint.ca/cookie-policy/) published with owner approval and verified live, including rendered declaration of ten cookies. 17:30 UTC signed-in live desktop consent banner: equal decision styling, visible keyboard focus, accessible named granular checkboxes, and no panel overflow. The admin-only Hostinger Agent was closed before testing. These findings do not establish anonymous mobile accessibility or complete conditional cookie inventory.
