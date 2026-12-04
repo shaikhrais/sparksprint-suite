@@ -16,7 +16,7 @@ try {
  const response=await page.goto(origin+path,{waitUntil:'domcontentloaded',timeout:20000});
  if(!response||!response.ok()||page.url()!==origin+path)throw Error('Public page unavailable or redirected; stopped without retry');
  assert.equal(await page.locator('body.logged-in').count(),0,'anonymous page required');
- assert.equal(await page.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.8"]').count(),1,'exact production version required');
+ assert.equal(await page.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.9"]').count(),1,'exact production version required');
  const panel=page.getByRole('region',{name:'Your privacy choices'}),reopen=page.getByRole('button',{name:'Privacy preferences',exact:true});
  const cookie=async()=> (await context.cookies()).find(c=>c.name==='sscm_choice_v1');
  const flags=async()=>{const c=await cookie();if(!c)return null;const p=JSON.parse(decodeURIComponent(c.value));return categories.map(k=>p[k]);};
@@ -26,7 +26,7 @@ try {
  await panel.waitFor({state:'visible',timeout:10000});
  await page.waitForTimeout(2000);
  await check('C01',async()=>{assert.equal(await cookie(),undefined);assert.deepEqual(await optional(),[]);assert.equal([...requestHosts.values()].some(trackingHost),false);});
- await check('C47',async()=>{assert.equal(await page.locator('#sscm-root').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);});
+ await check('C47',async()=>{assert.equal(await page.locator('#sscm-root').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&innerHeight-document.querySelector('#sscm-reopen').getBoundingClientRect().bottom>=75),true);});
  if(evidenceDir)await page.screenshot({path:evidenceDir+'/mobile-banner.png'});
  await page.getByRole('button',{name:'Customise',exact:true}).click();
  if(evidenceDir)await page.screenshot({path:evidenceDir+'/mobile-granular.png'});
@@ -42,15 +42,15 @@ try {
  const desktop=await browser.newContext({viewport:{width:1366,height:900},reducedMotion:'reduce'});const dp=await desktop.newPage();let observed=new Map();dp.on('request',req=>{const x=requestMetadata(req.url(),req.resourceType());if(x)observed.set(x.host+'|'+x.type,x);});
  const audit='/free-website-seo-audit/';const ar=await dp.goto(origin+audit,{waitUntil:'domcontentloaded',timeout:20000});
  if(!ar||!ar.ok()||dp.url()!==origin+audit){record('C05','PARTIAL','Public audit page unavailable; no retry');record('C47-desktop','PARTIAL','Desktop evidence unavailable');}else{
-  assert.equal(await dp.locator('body.logged-in').count(),0);assert.equal(await dp.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.8"]').count(),1);
+  assert.equal(await dp.locator('body.logged-in').count(),0);assert.equal(await dp.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.9"]').count(),1);
   const dpanel=dp.getByRole('region',{name:'Your privacy choices'});await dpanel.waitFor({state:'visible',timeout:10000});if(evidenceDir)await dp.screenshot({path:evidenceDir+'/desktop-banner.png'});
   await dp.getByRole('button',{name:'Customise',exact:true}).click();if(evidenceDir)await dp.screenshot({path:evidenceDir+'/desktop-granular.png'});
-  await check('C47-desktop',async()=>{assert.equal(await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await dp.locator('#sscm-root').count(),1);});
+  await check('C47-desktop',async()=>{assert.equal(await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&innerHeight-document.querySelector('#sscm-reopen').getBoundingClientRect().bottom>=75),true);assert.equal(await dp.locator('#sscm-root').count(),1);});
   await dp.getByRole('checkbox',{name:'Marketing — measure advertising and conversions.'}).check();await dp.getByRole('button',{name:'Save preferences',exact:true}).click();await dpanel.waitFor({state:'hidden',timeout:10000});await dp.waitForTimeout(2000);
   await check('C05',async()=>{const ch=(await desktop.cookies()).find(c=>c.name==='sscm_choice_v1');assert.ok(ch);const p=JSON.parse(decodeURIComponent(ch.value));assert.deepEqual(categories.map(k=>p[k]),[false,false,true]);assert.deepEqual((await desktop.cookies()).filter(c=>/^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(c.name)),[]);assert.equal([...observed.values()].some(x=>x.category==='statistics'||/googletagmanager\.com/.test(x.host)),false);});
   await dp.getByRole('button',{name:'Privacy preferences',exact:true}).click();await dp.getByRole('button',{name:'Reject all',exact:true}).click();await dpanel.waitFor({state:'hidden',timeout:10000});
  }
  await desktop.close();
- console.log(JSON.stringify({scope:'anonymous mobile Cookie Policy and desktop audit route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.8',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
+ console.log(JSON.stringify({scope:'anonymous mobile Cookie Policy and desktop audit route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.9',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
  if(results.some(x=>x.status!=='PASS'))process.exitCode=1;
 }finally{await browser.close();}
