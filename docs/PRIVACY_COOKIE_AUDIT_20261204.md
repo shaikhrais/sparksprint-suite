@@ -1,9 +1,9 @@
 # SparkSprint cookie standards audit — 52 checks
-As of 2026-12-04 16:50 UTC. Production v0.1.5 installed; newest production browser QA pending. Partial/off results do not count as passes.
+As of 2026-12-04 16:58 UTC. Production v0.1.5 installed; newest production browser QA pending. Partial/off results do not count as passes.
 
 - PASS: 22
-- PARTIAL: 24
-- FAIL: 2
+- PARTIAL: 25
+- FAIL: 1
 - NOT TESTED: 0
 - OFF: 4
 
@@ -28,7 +28,7 @@ As of 2026-12-04 16:50 UTC. Production v0.1.5 installed; newest production brows
 | C17 | PARTIAL | Candidate unauthorized subscriber/admin WordPress runtime summary and fixture CSV nonce/access checks pass; production v0.1.5 installed; broader live verification pending. |
 | C18 | PARTIAL | Candidate fails closed on receipt errors in fixture; actual browser network failure test not completed. |
 | C19 | PASS | One local banner in anonymous HTML and both device runs; no CookieYes template. |
-| C20 | FAIL | Current production inventory found authentication-only Google Identity requests on public pages. v0.1.5 official Site Kit hook candidate restricts to login contexts. |
+| C20 | PARTIAL | v0.1.5 run9 fresh anonymous desktop/mobile audit route zero Google Analytics, Ads, Identity, Meta or Clarity traffic; wider route coverage remains. |
 | C21 | PASS | Run 5 both devices fresh zero Google network. |
 | C22 | PASS | Run 5 both devices reject zero Google network. |
 | C23 | PASS | Run 7: both devices exactly one loader, one expected GA4 stream page_view with redacted URL. |
@@ -39,7 +39,7 @@ As of 2026-12-04 16:50 UTC. Production v0.1.5 installed; newest production brows
 | C28 | PARTIAL | Candidate synthetic withdrawal preserved WP/WooCommerce/form/unknown cookies. No live customer login/cart/form tests. |
 | C29 | PASS | Known optional cookies absent before initial choice/reject both devices; full unknown-cookie inventory separate C42. |
 | C30 | PASS | Run 7 verified two GA cookies host-only, Secure, SameSite=Lax, path /, expiry within consent. |
-| C31 | PARTIAL | Actual consent queue denied ads signals, but dynamic statistics inventory observed Google syndication endpoint; identify purpose before broader claim. |
+| C31 | FAIL | Run9 verified all four consent flags/order and ad signals denied, but statistics-only and accept-all emitted pagead2.googlesyndication.com/ccm/collect with an AW- Ads destination on both devices. This is an unexpected project destination, not proof of personalized tracking. Provider tag destinations require review. |
 | C32 | PASS | Run 2 all 8 route-device single pageview measurements expected stream, query redaction and no referrer; provider receipt separate. |
 | C33 | PARTIAL | Candidate explicit approved-route allowlist and PHP/browser private context fixtures pass; production v0.1.5 installed; broader live verification pending. |
 | C34 | PASS | Wider run 2 one expected page_view on all 8 route/device pairs; desktop contact had a second loader request, tracked separately under tag ownership. |
@@ -47,17 +47,17 @@ As of 2026-12-04 16:50 UTC. Production v0.1.5 installed; newest production brows
 | C36 | OFF | Meta qualifying lead delivery not enabled. |
 | C37 | OFF | Clarity inactive and zero traffic; active private route behavior not demonstrated. |
 | C38 | OFF | GTM snippet absent; preview and consent initialization unverified. |
-| C39 | FAIL | Google Identity scripts and auth metadata observed on five public routes before explicit login; v0.1.5 limits tag placement with official module hook, production v0.1.5 installed; broader live verification pending. |
+| C39 | PARTIAL | v0.1.5 Site Kit authentication restriction verified: zero Identity requests/cookies on tested audit route; other third-party resources and Ads destination require review. |
 | C40 | PARTIAL | WP API source supports cooperating plugins; no runtime optional server cookie classification. |
 | C41 | PASS | Static scanner 28/28 HTTP 200, source same-origin/public and bounded, no redirected external fetch. |
-| C42 | PARTIAL | New local browser metadata tool: fresh 5/5 anonymous pages; statistics 2/5 then HTTP429 stopped, no retry. Unknown hosts retained for review. |
+| C42 | PARTIAL | Owner-run dynamic inventory code deployed; fresh previous scan 5/5, consented 2/5 then HTTP429. Run9 verified detailed metadata in six states; wider inventory pending. |
 | C43 | PASS | Static/browser inventory emits cookie names and scope attributes, not values; synthetic metadata test pass. |
 | C44 | PARTIAL | Cookie Policy draft page created, shortcode and factual content saved. Publish after reviewed inventory. |
 | C45 | PARTIAL | Candidate WCAG browser fixture passed four layouts and equal accept/reject styling; live theme pending. |
 | C46 | PARTIAL | Candidate keyboard traversal/focus visibility passed synthetic browser; live theme pending. |
 | C47 | PARTIAL | Candidate 320px, mobile and zoom synthetic fits; live theme pending. |
 | C48 | PARTIAL | Candidate 4 layouts synthetic contrast, 200% text and reduced-motion checks passed; manual live verification pending. |
-| C49 | PARTIAL | Current v0.1.4 anonymous 5 routes HTTP200 and wider live pageview test; full cache/generic HTML inventory incomplete. |
+| C49 | PARTIAL | v0.1.5 initial HTML and both anonymous audits show one current banner, no Identity/native Google tag/CookieYes. Wider cache route checks remain. |
 | C50 | PARTIAL | Backup confirmed and old CMP retained inactive; rollback drill and essential flows unverified. |
 | C51 | PARTIAL | Candidate CI 312 standalone and WordPress smoke passed, latest auth-hook candidate CI pending; explicit repository-wide secret scan not performed. |
 | C52 | PARTIAL | Separate network, cookie metadata, route, accessibility and disposable runtime reports; Google provider ingestion unverified. |
@@ -75,3 +75,5 @@ As of 2026-12-04 16:50 UTC. Production v0.1.5 installed; newest production brows
 - [Candidate accessibility](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47379532753): all 4 synthetic layouts passed. [Candidate integration CI 312](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47379918363) both jobs passed after fresh WP bootstrap with official API, MariaDB/synthetic fixtures. Candidate latest commit 73279af6aa7d3668dbbe3ad2823c7f337f737a8b adds documented Site Kit module tag blocking on non-login pages; CI pending.
 
 - v0.1.5 production update succeeded after [CI 313](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47380375264) and [accessibility run 2](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47380375255). Public audit-route HTML HTTP200 showed 0.1.5 asset, one local banner and zero Google Identity/Google tag hints/CookieYes. Ten reviewed cookie entries saved. Cookie Policy draft exists; public publication awaiting owner approval. [Sequential production retest](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157) underway; existing fail rows are not closed until runtime evidence.
+
+- [Sequential v0.1.5 run 9](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157): eight of twelve strict state/device cases pass; analytics-only and accept-all in both browsers fail solely on an unexpected AW- Ads destination. GA4 page_view, redaction, consent ordering, cookie security/expiry/cleanup and zero Google Identity on the audit page all verified. Google Analytics account inspection awaiting sign-in. Do not rewrite CMP to mask provider destinations or enable ads; confirm linked tag destinations first.
