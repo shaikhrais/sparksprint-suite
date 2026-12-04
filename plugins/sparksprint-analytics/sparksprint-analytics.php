@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Analytics
  * Description: Independent, consent-first Google Analytics 4 integration for reviewed public pages.
- * Version: 0.2.10
+ * Version: 0.2.11
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 require_once __DIR__ . '/includes/tracking-ownership.php';
 
 final class SparkSprint_Analytics {
-    const VERSION = '0.2.10';
+    const VERSION = '0.2.11';
     const OPTION  = 'sparksprint_analytics_settings';
     const GROUP   = 'sparksprint_analytics_group';
     const SLUG    = 'sparksprint-analytics';
