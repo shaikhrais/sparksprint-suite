@@ -32,7 +32,7 @@ Evidence keys:
 | C19 | One banner and competing guard | LIVE | Current route one root; exact fixture repeated footer and competing owner guard. |
 | C28 | Preserve essential state | CONTROLLED | Seeded login/cart/form cookie preservation; actual admin session remained available, no real customer transaction/submission. |
 | C29 | Known optional cookies absent before/reject | LIVE | 0.1.9 anonymous Cookie Policy and audit route smoke; wider unknown inventory separate. |
-| C40 | Validated server-side optional consent | PARTIAL | Exact disposable WordPress official Consent API checks; actual server-side optional service positive control and response metadata incomplete. |
+| C40 | Validated server-side optional consent | MIXED | Public response metadata on tested routes had no optional Set-Cookie. [Integration CI 404](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47421060288): actual loopback disposable WordPress HTTP with official WP Consent API; fresh/reject/expired none, statistics-only and marketing-only each emitted only matching synthetic optional cookie with Secure/HttpOnly/Lax/Path attributes. No production provider positive control. |
 | C41 | Bounded public-only static inventory | LIVE | 0.1.7 scanner five owned routes HTTP200, safe metadata classification; prior complete static scan. |
 | C42 | Anonymous browser metadata inventory | MIXED | [Bounded inventory run 3](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47420376506) HTTP200/PASS: fresh five WP Consent API cookies and six after reject incl local choice, scope, expiry, flags only; exact candidate unknown-name classification fixture. Public scanner excludes protected/cart/checkout by design; conditional inventory separate C44. |
 | C43 | Scanner never records values/identity | LIVE | 0.1.7 scan output metadata only + exact candidate inspection/fixtures. |
@@ -53,7 +53,7 @@ Evidence keys:
 - **Provider measurement receipts:** explicitly deferred; no GA4/Meta/Ads ingestion or account setting test was performed in this core phase. No ads enabled.
 - **Failure handling:** controlled individual cases run independently; live site returned HTTP 429 in run 8 on 2026-12-04 19:45 UTC. Further live requests stopped for cooldown. Missing evidence stays partial, never marked pass.
 
-Summary: 20 LIVE (cumulative), 10 CONTROLLED, 3 MIXED = **33/34 functional evidence-qualified**; 1 PARTIAL (C40). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
+Summary: 20 LIVE (cumulative), 10 CONTROLLED, 4 MIXED = **34/34 functional evidence-qualified**; 0 PARTIAL. The strict current-artifact, all-live production gate is not certified; provider integration remains separate. This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
 
 20:18 UTC update: cooldown completed and one bounded receipt-outage test returned HTTP200/PASS, no tracking. Further scenarios remain separate; do not trigger automatic live runs on code edits.
 
@@ -62,3 +62,5 @@ Summary: 20 LIVE (cumulative), 10 CONTROLLED, 3 MIXED = **33/34 functional evide
 20:38 UTC: bounded public inventory run 3 passed, no optional tracking or server Set-Cookie headers observed; negative evidence only for C40. Conditional declaration additions approved by owner and pending publication.
 
 20:39 UTC: owner-approved conditional declaration saved through normal WordPress inventory UI and public Cookie Policy reload confirmed all 17 rows, one consent banner, current 0.1.9. Seven additions explicitly vendor documented/not independently observed. No provider settings changed.
+
+20:43 UTC final functional result: CI 404 both standalone and WordPress integration succeeded. Actual loopback HTTP positive/negative controls passed all five C40 cases; no provider or production traffic. Production v0.1.9 remains verified with the 17-row public declaration. The 34 core contracts are evidence-qualified using their specified live/controlled/mixed evidence types, not a claim that all 34 were independently rerun on current live production or a compliance certificate. Deferred 18 provider integration contracts remain unchanged.
