@@ -63,6 +63,7 @@ jobs:
           cp -a themes/. "$RUNNER_TEMP/wordpress/wp-content/themes/"
           cp tools/wp-synthetic.php "$RUNNER_TEMP/wordpress/wp-synthetic.php"
           cp tools/wp-consent-runtime.php "$RUNNER_TEMP/wordpress/wp-consent-runtime.php"
+          cp tools/wp-consent-http-fixture.php "$RUNNER_TEMP/wordpress/wp-consent-http-fixture.php"
       - name: Verify plugin activation and WordPress smoke functions
         env:
           SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
@@ -71,3 +72,8 @@ jobs:
           php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
           grep -Fx 'Synthetic WordPress: 29 module activations, 28 runtime smoke files and theme registration verified; consent runtime deferred to fresh process.' "$RUNNER_TEMP/wp-synthetic-result.log"
           php "$SS_CI_WP_ROOT/wp-consent-runtime.php"
+          php -S 127.0.0.1:18089 -t "$SS_CI_WP_ROOT" >"$RUNNER_TEMP/wp-consent-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 1
+          python3 tools/wp-consent-http-test.py
