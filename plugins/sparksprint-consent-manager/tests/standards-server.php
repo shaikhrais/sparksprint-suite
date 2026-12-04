@@ -1,11 +1,12 @@
 <?php
 // Isolated WordPress-function fixture. No production calls or database access.
-define('ABSPATH',__DIR__.'/fixture-root/');define('DAY_IN_SECONDS',86400);
+define('ABSPATH',__DIR__.'/fixture-root/');define('DAY_IN_SECONDS',86400);define('OBJECT','OBJECT');
 $flags=[];$options=['sscm_local_settings'=>['enabled'=>1,'policy_version'=>'fixture','days'=>180,'approved_routes'=>['/public-fixture/']],'active_plugins'=>[]];
 function add_filter(...$a){} function add_action(...$a){} function add_shortcode(...$a){} function register_activation_hook(...$a){} function register_deactivation_hook(...$a){}
 function plugin_basename($f){return basename($f);} function wp_parse_args($a,$b){return array_merge($b,$a);} function get_option($key,$default=false){global $options;return $options[$key]??$default;}
 function is_multisite(){return false;} function wp_has_consent($category){return false;} function wp_set_consent($category,$choice){} function wp_unslash($x){return $x;} function wp_parse_url($url,$part=-1){return parse_url($url,$part);}
 function fixture_flag($x){global $flags;return !empty($flags[$x]);} function is_admin(){return fixture_flag('admin');} function is_login(){return fixture_flag('native_login');} function wp_login_url(){return 'https://example.test/custom-login/';} function is_feed(){return fixture_flag('feed');} function is_preview(){return fixture_flag('preview');} function is_embed(){return fixture_flag('embed');} function is_404(){return fixture_flag('404');} function post_password_required(){return fixture_flag('password');} function is_user_logged_in(){return fixture_flag('logged');} function is_search(){return fixture_flag('search');} function is_account_page(){return fixture_flag('account');} function is_cart(){return fixture_flag('cart');} function is_checkout(){return fixture_flag('checkout');}
+function get_privacy_policy_url(){return 'https://example.test/privacy-policy/';} function get_page_by_path(...$args){return null;} function esc_attr($v){return htmlspecialchars($v,ENT_QUOTES);} function esc_html($v){return htmlspecialchars($v,ENT_QUOTES);} function esc_url($v){return $v;} function esc_html_e($v,$domain){echo esc_html($v);} function esc_attr_e($v,$domain){echo esc_attr($v);}
 require_once __DIR__.'/../sparksprint-consent-manager.php';
 $ok=0;$bad=0;function expect($label,$expected,$actual){global $ok,$bad;if($expected===$actual){$ok++;echo "PASS $label\n";}else{$bad++;echo "FAIL $label\n";}}
 $now=time();$valid=['policy'=>'fixture','at'=>$now-30,'until'=>$now+3600,'preferences'=>true,'statistics'=>true,'marketing'=>true];
@@ -24,4 +25,8 @@ $_SERVER['REQUEST_URI']='/custom-login/';expect('Configured custom login route r
 $flags=['native_login'=>true];expect('Native WordPress login retained',false,SSCM_Local::signin_tag_blocked(false));
 $flags=['account'=>true];expect('WooCommerce account login retained',false,SSCM_Local::signin_tag_blocked(false));
 $flags=['admin'=>true];expect('WordPress profile connection retained',false,SSCM_Local::signin_tag_blocked(false));$flags=[];expect('Existing Site Kit block preserved',true,SSCM_Local::signin_tag_blocked(true));
+// C19: recognized competing CMP disables our banner; repeated footer hooks cannot duplicate it.
+$_SERVER['REQUEST_URI']='/public-fixture/';$flags=[];set_choice(null);
+$options['active_plugins']=['cookiebot/cookiebot.php'];expect('C19 recognized competing CMP disables manager',false,SSCM_Local::enabled());ob_start();SSCM_Local::banner();$blocked=ob_get_clean();expect('C19 no second banner with competing owner','',$blocked);
+$options['active_plugins']=[];expect('C19 no competing CMP',true,SSCM_Local::enabled());ob_start();SSCM_Local::banner();SSCM_Local::banner();$markup=ob_get_clean();expect('C19 repeated footer produces one banner',1,substr_count($markup,'id="sscm-root"'));
 echo json_encode(['passed'=>$ok,'failed'=>$bad,'fixture'=>'synthetic WordPress stubs only'])."\n";exit($bad?1:0);

@@ -123,7 +123,7 @@ final class SSCM_Local {
         return get_permalink($page)?:'';
     }
     static function banner() {
-        if (!self::enabled()||!self::public_context()) return; $s=self::settings(); ?>
+        static $rendered=false;if($rendered||!self::enabled()||!self::public_context())return;$rendered=true;$s=self::settings(); ?>
         <section id="sscm-root" class="sscm-root sscm-<?php echo esc_attr($s['layout']); ?>" hidden aria-label="<?php esc_attr_e('Privacy preferences','sparksprint-consent-manager'); ?>">
         <div id="sscm-panel" class="sscm-panel" hidden role="region" aria-labelledby="sscm-title">
           <h2 id="sscm-title"><?php echo esc_html($s['title']); ?></h2><p><?php echo esc_html($s['message']); ?></p>

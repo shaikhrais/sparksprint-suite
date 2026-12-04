@@ -32,3 +32,17 @@ if(SSCM_Local::cookie_policy_url()!=='')throw new RuntimeException('Protected po
 wp_update_post(['ID'=>$policy_page,'post_password'=>'','post_content'=>'No declaration shortcode']);
 if(SSCM_Local::cookie_policy_url()!=='')throw new RuntimeException('Unrelated page exposed');
 echo "Consent manager: only published public policy with declaration shortcode is linked.\n";
+
+// Real official WP Consent API behavior against local consent data; no provider calls.
+unset($_COOKIE[SSCM_Local::COOKIE]);if(wp_has_consent('statistics')||wp_has_consent('marketing')||!wp_has_consent('functional'))throw new RuntimeException('C40 missing consent must deny optional categories and preserve essential');
+$now=time();$_COOKIE[SSCM_Local::COOKIE]=wp_slash(wp_json_encode(['policy'=>'ci-synthetic','at'=>$now,'until'=>$now+3600,'preferences'=>false,'statistics'=>true,'marketing'=>false]));
+if(!wp_has_consent('statistics')||wp_has_consent('marketing')||!wp_has_consent('functional'))throw new RuntimeException('C40 category-specific consent failed');
+unset($_COOKIE[SSCM_Local::COOKIE]);echo "PASS C40 real WP Consent API default deny and independent category choices.\n";
+// Rollback rehearsal on disposable DB only: keep provider adapters off and preserve the settings and receipt table.
+require_once ABSPATH.'wp-admin/includes/plugin.php';
+$plugin='sparksprint-consent-manager/sparksprint-consent-manager.php';$before=SSCM_Local::settings();$admin_uid=get_current_user_id();$baseline=SSCM_Records::summary();
+deactivate_plugins($plugin);if(is_plugin_active($plugin))throw new RuntimeException('C50 disposable deactivation failed');
+if(get_current_user_id()!==$admin_uid||SSCM_Local::settings()!==$before)throw new RuntimeException('C50 settings or admin context changed');
+$activated=activate_plugin($plugin);if(is_wp_error($activated)||!is_plugin_active($plugin)||SSCM_Local::settings()!==$before)throw new RuntimeException('C50 disposable reactivation failed');
+if(SSCM_Records::summary()!==$baseline||wp_has_consent('statistics')||wp_has_consent('marketing'))throw new RuntimeException('C50 restored defaults or records changed');
+echo "PASS C50 disposable rollback rehearsal preserves local configuration, receipts and admin context.\n";
