@@ -42,9 +42,12 @@ try{
  if(mode==='meta-live'){
   result.complete=await session('/',async({context,page,panel,item,hosts})=>{
    const metaHosts=x=>/^(?:.+\.)?(?:facebook\.com|facebook\.net|fbcdn\.net)$/.test(x);
-   const events=[],providerResponses=[],providerFailures=[];let phase='fresh',nonOk=false;
+   const events=[],providerResponses=[],providerFailures=[],diagnostics=[];let phase='fresh',nonOk=false;
+   const classify=message=>/content security policy|refused to (?:load|execute|connect)/i.test(message)?'content-security-policy':/MIME type|nosniff/i.test(message)?'mime':/invalid pixel|pixel id|pixel ID/i.test(message)?'pixel-id':/consent/i.test(message)?'consent':/facebook|fbevents|fbq|pixel/i.test(message)?'meta-sdk':null;
+   page.on('console',msg=>{const category=classify(msg.text());if(category&&diagnostics.length<20)diagnostics.push({phase,level:msg.type(),category});});
+   page.on('pageerror',err=>{if(diagnostics.length<20)diagnostics.push({phase,level:'pageerror',category:classify(err.message)||err.name});});
    page.on('request',req=>{const u=new URL(req.url());if(!metaHosts(u.hostname))return;events.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':['/tr','/tr/'].includes(u.pathname)?'pixel':'other',pageView:u.searchParams.get('ev')==='PageView',correctPixel:u.searchParams.get('id')==='288910914152185'});});
-   page.on('response',resp=>{const u=new URL(resp.url());if(resp.request().isNavigationRequest()&&u.origin===origin&&!resp.ok())nonOk=true;if(metaHosts(u.hostname))providerResponses.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':'other',status:resp.status()});});
+   page.on('response',resp=>{const u=new URL(resp.url());if(resp.request().isNavigationRequest()&&u.origin===origin&&!resp.ok())nonOk=true;if(metaHosts(u.hostname))providerResponses.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':'other',status:resp.status(),mime:(resp.headers()['content-type']||'').split(';')[0],length:Number(resp.headers()['content-length'])||null});});
    page.on('requestfailed',req=>{const u=new URL(req.url());if(metaHosts(u.hostname))providerFailures.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':'other',reason:(req.failure()?.errorText||'').match(/^net::ERR_[A-Z_]+$/)?.[0]||'other'});});
    const cookies=async()=> (await context.cookies()).filter(c=>/^_fb[pc]$/.test(c.name)).map(cookieMetadata);
    item.fresh={requests:[...hosts.values()].filter(x=>metaHosts(x.host)).length,cookies:await cookies(),loaderCount:await page.locator('script[src*="connect.facebook.net"]').count()};
@@ -58,7 +61,8 @@ try{
    const response=await nav;if(!response?.ok()||nonOk)throw Error('Production unavailable; stop');
    item.marketingChoice=await consent();assert.deepEqual(item.marketingChoice,{policy:'2',flags:[false,false,true]});
    try{await page.locator('#sscm-meta-loader').waitFor({state:'attached',timeout:10000});await page.waitForRequest(req=>{const u=new URL(req.url());return metaHosts(u.hostname)&&['/tr','/tr/'].includes(u.pathname)&&u.searchParams.get('ev')==='PageView';},{timeout:18000}).catch(()=>{});}catch{}
-   item.marketing={providerResponses:providerResponses.slice(),providerFailures:providerFailures.slice(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='marketing')};
+   const sdkState=await page.evaluate(()=>({present:typeof window.fbq==='function',callMethod:typeof window.fbq?.callMethod==='function',queueLength:Array.isArray(window.fbq?.queue)?window.fbq.queue.length:null,allowed:window.SSCMMeta?.allowed()===true}));
+   item.marketing={sdkState,diagnostics:diagnostics.slice(),providerResponses:providerResponses.slice(),providerFailures:providerFailures.slice(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='marketing')};
    // Always withdraw after a positive test; no lead or actual form submission.
    await page.getByRole('button',{name:'Privacy preferences',exact:true}).click();phase='withdrawal';
    const nav2=page.waitForNavigation({waitUntil:'domcontentloaded',timeout:20000});
