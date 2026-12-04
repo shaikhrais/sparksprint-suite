@@ -30,3 +30,15 @@ Official sources:
 - [WooCommerce cookies](https://woocommerce.com/document/woocommerce-cookies/)
 - [WordPress cookies](https://developer.wordpress.org/advanced-administration/wordpress/cookies/)
 - [WordPress authentication cookie duration](https://developer.wordpress.org/reference/functions/wp_set_auth_cookie/)
+
+## Owner-approved inventory rows (20:29 UTC)
+Owner approved the seven conditional families on 2026-12-04. Append these exact six-field rows to the existing ten (do not replace, and do not add the optional/admin candidate list). The plugin accepts pipe-separated fields and known categories; every row clearly distinguishes vendor documentation from live observation. Capture existing settings text for rollback before saving; no other settings changed.
+```text
+wordpress_logged_in_[hash] | necessary | WordPress | sparksprint.ca (sign-in; scope not measured) | Vendor default: session or 14-day remembered login; configurable | Vendor-documented conditional cookie that maintains user sign-in; not independently observed.
+wordpress_[hash], wordpress_sec_[hash] | necessary | WordPress | sparksprint.ca (login/admin; scope not measured) | Vendor default: session or remembered login; configurable | Vendor-documented conditional authentication cookies; not independently observed.
+wordpress_test_cookie | necessary | WordPress | sparksprint.ca (login; scope not measured) | Vendor-documented temporary session | Vendor-documented check for browser cookie support on login; not independently observed.
+wp_lang | necessary | WordPress | sparksprint.ca (login; scope not measured) | Vendor-documented session | Vendor-documented conditional cookie used when a visitor selects a login language; not independently observed.
+woocommerce_cart_hash | necessary | WooCommerce | sparksprint.ca (cart; scope not measured) | Vendor-documented session | Vendor-documented conditional cart-state cookie used when cart contents change; not independently observed.
+woocommerce_items_in_cart | necessary | WooCommerce | sparksprint.ca (cart; scope not measured) | Vendor-documented session | Vendor-documented conditional cart-state cookie; not independently observed.
+wp_woocommerce_session_[suffix] | necessary | WooCommerce | sparksprint.ca (cart; scope not measured) | Vendor default: two days; configurable | Vendor-documented conditional cookie links browser cart to store session; not independently observed.
+```
