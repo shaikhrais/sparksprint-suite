@@ -42,8 +42,9 @@ jobs:
                 p.on('request',r=>{
                   const u=new URL(r.url());
                   if(/(^|\.)facebook\.com$/.test(u.hostname)&&/\/tr\/?$/.test(u.pathname)){
-                    const id=u.searchParams.get('id'),event=u.searchParams.get('ev');
-                    events.push({qa:id===qa,prod:id===prod,lead:event==='Lead',pageview:event==='PageView'});
+                    const body=new URLSearchParams(r.method()==='POST'?(r.postData()||''):'');
+                    const id=u.searchParams.get('id')||body.get('id'),event=u.searchParams.get('ev')||body.get('ev');
+                    events.push({qa:id===qa,prod:id===prod,lead:event==='Lead',pageview:event==='PageView',post:r.method()==='POST',unknown:!event,other:!!event&&!['Lead','PageView'].includes(event)});
                   }
                 });
                 try {
@@ -59,7 +60,7 @@ jobs:
                   await p.getByRole('button',{name:'Submit QA',exact:true}).click();
                   await p.locator('form.wpcf7-form.sent').waitFor({timeout:15000});
                   await p.waitForTimeout(10000);
-                  const result={formSuccess:true,leadBeforeSubmit:before,qaLead:events.filter(e=>e.qa&&e.lead).length,qaPageView:events.filter(e=>e.qa&&e.pageview).length,production:events.filter(e=>e.prod).length,totalBrowserEvents:events.length};
+                  const result={formSuccess:true,leadBeforeSubmit:before,qaLead:events.filter(e=>e.qa&&e.lead).length,qaPageView:events.filter(e=>e.qa&&e.pageview).length,production:events.filter(e=>e.prod).length,totalBrowserEvents:events.length,postEvents:events.filter(e=>e.post).length,unclassified:events.filter(e=>e.unknown).length,otherEvents:events.filter(e=>e.other).length};
                   console.log(process.env.DEVICE,choice,JSON.stringify(result));
                   if(result.production) failures.push(choice+': unexpected production destination');
                   if(choice==='deny'&&result.totalBrowserEvents) failures.push('deny: unexpected browser tracking');
