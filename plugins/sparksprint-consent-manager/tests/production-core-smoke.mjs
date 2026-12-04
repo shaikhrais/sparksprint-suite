@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
-const {chromium}=require('playwright');
+const {chromium,firefox}=require('playwright');
 const {cookieMetadata,requestMetadata}=require('../tools/browser-inventory.cjs');
 const origin='https://sparksprint.ca',path='/cookie-policy/',categories=['preferences','statistics','marketing'];
 const browser=await chromium.launch();
@@ -57,6 +57,27 @@ try {
   await dp.getByRole('button',{name:'Privacy preferences',exact:true}).click();await dp.getByRole('button',{name:'Reject all',exact:true}).click();await dpanel.waitFor({state:'hidden',timeout:10000});
  }
  await desktop.close();
+ // Native GPC in a supported browser. Preference names from Mozilla source docs; no injected signal.
+ const fb=await firefox.launch({firefoxUserPrefs:{'privacy.globalprivacycontrol.enabled':true,'privacy.globalprivacycontrol.pbmode.enabled':true}});
+ try{
+  const fc=await fb.newContext({viewport:{width:1280,height:720}}),fp=await fc.newPage(); const externalGpc=new Map();
+  fp.on('request',req=>{const x=requestMetadata(req.url(),req.resourceType());if(x)externalGpc.set(x.host+'|'+x.type,x);});
+  const fr=await fp.goto(origin+path,{waitUntil:'domcontentloaded',timeout:20000});
+  if(!fr||!fr.ok()||fp.url()!==origin+path)record('C13','PARTIAL','Public browser route unavailable; no retry');
+  else{
+   const nativeSignal=await fp.evaluate(()=>navigator.globalPrivacyControl===true);const header=(await fr.request().allHeaders())['sec-gpc']==='1';
+   if(!nativeSignal||!header)record('C13','PARTIAL','Native Firefox signal unavailable; not simulated');
+   else{
+    await fp.getByRole('region',{name:'Your privacy choices'}).waitFor({state:'visible',timeout:10000});
+    await fp.getByRole('button',{name:'Customise',exact:true}).click();
+    await fp.getByRole('checkbox',{name:'Marketing — measure advertising and conversions.'}).check();
+    await fp.getByRole('button',{name:'Save preferences',exact:true}).click();
+    await fp.getByRole('region',{name:'Your privacy choices'}).waitFor({state:'hidden',timeout:10000});
+    await check('C13',async()=>{const ch=(await fc.cookies()).find(c=>c.name==='sscm_choice_v1');assert.ok(ch);const p=JSON.parse(decodeURIComponent(ch.value));assert.deepEqual(categories.map(k=>p[k]),[false,false,false]);assert.equal([...externalGpc.values()].some(trackingHost),false);});
+   }
+  }
+  await fc.close();
+ }finally{await fb.close();}
  console.log(JSON.stringify({scope:'anonymous mobile Cookie Policy and desktop audit route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.9',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
  if(results.some(x=>x.status!=='PASS'))process.exitCode=1;
 }finally{await browser.close();}
