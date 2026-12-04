@@ -18,3 +18,10 @@ check(SSCM_Scan::classify_cookie('unlisted_cookie')[1]==='unclassified','unknown
 check(SSCM_Scan::classify_cookie('wp_woocommerce_session_dummy')[1]==='necessary','cart session');
 if(class_exists('DOMDocument')){$rows=SSCM_Scan::sources('<html><head><script src="https://www.google-analytics.com/s.js?ignored=private"></script></head><body><iframe src="https://unknown.test/embed?ignored=value"></iframe></body></html>','example.test');check(count($rows)>=2,'source hints');check(strpos(json_encode($rows),'ignored')===false,'no source query data');}
 echo "PASS: public route, category and minimized static inventory checks.\n";
+
+check(SSCM_Scan::link_kind('profile','gmpg.org','/xfn/11')==='metadata','known XFN metadata');
+check(SSCM_Scan::link_kind('profile prefetch','gmpg.org','/xfn/11')==='resource','combined resource relation not ignored');
+check(SSCM_Scan::link_kind('stylesheet','news.google.com','/swg/style.css')==='resource','Reader Revenue stylesheet');
+check(SSCM_Scan::link_kind('unknown','example.invalid','/')==='review','unknown relation remains visible');
+if(class_exists('DOMDocument')){$rows=SSCM_Scan::sources('<html><head><link rel="profile" href="https://gmpg.org/xfn/11"><link rel="preconnect prefetch" href="https://news.google.com/swg/js/v1/loader.svg"><link rel="stylesheet" href="https://news.google.com/swg/js/v1/swg-button.css"><script src="https://news.google.com/swg/js/v1/swg-basic.js?private=ignored"></script><iframe src="https://news.google.com/swg/ui/v1/serviceiframe"></iframe></head></html>','example.test');check(count(array_filter($rows,static function($r){return $r['category']==='metadata'&&$r['host']==='gmpg.org';}))===1,'explicit metadata entry');check(count(array_filter($rows,static function($r){return $r['service']==='Google Reader Revenue Manager'&&$r['kind']==='resource';}))===3,'Reader Revenue Manager resources retained');check(strpos(json_encode($rows),'private')===false,'no query retention');}
+echo "PASS: metadata versus resource semantics and Reader Revenue Manager classification.\n";
