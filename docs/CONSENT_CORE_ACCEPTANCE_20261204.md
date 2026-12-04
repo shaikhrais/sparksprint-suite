@@ -28,7 +28,7 @@ Evidence keys:
 | C15 | Receipt retention and capacity | CONTROLLED | Exact [integration CI 368](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47406400081) includes database and retention fixtures, live admin configured logging. |
 | C16 | Receipt records/CSV minimized | CONTROLLED | Exact disposable WordPress schema and synthetic CSV verification, no real receipt export. |
 | C17 | Authorized-only records/export | CONTROLLED | Exact disposable WordPress role checks; no production unauthorized probing. |
-| C18 | Receipt failure cannot grant tracking | PARTIAL | Exact isolated error fixture pass; live ordinary network-loss test could not load page due public rate limit. |
+| C18 | Receipt failure cannot grant tracking | LIVE | 0.1.9 [bounded receipt-outage run 1](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47416944269): HTTP200, native browser offline while saving, no optional grant or known tracking; local error explanation. |
 | C19 | One banner and competing guard | LIVE | Current route one root; exact fixture repeated footer and competing owner guard. |
 | C28 | Preserve essential state | CONTROLLED | Seeded login/cart/form cookie preservation; actual admin session remained available, no real customer transaction/submission. |
 | C29 | Known optional cookies absent before/reject | LIVE | 0.1.9 anonymous Cookie Policy and audit route smoke; wider unknown inventory separate. |
@@ -53,4 +53,6 @@ Evidence keys:
 - **Provider measurement receipts:** explicitly deferred; no GA4/Meta/Ads ingestion or account setting test was performed in this core phase. No ads enabled.
 - **Failure handling:** controlled individual cases run independently; live site returned HTTP 429 in run 8 on 2026-12-04 19:45 UTC. Further live requests stopped for cooldown. Missing evidence stays partial, never marked pass.
 
-Summary: 17 LIVE (cumulative), 10 CONTROLLED, 2 MIXED = **29/34 functional evidence-qualified**; 5 PARTIAL (C18,C40,C42,C44,C49). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
+Summary: 18 LIVE (cumulative), 10 CONTROLLED, 2 MIXED = **30/34 functional evidence-qualified**; 4 PARTIAL (C40,C42,C44,C49). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
+
+20:18 UTC update: cooldown completed and one bounded receipt-outage test returned HTTP200/PASS, no tracking. Further scenarios remain separate; do not trigger automatic live runs on code edits.
