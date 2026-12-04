@@ -72,6 +72,26 @@ jobs:
               await reopen().click();await choose('Accept all');
               await check('C03 accept all flags',()=>state({preferences:true,statistics:true,marketing:true}));
               await check('C47 mobile/desktop banner controls fit',async()=>{await reopen().click();await button('Customise').click();const bounds=await banner().boundingBox();assert.ok(bounds);const vp=page.viewportSize();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=vp.width+1,'Banner overflows viewport');});
+              // Each synthetic consent-state case uses its own fresh anonymous browser.
+              const testState=async(key,write,extra={})=>check(key,async()=>{
+                const ctx=await browser.newContext({...extra,viewport:{width:1100,height:750}});
+                try{
+                  if(write!==null)await ctx.addCookies([{name:id,value:write,domain:'sparksprint.ca',path:'/',secure:true,sameSite:'Lax',expires:Math.floor(Date.now()/1000)+300}]);
+                  const p=await ctx.newPage();let optionalRequests=0;
+                  p.on('request',r=>{if(/googletagmanager\.com|google-analytics\.com|connect\.facebook\.net|clarity\.ms/.test(new URL(r.url()).hostname))optionalRequests++;});
+                  const res=await p.goto(origin+route,{waitUntil:'domcontentloaded'});assert.ok(res&&res.ok());
+                  await p.getByRole('region',{name:'Your privacy choices'}).waitFor();
+                  await p.waitForTimeout(4000);
+                  assert.equal(optionalRequests,0,'Invalid state triggered an optional provider');
+                }finally{await ctx.close();}
+              });
+              const now=Math.floor(Date.now()/1000), base={policy:'1',at:now-60,until:now+60,preferences:true,statistics:true,marketing:true};
+              const encode=x=>encodeURIComponent(JSON.stringify(x));
+              await testState('C09 expired state defaults denied',encode({...base,until:now-1}));
+              await testState('C10 old policy defaults denied',encode({...base,policy:'obsolete-policy'}));
+              await testState('C11 malformed state defaults denied','invalid-consent');
+              await testState('C11 invalid category defaults denied',encode({...base,statistics:'true'}));
+              await testState('C11 future timestamp defaults denied',encode({...base,at:now+120,until:now+180}));
               console.log('COOKIE STANDARDS RESULT',JSON.stringify({device:process.env.DEVICE,failed:failures.length,failures}));
               assert.equal(failures.length,0,failures.join(' | '));
             }finally{await browser.close();}
