@@ -13,4 +13,4 @@ const contract = {
     "https://wordpress.org/plugins/wp-consent-api/"
   ]
 };
-module.exports = Object.freeze({...contract, synthetic(){const f=fixture();f.click('reject');const raw=f.writes.find(x=>x.startsWith(f.config.cookie+'='));assert.match(raw,/Path=\/; Max-Age=15552000; SameSite=Lax; Secure$/);assert.ok(!raw.includes('Domain='));}});
+module.exports = Object.freeze({...contract, synthetic(){const f=fixture();f.click('reject');const raw=f.writes.find(x=>x.startsWith(f.config.cookie+'='));const match=raw.match(/Path=\/; Max-Age=(\d+); SameSite=Lax; Secure$/);assert.ok(match,'cookie attributes');const remaining=Number(match[1]);assert.ok(remaining>=15551999&&remaining<=15552000,'immediate write rounds down, never extends lifetime');assert.ok(!raw.includes('Domain='));}});
