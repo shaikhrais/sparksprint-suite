@@ -5,6 +5,7 @@ const {chromium}=require('playwright');
 const {cookieMetadata,requestMetadata}=require('../tools/browser-inventory.cjs');
 const origin='https://sparksprint.ca',path='/cookie-policy/',categories=['preferences','statistics','marketing'];
 const browser=await chromium.launch();
+const evidenceDir=process.env.SSCM_EVIDENCE_DIR;
 const results=[],requestHosts=new Map(),record=(id,status,detail)=>results.push({id,status,detail});
 const knownOptional=(x)=>/^(?:_ga(?:_|$)|_gid$|_gat(?:_|$)|_fbp$|_fbc$|_clck$|_clsk$)/.test(x.name);
 const trackingHost=(x)=>['statistics','marketing'].includes(x.category)||/googletagmanager\.com|googlesyndication\.com/.test(x.host);
@@ -26,7 +27,9 @@ try {
  await page.waitForTimeout(2000);
  await check('C01',async()=>{assert.equal(await cookie(),undefined);assert.deepEqual(await optional(),[]);assert.equal([...requestHosts.values()].some(trackingHost),false);});
  await check('C47',async()=>{assert.equal(await page.locator('#sscm-root').count(),1);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);});
+ if(evidenceDir)await page.screenshot({path:evidenceDir+'/mobile-banner.png'});
  await page.getByRole('button',{name:'Customise',exact:true}).click();
+ if(evidenceDir)await page.screenshot({path:evidenceDir+'/mobile-granular.png'});
  await page.getByRole('checkbox',{name:'Preferences — remember optional site settings.'}).check();
  requestHosts.clear();
  await page.getByRole('button',{name:'Save preferences',exact:true}).click();
@@ -36,6 +39,18 @@ try {
  await reopen.click();await panel.waitFor({state:'visible'});await page.getByRole('button',{name:'Reject all',exact:true}).click();await waitChoice();
  await check('C08',async()=>assert.deepEqual(await flags(),[false,false,false]));
  await check('C29',async()=>{assert.deepEqual(await optional(),[]);assert.equal([...requestHosts.values()].some(trackingHost),false);});
- console.log(JSON.stringify({scope:'one anonymous mobile Cookie Policy route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.8',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
+ const desktop=await browser.newContext({viewport:{width:1366,height:900},reducedMotion:'reduce'});const dp=await desktop.newPage();let observed=new Map();dp.on('request',req=>{const x=requestMetadata(req.url(),req.resourceType());if(x)observed.set(x.host+'|'+x.type,x);});
+ const audit='/free-website-seo-audit/';const ar=await dp.goto(origin+audit,{waitUntil:'domcontentloaded',timeout:20000});
+ if(!ar||!ar.ok()||dp.url()!==origin+audit){record('C05','PARTIAL','Public audit page unavailable; no retry');record('C47-desktop','PARTIAL','Desktop evidence unavailable');}else{
+  assert.equal(await dp.locator('body.logged-in').count(),0);assert.equal(await dp.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.8"]').count(),1);
+  const dpanel=dp.getByRole('region',{name:'Your privacy choices'});await dpanel.waitFor({state:'visible',timeout:10000});if(evidenceDir)await dp.screenshot({path:evidenceDir+'/desktop-banner.png'});
+  await dp.getByRole('button',{name:'Customise',exact:true}).click();if(evidenceDir)await dp.screenshot({path:evidenceDir+'/desktop-granular.png'});
+  await check('C47-desktop',async()=>{assert.equal(await dp.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.equal(await dp.locator('#sscm-root').count(),1);});
+  await dp.getByRole('checkbox',{name:'Marketing — measure advertising and conversions.'}).check();await dp.getByRole('button',{name:'Save preferences',exact:true}).click();await dpanel.waitFor({state:'hidden',timeout:10000});await dp.waitForTimeout(2000);
+  await check('C05',async()=>{const ch=(await desktop.cookies()).find(c=>c.name==='sscm_choice_v1');assert.ok(ch);const p=JSON.parse(decodeURIComponent(ch.value));assert.deepEqual(categories.map(k=>p[k]),[false,false,true]);assert.deepEqual((await desktop.cookies()).filter(c=>/^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(c.name)),[]);assert.equal([...observed.values()].some(x=>x.category==='statistics'||/googletagmanager\.com/.test(x.host)),false);});
+  await dp.getByRole('button',{name:'Privacy preferences',exact:true}).click();await dp.getByRole('button',{name:'Reject all',exact:true}).click();await dpanel.waitFor({state:'hidden',timeout:10000});
+ }
+ await desktop.close();
+ console.log(JSON.stringify({scope:'anonymous mobile Cookie Policy and desktop audit route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.8',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
  if(results.some(x=>x.status!=='PASS'))process.exitCode=1;
 }finally{await browser.close();}
