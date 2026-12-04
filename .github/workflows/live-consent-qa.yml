@@ -37,7 +37,7 @@ jobs:
               let requests = []; let endpoints = [];
               page.on('request', req => {
                 const u = new URL(req.url());
-                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js|\/gtm\.js/.test(u.pathname)?'loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType()}); }
+                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType()}); }
                 if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push('Meta');
                 if (/(^|\.)clarity\.ms$/.test(u.hostname)) requests.push('Clarity');
               });
@@ -56,7 +56,18 @@ jobs:
               };
               const reload = async () => { requests=[]; endpoints=[]; await page.reload({waitUntil:'domcontentloaded'}); };
               const consent = () => page.getByRole('button',{name:'Consent Preferences'}).click();
-              await page.goto(url,{waitUntil:'domcontentloaded'});
+              const response=await page.goto(url,{waitUntil:'domcontentloaded'});
+              const original=await response.text();
+              const tags=[...original.matchAll(/<(script|link)\b[^>]*>/gi)].map(x=>x[0]).filter(x=>/googletagmanager\.com/.test(x));
+              console.log('Original document Google references:',JSON.stringify(tags.map(t=>({
+                element:t.startsWith('<link')?'link':'script',
+                kind:/\/gtag\/js/.test(t)?'gtag':/\/gtm\.js/.test(t)?'gtm':'other',
+                hasLiveSrc:/\ssrc\s*=/.test(t),
+                hasDeferredSrc:/\s(?:data-src|data-cky-src)\s*=/.test(t),
+                inert:/\stype\s*=\s*["'](?:text\/plain|text\/cookieyes)/i.test(t),
+                siteKit:/google_gtagjs|googlesitekit/.test(t),
+                preload:/\srel\s*=\s*["']preload/i.test(t)
+              }))));
               await snapshot('before choice',false);
               await page.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
               await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
