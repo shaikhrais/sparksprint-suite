@@ -38,11 +38,12 @@ jobs:
               page.on('domcontentloaded',()=>{phase='new-document';});
               page.on('request', req => {
                 const u = new URL(req.url());
-                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType(),phase}); }
+                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType(),phase,measurement:(()=>{if(!/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname))return null;const p=u.searchParams;return {expectedStream:p.get('tid')==='G-1KPPN2LZ4Y',pageview:p.get('en')==='page_view',redactedLocation:!String(p.get('dl')||'').includes('sscm_test=synthetic')&&String(p.get('dl')||'').startsWith('https://sparksprint.ca/')}})()}); }
                 if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push('Meta');
                 if (/(^|\.)clarity\.ms$/.test(u.hostname)) requests.push('Clarity');
               });
-              const url = 'https://sparksprint.ca/free-website-seo-audit/';
+              const url = 'https://sparksprint.ca/free-website-seo-audit/?sscm_test=synthetic';
+              const stream='G-1KPPN2LZ4Y';
               const snapshot = async (label, expectedGoogle) => {
                 if(expectedGoogle){ for(let n=0;n<20&&!endpoints.some(e=>e.kind==='measurement');n++) await page.waitForTimeout(500); }
                 await page.waitForTimeout(5000);
@@ -56,6 +57,20 @@ jobs:
                 if (summary.Clarity !== 0) failures.push(label+': unexpected Clarity request');
                 if (!expectedGoogle && summary.Google!==0) failures.push(label+': unexpected Google request during transition or denied document');
                 if (expectedGoogle && !endpoints.some(e=>e.kind==='measurement')) failures.push(label+': no consented GA4 measurement request');
+                const gaCookies=cookieMetadata.filter(x=>/^_ga(?:_|$)/.test(x.name));
+                if(!expectedGoogle&&gaCookies.length!==0)failures.push(label+': optional GA cookies remain after denial');
+                if(expectedGoogle){
+                  const pv=endpoints.filter(e=>e.measurement&&e.measurement.expectedStream&&e.measurement.pageview&&e.measurement.redactedLocation);
+                  if(pv.length!==1)failures.push(label+': expected exactly one redacted page_view for configured GA stream, got '+pv.length);
+                  const state=await page.evaluate(()=>{const rows=(window.dataLayer||[]).filter(x=>x&&typeof x[0]==='string').map(x=>Array.from(x));const d=rows.find(x=>x[0]==='consent'&&x[1]==='default'),u=rows.find(x=>x[0]==='consent'&&x[1]==='update'),cfg=rows.find(x=>x[0]==='config'&&x[1]==='G-1KPPN2LZ4Y');return {fourDenied:!!d&&['analytics_storage','ad_storage','ad_user_data','ad_personalization'].every(k=>d[2][k]==='denied'),statsGranted:!!u&&u[2].analytics_storage==='granted'&&['ad_storage','ad_user_data','ad_personalization'].every(k=>u[2][k]==='denied'),order:!!d&&!!u&&!!cfg&&rows.indexOf(d)<rows.indexOf(u)&&rows.indexOf(u)<rows.indexOf(cfg),config:!!cfg&&cfg[2].allow_google_signals===false&&cfg[2].allow_ad_personalization_signals===false&&cfg[2].cookie_domain==='none'&&cfg[2].cookie_path==='/'&&cfg[2].cookie_flags==='SameSite=Lax;Secure'&&cfg[2].cookie_update===false};});
+                  console.log('Google documented consent command checks',JSON.stringify(state));
+                  if(Object.values(state).some(x=>!x))failures.push(label+': documented Google consent command/config check failed');
+                  const consent=await context.cookies('https://sparksprint.ca');const own=consent.find(x=>x.name==='sscm_choice_v1');
+                  if(!own||gaCookies.length<2||gaCookies.some(x=>!x.secure||x.domain!=='sparksprint.ca'||x.path!=='/'||x.sameSite!=='Lax'||x.expires>own.expires+60))failures.push(label+': Google cookie scope/security/expiry mismatch');
+                }else{
+                  const disabled=await page.evaluate(()=>window['ga-disable-G-1KPPN2LZ4Y']===true);
+                  if(!disabled)failures.push(label+': documented GA opt-out property missing');
+                }
               };
               const consent = async () => { await page.getByRole('button',{name:'Privacy preferences',exact:true}).click(); await page.getByRole('button',{name:'Customise',exact:true}).click(); };
               const choose = async (name) => { requests=[]; endpoints=[]; phase='choice-transition'; await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.getByRole('button',{name,exact:true}).click()]); };
@@ -72,6 +87,7 @@ jobs:
                 preload:/\srel\s*=\s*["']preload/i.test(t)
               }))));
               await page.getByRole('region',{name:'Your privacy choices'}).waitFor();
+              assert.equal(tags.length,0,'Optional Google hints or tags remain in initial HTML');
               assert.equal(await page.locator('#sscm-root').count(),1,'Local banner must be present');
               assert.equal(await page.locator('#ckyBannerTemplate').count(),0,'CookieYes template must be absent');
               await snapshot('before choice',false);
