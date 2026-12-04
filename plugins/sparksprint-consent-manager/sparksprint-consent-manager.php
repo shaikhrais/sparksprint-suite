@@ -125,6 +125,8 @@ final class SSCM_Local {
     }
     static function meta_configured() {
         $s=self::settings();
+        // Never allow the production data source on a staging or test hostname.
+        if($s['meta_id']==='288910914152185'&&(strtolower((string)wp_parse_url(home_url('/'),PHP_URL_HOST))!=='sparksprint.ca'||(function_exists('wp_get_environment_type')&&wp_get_environment_type()!=='production')))return '';
         return self::enabled()&&!empty($s['meta_reviewed_policy'])&&$s['meta_reviewed_policy']===$s['policy_version']&&!self::competing_meta()&&preg_match('/^[0-9]{8,24}$/D',$s['meta_id'])?$s['meta_id']:'';
     }
     static function assets() {
