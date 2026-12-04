@@ -38,9 +38,10 @@ jobs:
               for(const choice of ['deny','accept']){
                 const c=await browser.newContext(process.env.DEVICE==='mobile'?devices['Pixel 7']:{viewport:{width:1440,height:900}});
                 const p=await c.newPage();
-                const events=[];
+                const events=[]; let metaRequests=0;
                 p.on('request',r=>{
                   const u=new URL(r.url());
+                  if (/(^|\.)(facebook\.com|facebook\.net)$/.test(u.hostname)) metaRequests++;
                   if(/(^|\.)facebook\.com$/.test(u.hostname)&&/\/tr\/?$/.test(u.pathname)){
                     const body=new URLSearchParams(r.method()==='POST'?(r.postData()||''):'');
                     const id=u.searchParams.get('id')||body.get('id'),event=u.searchParams.get('ev')||body.get('ev');
@@ -53,6 +54,9 @@ jobs:
                   assert.equal(await p.locator('body.logged-in').count(),0);
                   assert.equal(await p.getByRole('button',{name:'Submit QA',exact:true}).count(),1);
                   assert.equal(await p.locator('form.wpcf7-form input[type=email],form.wpcf7-form input[type=tel],form.wpcf7-form textarea').count(),0,'Dedicated QA form must have no personal data fields');
+                  await p.waitForTimeout(1500);
+                  const beforeChoice=metaRequests;
+                  if(beforeChoice) failures.push(choice+': unexpected Meta request before a choice');
                   await p.getByRole('button',{name:choice==='accept'?'Accept':'Deny',exact:true}).click();
                   await p.waitForTimeout(5000);
                   const before=events.filter(e=>e.lead).length;
@@ -60,10 +64,11 @@ jobs:
                   await p.getByRole('button',{name:'Submit QA',exact:true}).click();
                   await p.locator('form.wpcf7-form.sent').waitFor({timeout:15000});
                   await p.waitForTimeout(10000);
-                  const result={formSuccess:true,leadBeforeSubmit:before,qaLead:events.filter(e=>e.qa&&e.lead).length,qaPageView:events.filter(e=>e.qa&&e.pageview).length,production:events.filter(e=>e.prod).length,totalBrowserEvents:events.length,postEvents:events.filter(e=>e.post).length,unclassified:events.filter(e=>e.unknown).length,otherEvents:events.filter(e=>e.other).length};
+                  const result={formSuccess:true,beforeChoice,metaRequests,leadBeforeSubmit:before,qaLead:events.filter(e=>e.qa&&e.lead).length,qaPageView:events.filter(e=>e.qa&&e.pageview).length,production:events.filter(e=>e.prod).length,totalBrowserEvents:events.length,postEvents:events.filter(e=>e.post).length,unclassified:events.filter(e=>e.unknown).length,otherEvents:events.filter(e=>e.other).length};
                   console.log(process.env.DEVICE,choice,JSON.stringify(result));
                   if(result.production) failures.push(choice+': unexpected production destination');
-                  if(choice==='deny'&&result.totalBrowserEvents) failures.push('deny: unexpected browser tracking');
+                  if(choice==='deny'&&result.metaRequests) failures.push('deny: unexpected browser tracking');
+                  if(choice==='accept'&&result.qaPageView!==0) failures.push('accept: unexpected PageView in Lead-only QA');
                   if(choice==='accept'&&result.qaLead!==1) failures.push('accept: expected exactly one browser QA Lead');
                 }finally{await c.close();}
               }
