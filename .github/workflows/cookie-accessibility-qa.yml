@@ -10,6 +10,7 @@ on:
       - 'plugins/sparksprint-consent-manager/tests/accessibility.mjs'
       - 'plugins/sparksprint-consent-manager/tests/browser-fixture.mjs'
       - 'plugins/sparksprint-consent-manager/tests/core-browser.mjs'
+      - 'plugins/sparksprint-consent-manager/tests/requirements/**'
       - 'plugins/sparksprint-consent-manager/tools/package.py'
       - 'plugins/sparksprint-consent-manager/includes/**'
       - 'plugins/sparksprint-consent-manager/README.md'
