@@ -1,5 +1,5 @@
 # SparkSprint cookie standards audit — 52 checks
-As of 2026-12-04 17:30 UTC. Production v0.1.5 installed; Cookie Policy published; Google destination inspection pending. Partial/off results do not count as passes.
+As of 2026-12-04 17:44 UTC. Production v0.1.6 installed; Cookie Policy published and linked; Google destination inspection pending. Partial/off results do not count as passes.
 
 - PASS: 23
 - PARTIAL: 24
@@ -52,14 +52,14 @@ As of 2026-12-04 17:30 UTC. Production v0.1.5 installed; Cookie Policy published
 | C41 | PASS | Static scanner 28/28 HTTP 200, source same-origin/public and bounded, no redirected external fetch. |
 | C42 | PARTIAL | Owner-run dynamic inventory code deployed; fresh previous scan 5/5, consented 2/5 then HTTP429. Run9 verified detailed metadata in six states; wider inventory pending. |
 | C43 | PASS | Static/browser inventory emits cookie names and scope attributes, not values; synthetic metadata test pass. |
-| C44 | PARTIAL | Owner-approved Cookie Policy published and verified at https://sparksprint.ca/cookie-policy/; 10 inventory rows, retention and withdrawal disclosure. Conditional login/cart inventory and direct banner link remain. |
+| C44 | PARTIAL | Owner-approved Cookie Policy published and verified at https://sparksprint.ca/cookie-policy/; 10 inventory rows, retention and withdrawal disclosure. Conditional login/cart inventory remains; v0.1.6 direct policy link verified in production. |
 | C45 | PASS | Candidate four layouts passed; signed-in production desktop confirmed identical accept/reject font, colors, borders, 44.8px target height and effectively equal widths (~293px). |
 | C46 | PARTIAL | Candidate full keyboard traversal passed; production desktop reopen focuses Reject, Tab reaches Accept with solid visible focus; granular controls exposed. Full live traversal and assistive technology review pending. |
 | C47 | PARTIAL | Candidate 320px, mobile and zoom synthetic fits; production desktop granular panel fits 1363×936 viewport without horizontal overflow. Signed-in Hostinger agent can obscure reopen until closed; anonymous mobile review pending. |
 | C48 | PARTIAL | Candidate 4 layouts synthetic contrast, 200% text and reduced-motion checks passed; manual live verification pending. |
 | C49 | PARTIAL | v0.1.5 initial HTML and both anonymous audits show one current banner, no Identity/native Google tag/CookieYes. Wider cache route checks remain. |
 | C50 | PARTIAL | Backup confirmed and old CMP retained inactive; rollback drill and essential flows unverified. |
-| C51 | PARTIAL | Candidate CI 312 standalone and WordPress smoke passed, latest auth-hook candidate CI pending; explicit repository-wide secret scan not performed. |
+| C51 | PARTIAL | Candidate CI 312 standalone and WordPress smoke passed, v0.1.6 candidate CI 322 and accessibility run 3 passed; explicit repository-wide secret scan not performed. |
 | C52 | PARTIAL | Separate network, cookie metadata, route, accessibility and disposable runtime reports; Google provider ingestion unverified. |
 
 ## Evidence
@@ -79,3 +79,6 @@ As of 2026-12-04 17:30 UTC. Production v0.1.5 installed; Cookie Policy published
 - [Sequential v0.1.5 run 9](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47381006157): eight of twelve strict state/device cases pass; analytics-only and accept-all in both browsers fail solely on an unexpected AW- Ads destination. GA4 page_view, redaction, consent ordering, cookie security/expiry/cleanup and zero Google Identity on the audit page all verified. Google Analytics business account sign-in verified; Admin currently returns internal error. Do not rewrite CMP to mask provider destinations or enable ads; confirm linked tag destinations first.
 
 - 17:27 UTC: [Cookie Policy](https://sparksprint.ca/cookie-policy/) published with owner approval and verified live, including rendered declaration of ten cookies. 17:30 UTC signed-in live desktop consent banner: equal decision styling, visible keyboard focus, accessible named granular checkboxes, and no panel overflow. The admin-only Hostinger Agent was closed before testing. These findings do not establish anonymous mobile accessibility or complete conditional cookie inventory.
+
+- 17:42 UTC: v0.1.6 [CI 322](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47387903704) and [accessibility run 3](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47387903915) passed, normal WordPress plugin replacement succeeded; signed-in production page displayed direct Cookie Policy and declaration link and exactly one local consent.js version 0.1.6.
+- 17:44 UTC: [52 independent acceptance contracts](https://github.com/shaikhrais/sparksprint-suite/tree/main/plugins/sparksprint-consent-manager/tests/requirements) and shared orchestrator committed to main. 26 direct synthetic assertions passed locally; remaining contracts require environment-specific evidence, not fabricated passes. Existing production count remains unchanged.
