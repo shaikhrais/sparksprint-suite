@@ -1,0 +1,28 @@
+# Stage 01 — inventory and tag ownership
+Executed 2026-12-04 18:01 UTC. Follows [locked implementation sequence](CONSENT_IMPLEMENTATION_SEQUENCE.md). Read-only checks; no production setting or plugin changes.
+
+## Production observations
+- WordPress dashboard: local consent manager enabled, WP Consent API detected, 10 declared cookies, recognized competing CMP not detected.
+- Installed Plugins: local Consent Manager v0.1.6 active; WP Consent API 2.1.0 active; Cookiebot 4.8.2 and CookieYes 3.5.10 installed but inactive. Keep rollback archives; permanent removal is not required.
+- SparkSprint Analytics v0.2.9 active as a plugin, but its transport settings show an empty measurement ID, privacy review and Enable analytics unchecked and competition guard reporting Site Kit. Do not confuse the plugin's active installation with tag delivery.
+- Site Kit by Google 1.193.0 active; admin displays reauthentication notice. Prior recorded settings disabled native Analytics placement, conversion tracking and GTM snippet; those historical settings are not new verification.
+- Meta for WooCommerce 3.7.9, Meta pixel for WordPress 5.2.2, Facebook Chat 2.5, Microsoft Clarity 0.10.40, Pixel Manager, Metricool, Nextend Social Login, miniOrange Social Login and SparkSprint Meta Leads inactive in current plugin list. This supersedes prior records that Meta for WooCommerce was active. It does not prove all scripts or provider receipts are absent.
+- WPCode Lite 2.4.3 active; earlier documented snippets 742/744 need read-only content/status reconciliation before owner guarantee. AccessiYes active; classify its actual storage/requests, not its brand name.
+- Essential operational plugins: Contact Form 7, Flamingo, WooCommerce, Stripe Gateway, Customer Email Verification and UpdraftPlus active. No changes made.
+- Existing public cookie declaration available; prior backup 2026-12-04 10:38 (site time) includes files/database. Rollback drill, actual conditional login/cart/form storage, and per-route cache/unknown resource inventory remain incomplete.
+- Prior evidence of unexpected Google Ads AW- destination with statistics consent remains unresolved. Google Analytics Admin returned internal error under verified Spark Sprint business account; no further retries or alternative account guesses. Do not change Google destinations without confirmed property and authorized scope.
+
+## Stage gate
+| Check | Current interpretation |
+|---|---|
+| C19 | Historical PASS; current admin reconfirms recognized inactive competing CMPs. |
+| C20 | PARTIAL: fresh audit route evidence; full route coverage still missing. |
+| C39 | PARTIAL: inactive providers confirmed, WPCode/embeds/conditional authentication remain. |
+| C40 | PARTIAL: cooperating WordPress API exists; real server cookie classification pending. |
+| C41 | Historical PASS: bounded owned public routes. |
+| C42 | PARTIAL: previous inventory interrupted by HTTP429; do not retry rapidly. |
+| C43 | Historical PASS: metadata only. |
+| C49 | PARTIAL: cold multi-route cache coverage pending. |
+| C50 | PARTIAL: backup exists; essential flows and rollback drill pending. |
+
+Stage 01 exit gate NOT PASSED. No production release, ads, publishing, or provider configuration changes. Work on isolated candidate fixtures and documentation may continue without claiming the production gate passed; do not skip stage 01. [Strict 52-check gate](../plugins/sparksprint-consent-manager/tests/release-gate.cjs) was strengthened and verified by CI 329; candidate and production evidence remain distinct.
