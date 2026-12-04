@@ -1,4 +1,4 @@
-# SparkSprint Consent Manager — local candidate 0.1.0
+# SparkSprint Consent Manager — local candidate 0.1.1
 
 Independent self-hosted consent management candidate. No recurring consent provider, remote CMP assets, account registration or billing. Uses the official WP Consent API. Disabled by default; refuses enabling with recognized competing CMPs or absent API.
 
@@ -7,15 +7,15 @@ Independent self-hosted consent management candidate. No recurring consent provi
 - Banner and preferences: title, text, color, layout, duration, policy version.
 - Consent categories: necessary, preferences, statistics, marketing.
 - Services and tags: reviewed implementation requirements, not automatic detection.
-- Cookie inventory: editable declaration fields; never enter values or personal information.
+- Cookie inventory: editable declaration fields and a preview of locally registered WP Consent API cookies; never enter values or personal information.
 - Cookie declaration: public shortcode `[sscm_cookie_declaration]`.
-- Consent records: local visitor receipt; central history and export pending.
+- Consent records: optional local database history, aggregate category counts, retention pruning and admin-only CSV export.
 - Verification and release: explicit QA checklist.
 
 ## Scope and safeguards
 Fresh visitors default to opt-in; user choices are validated for expiry and policy version. WordPress server-side WP Consent API checks deny optional categories without a valid local receipt. Explicitly disable competing banner and optional tracking sources before enabling. This is not a universal script blocker; it does not automatically intercept every third-party loader and cannot certify consent compliance. Site Kit advanced mode may send denied-state requests; strict Basic Consent Mode requires separately verified tag gating per Google's documented integration. Do not enable Meta/Clarity until their routes and consent gates pass browser and provider tests.
 
-No account signup, tracker initialization, external consent request, logging of visitor IP, or provider secret is included. Public UI uses first-party assets. Central consent history, automatic browser scanner, advanced script gating, region support, certification and complete feature parity remain pending. No automatic live deployment.
+No account signup, tracker initialization, external consent request, logging of visitor IP, or provider secret is included. Public UI uses first-party assets. Local records are optional and bounded to 10,000 total and 1,000 daily, with automatic retention pruning. Records contain a one-time hashed receipt, server timestamp, policy and categories; they are browser-submitted declarations, not identity proof. No IP, user agent, URL, email or customer ID is stored by the plugin. A cached expired guest nonce or capacity limit can prevent a receipt record without invalidating the local consent choice. Automatic browser scanner, advanced script gating, region support, certification and complete feature parity remain pending. No automatic live deployment.
 
 Official references: https://wordpress.org/plugins/wp-consent-api/ and https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic .
 
