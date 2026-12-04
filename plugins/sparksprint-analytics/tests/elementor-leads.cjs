@@ -7,6 +7,7 @@ function run(options={}){
  const config={path:'/contact-us/',source:'website_contact',transport:'direct',analyticsEnabled:true,marketingEnabled:true,measurementId:'G-FIXTURE123',metaPixelId:'123456789012345',...options.config};
  const document={addEventListener:(n,cb,capture)=>{assert.equal(n,'submit');assert.equal(capture,true);submit=cb}};
  const window={ssConversionConfig:config,wp_has_consent:k=>options.wpConsent?.[k]??true,gtag:(...x)=>calls.push(['ga',...x]),fbq:(...x)=>calls.push(['meta',...x]),jQuery:()=>({on:(n,s,cb)=>{assert.equal(n,'submit_success.ssElementorLead');selector=s;success=cb;}}),dataLayer:[]};
+ if(options.localMeta)window.SSCMMeta={pixelId:options.localMeta.pixelId||config.metaPixelId,allowed:()=>options.localMeta.allowed===true};
  const localStorage={getItem:()=>{if(options.storageFail)throw Error();return JSON.stringify({statistics:true,marketing:true,until:Date.now()+100000,...options.consent})}};
  const u=new URL('https://fixture.invalid'+config.path+(options.query||''));const location={protocol:u.protocol,pathname:u.pathname,origin:u.origin,href:u.href,...options.location};
  const history={state:null,replaceState:(...a)=>calls.push(['history',a[2]])};
@@ -30,3 +31,13 @@ for (const sourceName of ['website_service','website_consultation','website_audi
  t=run({config:{source:sourceName,path:'/example/'}});t.submit();t.success({source:sourceName,event_id:id},t.form,false);assert.equal(count(t,'ga'),1);assert.equal(count(t,'meta'),1);
 }
 console.log('PASS: server marker required; provider transports, source allowlist, separate consent, failure, duplication, URL privacy, and service/consultation/audit synthetic fixtures.');
+
+const localMode={transport:'local_meta',analyticsEnabled:true,marketingEnabled:true};
+for(const [options,expected] of [
+ [{config:localMode},0],
+ [{config:localMode,localMeta:{allowed:false}},0],
+ [{config:localMode,localMeta:{allowed:true,pixelId:'999999999999999'}},0],
+ [{config:localMode,localMeta:{allowed:true},storageFail:true},1],
+ [{config:localMode,localMeta:{allowed:true},query:'?email=synthetic@example.test'},0]
+]){const x=run(options);x.submit();x.success();x.submit();x.success();assert.equal(count(x,'meta'),expected);assert.equal(count(x,'ga'),0);assert.equal(x.window.dataLayer.length,0);}
+console.log('PASS: local Meta-only source requires current CMP adapter, correct ID and confirmed lead; no legacy storage or Google dispatch.');
