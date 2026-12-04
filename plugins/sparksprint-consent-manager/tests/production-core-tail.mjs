@@ -4,7 +4,7 @@ const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const {cookieMetadata,requestMetadata}=require('../tools/browser-inventory.cjs');
 const mode=process.argv[2],origin='https://sparksprint.ca',version='0.1.9',path='/cookie-policy/';
-if(!['receipt-outage','cold-cache','inventory','normal-choices','granular-reload','statistics-reload','marketing-reload'].includes(mode))throw Error('Choose a documented, bounded mode.');
+if(!['receipt-outage','cold-cache','inventory','normal-choices','granular-reload','statistics-reload','marketing-reload','meta-baseline'].includes(mode))throw Error('Choose a documented, bounded mode.');
 const browser=await chromium.launch();
 const result={environment:origin,version,mode,phase:'production-acceptance',timestamp:new Date().toISOString(),observations:[],complete:false};
 const knownOptional=c=>/^_ga(?:_|$)|^_gid$|^_gat(?:_|$)|^_fbp$|^_fbc$|^_clck$|^_clsk$/.test(c.name);
@@ -39,7 +39,22 @@ async function session(route,run){
  finally{await context.close();}
 }
 try{
- if(mode==='normal-choices'||mode==='granular-reload'||mode==='statistics-reload'||mode==='marketing-reload'){
+ if(mode==='meta-baseline'){
+  result.complete=await session('/',async({context,page,panel,item})=>{
+   const markers=async()=>({scriptCount:await page.locator('script[src*="connect.facebook.net"],script[src*="fbevents.js"]').count(),imageCount:await page.locator('img[src*="facebook.com/tr"]').count(),cookieNames:(await context.cookies()).map(c=>c.name).filter(n=>/^_fb[pc]$/.test(n))});
+   item.fresh=await markers();
+   await page.getByRole('button',{name:'Customise',exact:true}).click();
+   await page.getByRole('checkbox',{name:'Marketing — measure advertising and conversions.'}).check();
+   await page.getByRole('button',{name:'Save preferences',exact:true}).click();
+   await panel.waitFor({state:'hidden',timeout:10000});
+   await page.waitForLoadState('domcontentloaded');
+   item.afterMarketingChoice=await markers();
+   await page.getByRole('button',{name:'Privacy preferences',exact:true}).click();
+   await page.getByRole('button',{name:'Reject all',exact:true}).click();
+   await panel.waitFor({state:'hidden',timeout:10000});
+   item.afterWithdrawal=await markers();
+  });
+ }else if(mode==='normal-choices'||mode==='granular-reload'||mode==='statistics-reload'||mode==='marketing-reload'){
   result.complete=await session(path,async({context,page,panel,item})=>{
    const states=mode==='normal-choices'?[['reject',[false,false,false]],['accept',[true,true,true]]]:mode==='statistics-reload'?[['statistics',[false,true,false]]]:mode==='marketing-reload'?[['marketing',[false,false,true]]]:[['preferences',[true,false,false]],['marketing',[false,false,true]]];
    const choices=async()=>{const c=(await context.cookies()).find(c=>c.name==='sscm_choice_v1');if(!c)return null;const p=JSON.parse(decodeURIComponent(c.value));return ['preferences','statistics','marketing'].map(k=>p[k]);};
