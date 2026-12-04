@@ -34,10 +34,10 @@ jobs:
             try {
               const context = await browser.newContext(process.env.DEVICE === 'mobile' ? devices['Pixel 7'] : {viewport:{width:1440,height:900}});
               const page = await context.newPage();
-              let requests = [];
+              let requests = []; let endpoints = [];
               page.on('request', req => {
                 const u = new URL(req.url());
-                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) requests.push('Google');
+                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js|\/gtm\.js/.test(u.pathname)?'loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType()}); }
                 if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push('Meta');
                 if (/(^|\.)clarity\.ms$/.test(u.hostname)) requests.push('Clarity');
               });
@@ -47,14 +47,14 @@ jobs:
                 assert.equal(await page.locator('body.logged-in').count(),0,'Must be anonymous');
                 const loaders = await page.locator('script[src]').evaluateAll(ss => ss.map(s => s.src).filter(s => /googletagmanager\.com\/gtag\/js/.test(s)).length);
                 const summary = {Google:requests.filter(x => x==='Google').length, Meta:requests.filter(x => x==='Meta').length, Clarity:requests.filter(x=>x==='Clarity').length, googleLoaders:loaders};
-                console.log(process.env.DEVICE,label,JSON.stringify(summary));
+                console.log(process.env.DEVICE,label,JSON.stringify(summary),JSON.stringify(endpoints));
                 assert.equal(loaders,expectedGoogle?1:0);
                 assert.equal(summary.Meta,0);
                 assert.equal(summary.Clarity,0);
                 if (!expectedGoogle) assert.equal(summary.Google,0);
                 else assert.ok(summary.Google>0,'Expected Google request');
               };
-              const reload = async () => { requests=[]; await page.reload({waitUntil:'domcontentloaded'}); };
+              const reload = async () => { requests=[]; endpoints=[]; await page.reload({waitUntil:'domcontentloaded'}); };
               const consent = () => page.getByRole('button',{name:'Consent Preferences'}).click();
               await page.goto(url,{waitUntil:'domcontentloaded'});
               await snapshot('before choice',false);
