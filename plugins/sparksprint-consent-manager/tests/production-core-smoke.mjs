@@ -15,7 +15,7 @@ try {
  const response=await page.goto(origin+path,{waitUntil:'domcontentloaded',timeout:20000});
  if(!response||!response.ok()||page.url()!==origin+path)throw Error('Public page unavailable or redirected; stopped without retry');
  assert.equal(await page.locator('body.logged-in').count(),0,'anonymous page required');
- assert.equal(await page.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.7"]').count(),1,'exact production version required');
+ assert.equal(await page.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.8"]').count(),1,'exact production version required');
  const panel=page.getByRole('region',{name:'Your privacy choices'}),reopen=page.getByRole('button',{name:'Privacy preferences',exact:true});
  const cookie=async()=> (await context.cookies()).find(c=>c.name==='sscm_choice_v1');
  const flags=async()=>{const c=await cookie();if(!c)return null;const p=JSON.parse(decodeURIComponent(c.value));return categories.map(k=>p[k]);};
@@ -36,6 +36,6 @@ try {
  await reopen.click();await panel.waitFor({state:'visible'});await page.getByRole('button',{name:'Reject all',exact:true}).click();await waitChoice();
  await check('C08',async()=>assert.deepEqual(await flags(),[false,false,false]));
  await check('C29',async()=>{assert.deepEqual(await optional(),[]);assert.equal([...requestHosts.values()].some(trackingHost),false);});
- console.log(JSON.stringify({scope:'one anonymous mobile Cookie Policy route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.7',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
+ console.log(JSON.stringify({scope:'one anonymous mobile Cookie Policy route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.8',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
  if(results.some(x=>x.status!=='PASS'))process.exitCode=1;
 }finally{await browser.close();}
