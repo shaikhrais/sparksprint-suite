@@ -1,4 +1,4 @@
-# SparkSprint Consent Manager — local candidate 0.1.3
+# SparkSprint Consent Manager — local candidate 0.1.4
 
 Independent self-hosted consent management candidate. No recurring consent provider, remote CMP assets, account registration or billing. Uses the official WP Consent API. Disabled by default; refuses enabling with recognized competing CMPs or absent API.
 
@@ -26,3 +26,5 @@ Use the public scan only on this owned WordPress site. It is based on WordPress 
 
 ## Optional GA4 Basic Consent Mode
 Disabled by default. In Site Kit settings keep the Analytics connection for reporting but disable native code placement and native Consent Mode; also disable native GTM placement and remove other Google tag owners. Configure only the reviewed GA4 measurement ID in Banner and preferences. The local banner inserts the Google Analytics tag after valid explicit statistics consent on a public anonymous page; advertising remains denied. It sends only an origin/path page location and an empty referrer override, and refuses initialization if an existing Google tag or data layer is detected. Disable enhanced measurement features that can capture unreviewed data, and verify the property data redaction settings. Meta and Clarity are not initialized. Re-run network QA before ads. References: https://developers.google.com/tag-platform/security/guides/consent?consentmode=basic and https://sitekit.withgoogle.com/documentation/advanced/manage-site-kit-placed-code/.
+
+GA cookie configuration: host-only, Path=/, Secure and SameSite=Lax; expiry does not exceed the remaining consent period, no sliding renewal. On deny/withdrawal only the reviewed GA names _ga and _ga_<measurement suffix> are expired with exact / path, using host-only and previously observed same-host domain scope. Current and subsequent provider initialization remains blocked. No broad site-storage deletion and no essential cookie deletion. The Google Analytics opt-out flag is set on each denied page. See https://developers.google.com/analytics/devguides/collection/ga4/reference/config and https://developers.google.com/tag-platform/security/guides/privacy.
