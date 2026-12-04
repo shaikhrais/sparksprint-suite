@@ -123,13 +123,17 @@ final class SSCM_Local {
         foreach(array('facebook-for-woocommerce/facebook-for-woocommerce.php','official-facebook-pixel/facebook-for-wordpress.php','official-facebook-pixel/official-facebook-pixel.php','woocommerce-google-adwords-conversion-tracking-tag/woocommerce-google-adwords-conversion-tracking-tag.php','facebook-messenger-customer-chat/facebook-messenger-customer-chat.php','duracelltomi-google-tag-manager/duracelltomi-google-tag-manager-for-wordpress.php') as $plugin)if(in_array($plugin,$active,true))return true;
         return false;
     }
+    static function meta_configured() {
+        $s=self::settings();
+        return self::enabled()&&!empty($s['meta_reviewed_policy'])&&$s['meta_reviewed_policy']===$s['policy_version']&&!self::competing_meta()&&preg_match('/^[0-9]{8,24}$/D',$s['meta_id'])?$s['meta_id']:'';
+    }
     static function assets() {
         if (!self::enabled()||!self::public_context()) return;
         $settings=self::settings();
         wp_enqueue_style('sscm-local',plugins_url('assets/consent.css',__FILE__),array(),self::VERSION);
         wp_add_inline_style('sscm-local', '#sscm-root{--sscm-brand:'.$settings['color'].'}');
         wp_enqueue_script('sscm-local',plugins_url('assets/consent.js',__FILE__),array('wp-consent-api'),self::VERSION,true);
-        wp_add_inline_script('sscm-local','window.SSCM_CONFIG='.wp_json_encode(array('cookie'=>self::COOKIE,'policy'=>$settings['policy_version'],'days'=>$settings['days'],'trackerContext'=>self::tracker_context(),'ga4'=>!empty($settings['ga4_reviewed'])?$settings['ga4_id']:'','meta'=>!empty($settings['meta_reviewed_policy'])&&$settings['meta_reviewed_policy']===$settings['policy_version']&&!self::competing_meta()?$settings['meta_id']:'','metaPolicy'=>$settings['meta_reviewed_policy'],'metaContext'=>self::tracker_context()&&($_SERVER['HTTP_SEC_GPC']??'')!=='1','record'=>SSCM_Records::active()?array('url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('sscm_record')):null)).';','before');
+        wp_add_inline_script('sscm-local','window.SSCM_CONFIG='.wp_json_encode(array('cookie'=>self::COOKIE,'policy'=>$settings['policy_version'],'days'=>$settings['days'],'trackerContext'=>self::tracker_context(),'ga4'=>!empty($settings['ga4_reviewed'])?$settings['ga4_id']:'','meta'=>self::meta_configured(),'metaPolicy'=>$settings['meta_reviewed_policy'],'metaContext'=>self::tracker_context()&&($_SERVER['HTTP_SEC_GPC']??'')!=='1','record'=>SSCM_Records::active()?array('url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('sscm_record')):null)).';','before');
     }
     // Resolve only a published, public declaration page via WordPress core APIs.
     static function cookie_policy_url() {
