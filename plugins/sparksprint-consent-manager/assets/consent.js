@@ -78,8 +78,8 @@
       const script=d.createElement('script');script.id='sscm-meta-loader';script.async=true;script.referrerPolicy='no-referrer';script.src='https://connect.facebook.net/en_US/fbevents.js';
       const own={fn,script,active:true,timer:null};ownedMeta.set(w,own);w.fbq=fn;w._fbq=fn;
       // Meta requires revoke before init; after validated affirmative consent
-      // grant once and send the single intended standard PageView.
-      fn('consent','revoke');fn('set','autoConfig',false,cfg.meta);fn('init',cfg.meta);fn('consent','grant');fn('trackSingle',cfg.meta,'PageView');
+      // queue the standard PageView while revoked, then grant once.
+      fn('consent','revoke');fn('set','autoConfig',false,cfg.meta);fn('init',cfg.meta);fn('track','PageView');fn('consent','grant');
       w.SSCMMeta=Object.freeze({pixelId:cfg.meta,allowed:()=>{const current=parse(readCookie(d,cfg.cookie),cfg.policy,cfg.days,Math.floor(Date.now()/1000));return own.active&&w.fbq===fn&&metaAllowed(w,d,cfg,current);}});
       if(typeof w.setTimeout==='function')own.timer=w.setTimeout(()=>stopMeta(w,d,cfg),Math.min(2147483647,Math.max(0,choice.until*1000-Date.now())));
       script.onerror=()=>stopMeta(w,d,cfg);
