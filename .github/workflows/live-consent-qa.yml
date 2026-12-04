@@ -52,10 +52,10 @@ jobs:
                 if (summary.Meta !== 0) failures.push(label+': unexpected Meta request');
                 if (summary.Clarity !== 0) failures.push(label+': unexpected Clarity request');
                 if (!expectedGoogle && summary.Google!==0) failures.push(label+': Google requests before analytics consent');
-                if (expectedGoogle && summary.Google===0) failures.push(label+': no consented Google request');
+                if (expectedGoogle && !endpoints.some(e=>e.kind==='measurement')) failures.push(label+': no consented GA4 measurement request');
               };
-              const reload = async () => { requests=[]; endpoints=[]; await page.reload({waitUntil:'domcontentloaded'}); };
-              const consent = () => page.getByRole('button',{name:'Consent Preferences'}).click();
+              const consent = async () => { await page.getByRole('button',{name:'Privacy preferences',exact:true}).click(); await page.getByRole('button',{name:'Customise',exact:true}).click(); };
+              const choose = async (name) => { requests=[]; endpoints=[]; await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.getByRole('button',{name,exact:true}).click()]); };
               const response=await page.goto(url,{waitUntil:'domcontentloaded'});
               const original=await response.text();
               const tags=[...original.matchAll(/<(script|link)\b[^>]*>/gi)].map(x=>x[0]).filter(x=>/googletagmanager\.com/.test(x));
@@ -68,29 +68,22 @@ jobs:
                 siteKit:/google_gtagjs|googlesitekit/.test(t),
                 preload:/\srel\s*=\s*["']preload/i.test(t)
               }))));
+              await page.getByRole('region',{name:'Your privacy choices'}).waitFor();
+              assert.equal(await page.locator('#sscm-root').count(),1,'Local banner must be present');
+              assert.equal(await page.locator('#ckyBannerTemplate').count(),0,'CookieYes template must be absent');
               await snapshot('before choice',false);
-              await page.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
-              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
-              await reload(); await snapshot('reject',false);
+              await choose('Reject all'); await snapshot('reject',false);
               await consent();
-              await page.getByRole('checkbox',{name:'Enable Analytics',exact:true}).click();
-              await page.getByRole('button',{name:'Save My Preferences'}).click();
-              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
-              await reload(); await snapshot('analytics only',true);
+              await page.getByRole('checkbox',{name:'Statistics — measure website usage.'}).check();
+              await choose('Save preferences'); await snapshot('analytics only',true);
               await consent();
-              await page.getByRole('checkbox',{name:'Disable Analytics',exact:true}).click();
-              await page.getByRole('checkbox',{name:'Enable Advertisement',exact:true}).click();
-              await page.getByRole('button',{name:'Save My Preferences'}).click();
-              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
-              await reload(); await snapshot('marketing only',false);
+              await page.getByRole('checkbox',{name:'Statistics — measure website usage.'}).uncheck();
+              await page.getByRole('checkbox',{name:'Marketing — measure advertising and conversions.'}).check();
+              await choose('Save preferences'); await snapshot('marketing only',false);
               await consent();
-              await page.getByRole('button',{name:'Accept All',exact:true}).filter({visible:true}).click();
-              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
-              await reload(); await snapshot('accept all',true);
+              await choose('Accept all'); await snapshot('accept all',true);
               await consent();
-              await page.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
-              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
-              await reload(); await snapshot('withdrawal',false);
+              await choose('Reject all'); await snapshot('withdrawal',false);
               assert.equal(failures.length,0,failures.join(' | '));
             } finally { await browser.close(); }
           })().catch(e=>{ console.error(e.message); process.exit(1); });
