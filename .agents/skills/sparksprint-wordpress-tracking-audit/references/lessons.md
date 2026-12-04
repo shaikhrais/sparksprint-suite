@@ -13,4 +13,6 @@
 | Clarity private route exclusion | No verified native public-only setting; dashboard filters are not collection exclusion. | Do not enable recordings until collection scope and masking verified. |
 | Duplicate enquiries | User selected exact repeats only in short time window (not same email). Isolated sequential 120-second keyed digest candidate passed PHP fixture CI 47336959264; live staging behavior and production rollout not yet verified. | Preserve Zero Spam and native validation, don't suppress changed messages or failed first delivery, no new form-data store, no fake success; verify before rollout. |
 
+| GA4 data redaction | Official Admin API returned HTTP 200 for the existing production stream. Email redaction was already enabled; query-parameter redaction enabled for 18 contact-field keys via a narrowly masked PATCH. Independent GET readback pending browser availability. | Use [Google's data redaction procedure](https://support.google.com/analytics/answer/13544947) and the official Admin API; preserve attribution keys and never submit real PII for validation. Redaction alone does not prove privacy compliance. |
+
 As of Dec 4: 16 PASS / 8 PARTIAL / 1 NOT READY. These are scope-specific historical audit results, not a template score. No ads launched; CAD 0 spent. Re-read the latest audit evidence before reporting.
