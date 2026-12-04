@@ -1,6 +1,6 @@
 # Modular 52-requirement acceptance architecture
 
-- `requirements/C01.cjs` through `C52.cjs`: one independently traceable contract each, with source references, expected evidence and mapped lanes. 26 contain direct standalone assertions against the shared consent implementation; the remaining contracts identify evidence needed from WordPress, provider, accessibility, inventory or manual QA. No contract marks itself PASS simply because it exists.
+- `requirements/C01.cjs` through `C52.cjs`: one independently traceable contract each, with source references, expected evidence and mapped lanes. 27 contain direct standalone assertions against the shared consent implementation; the remaining contracts identify evidence needed from WordPress, provider, accessibility, inventory or manual QA. No contract marks itself PASS simply because it exists.
 - `requirements-fixture.cjs`: reusable synthetic browser fixture; both legacy regression tests and individual contract assertions use it.
 - `run-52.cjs`: executes available local lanes and each direct assertion, continues after failures, reports all 52 independent statuses and separate lane results. No production requests are initiated by default.
 - Runtime stays in the shared consent engine, WordPress core integration, records and inventory modules; avoid 52 duplicated implementations.

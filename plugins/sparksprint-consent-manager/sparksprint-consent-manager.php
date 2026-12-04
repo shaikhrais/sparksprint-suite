@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Consent Manager
  * Description: Self-hosted consent controls, cookie/service inventory and local privacy declaration. No subscription or remote CMP.
- * Version: 0.1.6
+ * Version: 0.1.7
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Requires Plugins: wp-consent-api
@@ -13,7 +13,7 @@
 defined('ABSPATH') || exit;
 
 final class SSCM_Local {
-    const VERSION = '0.1.6';
+    const VERSION = '0.1.7';
     const OPTION = 'sscm_local_settings';
     const COOKIE = 'sscm_choice_v1';
     const CATEGORIES = array('preferences', 'statistics', 'marketing');
