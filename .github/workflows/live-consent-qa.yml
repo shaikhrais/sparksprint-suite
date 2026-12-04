@@ -34,7 +34,7 @@ jobs:
             try {
               const context = await browser.newContext(process.env.DEVICE === 'mobile' ? devices['Pixel 7'] : {viewport:{width:1440,height:900}});
               const page = await context.newPage();
-              let requests = []; let endpoints = [];
+              let requests = []; let endpoints = []; const failures = [];
               page.on('request', req => {
                 const u = new URL(req.url());
                 if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType()}); }
@@ -48,11 +48,11 @@ jobs:
                 const loaders = await page.locator('script[src]').evaluateAll(ss => ss.map(s => s.src).filter(s => /googletagmanager\.com\/gtag\/js/.test(s)).length);
                 const summary = {Google:requests.filter(x => x==='Google').length, Meta:requests.filter(x => x==='Meta').length, Clarity:requests.filter(x=>x==='Clarity').length, googleLoaders:loaders};
                 console.log(process.env.DEVICE,label,JSON.stringify(summary),JSON.stringify(endpoints));
-                assert.equal(loaders,expectedGoogle?1:0);
-                assert.equal(summary.Meta,0);
-                assert.equal(summary.Clarity,0);
-                if (!expectedGoogle) assert.equal(summary.Google,0);
-                else assert.ok(summary.Google>0,'Expected Google request');
+                if (loaders !== (expectedGoogle?1:0)) failures.push(label+': unexpected Google loader count '+loaders);
+                if (summary.Meta !== 0) failures.push(label+': unexpected Meta request');
+                if (summary.Clarity !== 0) failures.push(label+': unexpected Clarity request');
+                if (!expectedGoogle && summary.Google!==0) failures.push(label+': Google requests before analytics consent');
+                if (expectedGoogle && summary.Google===0) failures.push(label+': no consented Google request');
               };
               const reload = async () => { requests=[]; endpoints=[]; await page.reload({waitUntil:'domcontentloaded'}); };
               const consent = () => page.getByRole('button',{name:'Consent Preferences'}).click();
@@ -91,6 +91,7 @@ jobs:
               await page.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
               await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
               await reload(); await snapshot('withdrawal',false);
+              assert.equal(failures.length,0,failures.join(' | '));
             } finally { await browser.close(); }
           })().catch(e=>{ console.error(e.message); process.exit(1); });
           JS
