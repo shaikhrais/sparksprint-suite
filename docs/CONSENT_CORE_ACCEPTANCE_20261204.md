@@ -41,7 +41,7 @@ Evidence keys:
 | C46 | Keyboard and visible focus | LIVE | 0.1.7 live full keyboard traversal/focus return; exact four-layout fixture. |
 | C47 | Mobile wrap/scroll/no overlap | LIVE | 0.1.9 [run 4](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47406774826) eight cases, four screenshots manually reviewed. |
 | C48 | Contrast, reduced motion and zoom/reflow | MIXED | 0.1.9 [run 6](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47409791037), contrast/motion/320px reflow, exact 200% text fixture; actual 200% browser zoom production not claimed. |
-| C49 | Cold cache serves current banner/tag | PARTIAL | Two recent anonymous public routes current version; expanded cold-home request 429, no retry. |
+| C49 | Cold cache serves current banner/tag | LIVE | 0.1.9 [bounded cold-cache run 2](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47418609670): three independent anonymous public pages HTTP200, exactly one current asset and root each; no recognized tracking. Cache status headers absent; actual warm cache lifecycle not established. |
 | C50 | Safe rollback, login/forms/defaults | CONTROLLED | Exact disposable rollback rehearsal plus reviewed previous-ZIP procedure; not intentionally rolled back live. |
 | C51 | Build and source hygiene | CONTROLLED | Exact CI integration/package success; scoped five-file runtime source secret-pattern scan (not repository-wide history). |
 | C52 | Separate cookie/request/receipt evidence | MIXED | This register and dated independent evidence runs separate cookie storage and request observations from consent receipts and provider measurement; independent fixtures continue on individual failures, live testing stops on rate limits. No full strict 52 or 34 gate claimed. |
@@ -53,6 +53,8 @@ Evidence keys:
 - **Provider measurement receipts:** explicitly deferred; no GA4/Meta/Ads ingestion or account setting test was performed in this core phase. No ads enabled.
 - **Failure handling:** controlled individual cases run independently; live site returned HTTP 429 in run 8 on 2026-12-04 19:45 UTC. Further live requests stopped for cooldown. Missing evidence stays partial, never marked pass.
 
-Summary: 18 LIVE (cumulative), 10 CONTROLLED, 2 MIXED = **30/34 functional evidence-qualified**; 4 PARTIAL (C40,C42,C44,C49). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
+Summary: 19 LIVE (cumulative), 10 CONTROLLED, 2 MIXED = **31/34 functional evidence-qualified**; 3 PARTIAL (C40,C42,C44). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
 
 20:18 UTC update: cooldown completed and one bounded receipt-outage test returned HTTP200/PASS, no tracking. Further scenarios remain separate; do not trigger automatic live runs on code edits.
+
+20:27 UTC update: cold-cache bounded scenario succeeded for home, privacy-policy and about routes; no recognized optional tracking, no response Set-Cookie names, and no cache status headers returned. Scope is cold visitor observation, not proof of every cache variant.
