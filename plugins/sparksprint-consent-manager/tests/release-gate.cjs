@@ -1,5 +1,5 @@
 'use strict';
-const requiredLocalLanes=['consent','records','wordpress','inventory','accessibility'];
+const requiredLocalLanes=['consent','records','wordpress','inventory','accessibility','core-browser'];
 const evidenceStatuses=new Set(['PASS','FAIL','PARTIAL','OFF','NOT_TESTED']);
 const identityFields=['commit','packageSha256','version','environment','phase'];
 function validateManifest(m) {

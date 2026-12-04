@@ -8,6 +8,8 @@ on:
       - 'plugins/sparksprint-consent-manager/assets/**'
       - 'plugins/sparksprint-consent-manager/sparksprint-consent-manager.php'
       - 'plugins/sparksprint-consent-manager/tests/accessibility.mjs'
+      - 'plugins/sparksprint-consent-manager/tests/browser-fixture.mjs'
+      - 'plugins/sparksprint-consent-manager/tests/core-browser.mjs'
 permissions:
   contents: read
 jobs:
@@ -25,3 +27,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Verify candidate C45–C48 in synthetic browser
         run: node plugins/sparksprint-consent-manager/tests/accessibility.mjs
+      - name: Verify cookie manager independently in real Chromium
+        run: node plugins/sparksprint-consent-manager/tests/core-browser.mjs
