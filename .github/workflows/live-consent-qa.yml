@@ -1,0 +1,85 @@
+name: Live consent browser QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/live-consent-qa.yml']
+permissions:
+  contents: read
+jobs:
+  consent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, mobile]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Verify public consent choices
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          node <<'JS'
+          const { chromium, devices } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch();
+            try {
+              const context = await browser.newContext(process.env.DEVICE === 'mobile' ? devices['Pixel 7'] : {viewport:{width:1440,height:900}});
+              const page = await context.newPage();
+              let requests = [];
+              page.on('request', req => {
+                const u = new URL(req.url());
+                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) requests.push('Google');
+                if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push('Meta');
+                if (/(^|\.)clarity\.ms$/.test(u.hostname)) requests.push('Clarity');
+              });
+              const url = 'https://sparksprint.ca/free-website-seo-audit/';
+              const snapshot = async (label, expectedGoogle) => {
+                await page.waitForTimeout(2500);
+                assert.equal(await page.locator('body.logged-in').count(),0,'Must be anonymous');
+                const loaders = await page.locator('script[src]').evaluateAll(ss => ss.map(s => s.src).filter(s => /googletagmanager\.com\/gtag\/js/.test(s)).length);
+                const summary = {Google:requests.filter(x => x==='Google').length, Meta:requests.filter(x => x==='Meta').length, Clarity:requests.filter(x=>x==='Clarity').length, googleLoaders:loaders};
+                console.log(process.env.DEVICE,label,JSON.stringify(summary));
+                assert.equal(loaders,expectedGoogle?1:0);
+                assert.equal(summary.Meta,0);
+                assert.equal(summary.Clarity,0);
+                if (!expectedGoogle) assert.equal(summary.Google,0);
+                else assert.ok(summary.Google>0,'Expected Google request');
+              };
+              const reload = async () => { requests=[]; await page.reload({waitUntil:'domcontentloaded'}); };
+              const consent = () => page.getByRole('button',{name:'Consent Preferences'}).click();
+              await page.goto(url,{waitUntil:'domcontentloaded'});
+              await snapshot('before choice',false);
+              await page.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
+              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
+              await reload(); await snapshot('reject',false);
+              await consent();
+              await page.getByRole('checkbox',{name:'Enable Analytics',exact:true}).click();
+              await page.getByRole('button',{name:'Save My Preferences'}).click();
+              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
+              await reload(); await snapshot('analytics only',true);
+              await consent();
+              await page.getByRole('checkbox',{name:'Disable Analytics',exact:true}).click();
+              await page.getByRole('checkbox',{name:'Enable Advertisement',exact:true}).click();
+              await page.getByRole('button',{name:'Save My Preferences'}).click();
+              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
+              await reload(); await snapshot('marketing only',false);
+              await consent();
+              await page.getByRole('button',{name:'Accept All',exact:true}).filter({visible:true}).click();
+              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
+              await reload(); await snapshot('accept all',true);
+              await consent();
+              await page.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
+              await page.getByRole('button',{name:'Consent Preferences'}).waitFor();
+              await reload(); await snapshot('withdrawal',false);
+            } finally { await browser.close(); }
+          })().catch(e=>{ console.error(e.message); process.exit(1); });
+          JS
