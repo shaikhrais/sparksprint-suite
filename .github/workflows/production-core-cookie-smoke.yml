@@ -1,0 +1,33 @@
+name: Production core cookie smoke
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/production-core-cookie-smoke.yml'
+      - 'plugins/sparksprint-consent-manager/tests/production-core-smoke.mjs'
+permissions:
+  contents: read
+jobs:
+  anonymous-cookie-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test browser
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Test one public cookie policy route
+        run: |
+          set -o pipefail
+          node plugins/sparksprint-consent-manager/tests/production-core-smoke.mjs | tee "$RUNNER_TEMP/production-core-smoke.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-core-smoke-metadata
+          path: ${{ runner.temp }}/production-core-smoke.json
+          if-no-files-found: ignore
