@@ -1,0 +1,72 @@
+name: GA4 provider read-only verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check configured verification identity
+        env:
+          WIF_PROVIDER: ${{ vars.SS_GA4_WIF_PROVIDER }}
+          SERVICE_ACCOUNT: ${{ vars.SS_GA4_SERVICE_ACCOUNT }}
+          PROPERTY_ID: ${{ vars.SS_GA4_PROPERTY_ID }}
+          STREAM_ID: ${{ vars.SS_GA4_STREAM_ID }}
+          MEASUREMENT_ID: ${{ vars.SS_GA4_MEASUREMENT_ID }}
+        run: |
+          set -eu
+          for var in WIF_PROVIDER SERVICE_ACCOUNT PROPERTY_ID STREAM_ID MEASUREMENT_ID; do
+            if [ -z "${!var}" ]; then echo "::error::Missing approved GA4 verification configuration: $var"; exit 1; fi
+          done
+          echo "Read-only configuration present."
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.SS_GA4_WIF_PROVIDER }}
+          service_account: ${{ vars.SS_GA4_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/analytics.readonly
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Verify property, web stream, contact key event and reporting access
+        env:
+          GA_TOKEN: ${{ steps.auth.outputs.access_token }}
+          PROPERTY_ID: ${{ vars.SS_GA4_PROPERTY_ID }}
+          STREAM_ID: ${{ vars.SS_GA4_STREAM_ID }}
+          MEASUREMENT_ID: ${{ vars.SS_GA4_MEASUREMENT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          p=os.environ['PROPERTY_ID']; s=os.environ['STREAM_ID']; m=os.environ['MEASUREMENT_ID']
+          assert p.isdigit() and s.isdigit() and m.startswith('G-'), 'Invalid configured IDs'
+          token=os.environ['GA_TOKEN']
+          def request(url, data=None):
+              req=urllib.request.Request(url, data=None if data is None else json.dumps(data).encode(), headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as e:
+                  raise SystemExit(f'Google API denied or failed: HTTP {e.code}')
+          base='https://analyticsadmin.googleapis.com/v1beta/properties/'+p
+          property_data=request(base)
+          assert property_data.get('name') == 'properties/'+p, 'Property mismatch'
+          print('PASS: exact property returned by Admin API')
+          stream=request(base+'/dataStreams/'+s)
+          assert stream.get('webStreamData',{}).get('measurementId')==m, 'Web measurement ID mismatch'
+          assert stream.get('webStreamData',{}).get('defaultUri','').rstrip('/')=='https://sparksprint.ca', 'Web stream domain mismatch'
+          print('PASS: production web stream matches expected measurement ID')
+          events=request(base+'/keyEvents?pageSize=200')
+          assert any(e.get('eventName')=='contact' for e in events.get('keyEvents',[])), 'Contact key event absent'
+          print('PASS: contact key event configured')
+          report=request('https://analyticsdata.googleapis.com/v1beta/properties/'+p+':runRealtimeReport',{'dimensions':[{'name':'eventName'},{'name':'streamId'}],'metrics':[{'name':'eventCount'},{'name':'keyEvents'}],'dimensionFilter':{'filter':{'fieldName':'streamId','stringFilter':{'matchType':'EXACT','value':s}}}})
+          print('PASS: Realtime API accessible for expected stream')
+          contact_received=any(r.get('dimensionValues',[{}])[0].get('value')=='contact' for r in report.get('rows',[]))
+          print('Contact event observed in recent interval:', 'yes' if contact_received else 'no (no recent event; not a failure of configuration)')
+          print('DebugView is a separate UI check; this workflow does not assert DebugView or alter GA4.')
+          PY
