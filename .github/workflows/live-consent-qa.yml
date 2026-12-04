@@ -12,6 +12,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         device: [desktop, mobile]
     steps:
@@ -41,6 +42,8 @@ jobs:
                 if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType(),phase,measurement:(()=>{if(!/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname))return null;const p=u.searchParams;return {expectedStream:p.get('tid')==='G-1KPPN2LZ4Y',pageview:p.get('en')==='page_view',redactedLocation:!String(p.get('dl')||'').includes('sscm_test=synthetic')&&String(p.get('dl')||'').startsWith('https://sparksprint.ca/')}})()}); }
                 if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push('Meta');
                 if (/(^|\.)clarity\.ms$/.test(u.hostname)) requests.push('Clarity');
+                if(u.hostname==='accounts.google.com'){requests.push('Identity');endpoints.push({host:u.hostname,kind:'Google Identity',resource:req.resourceType(),phase});}
+                if(/(^|\.)(googlesyndication\.com|doubleclick\.net|googleadservices\.com)$/.test(u.hostname)){requests.push('AdsEndpoint');endpoints.push({host:u.hostname,kind:'Google ads-domain endpoint (review)',path:u.pathname.slice(0,100),resource:req.resourceType(),phase,actualAdsDestination:/^AW-/.test(u.searchParams.get('tid')||'')});}
               });
               const url = 'https://sparksprint.ca/free-website-seo-audit/?sscm_test=synthetic';
               const stream='G-1KPPN2LZ4Y';
@@ -49,15 +52,20 @@ jobs:
                 await page.waitForTimeout(5000);
                 assert.equal(await page.locator('body.logged-in').count(),0,'Must be anonymous');
                 const loaders = await page.locator('script[src]').evaluateAll(ss => ss.map(s => s.src).filter(s => /googletagmanager\.com\/gtag\/js/.test(s)).length);
-                const summary = {Google:requests.filter(x => x==='Google').length, Meta:requests.filter(x => x==='Meta').length, Clarity:requests.filter(x=>x==='Clarity').length, googleLoaders:loaders};
+                const summary = {Google:requests.filter(x => x==='Google').length, Meta:requests.filter(x => x==='Meta').length, Clarity:requests.filter(x=>x==='Clarity').length, googleLoaders:loaders,Identity:requests.filter(x=>x==='Identity').length,AdsEndpoint:requests.filter(x=>x==='AdsEndpoint').length};
                 const cookieMetadata=(await context.cookies()).filter(c=>/^_ga(?:_|$)|^_fbp$|^_clck$|^sscm_choice_v1$/.test(c.name)).map(({name,domain,path,secure,httpOnly,sameSite,expires})=>({name,domain,path,secure,httpOnly,sameSite,expires}));
                 console.log(process.env.DEVICE,label,JSON.stringify(summary),JSON.stringify(endpoints),JSON.stringify({cookieMetadata}));
                 if (loaders !== (expectedGoogle?1:0)) failures.push(label+': unexpected Google loader count '+loaders);
                 if (summary.Meta !== 0) failures.push(label+': unexpected Meta request');
                 if (summary.Clarity !== 0) failures.push(label+': unexpected Clarity request');
+                if (summary.Identity!==0) failures.push(label+': unexpected identity script on marketing route');
+                if (!expectedGoogle&&summary.AdsEndpoint!==0) failures.push(label+': ads-domain request in denied state');
+                if (endpoints.some(x=>x.actualAdsDestination)) failures.push(label+': unexpected Ads measurement destination');
                 if (!expectedGoogle && summary.Google!==0) failures.push(label+': unexpected Google request during transition or denied document');
                 if (expectedGoogle && !endpoints.some(e=>e.kind==='measurement')) failures.push(label+': no consented GA4 measurement request');
                 const gaCookies=cookieMetadata.filter(x=>/^_ga(?:_|$)/.test(x.name));
+                const allCookieNames=(await context.cookies('https://sparksprint.ca')).map(x=>x.name);
+                if(allCookieNames.some(x=>/^(googlesitekit_auth_nonce|g_state|_gcl_au|_fbc|_fbp)$/.test(x)))failures.push(label+': unexpected authentication or marketing cookie on public route');
                 if(!expectedGoogle&&gaCookies.length!==0)failures.push(label+': optional GA cookies remain after denial');
                 if(expectedGoogle){
                   const pv=endpoints.filter(e=>e.measurement&&e.measurement.expectedStream&&e.measurement.pageview&&e.measurement.redactedLocation);
@@ -75,7 +83,9 @@ jobs:
               const consent = async () => { await page.getByRole('button',{name:'Privacy preferences',exact:true}).click(); await page.getByRole('button',{name:'Customise',exact:true}).click(); };
               const choose = async (name) => { requests=[]; endpoints=[]; phase='choice-transition'; await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.getByRole('button',{name,exact:true}).click()]); };
               const response=await page.goto(url,{waitUntil:'domcontentloaded'});
+              assert.ok(response&&response.ok(),'Public route HTTP '+(response&&response.status()));
               const original=await response.text();
+              assert.equal(/<script\\b[^>]*accounts\\.google\\.com\\/gsi\\/client/i.test(original),false,'Authentication script on public route');
               const tags=[...original.matchAll(/<(script|link)\b[^>]*>/gi)].map(x=>x[0]).filter(x=>/googletagmanager\.com/.test(x));
               console.log('Original document Google references:',JSON.stringify(tags.map(t=>({
                 element:t.startsWith('<link')?'link':'script',
