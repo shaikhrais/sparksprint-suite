@@ -85,13 +85,22 @@ final class SSCM_Local {
         if($path===null||preg_match('#/(?:account|my-account|staff|customer|portal|login|register|checkout|cart|wp-admin|wp-json)(?:/|$)#i',$path))return false;
         return in_array($path,(array)self::settings()['approved_routes'],true);
     }
+    // Site Kit exposes this documented module tag-block filter. Google
+    // Identity Services is needed only for user-initiated authentication.
+    static function signin_tag_blocked($blocked) {
+        if($blocked||!self::enabled())return $blocked;
+        if(is_admin()||(function_exists('is_login')&&is_login())||(function_exists('is_account_page')&&is_account_page()))return false;
+        $path=self::normalize_route((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH));
+        $login_path=function_exists('wp_login_url')?self::normalize_route((string)wp_parse_url(wp_login_url(),PHP_URL_PATH)):null;
+        return $path===null||($path!==$login_path&&!in_array($path,array('/login/','/register/','/my-account/','/account/'),true));
+    }
     static function filter_optional_hints($urls,$relation='') {
         if(!self::enabled())return $urls;
         foreach($urls as $key=>$item){
             $href=is_array($item)?($item['href']??''):$item;
             if(!is_string($href))continue;
             $host=strtolower(rtrim((string)wp_parse_url($href,PHP_URL_HOST),'.'));
-            if($host&&preg_match('/(?:^|\.)(?:googletagmanager\.com|google-analytics\.com|analytics\.google\.com|connect\.facebook\.net|clarity\.ms)$/D',$host))unset($urls[$key]);
+            if($host&&(preg_match('/(?:^|\.)(?:googletagmanager\.com|google-analytics\.com|analytics\.google\.com|connect\.facebook\.net|clarity\.ms|googlesyndication\.com|doubleclick\.net|googleadservices\.com)$/D',$host)||($host==='accounts.google.com'&&self::signin_tag_blocked(false))))unset($urls[$key]);
         }
         return array_values($urls);
     }
@@ -157,6 +166,7 @@ final class SSCM_Local {
         add_filter('wp_has_consent',array(__CLASS__,'consent_check'),100,2);
         add_action('admin_init',static function(){register_setting('sscm_local',self::OPTION,array('sanitize_callback'=>array(__CLASS__,'clean'),'show_in_rest'=>false));});
         add_action('admin_menu',array(__CLASS__,'admin_menu'));
+        add_filter('googlesitekit_sign-in-with-google_tag_blocked',array(__CLASS__,'signin_tag_blocked'),100);
         add_filter('wp_resource_hints',array(__CLASS__,'filter_optional_hints'),PHP_INT_MAX,2);
         add_filter('wp_preload_resources',array(__CLASS__,'filter_optional_hints'),PHP_INT_MAX);
         add_action('wp_enqueue_scripts',array(__CLASS__,'assets'),PHP_INT_MAX-50);

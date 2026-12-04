@@ -1,11 +1,6 @@
 name: Cookie browser inventory
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/cookie-browser-inventory.yml'
-      - 'plugins/sparksprint-consent-manager/tools/browser-inventory.cjs'
 permissions:
   contents: read
 jobs:
@@ -23,6 +18,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Inspect five approved public routes anonymously
         run: |
+          set -o pipefail
           mkdir -p "$RUNNER_TEMP/sscm-inventory"
           node plugins/sparksprint-consent-manager/tools/browser-inventory.cjs fresh | tee "$RUNNER_TEMP/sscm-inventory/fresh.json"
           node plugins/sparksprint-consent-manager/tools/browser-inventory.cjs statistics | tee "$RUNNER_TEMP/sscm-inventory/statistics.json"

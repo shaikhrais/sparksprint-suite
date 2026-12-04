@@ -12,6 +12,7 @@ function cookieMetadata(c){
   if(/^_ga(?:_|$)|^_gid$|^_gat(?:_|$)/.test(c.name)){provider='Google Analytics';category='statistics';}
   else if(/^_fbp$|^_fbc$/.test(c.name)){provider='Meta';category='marketing';}
   else if(/^_clck$|^_clsk$/.test(c.name)){provider='Microsoft Clarity';category='statistics';}
+  else if(/^(googlesitekit_auth_nonce|g_state)$/.test(c.name)){provider='Google Identity / Site Kit';category='review';}
   else if(/^sscm_choice_v1$|^wp_consent_/.test(c.name)){provider='SparkSprint / WP Consent API';category='necessary';}
   else if(/^wordpress_(?:logged_in_|sec_|test_cookie$)|^wp_woocommerce_session_|^woocommerce_(?:cart_hash|items_in_cart)$/.test(c.name)){provider='WordPress / WooCommerce';category='necessary';}
   return {name:c.name,domain:c.domain,path:c.path,secure:c.secure===true,httpOnly:c.httpOnly===true,sameSite:c.sameSite||'unspecified',expiry:c.expires>0?Math.floor(c.expires):null,provider,category};
@@ -20,7 +21,7 @@ function requestMetadata(raw,type){
   let u;try{u=new URL(raw);}catch{return null;}
   if(!['http:','https:'].includes(u.protocol)||u.origin===ORIGIN)return null;
   const host=u.hostname.toLowerCase();let service='Unknown / review',category='unclassified';
-  for(const [suffix,label,cat] of [['googletagmanager.com','Google tag','review'],['google-analytics.com','Google Analytics','statistics'],['analytics.google.com','Google Analytics','statistics'],['doubleclick.net','Google ads','marketing'],['googleadservices.com','Google ads','marketing'],['facebook.com','Meta','marketing'],['facebook.net','Meta','marketing'],['clarity.ms','Microsoft Clarity','statistics'],['youtube.com','YouTube','review'],['youtube-nocookie.com','YouTube','review'],['accounts.google.com','Google sign-in','review'],['gstatic.com','Google assets','review']])if(domainMatch(host,suffix)){service=label;category=cat;break;}
+  for(const [suffix,label,cat] of [['googletagmanager.com','Google tag','review'],['google-analytics.com','Google Analytics','statistics'],['analytics.google.com','Google Analytics','statistics'],['googlesyndication.com','Google ads endpoint / review','review'],['doubleclick.net','Google ads','marketing'],['googleadservices.com','Google ads','marketing'],['facebook.com','Meta','marketing'],['facebook.net','Meta','marketing'],['clarity.ms','Microsoft Clarity','statistics'],['youtube.com','YouTube','review'],['youtube-nocookie.com','YouTube','review'],['accounts.google.com','Google sign-in','review'],['gstatic.com','Google assets','review']])if(domainMatch(host,suffix)){service=label;category=cat;break;}
   return {host,type:String(type).slice(0,30),service,category};
 }
 async function run(mode){
