@@ -85,7 +85,7 @@ jobs:
               const response=await page.goto(url,{waitUntil:'domcontentloaded'});
               assert.ok(response&&response.ok(),'Public route HTTP '+(response&&response.status()));
               const original=await response.text();
-              assert.equal(/<script\\b[^>]*accounts\\.google\\.com\\/gsi\\/client/i.test(original),false,'Authentication script on public route');
+              assert.equal(/<script\b[^>]*accounts\.google\.com\/gsi\/client/i.test(original),false,'Authentication script on public route');
               const tags=[...original.matchAll(/<(script|link)\b[^>]*>/gi)].map(x=>x[0]).filter(x=>/googletagmanager\.com/.test(x));
               console.log('Original document Google references:',JSON.stringify(tags.map(t=>({
                 element:t.startsWith('<link')?'link':'script',
