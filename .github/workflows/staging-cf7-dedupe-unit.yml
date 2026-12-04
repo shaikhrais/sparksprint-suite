@@ -1,0 +1,142 @@
+name: Staging CF7 exact duplicate unit QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/staging-cf7-dedupe-unit.yml']
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: PHP syntax and isolated fixture tests
+        run: |
+          mkdir -p /tmp/ss-dedupe/sparksprint-cf7-duplicate-qa
+          cd /tmp/ss-dedupe
+          cat > sparksprint-cf7-duplicate-qa/sparksprint-cf7-duplicate-qa.php <<'PHP'
+          <?php
+          /**
+           * Plugin Name: SparkSprint CF7 Duplicate Guard (staging QA)
+           * Description: Short-window exact duplicate protection for the synthetic staging test form only.
+           * Version: 0.1.0-qa
+           * Author: Spark Sprint Media Inc.
+           */
+          defined('ABSPATH') || exit;
+          
+          /**
+           * Digest only defined form fields. Raw input is not retained or logged.
+           * This QA build is intentionally restricted to form 557 on the staging host.
+           */
+          final class SparkSprint_CF7_Duplicate_QA {
+              const FORM_ID = 557;
+              const WINDOW = 120;
+              private static $pending = null;
+          
+              public static function active($form) {
+                  return home_url('/') === 'https://ssstage.sparksprint.ca/' &&
+                      is_object($form) && method_exists($form, 'id') &&
+                      (int) $form->id() === self::FORM_ID;
+              }
+          
+              public static function fingerprint($form, $submission) {
+                  if (!self::active($form) || !is_object($submission) ||
+                      !method_exists($submission, 'get_posted_data') ||
+                      !method_exists($form, 'scan_form_tags')) {
+                      return null;
+                  }
+                  $posted = $submission->get_posted_data();
+                  if (!is_array($posted)) return null;
+                  $fields = array();
+                  foreach ($form->scan_form_tags() as $tag) {
+                      if (!is_object($tag)) return null;
+                      if (($tag->basetype ?? '') === 'file') return null;
+                      $name = $tag->name ?? '';
+                      if (!is_string($name) || $name === '') continue;
+                      if (!preg_match('/\A[a-zA-Z0-9_-]{1,100}\z/D', $name)) return null;
+                      if (!array_key_exists($name, $posted)) continue;
+                      $value = $posted[$name];
+                      if (is_array($value)) {
+                          if (count($value) > 30) return null;
+                          foreach ($value as $v) if (!is_string($v) || strlen($v) > 8000) return null;
+                          $value = array_values($value);
+                      } elseif (!is_string($value) || strlen($value) > 8000) return null;
+                      $fields[$name] = $value;
+                  }
+                  if (!$fields) return null;
+                  ksort($fields, SORT_STRING);
+                  $json = wp_json_encode(array('form' => (int) $form->id(), 'fields' => $fields));
+                  if (!is_string($json)) return null;
+                  return 'ss_cf7_exact_' . hash_hmac('sha256', $json, wp_salt('nonce'));
+              }
+          
+              public static function before_send($form, &$abort, $submission) {
+                  self::$pending = null;
+                  if ($abort || !self::active($form)) return;
+                  $key = self::fingerprint($form, $submission);
+                  if ($key === null) return;
+                  if (get_transient($key) === 'sent') {
+                      $abort = true;
+                      $submission->set_response('We already received this exact enquiry. If you have a new update, change your message and submit again.');
+                      return;
+                  }
+                  // Only completed prior requests are suppressed. Failure is not recorded.
+                  self::$pending = $key;
+              }
+          
+              public static function mail_sent($form) {
+                  if (self::active($form) && self::$pending !== null) {
+                      set_transient(self::$pending, 'sent', self::WINDOW);
+                  }
+                  self::$pending = null;
+              }
+          
+              public static function mail_failed() { self::$pending = null; }
+          
+              public static function boot() {
+                  add_action('wpcf7_before_send_mail', array(__CLASS__, 'before_send'), PHP_INT_MAX, 3);
+                  add_action('wpcf7_mail_sent', array(__CLASS__, 'mail_sent'), 10, 1);
+                  add_action('wpcf7_mail_failed', array(__CLASS__, 'mail_failed'), 10, 0);
+              }
+          }
+          SparkSprint_CF7_Duplicate_QA::boot();
+          PHP
+          cat > test.php <<'PHP'
+          <?php
+          define('ABSPATH', __DIR__);
+          $GLOBALS['host']='https://ssstage.sparksprint.ca/'; $GLOBALS['store']=[]; $GLOBALS['now']=100;
+          function home_url($p){return $GLOBALS['host'];}
+          function add_action(...$a){}
+          function wp_json_encode($x){return json_encode($x);}
+          function wp_salt($x){return 'synthetic-test-secret';}
+          function get_transient($key){$v=$GLOBALS['store'][$key]??null; return $v&&$v[1]>$GLOBALS['now']?$v[0]:false;}
+          function set_transient($key,$value,$ttl){$GLOBALS['store'][$key]=[$value,$GLOBALS['now']+$ttl];return true;}
+          require __DIR__.'/sparksprint-cf7-duplicate-qa/sparksprint-cf7-duplicate-qa.php';
+          class FormFixture {
+            private $id; private $file;
+            function __construct($id=557,$file=false){$this->id=$id;$this->file=$file;}
+            function id(){return $this->id;}
+            function scan_form_tags(){return [(object)['name'=>'qa-reference','basetype'=>'select'],(object)['name'=>'message','basetype'=>$this->file?'file':'text']];}
+          }
+          class SubmissionFixture {
+            public $response=''; private $value;
+            function __construct($value){$this->value=$value;}
+            function get_posted_data(){return ['qa-reference'=>'Synthetic QA','message'=>$this->value,'_wpcf7'=>'ignored'];}
+            function set_response($s){$this->response=$s;}
+          }
+          function check($ok,$label){if(!$ok){fwrite(STDERR,"FAIL: $label\n");exit(1);}echo "PASS: $label\n";}
+          function attempt($f,$s,$success=true,$abort=false){SparkSprint_CF7_Duplicate_QA::before_send($f,$abort,$s);if(!$abort){$success?SparkSprint_CF7_Duplicate_QA::mail_sent($f):SparkSprint_CF7_Duplicate_QA::mail_failed();}return $abort;}
+          $f=new FormFixture(); $a=new SubmissionFixture('Fixture A'); $b=new SubmissionFixture('Fixture B');
+          check(!attempt($f,$a),'first complete accepted');
+          check(attempt($f,$a)&&str_contains($a->response,'already received'),'exact repeat blocked with honest message');
+          check(!attempt($f,$b),'changed message accepted');
+          $GLOBALS['now']+=121; check(!attempt($f,$a),'same message accepted after expiry');
+          $c=new SubmissionFixture('Fixture C'); check(!attempt($f,$c,false)&&!attempt($f,$c),'failed first delivery does not block retry');
+          check(!attempt(new FormFixture(748),$a),'unrelated form untouched');
+          check(!attempt(new FormFixture(557,true),$a),'file form untouched');
+          $GLOBALS['host']='https://sparksprint.ca/'; check(!attempt($f,$a),'production inert');
+          check(count(array_filter(array_keys($GLOBALS['store']),fn($x)=>preg_match('/^ss_cf7_exact_[a-f0-9]{64}$/D',$x)))===count($GLOBALS['store']),'only keyed digests stored');
+          PHP
+          php -l sparksprint-cf7-duplicate-qa/sparksprint-cf7-duplicate-qa.php
+          php test.php
