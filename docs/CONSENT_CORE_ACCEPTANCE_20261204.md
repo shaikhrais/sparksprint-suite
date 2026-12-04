@@ -34,7 +34,7 @@ Evidence keys:
 | C29 | Known optional cookies absent before/reject | LIVE | 0.1.9 anonymous Cookie Policy and audit route smoke; wider unknown inventory separate. |
 | C40 | Validated server-side optional consent | PARTIAL | Exact disposable WordPress official Consent API checks; actual server-side optional service positive control and response metadata incomplete. |
 | C41 | Bounded public-only static inventory | LIVE | 0.1.7 scanner five owned routes HTTP200, safe metadata classification; prior complete static scan. |
-| C42 | Anonymous browser metadata inventory | PARTIAL | Actual cookie metadata on tested routes, controlled unknown-name classification; broader conditional inventory incomplete. |
+| C42 | Anonymous browser metadata inventory | MIXED | [Bounded inventory run 3](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47420376506) HTTP200/PASS: fresh five WP Consent API cookies and six after reject incl local choice, scope, expiry, flags only; exact candidate unknown-name classification fixture. Public scanner excludes protected/cart/checkout by design; conditional inventory separate C44. |
 | C43 | Scanner never records values/identity | LIVE | 0.1.7 scan output metadata only + exact candidate inspection/fixtures. |
 | C44 | Current published declaration and withdrawal | PARTIAL | Ten reviewed cookies and conditional authentication/cart description on [policy](https://sparksprint.ca/cookie-policy/); complete conditional inventory not established. |
 | C45 | Equal accept/reject prominence | LIVE | 0.1.7 live dimensions/colors; 0.1.9 screenshots and exact four-layout fixture. |
@@ -53,8 +53,10 @@ Evidence keys:
 - **Provider measurement receipts:** explicitly deferred; no GA4/Meta/Ads ingestion or account setting test was performed in this core phase. No ads enabled.
 - **Failure handling:** controlled individual cases run independently; live site returned HTTP 429 in run 8 on 2026-12-04 19:45 UTC. Further live requests stopped for cooldown. Missing evidence stays partial, never marked pass.
 
-Summary: 19 LIVE (cumulative), 10 CONTROLLED, 2 MIXED = **31/34 functional evidence-qualified**; 3 PARTIAL (C40,C42,C44). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
+Summary: 19 LIVE (cumulative), 10 CONTROLLED, 3 MIXED = **32/34 functional evidence-qualified**; 2 PARTIAL (C40,C44). This differs from the strict release gate, which requires every production evidence row bound to the current deployed artifact.
 
 20:18 UTC update: cooldown completed and one bounded receipt-outage test returned HTTP200/PASS, no tracking. Further scenarios remain separate; do not trigger automatic live runs on code edits.
 
 20:27 UTC update: cold-cache bounded scenario succeeded for home, privacy-policy and about routes; no recognized optional tracking, no response Set-Cookie names, and no cache status headers returned. Scope is cold visitor observation, not proof of every cache variant.
+
+20:38 UTC: bounded public inventory run 3 passed, no optional tracking or server Set-Cookie headers observed; negative evidence only for C40. Conditional declaration additions approved by owner and pending publication.
