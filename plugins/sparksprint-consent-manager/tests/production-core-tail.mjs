@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const {cookieMetadata,requestMetadata}=require('../tools/browser-inventory.cjs');
-const mode=process.argv[2],origin='https://sparksprint.ca',version=mode==='meta-live'?'0.1.10':'0.1.9',path='/cookie-policy/';
+const mode=process.argv[2],origin='https://sparksprint.ca',version=mode==='meta-live'?'0.1.11':'0.1.9',path='/cookie-policy/';
 if(!['receipt-outage','cold-cache','inventory','normal-choices','granular-reload','statistics-reload','marketing-reload','meta-baseline','meta-live'].includes(mode))throw Error('Choose a documented, bounded mode.');
 const browser=await chromium.launch();
 const result={environment:origin,version,mode,phase:'production-acceptance',timestamp:new Date().toISOString(),observations:[],complete:false};
