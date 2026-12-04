@@ -4,15 +4,17 @@
   --sscm-ink: #17202a;
   --sscm-control: #153c66;
   --sscm-edge: clamp(.5rem, 2vw, 1rem);
+  /* Keep the privacy control above the shared bottom utility row. */
+  --sscm-utility-clearance: calc(76px + env(safe-area-inset-bottom, 0px));
   position: fixed;
-  inset: auto var(--sscm-edge) max(var(--sscm-edge), env(safe-area-inset-bottom)) var(--sscm-edge);
+  inset: auto var(--sscm-edge) var(--sscm-utility-clearance) var(--sscm-edge);
   z-index: 99999;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: .5rem;
-  max-block-size: calc(100vh - 2 * var(--sscm-edge));
-  max-block-size: calc(100dvh - 2 * var(--sscm-edge));
+  max-block-size: calc(100vh - var(--sscm-edge) - var(--sscm-utility-clearance));
+  max-block-size: calc(100dvh - var(--sscm-edge) - var(--sscm-utility-clearance));
   color: var(--sscm-ink);
   font: 1rem/1.5 system-ui, sans-serif;
   pointer-events: none;
