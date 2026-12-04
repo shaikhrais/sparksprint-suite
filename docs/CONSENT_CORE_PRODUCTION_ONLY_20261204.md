@@ -6,7 +6,7 @@ Started 2026-12-04 20:46 UTC after owner clarified live production verification 
 | C01 | PASS | Anonymous current-release smoke fresh state no optional tracking. |
 | C02 | PASS | Current anonymous smoke explicit rejection stored all false. |
 | C03 | PASS | [Current live normal-choices run 4](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47422083817): accept-all actual cookie flags true/true/true and reloaded UI same. |
-| C04 | PENDING | Run 4 stopped before statistics-only evidence; separate single-choice retest needed. |
+| C04 | PASS | [Current live statistics-only run 5](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47423724729): false/true/false stored and restored after reload. |
 | C05 | PASS | Current approved audit route marketing-only excludes analytics. |
 | C06 | PASS | Current anonymous preference-only excludes optional tracking. |
 | C07 | PENDING | Current-release all-choice reload retest; earlier results excluded. |
@@ -38,7 +38,7 @@ Started 2026-12-04 20:46 UTC after owner clarified live production verification 
 | C51 | NOT LIVE-VERIFIED | Exact release source/build evidence is not a live visitor test. |
 | C52 | PARTIAL | Current live reports separate metadata/requests/receipt evidence; strict all-live acceptance register incomplete. |
 
-Current baseline: **15 PASS, 5 PENDING, 5 PARTIAL, 9 NOT LIVE-VERIFIED**. Production verification is not established by controlled results. No unsafe stress, deliberate live corruption, unauthorized access, real lead submission or provider activation. This report will be updated as actual current-release tests complete.
+Current baseline: **16 PASS, 4 PENDING, 5 PARTIAL, 9 NOT LIVE-VERIFIED**. Production verification is not established by controlled results. No unsafe stress, deliberate live corruption, unauthorized access, real lead submission or provider activation. This report will be updated as actual current-release tests complete.
 
 Current release evidence sources:
 - [Run 4 layout](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47406774826)
@@ -50,3 +50,5 @@ Current release evidence sources:
 - [Public Cookie Policy](https://sparksprint.ca/cookie-policy/)
 
 20:49 UTC: run 4 directly confirmed current live reject and accept-all cookie flags persisted after reload. Overall workflow partial before statistics-only evidence, HTTP200 observed and no known tracking. Do not misclassify missing evidence as defect. C03 newly passed; C07 incomplete until all choices persist on current release. No repeat rapid production requests.
+
+20:57 UTC: statistics-only single scenario passed on current v0.1.9 public Cookie Policy, flags false/true/false saved/reloaded, final reject, no known tracking. C04 passed, C07 still pending preference/marketing reloads.
