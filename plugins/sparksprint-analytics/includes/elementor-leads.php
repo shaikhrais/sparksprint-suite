@@ -72,9 +72,18 @@ final class SparkSprint_Elementor_Leads {
     static function configured_source($path,$s){
         return self::route_map($s['routes']??'')[$path]??'';
     }
+    /** Local Meta measurement state is optional, even when the underlying CRM submission is essential. */
+    static function measurement_allowed($s,$path){
+        if(($s['transport']??'')!=='local_meta')return true; // preserve independent legacy provider contracts
+        if(!class_exists('SSCM_Local')||!method_exists('SSCM_Local','meta_configured')||!function_exists('wp_has_consent')||!is_ssl()||is_user_logged_in()||($_SERVER['HTTP_SEC_GPC']??'')==='1')return false;
+        if(SSCM_Local::meta_configured()!==($s['meta_pixel_id']??'')||SSCM_Local::meta_configured()==='')return false;
+        if(!is_string($path)||SSCM_Local::normalize_route($path)!==$path||!in_array($path,(array)SSCM_Local::settings()['approved_routes'],true))return false;
+        if(preg_match('#/(?:account|my-account|staff|customer|portal|login|register|checkout|cart|wp-admin|wp-json)(?:/|$)#i',$path))return false;
+        return SSCM_Local::consent_check(false,'marketing')===true&&wp_has_consent('marketing')===true;
+    }
     /** Explicit Elementor action configuration AND new CRM write are both required. */
     static function elementor_marker($source,$service){
-        $s=self::active();if(!$s||!in_array($source,self::SOURCES,true)||$source!==self::configured_source(self::referer_path(),$s))return null;
+        $s=self::active();$path=self::referer_path();if(!$s||!in_array($source,self::SOURCES,true)||$source!==self::configured_source($path,$s)||!self::measurement_allowed($s,$path))return null;
         if($source==='website_audit'&&$service!=='Website audit')return null;
         return ['source'=>$source,'event_id'=>wp_generate_uuid4()];
     }
@@ -82,6 +91,7 @@ final class SparkSprint_Elementor_Leads {
     static function issue($kind,$service){
         $s=self::active();if(!$s||headers_sent())return;
         $path=self::referer_path();$source=self::configured_source($path,$s);
+        if(!self::measurement_allowed($s,$path))return;
         if($kind==='consultation_request'&&$source!=='website_consultation')return;
         if($kind==='lead_shortcode'&&(!in_array($source,['website_contact','website_audit','website_service'],true)||($source==='website_audit'&&$service!=='Website audit')))return;
         if(!in_array($kind,['consultation_request','lead_shortcode'],true))return;
@@ -100,13 +110,14 @@ final class SparkSprint_Elementor_Leads {
             nocache_headers();
         }
     }
-    static function take_receipt($path,$source){
+    static function take_receipt($path,$source,$s=null){
         $token=is_string($_COOKIE[self::COOKIE]??null)?$_COOKIE[self::COOKIE]:'';
         if(!preg_match('/^[a-f0-9]{32}$/D',$token)||headers_sent())return null;
         setcookie(self::COOKIE,'',['expires'=>time()-3600,'path'=>$path,'secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
         $key='ss_conversion_receipt_'.hash('sha256',$token);
         $r=get_transient($key);
         if(!is_array($r)||($r['path']??null)!==$path||($r['source']??null)!==$source||!is_string($r['event_id']??null)||!delete_transient($key))return null;
+        if(!self::measurement_allowed($s??self::settings(),$path))return null;
         return ['source'=>$source,'event_id'=>$r['event_id']];
     }
     static function eligible($s){
@@ -117,7 +128,7 @@ final class SparkSprint_Elementor_Leads {
         $s=self::active();
         if(!self::eligible($s))return;
         $path=self::receipt_path();$source=self::configured_source($path,$s);
-        if($source)self::$receipt=self::take_receipt($path,$source);
+        if($source)self::$receipt=self::take_receipt($path,$source,$s);
     }
     static function assets(){
         $s=self::active();
