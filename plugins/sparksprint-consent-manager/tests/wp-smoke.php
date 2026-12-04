@@ -21,3 +21,14 @@ $fp=fopen('php://temp','w+');SSCM_Records::write_csv($fp,[$entry]);rewind($fp);$
 if(count($head)!==7||count($line)!==7||$head[0]!=='receipt_sha256')throw new RuntimeException('Receipt CSV schema invalid');
 if(strpos(SSCM_Local::declaration(),'Cookie declaration')===false)throw new RuntimeException('Public declaration unavailable');
 echo "Consent manager: official WP Consent API, MariaDB receipt lifecycle, admin-only summary and CSV verified.\n";
+
+if(SSCM_Local::cookie_policy_url()!=='')throw new RuntimeException('Unexpected cookie policy page in disposable database');
+$policy_page=wp_insert_post(['post_type'=>'page','post_name'=>'cookie-policy','post_title'=>'Synthetic Cookie Policy','post_content'=>'[sscm_cookie_declaration]','post_status'=>'draft'],true);
+if(is_wp_error($policy_page)||SSCM_Local::cookie_policy_url()!=='')throw new RuntimeException('Draft policy exposed');
+wp_update_post(['ID'=>$policy_page,'post_status'=>'publish']);
+if(SSCM_Local::cookie_policy_url()!==get_permalink($policy_page))throw new RuntimeException('Published policy not linked');
+wp_update_post(['ID'=>$policy_page,'post_password'=>'synthetic-protected']);
+if(SSCM_Local::cookie_policy_url()!=='')throw new RuntimeException('Protected policy exposed');
+wp_update_post(['ID'=>$policy_page,'post_password'=>'','post_content'=>'No declaration shortcode']);
+if(SSCM_Local::cookie_policy_url()!=='')throw new RuntimeException('Unrelated page exposed');
+echo "Consent manager: only published public policy with declaration shortcode is linked.\n";

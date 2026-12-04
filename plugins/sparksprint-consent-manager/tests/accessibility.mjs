@@ -16,11 +16,13 @@ function fixture(layout,rootFont,brand){
     .replace("<?php esc_attr_e('Privacy preferences','sparksprint-consent-manager'); ?>",'Privacy preferences')
     .replace("<?php echo esc_url(get_privacy_policy_url()); ?>",'#privacy-policy')
     .replace("<?php esc_html_e('Privacy policy','sparksprint-consent-manager'); ?>",'Privacy policy')
+    .replace("<?php echo esc_url($cookie_policy); ?>",'#cookie-policy')
+    .replace("<?php esc_html_e('Cookie policy and declaration','sparksprint-consent-manager'); ?>",'Cookie policy and declaration')
     .replace(/<\?php[\s\S]*?\?>/g,'');
   // All requests are fulfilled locally or aborted. No production or provider traffic.
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <style>html{font-size:${rootFont}%}body{margin:0}main{min-height:80vh;padding:1rem}</style><style>${css}</style><style>#sscm-root{--sscm-brand:${brand}}</style>
-  <main><button id="page-action">Page action</button><h1>Example page</h1><p id="privacy-policy">Privacy policy example</p></main><button id="footer-action">Footer action</button>${banner}
+  <main><button id="page-action">Page action</button><h1>Example page</h1><p id="privacy-policy">Privacy policy example</p><p id="cookie-policy">Cookie policy example</p></main><button id="footer-action">Footer action</button>${banner}
   <script>const granted={};window.wp_set_consent=(category,value)=>{granted[category]=value};window.wp_has_consent=category=>granted[category]==='allow';window.SSCM_CONFIG={cookie:'sscm_fixture',days:180,policy:'1',trackerContext:false,ga4:'',record:null};</script><script>${js.replaceAll('</script','<\\/script')}</script></html>`;
 }
 const lum=rgb=>{
@@ -67,7 +69,7 @@ try{
     await page.keyboard.press('Tab'); // footer
     await page.keyboard.press('Tab'); // privacy-policy link
     const ids=[];
-    for(let i=0;i<9;i++){
+    for(let i=0;i<10;i++){
       const focus=await page.evaluate(()=>{const e=document.activeElement,s=getComputedStyle(e);return{id:e.id||'',inside:!!e.closest('#sscm-root'),visible:e.matches(':focus-visible'),outline:s.outlineStyle,width:parseFloat(s.outlineWidth),rect:e.getBoundingClientRect().toJSON(),vw:innerWidth,vh:innerHeight};});
       assert.ok(focus.inside && focus.visible && focus.outline!=='none' && focus.width>=2,spec.name+' missing browser focus '+JSON.stringify(focus));
       assert.ok(focus.rect.bottom>0&&focus.rect.top<focus.vh&&focus.rect.right>0&&focus.rect.left<focus.vw,spec.name+' focused control outside viewport '+JSON.stringify(focus));

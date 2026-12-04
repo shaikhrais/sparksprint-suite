@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Consent Manager
  * Description: Self-hosted consent controls, cookie/service inventory and local privacy declaration. No subscription or remote CMP.
- * Version: 0.1.5
+ * Version: 0.1.6
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Requires Plugins: wp-consent-api
@@ -13,7 +13,7 @@
 defined('ABSPATH') || exit;
 
 final class SSCM_Local {
-    const VERSION = '0.1.5';
+    const VERSION = '0.1.6';
     const OPTION = 'sscm_local_settings';
     const COOKIE = 'sscm_choice_v1';
     const CATEGORIES = array('preferences', 'statistics', 'marketing');
@@ -112,12 +112,19 @@ final class SSCM_Local {
         wp_enqueue_script('sscm-local',plugins_url('assets/consent.js',__FILE__),array('wp-consent-api'),self::VERSION,true);
         wp_add_inline_script('sscm-local','window.SSCM_CONFIG='.wp_json_encode(array('cookie'=>self::COOKIE,'policy'=>$settings['policy_version'],'days'=>$settings['days'],'trackerContext'=>self::tracker_context(),'ga4'=>!empty($settings['ga4_reviewed'])?$settings['ga4_id']:'','record'=>SSCM_Records::active()?array('url'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('sscm_record')):null)).';','before');
     }
+    // Resolve only a published, public declaration page via WordPress core APIs.
+    static function cookie_policy_url() {
+        $page=get_page_by_path('cookie-policy',OBJECT,'page');
+        if (!$page || $page->post_type!=='page' || $page->post_status!=='publish' || $page->post_password!=='' || !has_shortcode($page->post_content,'sscm_cookie_declaration')) return '';
+        return get_permalink($page)?:'';
+    }
     static function banner() {
         if (!self::enabled()||!self::public_context()) return; $s=self::settings(); ?>
         <section id="sscm-root" class="sscm-root sscm-<?php echo esc_attr($s['layout']); ?>" hidden aria-label="<?php esc_attr_e('Privacy preferences','sparksprint-consent-manager'); ?>">
         <div id="sscm-panel" class="sscm-panel" hidden role="region" aria-labelledby="sscm-title">
           <h2 id="sscm-title"><?php echo esc_html($s['title']); ?></h2><p><?php echo esc_html($s['message']); ?></p>
           <?php if (get_privacy_policy_url()) : ?><p><a href="<?php echo esc_url(get_privacy_policy_url()); ?>"><?php esc_html_e('Privacy policy','sparksprint-consent-manager'); ?></a></p><?php endif; ?>
+          <?php $cookie_policy=self::cookie_policy_url(); if ($cookie_policy) : ?><p><a href="<?php echo esc_url($cookie_policy); ?>"><?php esc_html_e('Cookie policy and declaration','sparksprint-consent-manager'); ?></a></p><?php endif; ?>
           <div id="sscm-categories" hidden><p><strong>Necessary</strong> — always on for core website functions.</p>
           <label><input type="checkbox" id="sscm-preferences"> Preferences — remember optional site settings.</label>
           <label><input type="checkbox" id="sscm-statistics"> Statistics — measure website usage.</label>
