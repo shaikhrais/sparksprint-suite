@@ -19,7 +19,7 @@ jobs:
       - name: Install test browser
         run: |
           npm install --no-save --ignore-scripts playwright@1.51.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium firefox
       - name: Test one public cookie policy route
         run: |
           set -o pipefail
