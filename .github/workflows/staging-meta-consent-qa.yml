@@ -63,9 +63,15 @@ jobs:
                     await p.getByRole('button',{name:'Save preferences',exact:true}).click();
                   }
                   if(choice!=='before choice'){
+                    await p.waitForTimeout(8000);
+                    const immediate={requests:requests.length, qa:requests.filter(r=>r.qa).length, production:requests.filter(r=>r.production).length};
+                    const category=(await c.cookies(stage)).filter(x=>x.name==='cmplz_marketing').map(x=>['allow','deny'].includes(x.value)?x.value:'other');
+                    console.log(process.env.DEVICE,choice,'after choice',JSON.stringify(immediate),JSON.stringify(category));
+                    if(immediate.production) failures.push(choice+': unexpected production destination after action');
+                    if(['reject','statistics only'].includes(choice)&&immediate.requests) failures.push(choice+': Meta request without marketing consent after action');
                     requests.length=0;
                     await p.reload({waitUntil:'domcontentloaded'});
-                    await p.waitForTimeout(2500);
+                    await p.waitForTimeout(10000);
                   }
                   const summary={before,loader:requests.filter(r=>r.loader).length,events:requests.filter(r=>r.event).length,qa:requests.filter(r=>r.qa).length,production:requests.filter(r=>r.production).length};
                   console.log(process.env.DEVICE,choice,JSON.stringify(summary));
