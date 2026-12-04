@@ -14,3 +14,6 @@
 5. Positive live validation only after disclosure and review: Meta Test Events for PageView on an eligible route, consent before load, no SDK/network/cookie before consent, one target source, actual event receipt, withdrawal and subsequent reload. Track Lead only on a qualifying confirmed success, using the existing randomized receipt mechanism adapted to the current CMP; never send a false conversion, form values, names, email, phone, CRM IDs or raw query strings. Test Lead separately with an approved test flow.
 
 No live configuration change has been made; this is a new provider release gate, independent of the 34 core cookie checks.
+
+## 22:42 UTC production baseline
+[Run 47440332750](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47440332750) on anonymous homepage 0.1.9 HTTP200: Meta scripts/images and _fbp/_fbc names absent fresh, after marketing-only, and after withdrawal; no external hosts observed. This establishes an OFF baseline, not a working positive transport. Owner approved proceeding with Meta integration at 22:40 UTC; no advertising spend or competing integrations approved.
