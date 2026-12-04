@@ -15,6 +15,7 @@ on:
           - statistics-reload
           - marketing-reload
           - meta-baseline
+          - meta-live
   push:
     branches: [main]
     paths:
@@ -40,7 +41,7 @@ jobs:
         run: |
           set -o pipefail
           if [ -z "$SSCM_SCOPE" ]; then SSCM_SCOPE=$(head -n 1 plugins/sparksprint-consent-manager/tests/production-core-tail-run.txt); fi
-          case "$SSCM_SCOPE" in receipt-outage|cold-cache|inventory|normal-choices|granular-reload|statistics-reload|marketing-reload|meta-baseline) ;; *) exit 2 ;; esac
+          case "$SSCM_SCOPE" in receipt-outage|cold-cache|inventory|normal-choices|granular-reload|statistics-reload|marketing-reload|meta-baseline|meta-live) ;; *) exit 2 ;; esac
           node plugins/sparksprint-consent-manager/tests/production-core-tail.mjs "$SSCM_SCOPE" | tee "$RUNNER_TEMP/production-core-tail.json"
       - uses: actions/upload-artifact@v4
         if: always()
