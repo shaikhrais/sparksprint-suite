@@ -13,4 +13,4 @@ const contract = {
     "https://wordpress.org/plugins/wp-consent-api/"
   ]
 };
-module.exports = Object.freeze({...contract, synthetic(){for(const mode of ['blocked','throw','getthrow']){const f=fixture({mode});f.click('accept');denied(f);assert.match(f.nodes.status.textContent,/could not be saved/);}}});
+module.exports = Object.freeze({...contract, synthetic(){for(const mode of ['blocked','throw','getthrow']){const f=fixture({mode});f.click('accept');denied(f);assert.match(f.nodes.status.textContent,/could not be saved/);}const prior=choice({});prior.at-=60;prior.until-=60;const unchanged=fixture({initial:JSON.stringify(prior),mode:'blocked'});unchanged.click('reject');assert.match(unchanged.nodes.status.textContent,/could not be saved/);assert.equal(unchanged.reloads(),0);}});

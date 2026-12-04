@@ -56,9 +56,13 @@ final class SSCM_Local {
         return $out;
     }
     static function choices() {
-        if (!isset($_COOKIE[self::COOKIE])||!is_string($_COOKIE[self::COOKIE])||strlen($_COOKIE[self::COOKIE])>1024) return null;
-        $raw=json_decode(wp_unslash($_COOKIE[self::COOKIE]),true); $s=self::settings();
-        if (!is_array($raw)||($raw['policy']??null)!==$s['policy_version']||!is_int($raw['at']??null)||!is_int($raw['until']??null)) return null;
+        if (!isset($_COOKIE[self::COOKIE])||!is_string($_COOKIE[self::COOKIE])) return null;
+        $json=wp_unslash($_COOKIE[self::COOKIE]);if(strlen($json)>1024)return null;
+        $raw=json_decode($json,true); $s=self::settings();
+        $keys=array_merge(array('policy','at','until','receipt'),self::CATEGORIES);
+        if (!is_array($raw)||array_diff(array_keys($raw),$keys)||($raw['policy']??null)!==$s['policy_version']) return null;
+        foreach(array('at','until') as $key){$v=$raw[$key]??null;if(!is_int($v)&&!(is_float($v)&&is_finite($v)&&floor($v)===$v))return null;if(abs($v)>9007199254740991)return null;$raw[$key]=(int)$v;}
+        if(array_key_exists('receipt',$raw)&&(!is_string($raw['receipt'])||!preg_match('/^[a-f0-9]{32}$/D',$raw['receipt'])))return null;
         $now=time(); if ($raw['at']>$now+60 || $raw['until']<=$now || $raw['until']-$raw['at']>(int)$s['days']*DAY_IN_SECONDS || $raw['until']<=$raw['at']) return null;
         foreach(self::CATEGORIES as $cat) if (!isset($raw[$cat])||!is_bool($raw[$cat])) return null;
         return $raw;

@@ -13,4 +13,4 @@ const contract = {
     "https://wordpress.org/plugins/wp-consent-api/"
   ]
 };
-module.exports = Object.freeze({...contract, synthetic(){for(const raw of ['not-json','{',JSON.stringify({...choice(),statistics:'true'}),JSON.stringify({...choice(),at:now+120})])denied(fixture({initial:raw}));}});
+module.exports = Object.freeze({...contract, synthetic(){for(const raw of ['not-json','{',JSON.stringify({...choice(),statistics:'true'}),JSON.stringify({...choice(),at:now+120}),JSON.stringify({...choice(),unknown:'fixture'}),JSON.stringify({...choice(),receipt:'bad'}),JSON.stringify({...choice(),receipt:null}),JSON.stringify({...choice(),at:now+0.5})])denied(fixture({initial:raw}));}});
