@@ -1,2 +1,2 @@
-inventory
-2026-12-04T20:36:48Z
+normal-choices
+2026-12-04T20:47:00Z
