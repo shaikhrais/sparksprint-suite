@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/production-core-cookie-smoke.yml'
       - 'plugins/sparksprint-consent-manager/tests/production-core-smoke.mjs'
 permissions:
   contents: read
@@ -24,10 +23,11 @@ jobs:
       - name: Test one public cookie policy route
         run: |
           set -o pipefail
-          node plugins/sparksprint-consent-manager/tests/production-core-smoke.mjs | tee "$RUNNER_TEMP/production-core-smoke.json"
+          mkdir -p "$RUNNER_TEMP/production-core-smoke"
+          SSCM_EVIDENCE_DIR="$RUNNER_TEMP/production-core-smoke" node plugins/sparksprint-consent-manager/tests/production-core-smoke.mjs | tee "$RUNNER_TEMP/production-core-smoke/result.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: production-core-smoke-metadata
-          path: ${{ runner.temp }}/production-core-smoke.json
+          path: ${{ runner.temp }}/production-core-smoke/
           if-no-files-found: ignore
