@@ -29,7 +29,7 @@ for(const [opts,config,choice] of [
 ]){const f=metaFixture(opts);assert.equal(loadMeta(f.w,f.d,config,choice),false);assert.equal(f.appended.length,0);}
 const mf=metaFixture();assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),true);
 assert.equal(mf.appended.length,1);assert.equal(mf.appended[0].src,'https://connect.facebook.net/en_US/fbevents.js');
-assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke'],['set','autoConfig',false,metaCfg.meta],['init',metaCfg.meta],['consent','grant'],['trackSingle',metaCfg.meta,'PageView']]);
+assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke'],['set','autoConfig',false,metaCfg.meta],['init',metaCfg.meta],['track','PageView'],['consent','grant']]);
 assert.equal(mf.w.SSCMMeta.allowed(),true);assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),false);
 stopMeta(mf.w,mf.d,metaCfg);assert.equal(mf.w.SSCMMeta.allowed(),false);assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke']]);assert.equal(mf.appended[0].removed,true);assert.equal(mf.writes.length,4);assert.ok(mf.writes.every(x=>/^_fb[pc]=; Path=\/; Max-Age=0/.test(x)));
 const live=metaFixture();assert.equal(loadMeta(live.w,live.d,metaCfg,metaChoice),true);let emitted=[];live.w.fbq.callMethod=(...x)=>emitted.push(x);stopMeta(live.w,live.d,metaCfg);assert.deepEqual(emitted,[['consent','revoke']]);
