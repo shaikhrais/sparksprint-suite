@@ -1,0 +1,39 @@
+name: Production core cookie remaining evidence
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Bounded ordinary production scenario (stop on unavailable)
+        required: true
+        type: choice
+        options:
+          - receipt-outage
+          - cold-cache
+          - inventory
+permissions:
+  contents: read
+jobs:
+  bounded-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test browser
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Run one selected public scenario, stop on unavailable
+        env:
+          SSCM_SCOPE: ${{ inputs.scope }}
+        run: |
+          set -o pipefail
+          node plugins/sparksprint-consent-manager/tests/production-core-tail.mjs "$SSCM_SCOPE" | tee "$RUNNER_TEMP/production-core-tail.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-core-tail-metadata
+          path: ${{ runner.temp }}/production-core-tail.json
+          if-no-files-found: ignore
