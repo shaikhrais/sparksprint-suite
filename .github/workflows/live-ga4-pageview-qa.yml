@@ -1,0 +1,80 @@
+name: Live GA4 pageview ownership QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/live-ga4-pageview-qa.yml']
+permissions:
+  contents: read
+jobs:
+  ownership:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, mobile]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser runner
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Verify public consented pageviews
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          node <<'JS'
+          const {chromium,devices}=require('playwright');
+          const assert=require('node:assert/strict');
+          const origin='https://sparksprint.ca';
+          const stream='G-1KPPN2LZ4Y';
+          const routes=['/free-website-seo-audit/','/contact-us/','/book-a-marketing-consultation/','/service-enquiry/'];
+          (async()=>{
+            const browser=await chromium.launch();
+            try{
+              const context=await browser.newContext(process.env.DEVICE==='mobile'?devices['Pixel 7']:{viewport:{width:1440,height:900}});
+              const page=await context.newPage();
+              let observations=[],failures=[];
+              page.on('request',r=>{
+                const u=new URL(r.url());
+                if (/(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)&&/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)){
+                  const name=u.searchParams.get('en');
+                  const tid=u.searchParams.get('tid');
+                  observations.push({provider:'Google',pageview:name==='page_view',expected:tid===stream,otherStream:!!tid&&tid!==stream});
+                }
+                if (/(^|\.)googletagmanager\.com$/.test(u.hostname)&&/\/gtag\/js|\/gtm\.js/.test(u.pathname)) observations.push({provider:'Loader',expected:u.searchParams.get('id')===stream});
+                if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname)&&/\/tr\/?$|fbevents\.js/.test(u.pathname)) observations.push({provider:'Meta'});
+                if (/(^|\.)clarity\.ms$/.test(u.hostname)) observations.push({provider:'Clarity'});
+              });
+              await page.goto(origin+routes[0],{waitUntil:'domcontentloaded'});
+              assert.equal(new URL(page.url()).origin,origin);
+              assert.equal(await page.locator('body.logged-in').count(),0);
+              await page.getByRole('button',{name:'Accept All',exact:true}).filter({visible:true}).click();
+              await page.getByRole('button',{name:'Consent Preferences'}).waitFor({state:'visible'});
+              await page.waitForTimeout(1500);
+              for(const route of routes){
+                observations=[];
+                const response=await page.goto(origin+route,{waitUntil:'domcontentloaded'});
+                assert.equal(new URL(page.url()).origin,origin);
+                assert.equal(new URL(page.url()).pathname,route);
+                assert.ok(response&&response.ok(),'Public route unavailable');
+                assert.equal(await page.locator('body.logged-in').count(),0);
+                await page.waitForTimeout(4000);
+                const summary={
+                  expectedPageviews:observations.filter(x=>x.provider==='Google'&&x.pageview&&x.expected).length,
+                  otherGoogleStream:observations.filter(x=>x.provider==='Google'&&x.otherStream).length,
+                  googleLoaders:observations.filter(x=>x.provider==='Loader').length,
+                  Meta:observations.filter(x=>x.provider==='Meta').length,
+                  Clarity:observations.filter(x=>x.provider==='Clarity').length
+                };
+                console.log(process.env.DEVICE,route,JSON.stringify(summary));
+                if(summary.expectedPageviews!==1 || summary.otherGoogleStream!==0) failures.push(route+' pageview/stream mismatch');
+                if(summary.Meta!==0||summary.Clarity!==0) failures.push(route+' unexpected inactive tracker');
+              }
+              assert.equal(failures.length,0,failures.join(' | '));
+            }finally{await browser.close();}
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          JS
