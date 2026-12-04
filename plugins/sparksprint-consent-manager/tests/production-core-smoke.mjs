@@ -78,6 +78,34 @@ try {
   }
   await fc.close();
  }finally{await fb.close();}
- console.log(JSON.stringify({scope:'anonymous mobile Cookie Policy and desktop audit route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.9',timestamp:new Date().toISOString(),results,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
+ // Ordinary visitor network-loss scenario: no request is sent while the browser is offline.
+ const oc=await browser.newContext({viewport:{width:1024,height:768}}),op=await oc.newPage();
+ const or=await op.goto(origin+path,{waitUntil:'domcontentloaded',timeout:20000});
+ if(!or||!or.ok()||op.url()!==origin+path)record('C18','PARTIAL','Public page unavailable; no retry');
+ else{
+  await op.getByRole('region',{name:'Your privacy choices'}).waitFor({state:'visible',timeout:10000});
+  await op.getByRole('button',{name:'Customise',exact:true}).click();
+  await op.getByRole('checkbox',{name:'Preferences — remember optional site settings.'}).check();
+  await oc.setOffline(true);
+  try{
+   await op.getByRole('button',{name:'Save preferences',exact:true}).click();
+   await check('C18',async()=>{await op.getByText('Your preferences could not be recorded. Optional choices remain off.',{exact:true}).waitFor({timeout:9000});assert.equal((await oc.cookies()).some(c=>c.name==='sscm_choice_v1'),false);assert.equal((await oc.cookies()).some(knownOptional),false);});
+  }finally{await oc.setOffline(false);}
+ }
+ await oc.close();
+ // Cold navigation of ordinary public pages in independent anonymous sessions.
+ const cold=[];
+ for(const route of ['/','/privacy-policy/','/about/']){
+  const cc=await browser.newContext({viewport:{width:1280,height:720}}),cp=await cc.newPage();const hostMeta=new Map();cp.on('request',req=>{const x=requestMetadata(req.url(),req.resourceType());if(x)hostMeta.set(x.host+'|'+x.type,x);});
+  const cr=await cp.goto(origin+route,{waitUntil:'domcontentloaded',timeout:20000});
+  if(!cr||!cr.ok()||cp.url()!==origin+route){cold.push({route,status:cr?.status()||null,complete:false});await cc.close();break;}
+  await cp.getByRole('region',{name:'Your privacy choices'}).waitFor({state:'visible',timeout:10000});
+  const meta=(await cc.cookies()).map(cookieMetadata).filter(Boolean);
+  const cacheHints=(await cr.headersArray()).filter(h=>['age','x-cache','x-litespeed-cache','cf-cache-status'].includes(h.name.toLowerCase())).map(h=>({name:h.name.toLowerCase(),status:/^[a-zA-Z0-9 _,-]{1,50}$/.test(h.value)?h.value:'other'}));
+  cold.push({route,status:cr.status(),complete:true,roots:await cp.locator('#sscm-root').count(),asset:await cp.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver=0.1.9"]').count(),knownTracker:[...hostMeta.values()].some(trackingHost),cookies:meta,cacheHints});
+  await cc.close();
+ }
+ await check('C49',async()=>{assert.equal(cold.length,3);for(const x of cold){assert.ok(x.complete);assert.equal(x.roots,1);assert.equal(x.asset,1);assert.equal(x.knownTracker,false);}});
+ console.log(JSON.stringify({scope:'anonymous mobile Cookie Policy and desktop audit route, ordinary consent choices only',environment:origin,phase:'production-acceptance',version:'0.1.9',timestamp:new Date().toISOString(),results,coldRoutes:cold,cookieMetadata:(await context.cookies()).map(cookieMetadata).filter(Boolean),externalResourceHosts:[...requestHosts.values()]},null,2));
  if(results.some(x=>x.status!=='PASS'))process.exitCode=1;
 }finally{await browser.close();}
