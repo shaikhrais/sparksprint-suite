@@ -55,12 +55,12 @@ jobs:
                 const raw=r.url()+' '+(r.postData()||'');
                 records.push({expected:u.searchParams.get('tid')===stream,pageview:u.searchParams.get('en')==='page_view',pageMatches,markerPresent:raw.includes(marker),keysPresent:found.length,keysRedacted:redacted.length});
               });
-              await page.goto(origin+route,{waitUntil:'domcontentloaded'});
+              await page.goto(origin+'/contact-us/',{waitUntil:'domcontentloaded'});
               assert.equal(new URL(page.url()).origin,origin);
               assert.equal(await page.locator('body.logged-in').count(),0);
               await page.getByRole('button',{name:'Accept All',exact:true}).filter({visible:true}).click();
               await page.getByRole('button',{name:'Consent Preferences'}).waitFor({state:'visible'});
-              await page.waitForTimeout(1500);
+              await page.waitForTimeout(3500);
               const url=new URL(origin+route);
               for(const key of keys)url.searchParams.set(key,marker);
               inspect=true;
@@ -71,7 +71,7 @@ jobs:
               const retained=keys.filter(k=>new URL(page.url()).searchParams.get(k)===marker).length;
               await page.waitForTimeout(5000);
               const pageviews=records.filter(x=>x.expected&&x.pageview&&x.pageMatches);
-              const summary={inputKeysRetainedInBrowser:retained,expectedPageviews:pageviews.length,markerLeaks:records.filter(x=>x.markerPresent).length,keysRedacted:pageviews.length?pageviews[0].keysRedacted:0,redactedKeyNamesPresent:pageviews.length?pageviews[0].keysPresent:0};
+              const summary={inputKeysRetainedInBrowser:retained,expectedPageviews:pageviews.length,markerLeaks:records.filter(x=>x.markerPresent).length,keysRedacted:pageviews.length?Math.min(...pageviews.map(x=>x.keysRedacted)):0,redactedKeyNamesPresent:pageviews.length?Math.max(...pageviews.map(x=>x.keysPresent)):0};
               console.log(process.env.DEVICE,JSON.stringify(summary));
               assert.equal(retained,keys.length,'Expected original synthetic query values to be present in page URL');
               assert.equal(pageviews.length,1,'Expected one intended GA4 pageview');
