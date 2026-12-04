@@ -1,5 +1,5 @@
 # SparkSprint cookie standards audit — 52 checks
-As of 2026-12-04 17:44 UTC. Production v0.1.6 installed; Cookie Policy published and linked; Google destination inspection pending. Partial/off results do not count as passes.
+As of 2026-12-04 17:46 UTC. Production v0.1.6 installed; Cookie Policy published and linked; Google destination inspection pending. Partial/off results do not count as passes.
 
 - PASS: 23
 - PARTIAL: 24
@@ -26,7 +26,7 @@ As of 2026-12-04 17:44 UTC. Production v0.1.6 installed; Cookie Policy published
 | C15 | PARTIAL | Candidate bounded locking/retention tests and disposable WordPress MariaDB runtime pass; production v0.1.5 installed; broader live verification pending. |
 | C16 | PARTIAL | Candidate receipt schema/CSV fixture and actual synthetic WordPress CSV pass; production v0.1.5 installed; broader live verification pending. |
 | C17 | PARTIAL | Candidate unauthorized subscriber/admin WordPress runtime summary and fixture CSV nonce/access checks pass; production v0.1.5 installed; broader live verification pending. |
-| C18 | PARTIAL | Candidate fails closed on receipt errors in fixture; actual browser network failure test not completed. |
+| C18 | PARTIAL | Review found v0.1.6 fires receipt asynchronously after applying the choice; v0.1.7 candidate gates new optional grants on successful receipt, rejects on network/HTTP/application errors, applies withdrawal immediately, prevents stale responses overriding latest choices. Individual async fixture passes; CI and production verification pending. |
 | C19 | PASS | One local banner in anonymous HTML and both device runs; no CookieYes template. |
 | C20 | PARTIAL | v0.1.5 run9 fresh anonymous desktop/mobile audit route zero Google Analytics, Ads, Identity, Meta or Clarity traffic; wider route coverage remains. |
 | C21 | PASS | Run 5 both devices fresh zero Google network. |
@@ -82,3 +82,6 @@ As of 2026-12-04 17:44 UTC. Production v0.1.6 installed; Cookie Policy published
 
 - 17:42 UTC: v0.1.6 [CI 322](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47387903704) and [accessibility run 3](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47387903915) passed, normal WordPress plugin replacement succeeded; signed-in production page displayed direct Cookie Policy and declaration link and exactly one local consent.js version 0.1.6.
 - 17:44 UTC: [52 independent acceptance contracts](https://github.com/shaikhrais/sparksprint-suite/tree/main/plugins/sparksprint-consent-manager/tests/requirements) and shared orchestrator committed to main. 26 direct synthetic assertions passed locally; remaining contracts require environment-specific evidence, not fabricated passes. Existing production count remains unchanged.
+
+- 17:45 UTC: scheduled Google Analytics Admin retry still shows Internal error under verified business login; no linked destination settings accessible. No provider configuration modified.
+- 17:46 UTC: v0.1.7 candidate `7f3186e82356870b2815756a57bb5262fac86f2f` implements the C18 correction and asynchronous fixture in its individual requirement file; 27 direct synthetic checks pass. Do not count as production pass until verified. CI pending.
