@@ -1,0 +1,79 @@
+name: Cookie standards suite
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cookie-standards-suite.yml']
+permissions:
+  contents: read
+jobs:
+  cookie-standards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [desktop, mobile]
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser QA
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Verify first-party cookie semantics on production
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          node <<'JS'
+          const {chromium,devices}=require('playwright');
+          const assert=require('node:assert/strict');
+          const origin='https://sparksprint.ca';
+          const route='/free-website-seo-audit/';
+          const id='sscm_choice_v1';
+          const names=['preferences','statistics','marketing'];
+          const optional=c=>/^_ga(?:_|$)|^_fbp$|^_clck$|^_clsk$/.test(c.name);
+          (async()=>{
+            const browser=await chromium.launch();
+            const context=await browser.newContext(process.env.DEVICE==='mobile'?devices['Pixel 7']:{viewport:{width:1440,height:900}});
+            const page=await context.newPage();
+            const failures=[];
+            const check=(key,fn)=>Promise.resolve().then(fn).then(()=>console.log('PASS',key)).catch(e=>{failures.push(key);console.log('FAIL',key,String(e.message).split('\n')[0]);});
+            const cookies=()=>context.cookies(origin);
+            const chosen=async()=>{const c=(await cookies()).find(c=>c.name===id);assert.ok(c,'Consent cookie missing');return {meta:c,state:JSON.parse(decodeURIComponent(c.value))};};
+            const state=async(expected)=>{const {state:s}=await chosen();for(const n of names)assert.equal(s[n],expected[n],n);};
+            const banner=()=>page.getByRole('region',{name:'Your privacy choices'});
+            const reopen=()=>page.getByRole('button',{name:'Privacy preferences',exact:true});
+            const button=name=>page.getByRole('button',{name,exact:true});
+            const choose=async(name)=>{await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),button(name).click()]);await reopen().waitFor();};
+            const open=async()=>{await reopen().click();await button('Customise').click();};
+            try{
+              const res=await page.goto(origin+route,{waitUntil:'domcontentloaded'});assert.ok(res&&res.ok());await banner().waitFor();
+              await check('C01 fresh optional cookies absent',async()=>assert.equal((await cookies()).filter(optional).length,0));
+              await check('C19 single banner owner',async()=>{assert.equal(await page.locator('#sscm-root').count(),1);assert.equal(await page.locator('#ckyBannerTemplate').count(),0);});
+              await check('C45 accept and reject visible',async()=>{assert.ok(await button('Accept all').isVisible());assert.ok(await button('Reject all').isVisible());});
+              await choose('Reject all');
+              await check('C02 reject sets all optional flags false',()=>state({preferences:false,statistics:false,marketing:false}));
+              await check('C14 consent cookie scope and security',async()=>{const {meta,state:s}=await chosen();assert.equal(meta.domain,'sparksprint.ca');assert.equal(meta.path,'/');assert.equal(meta.secure,true);assert.equal(meta.httpOnly,false);assert.equal(meta.sameSite,'Lax');assert.ok(meta.expires>Date.now()/1000);assert.ok(Math.abs(meta.expires-s.until)<60);});
+              await check('C29 no optional cookies after reject',async()=>assert.equal((await cookies()).filter(optional).length,0));
+              await open();await page.getByRole('checkbox',{name:'Preferences — remember optional site settings.'}).check();await choose('Save preferences');
+              await check('C06 preference-only flags',()=>state({preferences:true,statistics:false,marketing:false}));
+              await page.reload({waitUntil:'domcontentloaded'});await reopen().waitFor();
+              await check('C07 persistent flags on reload',()=>state({preferences:true,statistics:false,marketing:false}));
+              await check('C08 control reopens anonymously',async()=>{await open();assert.ok(await banner().isVisible());});
+              await page.getByRole('checkbox',{name:'Preferences — remember optional site settings.'}).uncheck();await page.getByRole('checkbox',{name:'Statistics — measure website usage.'}).check();await choose('Save preferences');
+              await check('C04 statistics-only flags',()=>state({preferences:false,statistics:true,marketing:false}));
+              await page.waitForTimeout(10000);
+              await check('C30 GA4 cookie metadata observed',async()=>{const cs=(await cookies()).filter(c=>/^_ga(?:_|$)/.test(c.name));assert.ok(cs.length>0,'No analytics cookie observed');console.log('metadata',JSON.stringify(cs.map(({name,domain,path,secure,httpOnly,sameSite,expires})=>({name,domain,path,secure,httpOnly,sameSite,expires}))));});
+              await open();await choose('Reject all');await page.waitForTimeout(3000);
+              await check('C26 withdrawal stores explicit deny',()=>state({preferences:false,statistics:false,marketing:false}));
+              await check('C27 known analytics cookies removed',async()=>assert.equal((await cookies()).filter(c=>/^_ga(?:_|$)/.test(c.name)).length,0));
+              await reopen().click();await choose('Accept all');
+              await check('C03 accept all flags',()=>state({preferences:true,statistics:true,marketing:true}));
+              await check('C47 mobile/desktop banner controls fit',async()=>{await reopen().click();await button('Customise').click();const bounds=await banner().boundingBox();assert.ok(bounds);const vp=page.viewportSize();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=vp.width+1,'Banner overflows viewport');});
+              console.log('COOKIE STANDARDS RESULT',JSON.stringify({device:process.env.DEVICE,failed:failures.length,failures}));
+              assert.equal(failures.length,0,failures.join(' | '));
+            }finally{await browser.close();}
+          })().catch(e=>{console.error('Suite stopped:',String(e.message).split('\n')[0]);process.exit(1)});
+          JS
