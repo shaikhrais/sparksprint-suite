@@ -9,7 +9,7 @@ Started 2026-12-04 20:46 UTC after owner clarified live production verification 
 | C04 | PASS | [Current live statistics-only run 5](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47423724729): false/true/false stored and restored after reload. |
 | C05 | PASS | Current approved audit route marketing-only excludes analytics. |
 | C06 | PASS | Current anonymous preference-only excludes optional tracking. |
-| C07 | PENDING | Current-release all-choice reload retest; earlier results excluded. |
+| C07 | PENDING | Current production reject, accept, statistics and preferences reload verified; marketing-only reload remains pending. |
 | C08 | PASS | Current anonymous reopen and change without login. |
 | C09 | NOT LIVE-VERIFIED | Expiry boundary verified in isolated tests, not current production. |
 | C10 | NOT LIVE-VERIFIED | Policy version mismatch isolated, not changing actual policy to test. |
@@ -52,3 +52,5 @@ Current release evidence sources:
 20:49 UTC: run 4 directly confirmed current live reject and accept-all cookie flags persisted after reload. Overall workflow partial before statistics-only evidence, HTTP200 observed and no known tracking. Do not misclassify missing evidence as defect. C03 newly passed; C07 incomplete until all choices persist on current release. No repeat rapid production requests.
 
 20:57 UTC: statistics-only single scenario passed on current v0.1.9 public Cookie Policy, flags false/true/false saved/reloaded, final reject, no known tracking. C04 passed, C07 still pending preference/marketing reloads.
+
+21:08 UTC: [granular run 6](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47425358720) confirmed preferences-only true/false/false stored and reloaded, HTTP200, no known tracking. Test harness did not complete marketing-open; isolate marketing-only in a fresh browser at next spaced run. No new full pass yet.
