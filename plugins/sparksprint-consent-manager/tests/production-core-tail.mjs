@@ -27,7 +27,7 @@ async function session(route,run){
   const panel=page.getByRole('region',{name:'Your privacy choices'});
   await panel.waitFor({state:'visible',timeout:10000});
   const item={route,httpStatus:resp.status(),status:'PASS',assetCount:await page.locator('script[src*="sparksprint-consent-manager/assets/consent.js?ver='+version+'"]').count(),rootCount:await page.locator('#sscm-root').count()};
-  try{assert.equal(item.assetCount,1);assert.equal(item.rootCount,1);await run({context,page,panel,item,resp});}catch{item.status='PARTIAL';item.reason='Expected functional evidence not established';}
+  try{assert.equal(item.assetCount,1);assert.equal(item.rootCount,1);await run({context,page,panel,item,resp,hosts});}catch{item.status='PARTIAL';item.reason='Expected functional evidence not established';}
   await Promise.allSettled(pending);
   item.cookieMetadata=(await context.cookies()).map(cookieMetadata).filter(Boolean);
   item.responseCookieMetadata=headers;
@@ -40,15 +40,15 @@ async function session(route,run){
 }
 try{
  if(mode==='meta-live'){
-  result.complete=await session('/',async({context,page,panel,item})=>{
+  result.complete=await session('/',async({context,page,panel,item,hosts})=>{
    const metaHosts=x=>/(^|\\.)(facebook\\.com|facebook\\.net|fbcdn\\.net)$/.test(x);
    const events=[];let phase='fresh',nonOk=false;
    page.on('request',req=>{const u=new URL(req.url());if(!metaHosts(u.hostname))return;events.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':u.pathname.replace(/\\/$/,'')==='/tr'?'pixel':'other',pageView:u.searchParams.get('ev')==='PageView',correctPixel:u.searchParams.get('id')==='288910914152185'});});
    page.on('response',resp=>{if(resp.request().isNavigationRequest()&&new URL(resp.url()).origin===origin&&!resp.ok())nonOk=true;});
    const cookies=async()=> (await context.cookies()).filter(c=>/^_fb[pc]$/.test(c.name)).map(cookieMetadata);
-   item.fresh={cookies:await cookies(),loaderCount:await page.locator('script[src*="connect.facebook.net"]').count()};
+   item.fresh={requests:[...hosts.values()].filter(x=>metaHosts(x.host)).length,cookies:await cookies(),loaderCount:await page.locator('script[src*="connect.facebook.net"]').count()};
    const consent=async()=>{const c=(await context.cookies()).find(c=>c.name==='sscm_choice_v1');if(!c)return null;const p=JSON.parse(decodeURIComponent(c.value));return {policy:p.policy,flags:['preferences','statistics','marketing'].map(k=>p[k])};};
-   assert.equal(item.fresh.loaderCount,0);assert.equal(item.fresh.cookies.length,0);
+   assert.equal(item.fresh.loaderCount,0);assert.equal(item.fresh.cookies.length,0);assert.equal(item.fresh.requests,0);
    await page.getByRole('button',{name:'Customise',exact:true}).click();
    await page.getByRole('checkbox',{name:'Marketing — measure advertising and conversions.'}).check();
    phase='marketing';
@@ -59,13 +59,13 @@ try{
    try{await page.locator('#sscm-meta-loader').waitFor({state:'attached',timeout:10000});await page.waitForRequest(req=>{const u=new URL(req.url());return metaHosts(u.hostname)&&u.pathname.replace(/\\/$/,'')==='/tr'&&u.searchParams.get('ev')==='PageView';},{timeout:8000}).catch(()=>{});}catch{}
    item.marketing={loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='marketing')};
    // Always withdraw after a positive test; no lead or actual form submission.
-   phase='withdrawal';await page.getByRole('button',{name:'Privacy preferences',exact:true}).click();
+   await page.getByRole('button',{name:'Privacy preferences',exact:true}).click();phase='withdrawal';
    const nav2=page.waitForNavigation({waitUntil:'domcontentloaded',timeout:20000});
    await page.getByRole('button',{name:'Reject all',exact:true}).click();
    const response2=await nav2;if(!response2?.ok()||nonOk)throw Error('Production unavailable; stop');
    item.withdrawal={selection:await consent(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='withdrawal')};
    assert.deepEqual(item.withdrawal.selection,{policy:'2',flags:[false,false,false]});
-   assert.equal(item.withdrawal.loaderCount,0);assert.equal(item.withdrawal.cookies.length,0);
+   assert.equal(item.withdrawal.loaderCount,0);assert.equal(item.withdrawal.cookies.length,0);assert.equal(item.withdrawal.events.filter(e=>e.kind==='pixel').length,0);
    assert.equal(item.marketing.loaderCount,1);assert.equal(item.marketing.events.filter(e=>e.kind==='pixel'&&e.pageView&&e.correctPixel).length,1);
   });
  }else if(mode==='meta-baseline'){
