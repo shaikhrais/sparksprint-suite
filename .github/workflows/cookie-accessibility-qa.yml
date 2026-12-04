@@ -10,6 +10,9 @@ on:
       - 'plugins/sparksprint-consent-manager/tests/accessibility.mjs'
       - 'plugins/sparksprint-consent-manager/tests/browser-fixture.mjs'
       - 'plugins/sparksprint-consent-manager/tests/core-browser.mjs'
+      - 'plugins/sparksprint-consent-manager/tools/package.py'
+      - 'plugins/sparksprint-consent-manager/includes/**'
+      - 'plugins/sparksprint-consent-manager/README.md'
 permissions:
   contents: read
 jobs:
@@ -29,3 +32,10 @@ jobs:
         run: node plugins/sparksprint-consent-manager/tests/accessibility.mjs
       - name: Verify cookie manager independently in real Chromium
         run: node plugins/sparksprint-consent-manager/tests/core-browser.mjs
+      - name: Build exact cookie-manager candidate artifact
+        run: python3 plugins/sparksprint-consent-manager/tools/package.py "$RUNNER_TEMP/cookie-release" --commit "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cookie-manager-candidate
+          path: ${{ runner.temp }}/cookie-release/
+          if-no-files-found: error

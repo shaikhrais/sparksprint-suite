@@ -1,5 +1,6 @@
 'use strict';
 const requiredLocalLanes=['consent','records','wordpress','inventory','accessibility','core-browser'];
+const isCore=id=>/^C(?:0[1-9]|1[0-9]|28|29|4[0-9]|5[0-2])$/.test(id);
 const evidenceStatuses=new Set(['PASS','FAIL','PARTIAL','OFF','NOT_TESTED']);
 const identityFields=['commit','packageSha256','version','environment','phase'];
 function validateManifest(m) {
@@ -21,9 +22,12 @@ function resultStatus(synthetic,lanes,evidence) {
   if(synthetic.status==='FAIL'||Object.values(lanes).includes('FAIL'))return 'FAIL';
   return evidence?.status||'NOT_TESTED';
 }
-function gateDecision(report,laneResults,syntheticOnly) {
-  const failure=report.some(r=>r.synthetic.status==='FAIL'||r.status==='FAIL')||Object.values(laneResults).some(r=>r.status==='FAIL');
+function gateDecision(report,laneResults,syntheticOnly,scope='all') {
+  if(!['all','core'].includes(scope))return false;
+  const selected=scope==='core'?report.filter(r=>isCore(r.id)):report;
+  const failure=selected.some(r=>r.synthetic.status==='FAIL'||r.status==='FAIL')||Object.values(laneResults).some(r=>r.status==='FAIL');
   if(syntheticOnly)return !failure;
-  return !failure&&report.length===52&&new Set(report.map(r=>r.id)).size===52&&report.every(r=>r.status==='PASS')&&requiredLocalLanes.every(l=>laneResults[l]?.status==='PASS');
+  const expected=scope==='core'?34:52;
+  return !failure&&report.length===52&&new Set(report.map(r=>r.id)).size===52&&selected.length===expected&&selected.every(r=>r.status==='PASS')&&requiredLocalLanes.every(l=>laneResults[l]?.status==='PASS');
 }
-module.exports={validateManifest,validateEvidence,resultStatus,gateDecision,requiredLocalLanes};
+module.exports={validateManifest,validateEvidence,resultStatus,gateDecision,requiredLocalLanes,isCore};
