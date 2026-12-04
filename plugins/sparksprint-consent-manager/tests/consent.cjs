@@ -12,3 +12,25 @@ for (const [choice,context,consent,existing] of [[null,true,true,false],[{statis
 let f=gaFixture();assert.equal(loadGa4(f.w,f.d,cfg,{statistics:true,marketing:true,until}),true);assert.equal(f.appended.length,1);assert.equal(f.appended[0].src,'https://www.googletagmanager.com/gtag/js?id=G-EXAMPLE1234');assert.deepEqual([...f.w.dataLayer[0]].slice(0,2),['consent','default']);assert.equal(f.w.dataLayer[1][2].analytics_storage,'granted');assert.equal(f.w.dataLayer[1][2].ad_storage,'denied');assert.equal(f.w.dataLayer[3][2].page_location,'https://example.test/public/');assert.equal(loadGa4(f.w,f.d,cfg,{statistics:true,until}),false);stopGa4(f.w,cfg);assert.equal(f.w['ga-disable-G-EXAMPLE1234'],true);console.log('PASS: 19 Basic Consent Mode gate, duplicate protection, marketing denial, redacted page location and withdrawal checks.');
 
 const gaConfig=f.w.dataLayer[3][2];assert.equal(gaConfig.cookie_domain,'none');assert.equal(gaConfig.cookie_path,'/');assert.equal(gaConfig.cookie_flags,'SameSite=Lax;Secure');assert.equal(gaConfig.cookie_update,false);assert.ok(gaConfig.cookie_expires>0&&gaConfig.cookie_expires<=86400);const deletionWrites=[];const doc={};Object.defineProperty(doc,'cookie',{set:v=>deletionWrites.push(v)});clearGa4Cookies({location:{hostname:'example.test',protocol:'https:'}},doc,cfg);assert.equal(deletionWrites.length,4);assert.ok(deletionWrites.every(x=>/^_ga(?:_EXAMPLE1234)?=; Path=\/; Max-Age=0/.test(x)));assert.equal(deletionWrites.filter(x=>x.includes('Domain=example.test')).length,2);assert.ok(deletionWrites.every(x=>x.includes('Secure')));assert.ok(deletionWrites.every(x=>!x.includes('wordpress')&&!x.includes('woocommerce')&&!x.includes('sscm')));console.log('PASS: configured GA cookie scope, expiry, security, selective deletion and essential cookie protection checks.');
+
+const {loadMeta,stopMeta,metaAllowed}=require('../assets/consent.js');
+const metaCfg={cookie:'sscm',policy:'2',days:180,trackerContext:true,metaContext:true,meta:'123456789012345',metaPolicy:'2'};
+const metaChoice=decision('2',180,{marketing:true},Math.floor(Date.now()/1000));
+function metaFixture(o={}){
+ const appended=[],writes=[],queue=[];const w={navigator:{globalPrivacyControl:!!o.gpc},location:{protocol:'https:',origin:'https://example.test',hostname:'example.test',search:o.search||'',hash:o.hash||''},wp_has_consent:()=>o.wpConsent!==false};
+ const d={referrer:o.referrer||'',querySelector:()=>o.existing?{}:null,createElement:()=>({remove(){this.removed=true}}),head:{appendChild:s=>appended.push(s)}};
+ Object.defineProperty(d,'cookie',{get:()=> 'sscm='+encodeURIComponent(JSON.stringify(o.choice||metaChoice)),set:v=>writes.push(v)});
+ return {w,d,appended,writes,queue};
+}
+for(const [opts,config,choice] of [
+ [{},{...metaCfg,meta:''},metaChoice],[{},{...metaCfg,metaPolicy:'1'},metaChoice],[{},{...metaCfg,trackerContext:false},metaChoice],[{},{...metaCfg,metaContext:false},metaChoice],
+ [{gpc:true},metaCfg,metaChoice],[{wpConsent:false},metaCfg,metaChoice],[{search:'?synthetic=example'},metaCfg,metaChoice],[{hash:'#synthetic'},metaCfg,metaChoice],[{referrer:'https://example.test/path/?synthetic=1'},metaCfg,metaChoice],[{existing:true},metaCfg,metaChoice],
+ [{},metaCfg,null],[{},metaCfg,{...metaChoice,marketing:false}],[{},metaCfg,{...metaChoice,policy:'1'}],[{},metaCfg,{...metaChoice,until:0}]
+]){const f=metaFixture(opts);assert.equal(loadMeta(f.w,f.d,config,choice),false);assert.equal(f.appended.length,0);}
+const mf=metaFixture();assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),true);
+assert.equal(mf.appended.length,1);assert.equal(mf.appended[0].src,'https://connect.facebook.net/en_US/fbevents.js');
+assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke'],['set','autoConfig',false,metaCfg.meta],['init',metaCfg.meta],['consent','grant'],['trackSingle',metaCfg.meta,'PageView']]);
+assert.equal(mf.w.SSCMMeta.allowed(),true);assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),false);
+stopMeta(mf.w,mf.d,metaCfg);assert.equal(mf.w.SSCMMeta.allowed(),false);assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke']]);assert.equal(mf.appended[0].removed,true);assert.equal(mf.writes.length,4);assert.ok(mf.writes.every(x=>/^_fb[pc]=; Path=\/; Max-Age=0/.test(x)));
+const live=metaFixture();assert.equal(loadMeta(live.w,live.d,metaCfg,metaChoice),true);let emitted=[];live.w.fbq.callMethod=(...x)=>emitted.push(x);stopMeta(live.w,live.d,metaCfg);assert.deepEqual(emitted,[['consent','revoke']]);
+console.log('PASS: Meta disabled default, explicit marketing, policy/expiry/GPC, safe context, duplicate gate, manual commands, withdrawal and selective cleanup (synthetic only).');
