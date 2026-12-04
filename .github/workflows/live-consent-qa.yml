@@ -34,28 +34,31 @@ jobs:
             try {
               const context = await browser.newContext(process.env.DEVICE === 'mobile' ? devices['Pixel 7'] : {viewport:{width:1440,height:900}});
               const page = await context.newPage();
-              let requests = []; let endpoints = []; const failures = [];
+              let requests = []; let endpoints = []; const failures = []; let phase='initial-document';
+              page.on('domcontentloaded',()=>{phase='new-document';});
               page.on('request', req => {
                 const u = new URL(req.url());
-                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType()}); }
+                if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(u.hostname)) { requests.push('Google'); endpoints.push({host:u.hostname, kind:/\/g\/collect|\/collect|\/j\/collect/.test(u.pathname)?'measurement':/\/gtag\/js/.test(u.pathname)?'gtag-loader':/\/gtm\.js/.test(u.pathname)?'gtm-loader':/\/ns\.html/.test(u.pathname)?'noscript':/\/gtag\/destination/.test(u.pathname)?'destination':'other', resource:req.resourceType(),phase}); }
                 if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(u.hostname) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push('Meta');
                 if (/(^|\.)clarity\.ms$/.test(u.hostname)) requests.push('Clarity');
               });
               const url = 'https://sparksprint.ca/free-website-seo-audit/';
               const snapshot = async (label, expectedGoogle) => {
-                await page.waitForTimeout(2500);
+                if(expectedGoogle){ for(let n=0;n<20&&!endpoints.some(e=>e.kind==='measurement');n++) await page.waitForTimeout(500); }
+                await page.waitForTimeout(5000);
                 assert.equal(await page.locator('body.logged-in').count(),0,'Must be anonymous');
                 const loaders = await page.locator('script[src]').evaluateAll(ss => ss.map(s => s.src).filter(s => /googletagmanager\.com\/gtag\/js/.test(s)).length);
                 const summary = {Google:requests.filter(x => x==='Google').length, Meta:requests.filter(x => x==='Meta').length, Clarity:requests.filter(x=>x==='Clarity').length, googleLoaders:loaders};
-                console.log(process.env.DEVICE,label,JSON.stringify(summary),JSON.stringify(endpoints));
+                const cookieMetadata=(await context.cookies()).filter(c=>/^_ga(?:_|$)|^_fbp$|^_clck$|^sscm_choice_v1$/.test(c.name)).map(({name,domain,path,secure,httpOnly,sameSite,expires})=>({name,domain,path,secure,httpOnly,sameSite,expires}));
+                console.log(process.env.DEVICE,label,JSON.stringify(summary),JSON.stringify(endpoints),JSON.stringify({cookieMetadata}));
                 if (loaders !== (expectedGoogle?1:0)) failures.push(label+': unexpected Google loader count '+loaders);
                 if (summary.Meta !== 0) failures.push(label+': unexpected Meta request');
                 if (summary.Clarity !== 0) failures.push(label+': unexpected Clarity request');
-                if (!expectedGoogle && summary.Google!==0) failures.push(label+': Google requests before analytics consent');
+                if (!expectedGoogle && summary.Google!==0) failures.push(label+': unexpected Google request during transition or denied document');
                 if (expectedGoogle && !endpoints.some(e=>e.kind==='measurement')) failures.push(label+': no consented GA4 measurement request');
               };
               const consent = async () => { await page.getByRole('button',{name:'Privacy preferences',exact:true}).click(); await page.getByRole('button',{name:'Customise',exact:true}).click(); };
-              const choose = async (name) => { requests=[]; endpoints=[]; await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.getByRole('button',{name,exact:true}).click()]); };
+              const choose = async (name) => { requests=[]; endpoints=[]; phase='choice-transition'; await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.getByRole('button',{name,exact:true}).click()]); };
               const response=await page.goto(url,{waitUntil:'domcontentloaded'});
               const original=await response.text();
               const tags=[...original.matchAll(/<(script|link)\b[^>]*>/gi)].map(x=>x[0]).filter(x=>/googletagmanager\.com/.test(x));
