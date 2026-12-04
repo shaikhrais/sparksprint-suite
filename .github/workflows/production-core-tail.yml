@@ -10,6 +10,10 @@ on:
           - receipt-outage
           - cold-cache
           - inventory
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/sparksprint-consent-manager/tests/production-core-tail-run.txt'
 permissions:
   contents: read
 jobs:
@@ -30,6 +34,8 @@ jobs:
           SSCM_SCOPE: ${{ inputs.scope }}
         run: |
           set -o pipefail
+          if [ -z "$SSCM_SCOPE" ]; then SSCM_SCOPE=$(head -n 1 plugins/sparksprint-consent-manager/tests/production-core-tail-run.txt); fi
+          case "$SSCM_SCOPE" in receipt-outage|cold-cache|inventory) ;; *) exit 2 ;; esac
           node plugins/sparksprint-consent-manager/tests/production-core-tail.mjs "$SSCM_SCOPE" | tee "$RUNNER_TEMP/production-core-tail.json"
       - uses: actions/upload-artifact@v4
         if: always()
