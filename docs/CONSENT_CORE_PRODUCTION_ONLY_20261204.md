@@ -1,0 +1,50 @@
+# Current-release production-only acceptance — SparkSprint 0.1.9
+Started 2026-12-04 20:46 UTC after owner clarified live production verification only. No staging/local/fixture or earlier-version result counts as a production pass. Deployed version 0.1.9, commit `fa7560f79b2e101ebccbf3dc0dbe712deacb80e4`, package SHA256 `d29cb4b0e628890118784898f58dfb152913d04ddfdbb64b277022fd15bebeb5`. Underlying service delivery/provider work is deferred. Pass scope refers to the explicitly tested routes and behaviors, not universal certification.
+
+| ID | Current-live status | Evidence or outstanding scope |
+|---|---|---|
+| C01 | PASS | Anonymous current-release smoke fresh state no optional tracking. |
+| C02 | PASS | Current anonymous smoke explicit rejection stored all false. |
+| C03 | PENDING | Current-release accept-all repeat running. |
+| C04 | PENDING | Current-release statistics-only repeat running. |
+| C05 | PASS | Current approved audit route marketing-only excludes analytics. |
+| C06 | PASS | Current anonymous preference-only excludes optional tracking. |
+| C07 | PENDING | Current-release all-choice reload retest; earlier results excluded. |
+| C08 | PASS | Current anonymous reopen and change without login. |
+| C09 | NOT LIVE-VERIFIED | Expiry boundary verified in isolated tests, not current production. |
+| C10 | NOT LIVE-VERIFIED | Policy version mismatch isolated, not changing actual policy to test. |
+| C11 | NOT LIVE-VERIFIED | Malformed state isolated, no production state tampering. |
+| C12 | NOT LIVE-VERIFIED | Blocked storage isolated; native live test not yet evidenced. |
+| C13 | PASS | Native Firefox GPC verified on current public Cookie Policy. |
+| C14 | PASS | Current browser cookie scope, secure, Lax, expiry. |
+| C15 | NOT LIVE-VERIFIED | Retention and quota boundary intentionally not stressed on real records. |
+| C16 | NOT LIVE-VERIFIED | Access to local records/CSV configured; not exported real records for test. |
+| C17 | NOT LIVE-VERIFIED | Unauthorized role scenario not run on production. |
+| C18 | PASS | Current browser-native offline receipt failure kept optional choices off. |
+| C19 | PASS | Current one banner on tested public routes; no recognized competing CMP. |
+| C28 | PARTIAL | Actual admin session preserved; real customer cart/form behavior not exercised. |
+| C29 | PASS | Current anonymous public fresh/reject no recognized optional cookie or tracking. |
+| C40 | PARTIAL | Current public responses no optional Set-Cookie headers; no actual production cooperating optional server positive control. |
+| C41 | PENDING | Current admin bounded static scanner repeat pending. |
+| C42 | PARTIAL | Current real metadata captured; unknown classification only controlled. |
+| C43 | PENDING | Current public dynamic capture metadata-only; static scanner repeat pending. |
+| C44 | PASS | Current live 17-row policy, conditional vendor entries explicitly labeled, withdrawal instructions preserved. |
+| C45 | PASS | Current desktop/mobile screenshots equal accept/reject prominence. |
+| C46 | PENDING | Current production keyboard repeat pending. |
+| C47 | PASS | Current desktop/mobile screenshots manually verified no overlap and responsive wrap. |
+| C48 | PARTIAL | Current live contrast/reduced motion/320px reflow; actual 200% browser zoom not yet verified. |
+| C49 | PASS | Current cold navigation three independent public pages, one current banner asset, no recognized tracking; cache header status unavailable. |
+| C50 | NOT LIVE-VERIFIED | Old ZIP retained; deliberate live rollback is not needed and risks service interruption. |
+| C51 | NOT LIVE-VERIFIED | Exact release source/build evidence is not a live visitor test. |
+| C52 | PARTIAL | Current live reports separate metadata/requests/receipt evidence; strict all-live acceptance register incomplete. |
+
+Current baseline: **14 PASS, 6 PENDING, 5 PARTIAL, 9 NOT LIVE-VERIFIED**. Production verification is not established by controlled results. No unsafe stress, deliberate live corruption, unauthorized access, real lead submission or provider activation. This report will be updated as actual current-release tests complete.
+
+Current release evidence sources:
+- [Run 4 layout](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47406774826)
+- [Run 6 contrast/reflow](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47409791037)
+- [Run 7 GPC](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47410244779)
+- [Bounded current receipt outage](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47416944269)
+- [Bounded current cold pages](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47418609670)
+- [Bounded current inventory](https://github.com/shaikhrais/sparksprint-suite/actions/runs/47420376506)
+- [Public Cookie Policy](https://sparksprint.ca/cookie-policy/)
