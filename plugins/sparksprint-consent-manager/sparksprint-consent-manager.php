@@ -76,6 +76,16 @@ final class SSCM_Local {
         foreach(array('is_account_page','is_cart','is_checkout') as $fn) if(function_exists($fn)&&$fn()) return false;
         return !preg_match('#/(?:account|my-account|staff|customer|portal|login|register|checkout|cart|wp-admin|wp-json)(?:/|$)#i',(string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH));
     }
+    static function filter_optional_hints($urls,$relation='') {
+        if(!self::enabled())return $urls;
+        foreach($urls as $key=>$item){
+            $href=is_array($item)?($item['href']??''):$item;
+            if(!is_string($href))continue;
+            $host=strtolower(rtrim((string)wp_parse_url($href,PHP_URL_HOST),'.'));
+            if($host&&preg_match('/(?:^|\.)(?:googletagmanager\.com|google-analytics\.com|analytics\.google\.com|connect\.facebook\.net|clarity\.ms)$/D',$host))unset($urls[$key]);
+        }
+        return array_values($urls);
+    }
     static function assets() {
         if (!self::enabled()||!self::public_context()) return;
         $settings=self::settings();
@@ -138,6 +148,8 @@ final class SSCM_Local {
         add_filter('wp_has_consent',array(__CLASS__,'consent_check'),100,2);
         add_action('admin_init',static function(){register_setting('sscm_local',self::OPTION,array('sanitize_callback'=>array(__CLASS__,'clean'),'show_in_rest'=>false));});
         add_action('admin_menu',array(__CLASS__,'admin_menu'));
+        add_filter('wp_resource_hints',array(__CLASS__,'filter_optional_hints'),PHP_INT_MAX,2);
+        add_filter('wp_preload_resources',array(__CLASS__,'filter_optional_hints'),PHP_INT_MAX);
         add_action('wp_enqueue_scripts',array(__CLASS__,'assets'),PHP_INT_MAX-50);
         add_action('wp_footer',array(__CLASS__,'banner'),5);
         add_shortcode('sscm_cookie_declaration',array(__CLASS__,'declaration'));
