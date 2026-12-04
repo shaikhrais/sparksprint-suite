@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Consent Manager
  * Description: Self-hosted consent controls, cookie/service inventory and local privacy declaration. No subscription or remote CMP.
- * Version: 0.1.1
+ * Version: 0.1.2
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Requires Plugins: wp-consent-api
@@ -13,11 +13,11 @@
 defined('ABSPATH') || exit;
 
 final class SSCM_Local {
-    const VERSION = '0.1.1';
+    const VERSION = '0.1.2';
     const OPTION = 'sscm_local_settings';
     const COOKIE = 'sscm_choice_v1';
     const CATEGORIES = array('preferences', 'statistics', 'marketing');
-    const TABS = array('dashboard'=>'Dashboard','banner'=>'Banner and preferences','categories'=>'Consent categories','services'=>'Services and tags','inventory'=>'Cookie inventory','declaration'=>'Cookie declaration','records'=>'Consent records','verification'=>'Verification and release');
+    const TABS = array('dashboard'=>'Dashboard','banner'=>'Banner and preferences','categories'=>'Consent categories','services'=>'Services and tags','inventory'=>'Cookie inventory','scan'=>'Public inventory scan','declaration'=>'Cookie declaration','records'=>'Consent records','verification'=>'Verification and release');
 
     static function defaults() {
         return array('enabled'=>0, 'records'=>0, 'policy_version'=>'1', 'days'=>180, 'layout'=>'bar', 'title'=>'Your privacy choices', 'message'=>'We use essential cookies to operate this website. With your permission, optional cookies help us measure visits and improve marketing.', 'color'=>'#153c66', 'inventory'=>array());
@@ -123,6 +123,7 @@ final class SSCM_Local {
         <?php elseif ($tab==='categories') : ?><ul><li>Necessary / functional: always enabled.</li><li>Preferences: optional settings.</li><li>Statistics: GA4 and anonymous statistics only after consent.</li><li>Marketing: advertising and conversion measurement only after consent.</li><li>Unknown: block and review before classification.</li></ul>
         <?php elseif ($tab==='services') : ?><table class="widefat striped"><thead><tr><th>Service</th><th>Category</th><th>Release gate</th></tr></thead><tbody><?php foreach(array(array('WordPress / login','Necessary','Preserve authentication and security'),array('WooCommerce cart / checkout','Necessary','Preserve purchase workflow'),array('Contact Form 7 / Flamingo','Necessary','Verify submission and message storage'),array('Google Site Kit / GA4','Statistics','One tag owner; verify Basic Consent Mode'),array('Google Tag Manager','Statistics / Marketing','Each tag has explicit category consent'),array('Meta Pixel','Marketing','Verify actual consent and Lead receipt; no form values'),array('Microsoft Clarity','Statistics','Public pages only; keep off until proven'),array('External embeds','Preferences or Marketing','Classify before loading')) as $row) : ?><tr><?php foreach($row as $value) : ?><td><?php echo esc_html($value); ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table><p>This registry is a review checklist, not proof that scripts are blocked.</p>
         <?php elseif ($tab==='declaration') : ?><p>Add shortcode <code>[sscm_cookie_declaration]</code> to a public Cookie Policy page. Existing privacy policy is not overwritten.</p><?php echo self::declaration(); ?>
+        <?php elseif ($tab==='scan') : SSCM_Scan::admin(); ?>
         <?php elseif ($tab==='records') : SSCM_Records::admin(); ?>
         <?php else : ?><ol><li>Verify backup and no other banner.</li><li>Confirm optional trackers are disabled or independently gated until consent.</li><li>Test fresh, reject, granular, accept, reload, expiry and withdrawal on desktop and mobile.</li><li>Verify no optional traffic prior to consent and on future private/withdrawn pages.</li><li>Verify WordPress login, WooCommerce and CF7 continue working.</li><li>Check actual GA4 and Meta provider receipts before advertising.</li></ol><p>Not a certified CMP or universal auto-blocker. No production tracking is enabled by this plugin.</p><?php endif; ?></div><?php
     }
@@ -138,7 +139,9 @@ final class SSCM_Local {
     }
 }
 require_once __DIR__.'/includes/records.php';
+require_once __DIR__.'/includes/inventory-scan.php';
 SSCM_Local::boot();
 SSCM_Records::boot();
+SSCM_Scan::boot();
 register_activation_hook(__FILE__,array('SSCM_Records','install'));
 register_deactivation_hook(__FILE__,static function(){wp_clear_scheduled_hook('sscm_prune_records');});
