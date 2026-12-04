@@ -1,0 +1,29 @@
+(function(root){
+  'use strict';
+  const CATEGORIES=['preferences','statistics','marketing'];
+  const DAY=86400;
+  function parse(raw,policy,days,now){
+    try {const x=JSON.parse(raw);if(!x||x.policy!==policy||!Number.isInteger(x.at)||!Number.isInteger(x.until)||x.at>now+60||x.until<=now||x.until<=x.at||x.until-x.at>days*DAY||!CATEGORIES.every(c=>typeof x[c]==='boolean'))return null;return x;}catch(_){return null;}
+  }
+  function decision(policy,days,values,now){return {policy,at:now,until:now+days*DAY,preferences:values.preferences===true,statistics:values.statistics===true,marketing:values.marketing===true};}
+  function readCookie(doc,name){for(const part of doc.cookie.split(';')){const [k,...rest]=part.trim().split('=');if(k===name){try{return decodeURIComponent(rest.join('='));}catch(_){return '';}}}return '';}
+  function run(w,d,cfg){
+    const el=id=>d.getElementById('sscm-'+id),box=el('root'),panel=el('panel'),reopen=el('reopen'),cats=el('categories'),custom=el('customise'),save=el('save'),status=el('status');
+    if(!box||!panel||!reopen||!cats||!custom||!save||!status)return;
+    const now=()=>Math.floor(Date.now()/1000),checked=()=>Object.fromEntries(CATEGORIES.map(c=>[c,el(c).checked]));
+    const get=()=>parse(readCookie(d,cfg.cookie),cfg.policy,cfg.days,now());
+    function apply(choice){if(typeof w.wp_set_consent!=='function'||typeof w.wp_has_consent!=='function')return false;try{w.wp_set_consent('functional','allow');for(const c of CATEGORIES)w.wp_set_consent(c,choice&&choice[c]?'allow':'deny');w.wp_set_consent('statistics-anonymous',choice&&choice.statistics?'allow':'deny');return CATEGORIES.every(c=>w.wp_has_consent(c)===Boolean(choice&&choice[c]));}catch(_){return false;}}
+    function show(visible){panel.hidden=!visible;reopen.setAttribute('aria-expanded',String(visible));}
+    function customize(visible){cats.hidden=!visible;save.hidden=!visible;custom.setAttribute('aria-expanded',String(visible));}
+    function restore(){const choice=get();if(choice&&choice.marketing&&w.navigator.globalPrivacyControl===true){write({...choice,marketing:false});return;}for(const c of CATEGORIES)el(c).checked=Boolean(choice&&choice[c]);if(!apply(choice)){status.textContent='Consent API is unavailable. Optional tracking must remain disabled.';show(true);return;}show(!choice);}
+    function write(values){const choice=decision(cfg.policy,cfg.days,values,now());if(w.navigator.globalPrivacyControl===true)choice.marketing=false;const text=encodeURIComponent(JSON.stringify(choice));d.cookie=cfg.cookie+'='+text+'; Path=/; Max-Age='+cfg.days*DAY+'; SameSite=Lax'+(w.location.protocol==='https:'?'; Secure':'');const stored=get();if(!stored||!CATEGORIES.every(c=>stored[c]===choice[c])){d.cookie=cfg.cookie+'=; Path=/; Max-Age=0; SameSite=Lax';apply(null);status.textContent='Your preferences could not be saved. Optional choices remain off.';show(true);return;}
+      const old=last; if(!apply(stored)){d.cookie=cfg.cookie+'=; Path=/; Max-Age=0; SameSite=Lax';apply(null);status.textContent='Your preferences could not be applied.';show(true);return;}
+      last=stored;status.textContent='Privacy preferences saved.';show(false);customize(false);reopen.focus();
+      // Navigate to a fresh document so server-side consent-aware integrations see the new state.
+      if(!old||CATEGORIES.some(c=>old[c]!==stored[c]))w.location.reload();
+    }
+    let last=get();el('accept').addEventListener('click',()=>write({preferences:true,statistics:true,marketing:true}));el('reject').addEventListener('click',()=>write({preferences:false,statistics:false,marketing:false}));custom.addEventListener('click',()=>customize(cats.hidden));save.addEventListener('click',()=>write(checked()));reopen.addEventListener('click',()=>show(panel.hidden));box.hidden=false;restore();
+  }
+  if(typeof module==='object'&&module.exports)module.exports={parse,decision,readCookie,run};
+  else if(root.SSCM_CONFIG)run(root,root.document,root.SSCM_CONFIG);
+})(typeof window==='undefined'?{}:window);

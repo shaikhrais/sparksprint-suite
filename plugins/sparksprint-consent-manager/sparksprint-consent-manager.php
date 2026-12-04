@@ -1,0 +1,126 @@
+<?php
+/**
+ * Plugin Name: SparkSprint Consent Manager
+ * Description: Self-hosted consent controls, cookie/service inventory and local privacy declaration. No subscription or remote CMP.
+ * Version: 0.1.0
+ * Requires at least: 6.6
+ * Requires PHP: 7.4
+ * Requires Plugins: wp-consent-api
+ * Author: Spark Sprint Media Inc.
+ * License: GPL-2.0-or-later
+ * Text Domain: sparksprint-consent-manager
+ */
+defined('ABSPATH') || exit;
+
+final class SSCM_Local {
+    const VERSION = '0.1.0';
+    const OPTION = 'sscm_local_settings';
+    const COOKIE = 'sscm_choice_v1';
+    const CATEGORIES = array('preferences', 'statistics', 'marketing');
+    const TABS = array('dashboard'=>'Dashboard','banner'=>'Banner and preferences','categories'=>'Consent categories','services'=>'Services and tags','inventory'=>'Cookie inventory','declaration'=>'Cookie declaration','records'=>'Consent records','verification'=>'Verification and release');
+
+    static function defaults() {
+        return array('enabled'=>0, 'policy_version'=>'1', 'days'=>180, 'layout'=>'bar', 'title'=>'Your privacy choices', 'message'=>'We use essential cookies to operate this website. With your permission, optional cookies help us measure visits and improve marketing.', 'color'=>'#153c66', 'inventory'=>array());
+    }
+    static function settings() { return wp_parse_args(get_option(self::OPTION, array()), self::defaults()); }
+    static function enabled() { return !empty(self::settings()['enabled']) && function_exists('wp_has_consent') && function_exists('wp_set_consent') && !self::competing_banner(); }
+    static function competing_banner() {
+        $active = (array)get_option('active_plugins',array());
+        if (is_multisite()) $active = array_merge($active,array_keys((array)get_site_option('active_sitewide_plugins',array())));
+        foreach (array('cookie-law-info/cookie-law-info.php','cookiebot/cookiebot.php','complianz-gdpr/complianz-gpdr.php','complianz-gdpr-premium/complianz-gpdr-premium.php') as $plugin) if (in_array($plugin,$active,true)) return true;
+        return (int)get_option('sparksprint_sitekit_consent_v1',0) === 1;
+    }
+    static function clean($input) {
+        $input=is_array($input)?$input:array(); $old=self::settings(); $out=self::defaults();
+        $out['enabled']=empty($input['enabled'])?0:1;
+        if ($out['enabled'] && (self::competing_banner() || !function_exists('wp_has_consent') || !function_exists('wp_set_consent'))) { $out['enabled']=0; add_settings_error(self::OPTION,'conflict','Deactivate competing consent banners and activate WP Consent API before enabling.'); }
+        $out['policy_version']=substr(sanitize_text_field($input['policy_version']??'1'),0,32)?:'1';
+        $out['days']=max(1,min(365,absint($input['days']??180)));
+        $out['layout']=in_array($input['layout']??'',array('bar','dialog','compact'),true)?$input['layout']:'bar';
+        $out['title']=substr(sanitize_text_field($input['title']??$out['title']),0,100);
+        $out['message']=substr(sanitize_textarea_field($input['message']??$out['message']),0,500);
+        $out['color']=sanitize_hex_color($input['color']??'')?:$out['color'];
+        $out['inventory']=array();
+        foreach (array_slice(preg_split('/\R/',(string)($input['inventory_text']??'')),0,200) as $line) {
+            $fields=array_map('trim',explode('|',$line,6));
+            if (count($fields)!==6||!in_array($fields[1],array('necessary','preferences','statistics','marketing','unclassified'),true)) continue;
+            $out['inventory'][]=array_map(static function($s){return substr(sanitize_text_field($s),0,180);},$fields);
+        }
+        return $out;
+    }
+    static function choices() {
+        if (!isset($_COOKIE[self::COOKIE])||!is_string($_COOKIE[self::COOKIE])||strlen($_COOKIE[self::COOKIE])>1024) return null;
+        $raw=json_decode(wp_unslash($_COOKIE[self::COOKIE]),true); $s=self::settings();
+        if (!is_array($raw)||($raw['policy']??null)!==$s['policy_version']||!is_int($raw['at']??null)||!is_int($raw['until']??null)) return null;
+        $now=time(); if ($raw['at']>$now+60 || $raw['until']<=$now || $raw['until']-$raw['at']>(int)$s['days']*DAY_IN_SECONDS || $raw['until']<=$raw['at']) return null;
+        foreach(self::CATEGORIES as $cat) if (!isset($raw[$cat])||!is_bool($raw[$cat])) return null;
+        return $raw;
+    }
+    static function consent_type($existing) { return self::enabled()?'optin':$existing; }
+    static function consent_check($has,$category) {
+        if (!self::enabled()) return $has;
+        if ($category==='functional') return true;
+        if ($category==='statistics-anonymous') $category='statistics';
+        if (!in_array($category,self::CATEGORIES,true)) return false;
+        $choices=self::choices(); return $choices!==null && $choices[$category]===true;
+    }
+    static function allowed($category) { return self::enabled() && self::tracker_context() && self::consent_check(false,$category); }
+    static function public_context() { return !is_admin()&&!is_feed()&&!is_preview()&&!is_embed()&&!is_404()&&!post_password_required(); }
+    static function tracker_context() {
+        if (!self::public_context()||is_user_logged_in()||is_search()) return false;
+        foreach(array('is_account_page','is_cart','is_checkout') as $fn) if(function_exists($fn)&&$fn()) return false;
+        return !preg_match('#/(?:account|my-account|staff|customer|portal|login|register|checkout|cart|wp-admin|wp-json)(?:/|$)#i',(string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH));
+    }
+    static function assets() {
+        if (!self::enabled()||!self::public_context()) return;
+        $settings=self::settings();
+        wp_enqueue_style('sscm-local',plugins_url('assets/consent.css',__FILE__),array(),self::VERSION);
+        wp_add_inline_style('sscm-local', '#sscm-root{--sscm-brand:'.$settings['color'].'}');
+        wp_enqueue_script('sscm-local',plugins_url('assets/consent.js',__FILE__),array('wp-consent-api'),self::VERSION,true);
+        wp_add_inline_script('sscm-local','window.SSCM_CONFIG='.wp_json_encode(array('cookie'=>self::COOKIE,'policy'=>$settings['policy_version'],'days'=>$settings['days'],'trackerContext'=>self::tracker_context())).';','before');
+    }
+    static function banner() {
+        if (!self::enabled()||!self::public_context()) return; $s=self::settings(); ?>
+        <section id="sscm-root" class="sscm-root sscm-<?php echo esc_attr($s['layout']); ?>" hidden aria-label="<?php esc_attr_e('Privacy preferences','sparksprint-consent-manager'); ?>">
+        <div id="sscm-panel" class="sscm-panel" hidden role="region" aria-labelledby="sscm-title">
+          <h2 id="sscm-title"><?php echo esc_html($s['title']); ?></h2><p><?php echo esc_html($s['message']); ?></p>
+          <?php if (get_privacy_policy_url()) : ?><p><a href="<?php echo esc_url(get_privacy_policy_url()); ?>"><?php esc_html_e('Privacy policy','sparksprint-consent-manager'); ?></a></p><?php endif; ?>
+          <div id="sscm-categories" hidden><p><strong>Necessary</strong> — always on for core website functions.</p>
+          <label><input type="checkbox" id="sscm-preferences"> Preferences — remember optional site settings.</label>
+          <label><input type="checkbox" id="sscm-statistics"> Statistics — measure website usage.</label>
+          <label><input type="checkbox" id="sscm-marketing"> Marketing — measure advertising and conversions.</label></div>
+          <p id="sscm-status" role="status" aria-live="polite"></p>
+          <div class="sscm-actions"><button type="button" id="sscm-reject">Reject all</button><button type="button" id="sscm-accept">Accept all</button><button type="button" id="sscm-customise" aria-controls="sscm-categories" aria-expanded="false">Customise</button><button type="button" id="sscm-save" hidden>Save preferences</button></div>
+        </div><button type="button" id="sscm-reopen" aria-controls="sscm-panel" aria-expanded="false">Privacy preferences</button></section><?php
+    }
+    static function declaration() {
+        $rows=self::settings()['inventory']; ob_start(); ?>
+        <section class="sscm-declaration"><h2>Cookie declaration</h2><p>Required cookies support essential services. Optional cookies depend on your privacy choices. The following inventory is maintained by the website administrator.</p>
+        <?php if (!$rows) : ?><p>Cookie inventory is awaiting verification.</p><?php else : ?><table><thead><tr><th>Cookie</th><th>Category</th><th>Provider</th><th>Domain</th><th>Duration</th><th>Purpose</th></tr></thead><tbody><?php foreach($rows as $row) : ?><tr><?php foreach($row as $value) : ?><td><?php echo esc_html($value); ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table><?php endif; ?>
+        <p>Use the Privacy preferences button to review or change your choices.</p></section><?php return ob_get_clean();
+    }
+    static function admin_menu() { add_menu_page('SparkSprint Consent','Consent Manager','manage_options','sscm-local',array(__CLASS__,'admin_page'),'dashicons-privacy',65); }
+    static function admin_page() {
+        if(!current_user_can('manage_options')) wp_die('Permission denied.'); $s=self::settings(); $tab=sanitize_key($_GET['tab']??'dashboard'); if(!isset(self::TABS[$tab]))$tab='dashboard'; ?>
+        <div class="wrap"><h1>SparkSprint Consent Manager</h1><p>Self-hosted. No subscription. No remote CMP requests.</p><nav class="nav-tab-wrapper"><?php foreach(self::TABS as $key=>$label) : ?><a class="nav-tab <?php echo $tab===$key?'nav-tab-active':''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=sscm-local&tab='.$key)); ?>"><?php echo esc_html($label); ?></a><?php endforeach; ?></nav><h2><?php echo esc_html(self::TABS[$tab]); ?></h2>
+        <?php if ($tab==='dashboard') : ?><p>Status: <strong><?php echo self::enabled()?'Enabled':'Disabled / not ready'; ?></strong></p><p>WP Consent API: <?php echo function_exists('wp_has_consent')?'Detected':'Missing'; ?></p><p>Competing consent manager: <?php echo self::competing_banner()?'Detected — do not enable':'Not detected among recognized owners'; ?></p><p>Declared cookies: <?php echo esc_html(count($s['inventory'])); ?></p><p>Optional tracker delivery is not verified by plugin settings.</p>
+        <?php elseif ($tab==='banner'||$tab==='inventory') : ?><form action="options.php" method="post"><?php settings_fields('sscm_local'); ?>
+        <p><label><input type="checkbox" name="<?php echo self::OPTION; ?>[enabled]" value="1" <?php checked($s['enabled'],1); ?>> Enable after release checklist passes</label></p><p>Policy version <input name="<?php echo self::OPTION; ?>[policy_version]" value="<?php echo esc_attr($s['policy_version']); ?>"></p><p>Choice retention, days <input type="number" min="1" max="365" name="<?php echo self::OPTION; ?>[days]" value="<?php echo esc_attr($s['days']); ?>"></p><p>Layout <select name="<?php echo self::OPTION; ?>[layout]"><?php foreach(array('bar','dialog','compact') as $layout) : ?><option value="<?php echo esc_attr($layout); ?>" <?php selected($layout,$s['layout']); ?>><?php echo esc_html($layout); ?></option><?php endforeach; ?></select></p><p>Brand color <input type="color" name="<?php echo self::OPTION; ?>[color]" value="<?php echo esc_attr($s['color']); ?>"></p><p>Title <input class="regular-text" name="<?php echo self::OPTION; ?>[title]" value="<?php echo esc_attr($s['title']); ?>"></p><p>Banner text<br><textarea rows="3" cols="65" name="<?php echo self::OPTION; ?>[message]"><?php echo esc_textarea($s['message']); ?></textarea></p><p>Inventory rows: cookie | category | provider | domain | duration | purpose</p><p>Categories: necessary, preferences, statistics, marketing, unclassified. Do not enter cookie values or personal information.</p><textarea rows="12" cols="95" name="<?php echo self::OPTION; ?>[inventory_text]"><?php echo esc_textarea(implode("\n",array_map(static function($row){return implode(' | ',$row);},$s['inventory']))); ?></textarea><?php submit_button(); ?></form>
+        <?php elseif ($tab==='categories') : ?><ul><li>Necessary / functional: always enabled.</li><li>Preferences: optional settings.</li><li>Statistics: GA4 and anonymous statistics only after consent.</li><li>Marketing: advertising and conversion measurement only after consent.</li><li>Unknown: block and review before classification.</li></ul>
+        <?php elseif ($tab==='services') : ?><table class="widefat striped"><thead><tr><th>Service</th><th>Category</th><th>Release gate</th></tr></thead><tbody><?php foreach(array(array('WordPress / login','Necessary','Preserve authentication and security'),array('WooCommerce cart / checkout','Necessary','Preserve purchase workflow'),array('Contact Form 7 / Flamingo','Necessary','Verify submission and message storage'),array('Google Site Kit / GA4','Statistics','One tag owner; verify Basic Consent Mode'),array('Google Tag Manager','Statistics / Marketing','Each tag has explicit category consent'),array('Meta Pixel','Marketing','Verify actual consent and Lead receipt; no form values'),array('Microsoft Clarity','Statistics','Public pages only; keep off until proven'),array('External embeds','Preferences or Marketing','Classify before loading')) as $row) : ?><tr><?php foreach($row as $value) : ?><td><?php echo esc_html($value); ?></td><?php endforeach; ?></tr><?php endforeach; ?></tbody></table><p>This registry is a review checklist, not proof that scripts are blocked.</p>
+        <?php elseif ($tab==='declaration') : ?><p>Add shortcode <code>[sscm_cookie_declaration]</code> to a public Cookie Policy page. Existing privacy policy is not overwritten.</p><?php echo self::declaration(); ?>
+        <?php elseif ($tab==='records') : ?><p>Version 0.1 keeps each visitor's policy version, choices and timestamps in a first-party preference cookie, not on a third-party server. A central audit history and CSV export require a separate bounded, privacy-minimized logging implementation.</p>
+        <?php else : ?><ol><li>Verify backup and no other banner.</li><li>Confirm optional trackers are disabled or independently gated until consent.</li><li>Test fresh, reject, granular, accept, reload, expiry and withdrawal on desktop and mobile.</li><li>Verify no optional traffic prior to consent and on future private/withdrawn pages.</li><li>Verify WordPress login, WooCommerce and CF7 continue working.</li><li>Check actual GA4 and Meta provider receipts before advertising.</li></ol><p>Not a certified CMP or universal auto-blocker. No production tracking is enabled by this plugin.</p><?php endif; ?></div><?php
+    }
+    static function boot() {
+        add_filter('wp_consent_api_registered_'.plugin_basename(__FILE__),'__return_true');
+        add_filter('wp_get_consent_type',array(__CLASS__,'consent_type'),100);
+        add_filter('wp_has_consent',array(__CLASS__,'consent_check'),100,2);
+        add_action('admin_init',static function(){register_setting('sscm_local',self::OPTION,array('sanitize_callback'=>array(__CLASS__,'clean'),'show_in_rest'=>false));});
+        add_action('admin_menu',array(__CLASS__,'admin_menu'));
+        add_action('wp_enqueue_scripts',array(__CLASS__,'assets'),PHP_INT_MAX-50);
+        add_action('wp_footer',array(__CLASS__,'banner'),5);
+        add_shortcode('sscm_cookie_declaration',array(__CLASS__,'declaration'));
+    }
+}
+SSCM_Local::boot();
