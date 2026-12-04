@@ -36,9 +36,9 @@ jobs:
             const browser=await chromium.launch();
             try {
               const c=await browser.newContext(process.env.DEVICE==='mobile'?devices['Pixel 7']:{viewport:{width:1440,height:900}});
-              const p=await c.newPage();
+              let p=await c.newPage(); const failures=[];
               let requests=[];
-              p.on('request',r=>{
+              const record=r=>{
                 const u=new URL(r.url()), host=u.hostname;
                 if (/^(www\.)?googletagmanager\.com$|(^|\.)google-analytics\.com$|(^|\.)analytics\.google\.com$/.test(host)){
                   const ids=[u.searchParams.get('id'),u.searchParams.get('tid')].filter(Boolean);
@@ -46,17 +46,20 @@ jobs:
                 }
                 if (/^(connect\.)?facebook\.net$|(^|\.)facebook\.com$/.test(host) && /\/tr\/?$|fbevents\.js/.test(u.pathname)) requests.push({provider:'Meta'});
                 if (/(^|\.)clarity\.ms$/.test(host)) requests.push({provider:'Clarity'});
-              });
+              }; p.on('request',record);
               const state=async(label,allow)=>{
                 await p.waitForTimeout(2500);
                 assert.equal(new URL(p.url()).origin,new URL(stage).origin,'Must stay on staging');
                 assert.equal(await p.locator('body.logged-in').count(),0,'Must be anonymous');
                 const summary={Google:requests.filter(x=>x.provider==='Google').length,Meta:requests.filter(x=>x.provider==='Meta').length,Clarity:requests.filter(x=>x.provider==='Clarity').length,qa:requests.filter(x=>x.qa).length,production:requests.filter(x=>x.production).length,measurement:requests.filter(x=>x.measurement).length};
-                console.log(process.env.DEVICE,label,JSON.stringify(summary));
+                const consentCookies=(await c.cookies(stage)).filter(x=>['cmplz_statistics','cmplz_marketing'].includes(x.name)).map(x=>({name:x.name,state:['allow','deny'].includes(x.value)?x.value:'other'}));
+                console.log(process.env.DEVICE,label,JSON.stringify(summary),JSON.stringify(consentCookies));
+                try {
                 assert.equal(summary.production,0,'Production tracking must never load');
                 assert.equal(summary.Meta,0); assert.equal(summary.Clarity,0);
                 if(allow){assert.ok(summary.qa>0,'Expected staging GA4 request');}
                 else assert.equal(summary.Google,0,'Google request before permission');
+                }catch(e){failures.push(label+': '+e.message);}
               };
               const reload=async()=>{requests=[];await p.reload({waitUntil:'domcontentloaded'});};
               const deny=()=>p.getByRole('button',{name:'Deny',exact:true}).click();
@@ -65,7 +68,8 @@ jobs:
               await p.goto(stage,{waitUntil:'domcontentloaded'}); await state('before choice',false);
               await deny(); await closeChoice(); await reload(); await state('reject',false);
               await reopen(); await p.getByRole('button',{name:'Accept',exact:true}).click(); await closeChoice(); await reload(); await state('accept all',true);
-              await reopen(); await deny(); await closeChoice(); await reload(); await state('withdrawal',false);
+              await reopen(); requests=[]; await deny(); await closeChoice(); await state('withdrawal old page after action',false);
+              const old=p; old.off('request',record); p=await c.newPage(); requests=[]; p.on('request',record); await p.goto(stage,{waitUntil:'domcontentloaded'}); await state('withdrawal fresh page same browser',false); await old.close();
               await reopen(); await p.getByRole('button',{name:'View preferences',exact:true}).click();
               await p.getByRole('button',{name:'Save preferences',exact:true}).waitFor({state:'visible'});
               const statistics=p.locator('#cmplz-statistics-optin');
@@ -78,6 +82,7 @@ jobs:
               await statistics.uncheck(); await marketing.check();
               await p.getByRole('button',{name:'Save preferences',exact:true}).click();
               await closeChoice(); await reload(); await state('marketing only',false);
+              assert.equal(failures.length,0,failures.join(' | '));
             } finally {await browser.close();}
           })().catch(e=>{console.error(e.message);process.exit(1)});
           JS
