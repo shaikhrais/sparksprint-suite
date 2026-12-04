@@ -59,7 +59,7 @@ jobs:
                 assert.equal(summary.Meta,0); assert.equal(summary.Clarity,0);
                 if(allow){assert.ok(summary.qa>0 && summary.measurement>0,'Expected staging GA4 measurement');}
                 else assert.equal(summary.Google,0,'Google request before permission');
-                }catch(e){failures.push(label+': '+e.message);}
+                }catch(e){failures.push(label+': '+e.message); console.log('FAILED',label,e.message);}
               };
               const reload=async()=>{requests=[];await p.reload({waitUntil:'domcontentloaded'});};
               const deny=()=>p.getByRole('button',{name:'Reject All',exact:true}).filter({visible:true}).click();
@@ -70,11 +70,11 @@ jobs:
               await reopen(); await p.getByRole('button',{name:'Accept All',exact:true}).filter({visible:true}).click(); await closeChoice(); await reload(); await state('accept all',true);
               await reopen(); requests=[]; await deny(); await closeChoice(); await state('withdrawal old page after action',false);
               const old=p; old.off('request',record); p=await c.newPage(); requests=[]; p.on('request',record); await p.goto(stage,{waitUntil:'domcontentloaded'}); await state('withdrawal fresh page same browser',false); await old.close();
-              await reopen(); await p.getByRole('checkbox',{name:'Enable Analytics',exact:true}).click();
+              await reopen(); console.log('Preference control labels:',JSON.stringify(await p.locator('input[type=checkbox]').evaluateAll(els=>els.map(e=>({label:e.getAttribute('aria-label'),id:e.id,checked:e.checked})).filter(e=>e.label||e.id)))); await p.getByRole('checkbox',{name:'Enable Analytics',exact:true}).click();
               await p.getByRole('button',{name:'Save My Preferences',exact:true}).click();
               await closeChoice(); await reload(); await state('statistics only',true);
               await reopen(); await p.getByRole('checkbox',{name:'Disable Analytics',exact:true}).click();
-              await p.getByRole('checkbox',{name:'Enable Advertisement',exact:true}).click();
+              const advertisement=p.getByRole('checkbox',{name:'Enable Advertisement',exact:true}); if(await advertisement.count()) await advertisement.click(); else failures.push('marketing-only: advertisement consent control absent (no advertising cookies currently configured)');
               await p.getByRole('button',{name:'Save My Preferences',exact:true}).click();
               await closeChoice(); await reload(); await state('marketing only',false);
               assert.equal(failures.length,0,failures.join(' | '));
