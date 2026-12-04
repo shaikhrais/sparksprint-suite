@@ -36,6 +36,7 @@ try{
     });
     assert.ok(metrics.rootX>=-1&&metrics.rootRight<=metrics.viewportWidth+1&&metrics.rootTop>=-1&&metrics.rootBottom<=metrics.viewportHeight+1,spec.name+' banner outside viewport '+JSON.stringify(metrics));
     assert.ok(metrics.panelScrollWidth<=metrics.panelWidth+1 && metrics.docWidth<=metrics.viewportWidth+1,spec.name+' horizontal overflow');
+    assert.ok(metrics.rootBottom<=metrics.viewportHeight-75,spec.name+' consent controls must clear bottom utility row');
     // Verify external keyboard focus is not covered by the sticky panel.
     await page.locator('#footer-action').focus();
     await page.keyboard.press('Shift+Tab');
