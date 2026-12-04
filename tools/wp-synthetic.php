@@ -34,7 +34,9 @@ add_filter('pre_wp_mail',static function(){return true;});
 $installation=wp_install('SparkSprint CI','ss_ci_admin','test@example.invalid',false,'','synthetic-ci-admin-only');
 wp_installing(false);
 wp_set_current_user((int)$installation['user_id']);
-$expected=array('analytics','audit','backup','booking','campaigns','commerce','content','customers','integrations','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','visitors','voip','website-manager','workflows');
+$dependency=activate_plugin('wp-consent-api/wp-consent-api.php','',false,false);
+if(is_wp_error($dependency)||!is_plugin_active('wp-consent-api/wp-consent-api.php'))throw new RuntimeException('Official WP Consent API dependency failed activation');
+$expected=array('analytics','consent-manager','audit','backup','booking','campaigns','commerce','content','customers','integrations','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','visitors','voip','website-manager','workflows');
 foreach($expected as $module){
   $slug='sparksprint-'.$module;
   $file=$slug.'/'.$slug.'.php';
@@ -63,4 +65,4 @@ switch_theme('sparksprint-agency');
 if(get_stylesheet()!=='sparksprint-agency'){throw new RuntimeException('Theme activation failed');}
 echo "Synthetic runtime results: $passed/".count($expected)." smoke suites passed. Failures: ".implode(', ',$failures)."\n";
 if($failures || $passed !== count($expected)) exit(1);
-echo "Synthetic WordPress: 28 module activations, 28 runtime smoke files and theme registration verified.\n";
+echo "Synthetic WordPress: 29 module activations, 29 runtime smoke files and theme registration verified.\n";

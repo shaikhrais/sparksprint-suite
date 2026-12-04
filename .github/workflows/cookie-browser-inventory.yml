@@ -1,0 +1,34 @@
+name: Cookie browser inventory
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cookie-browser-inventory.yml'
+      - 'plugins/sparksprint-consent-manager/tools/browser-inventory.cjs'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Inspect five approved public routes anonymously
+        run: |
+          mkdir -p "$RUNNER_TEMP/sscm-inventory"
+          node plugins/sparksprint-consent-manager/tools/browser-inventory.cjs fresh | tee "$RUNNER_TEMP/sscm-inventory/fresh.json"
+          node plugins/sparksprint-consent-manager/tools/browser-inventory.cjs statistics | tee "$RUNNER_TEMP/sscm-inventory/statistics.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-cookie-inventory-metadata
+          path: ${{ runner.temp }}/sscm-inventory/
+          if-no-files-found: ignore

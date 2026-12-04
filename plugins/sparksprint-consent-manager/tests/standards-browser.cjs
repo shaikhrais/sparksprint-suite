@@ -1,0 +1,29 @@
+const assert=require('node:assert/strict');
+const {decision,run}=require('../assets/consent.js');
+const CATS=['preferences','statistics','marketing'],policy='test-policy',days=180,host='example.test',ga4='G-FIXTURE123';
+const now=Math.floor(Date.now()/1000),choice=(values={preferences:true,statistics:true,marketing:true})=>decision(policy,days,values,now);
+const essential={wordpress_logged_in_fixture:'auth-sentinel',wp_woocommerce_session_fixture:'cart-sentinel',woocommerce_cart_hash:'cart-hash-sentinel',cf7_fixture:'form-sentinel',unrelated_cookie:'keep-sentinel'};
+function fixture({initial,mode='ok',gpc=false,trackerContext=true,pathname='/public/',seedGA=false}={}){
+ const nodes=Object.fromEntries(['root','panel','reopen','categories','customise','save','status','accept','reject',...CATS].map(id=>[id,{hidden:true,checked:false,textContent:'',events:{},setAttribute(){},focus(){},addEventListener(name,fn){this.events[name]=fn;}}]));
+ const jar=new Map(),writes=[],scripts=[],states={},config={ga4,cookie:'sscm_fixture',policy,days,trackerContext};
+ const put=(name,value,domain='',path='/')=>jar.set(name+'|'+domain+'|'+path,{name,value,domain,path});
+ for(const [name,value] of Object.entries(essential))put(name,value);
+ if(initial!==undefined)put(config.cookie,encodeURIComponent(initial));
+ if(seedGA)for(const name of ['_ga','_ga_'+ga4.slice(2)]){put(name,'ga-fixture');put(name,'legacy-fixture',host);}
+ const d={getElementById:id=>nodes[id.replace(/^sscm-/,'')],querySelector:()=>scripts.length?scripts[0]:null,createElement:()=>({}),head:{appendChild:s=>scripts.push(s)}};
+ Object.defineProperty(d,'cookie',{get(){if(mode==='getthrow')throw Error('Cookie read denied');return [...jar.values()].map(c=>c.name+'='+c.value).join('; ');},set(input){writes.push(input);if(mode==='throw'||mode==='getthrow')throw new Error('Synthetic cookie storage denied');if(mode==='blocked')return;const [pair,...rest]=input.split(';'),at=pair.indexOf('='),name=pair.slice(0,at),value=pair.slice(at+1);const attrs=Object.fromEntries(rest.map(x=>{const [k,...v]=x.trim().split('=');return [k.toLowerCase(),v.join('=')];}));const domain=(attrs.domain||'').replace(/^\./,''),path=attrs.path||'/';if(attrs['max-age']==='0')jar.delete(name+'|'+domain+'|'+path);else put(name,value,domain,path);}});
+ let reloads=0;const w={navigator:{globalPrivacyControl:gpc},location:{hostname:host,protocol:'https:',origin:'https://'+host,pathname,reload(){reloads++;}},wp_set_consent(c,v){states[c]=v;},wp_has_consent:c=>states[c]==='allow'};
+ run(w,d,config);return {w,d,jar,writes,scripts,states,config,nodes,reloads:()=>reloads,click:id=>nodes[id].events.click(),stored:()=>{const val=jar.get(config.cookie+'||/');return val?JSON.parse(decodeURIComponent(val.value)):null;}};
+}
+function denied(f){assert.equal(f.scripts.length,0);assert.equal(f.w['ga-disable-'+ga4],true);for(const c of CATS)assert.equal(f.states[c],'deny',c);assert.equal(f.nodes.panel.hidden,false);}
+let checks=0,failures=0;function check(id,fn){try{fn();console.log('PASS',id);checks++;}catch(e){console.error('FAIL',id,e.message);failures++;}}
+check('C09 expired consent fails closed',()=>denied(fixture({initial:JSON.stringify({...choice(),at:now-1000,until:now-1}),seedGA:true})));
+check('C10 wrong policy version fails closed',()=>denied(fixture({initial:JSON.stringify({...choice(),policy:'previous'}),seedGA:true})));
+for(const [label,raw] of [['malformed','not-json'],['truncated','{"statistics":true'],['invalid category',JSON.stringify({...choice(),statistics:'true'})],['missing category',JSON.stringify({...choice(),marketing:undefined})],['future timestamp',JSON.stringify({...choice(),at:now+61})],['invalid time',JSON.stringify({...choice(),until:'tomorrow'})]])check('C11 '+label,()=>denied(fixture({initial:raw,seedGA:true})));
+for(const mode of ['blocked','throw','getthrow'])check('C12 '+mode+' storage prevents acceptance gracefully',()=>{const f=fixture({mode});assert.doesNotThrow(()=>f.click('accept'));denied(f);assert.equal(f.reloads(),0);assert.match(f.nodes.status.textContent,/could not be saved/);});
+check('C13 GPC overrides new consent only for marketing',()=>{const f=fixture({gpc:true});f.click('accept');assert.equal(f.stored().marketing,false);assert.equal(f.states.marketing,'deny');assert.equal(f.states.statistics,'allow');});
+check('C13 GPC overrides restored marketing consent',()=>{const f=fixture({gpc:true,initial:JSON.stringify(choice())});assert.equal(f.stored().marketing,false);assert.equal(f.states.marketing,'deny');assert.equal(f.states.statistics,'allow');assert.equal(f.scripts.length,0);assert.equal(f.reloads(),1);});
+check('C28 withdrawal preserves seeded essential and unrelated cookie values',()=>{const f=fixture({initial:JSON.stringify(choice()),seedGA:true});assert.equal(f.scripts.length,1);f.click('reject');for(const [name,value] of Object.entries(essential))assert.equal(f.jar.get(name+'||/').value,value,name);for(const c of f.jar.values())assert.ok(!/^_ga(?:_|$)/.test(c.name),c.name);assert.ok(f.stored());assert.equal(f.stored().statistics,false);});
+check('C33 private context blocks initialization despite explicit consent',()=>{const f=fixture({initial:JSON.stringify(choice()),trackerContext:false});assert.equal(f.scripts.length,0);assert.equal(f.w.gtag,undefined);});
+check('C34 one init per synthetic public document, redacted route',()=>{for(const pathname of ['/public/','/second-public/']){const f=fixture({initial:JSON.stringify(choice()),pathname});assert.equal(f.scripts.length,1);run(f.w,f.d,f.config);assert.equal(f.scripts.length,1);const cmds=f.w.dataLayer.filter(c=>c[0]==='config');assert.equal(cmds.length,1);assert.equal(cmds[0][1],ga4);assert.equal(cmds[0][2].page_location,'https://'+host+pathname);}});
+console.log(JSON.stringify({passed:checks,failed:failures,fixture:'synthetic only'}));if(failures)process.exitCode=1;

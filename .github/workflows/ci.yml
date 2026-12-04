@@ -58,6 +58,8 @@ jobs:
           unzip -q "$RUNNER_TEMP/wordpress.zip" -d "$RUNNER_TEMP"
           python3 plugins/sparksprint-manager/tools/build_bundle.py --php php --output "$RUNNER_TEMP/sparksprint-manager.zip"
           cp -a plugins/. "$RUNNER_TEMP/wordpress/wp-content/plugins/"
+          curl --fail --silent --show-error --location https://downloads.wordpress.org/plugin/wp-consent-api.2.1.0.zip -o "$RUNNER_TEMP/wp-consent-api.zip"
+          unzip -q "$RUNNER_TEMP/wp-consent-api.zip" -d "$RUNNER_TEMP/wordpress/wp-content/plugins"
           cp -a themes/. "$RUNNER_TEMP/wordpress/wp-content/themes/"
           cp tools/wp-synthetic.php "$RUNNER_TEMP/wordpress/wp-synthetic.php"
       - name: Verify plugin activation and WordPress smoke functions
@@ -66,4 +68,4 @@ jobs:
         run: |
           set -o pipefail
           php "$SS_CI_WP_ROOT/wp-synthetic.php" | tee "$RUNNER_TEMP/wp-synthetic-result.log"
-          grep -Fx 'Synthetic WordPress: 28 module activations, 28 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"
+          grep -Fx 'Synthetic WordPress: 29 module activations, 29 runtime smoke files and theme registration verified.' "$RUNNER_TEMP/wp-synthetic-result.log"

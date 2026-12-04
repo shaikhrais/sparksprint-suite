@@ -1,0 +1,27 @@
+name: Cookie accessibility candidate QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cookie-accessibility-qa.yml'
+      - 'plugins/sparksprint-consent-manager/assets/**'
+      - 'plugins/sparksprint-consent-manager/sparksprint-consent-manager.php'
+      - 'plugins/sparksprint-consent-manager/tests/accessibility.mjs'
+permissions:
+  contents: read
+jobs:
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6.0.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install local browser test
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Verify candidate C45–C48 in synthetic browser
+        run: node plugins/sparksprint-consent-manager/tests/accessibility.mjs
