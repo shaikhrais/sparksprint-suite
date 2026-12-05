@@ -29,8 +29,14 @@ for(const [opts,config,choice] of [
 ]){const f=metaFixture(opts);assert.equal(loadMeta(f.w,f.d,config,choice),false);assert.equal(f.appended.length,0);}
 const mf=metaFixture();assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),true);
 assert.equal(mf.appended.length,1);assert.equal(mf.appended[0].src,'https://connect.facebook.net/en_US/fbevents.js');
-assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke'],['set','autoConfig',false,metaCfg.meta],['init',metaCfg.meta],['track','PageView'],['consent','grant']]);
-assert.equal(mf.w.SSCMMeta.allowed(),true);assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),false);
+assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke']]);
+assert.equal(mf.w.SSCMMeta.allowed(),false);assert.equal(loadMeta(mf.w,mf.d,metaCfg,metaChoice),false);
 stopMeta(mf.w,mf.d,metaCfg);assert.equal(mf.w.SSCMMeta.allowed(),false);assert.deepEqual(mf.w.fbq.queue.map(x=>[...x]),[['consent','revoke']]);assert.equal(mf.appended[0].removed,true);assert.equal(mf.writes.length,4);assert.ok(mf.writes.every(x=>/^_fb[pc]=; Path=\/; Max-Age=0/.test(x)));
-const live=metaFixture();assert.equal(loadMeta(live.w,live.d,metaCfg,metaChoice),true);let emitted=[];live.w.fbq.callMethod=(...x)=>emitted.push(x);stopMeta(live.w,live.d,metaCfg);assert.deepEqual(emitted,[['consent','revoke']]);
-console.log('PASS: Meta disabled default, explicit marketing, policy/expiry/GPC, safe context, duplicate gate, manual commands, withdrawal and selective cleanup (synthetic only).');
+let late=[];mf.w.fbq.callMethod=(...x)=>late.push(x);mf.appended[0].onload();assert.deepEqual(late,[['consent','revoke']]);
+const live=metaFixture();assert.equal(loadMeta(live.w,live.d,metaCfg,metaChoice),true);let emitted=[];live.w.fbq.callMethod=(...x)=>emitted.push(x);
+live.appended[0].onload();assert.deepEqual(emitted,[['consent','grant'],['set','autoConfig',false,metaCfg.meta],['init',metaCfg.meta],['track','PageView']]);assert.equal(live.w.SSCMMeta.allowed(),true);
+live.appended[0].onload();assert.equal(emitted.length,4);
+stopMeta(live.w,live.d,metaCfg);assert.deepEqual(emitted[4],['consent','revoke']);assert.equal(live.w.SSCMMeta.allowed(),false);
+const unavailable=metaFixture();assert.equal(loadMeta(unavailable.w,unavailable.d,metaCfg,metaChoice),true);unavailable.appended[0].onload();assert.equal(unavailable.w.SSCMMeta.allowed(),false);
+const withdrawn=metaFixture();assert.equal(loadMeta(withdrawn.w,withdrawn.d,metaCfg,metaChoice),true);withdrawn.w.wp_has_consent=()=>false;let blocked=[];withdrawn.w.fbq.callMethod=(...x)=>blocked.push(x);withdrawn.appended[0].onload();assert.deepEqual(blocked,[['consent','revoke']]);assert.equal(withdrawn.w.SSCMMeta.allowed(),false);
+console.log('PASS: Meta fresh denied, explicit marketing, policy/expiry/GPC, safe context, duplicate gate, SDK readiness, revoked asynchronous load and selective cleanup (synthetic only).');
