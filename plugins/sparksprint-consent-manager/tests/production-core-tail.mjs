@@ -42,13 +42,26 @@ try{
  if(mode==='meta-live'){
   result.complete=await session('/',async({context,page,panel,item,hosts})=>{
    const metaHosts=x=>/^(?:.+\.)?(?:facebook\.com|facebook\.net|fbcdn\.net)$/.test(x);
+   // Classify only the observed event name and configured pixel match; never retain request bodies or URLs.
+   const classifyMetaRequest=req=>{
+    const u=new URL(req.url());if(!metaHosts(u.hostname))return null;
+    const kind=u.hostname==='connect.facebook.net'?(u.pathname.endsWith('/fbevents.js')?'sdk':'configuration'):['/tr','/tr/'].includes(u.pathname)?'pixel':'other';
+    let ev=u.searchParams.get('ev'),id=u.searchParams.get('id');
+    if(kind==='pixel'&&req.method()==='POST'){
+     const body=req.postData();
+     if(typeof body==='string'&&body.length<=65536&&(req.headers()['content-type']||'').includes('application/x-www-form-urlencoded')){
+      const form=new URLSearchParams(body);ev=ev||form.get('ev');id=id||form.get('id');
+     }
+    }
+    return {kind,method:req.method(),pageView:ev==='PageView',correctPixel:id==='288910914152185'};
+   };
    const events=[],providerResponses=[],providerFailures=[],diagnostics=[];let phase='fresh',nonOk=false;
    const classify=message=>/content security policy|refused to (?:load|execute|connect)/i.test(message)?'content-security-policy':/MIME type|nosniff/i.test(message)?'mime':/invalid pixel|pixel id|pixel ID/i.test(message)?'pixel-id':/consent/i.test(message)?'consent':/facebook|fbevents|fbq|pixel/i.test(message)?'meta-sdk':null;
    page.on('console',msg=>{const category=classify(msg.text());if(category&&diagnostics.length<20)diagnostics.push({phase,level:msg.type(),category});});
    page.on('pageerror',err=>{if(diagnostics.length<20)diagnostics.push({phase,level:'pageerror',category:classify(err.message)||err.name});});
-   page.on('request',req=>{const u=new URL(req.url());if(!metaHosts(u.hostname))return;events.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':['/tr','/tr/'].includes(u.pathname)?'pixel':'other',pageView:u.searchParams.get('ev')==='PageView',correctPixel:u.searchParams.get('id')==='288910914152185'});});
-   page.on('response',resp=>{const u=new URL(resp.url());if(resp.request().isNavigationRequest()&&u.origin===origin&&!resp.ok())nonOk=true;if(metaHosts(u.hostname))providerResponses.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':'other',status:resp.status(),mime:(resp.headers()['content-type']||'').split(';')[0],length:Number(resp.headers()['content-length'])||null});});
-   page.on('requestfailed',req=>{const u=new URL(req.url());if(metaHosts(u.hostname))providerFailures.push({phase,kind:u.hostname==='connect.facebook.net'?'loader':'other',reason:(req.failure()?.errorText||'').match(/^net::ERR_[A-Z_]+$/)?.[0]||'other'});});
+   page.on('request',req=>{const m=classifyMetaRequest(req);if(m)events.push({phase,...m});});
+   page.on('response',resp=>{const u=new URL(resp.url());if(resp.request().isNavigationRequest()&&u.origin===origin&&!resp.ok())nonOk=true;const m=classifyMetaRequest(resp.request());if(m)providerResponses.push({phase,...m,status:resp.status(),mime:(resp.headers()['content-type']||'').split(';')[0],length:Number(resp.headers()['content-length'])||null});});
+   page.on('requestfailed',req=>{const m=classifyMetaRequest(req);if(m)providerFailures.push({phase,...m,reason:(req.failure()?.errorText||'').match(/^net::ERR_[A-Z_]+$/)?.[0]||'other'});});
    const cookies=async()=> (await context.cookies()).filter(c=>/^_fb[pc]$/.test(c.name)).map(cookieMetadata);
    item.fresh={requests:[...hosts.values()].filter(x=>metaHosts(x.host)).length,cookies:await cookies(),loaderCount:await page.locator('script[src*="connect.facebook.net"]').count()};
    const consent=async()=>{const c=(await context.cookies()).find(c=>c.name==='sscm_choice_v1');if(!c)return null;const p=JSON.parse(decodeURIComponent(c.value));return {policy:p.policy,flags:['preferences','statistics','marketing'].map(k=>p[k])};};
@@ -60,7 +73,7 @@ try{
    await page.getByRole('button',{name:'Save preferences',exact:true}).click();
    const response=await nav;if(!response?.ok()||nonOk)throw Error('Production unavailable; stop');
    item.marketingChoice=await consent();assert.deepEqual(item.marketingChoice,{policy:'3',flags:[false,false,true]});
-   try{await page.locator('#sscm-meta-loader').waitFor({state:'attached',timeout:10000});await page.waitForRequest(req=>{const u=new URL(req.url());return metaHosts(u.hostname)&&['/tr','/tr/'].includes(u.pathname)&&u.searchParams.get('ev')==='PageView';},{timeout:18000}).catch(()=>{});}catch{}
+   try{await page.locator('#sscm-meta-loader').waitFor({state:'attached',timeout:10000});await page.waitForRequest(req=>{const m=classifyMetaRequest(req);return m?.kind==='pixel'&&m.pageView&&m.correctPixel;},{timeout:18000}).catch(()=>{});}catch{}
    const sdkState=await page.evaluate(()=>{let count=null,correct=null;try{const pixels=window.fbq?.getState?.()?.pixels;if(Array.isArray(pixels)){count=pixels.length;correct=pixels.some(p=>String(p?.id)==='288910914152185');}}catch{}return {present:typeof window.fbq==='function',callMethod:typeof window.fbq?.callMethod==='function',queueLength:Array.isArray(window.fbq?.queue)?window.fbq.queue.length:null,allowed:window.SSCMMeta?.allowed()===true,registeredCount:count,correctPixelRegistered:correct};});
    item.marketing={sdkState,diagnostics:diagnostics.slice(),providerResponses:providerResponses.slice(),providerFailures:providerFailures.slice(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='marketing')};
    // Always withdraw after a positive test; no lead or actual form submission.
