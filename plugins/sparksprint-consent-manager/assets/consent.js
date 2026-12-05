@@ -76,11 +76,20 @@
       const fn=function(){if(fn.callMethod)fn.callMethod.apply(fn,arguments);else fn.queue.push(arguments);};
       fn.push=fn;fn.loaded=true;fn.version='2.0';fn.queue=[];
       const script=d.createElement('script');script.id='sscm-meta-loader';script.async=true;script.referrerPolicy='no-referrer';script.src='https://connect.facebook.net/en_US/fbevents.js';
-      const own={fn,script,active:true,timer:null};ownedMeta.set(w,own);w.fbq=fn;w._fbq=fn;
-      // Meta requires revoke before init; after validated affirmative consent
-      // queue the standard PageView while revoked, then grant once.
-      fn('consent','revoke');fn('set','autoConfig',false,cfg.meta);fn('init',cfg.meta);fn('track','PageView');fn('consent','grant');
-      w.SSCMMeta=Object.freeze({pixelId:cfg.meta,allowed:()=>{const current=parse(readCookie(d,cfg.cookie),cfg.policy,cfg.days,Math.floor(Date.now()/1000));return own.active&&w.fbq===fn&&metaAllowed(w,d,cfg,current);}});
+      const own={fn,script,active:true,initialized:false,timer:null};ownedMeta.set(w,own);w.fbq=fn;w._fbq=fn;
+      // Only the revocation command can be queued before the SDK runs. Once
+      // loaded, revalidate the saved affirmative choice and use Meta's normal
+      // direct command path; never queue a grant during an asynchronous load.
+      fn('consent','revoke');
+      const allowed=()=>{const current=parse(readCookie(d,cfg.cookie),cfg.policy,cfg.days,Math.floor(Date.now()/1000));return own.active&&w.fbq===fn&&metaAllowed(w,d,cfg,current);};
+      w.SSCMMeta=Object.freeze({pixelId:cfg.meta,allowed:()=>own.initialized&&allowed()});
+      script.onload=()=>{
+        if(own.initialized)return;
+        if(!allowed()||typeof fn.callMethod!=='function'){stopMeta(w,d,cfg);return;}
+        try{
+          fn('consent','grant');fn('set','autoConfig',false,cfg.meta);fn('init',cfg.meta);fn('track','PageView');own.initialized=true;
+        }catch(_){stopMeta(w,d,cfg);}
+      };
       if(typeof w.setTimeout==='function')own.timer=w.setTimeout(()=>stopMeta(w,d,cfg),Math.min(2147483647,Math.max(0,choice.until*1000-Date.now())));
       script.onerror=()=>stopMeta(w,d,cfg);
       d.head.appendChild(script);return true;
