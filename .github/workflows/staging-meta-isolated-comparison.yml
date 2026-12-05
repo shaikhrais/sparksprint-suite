@@ -1,0 +1,71 @@
+name: Isolated staging Meta PageView comparison
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/staging-meta-isolated-comparison.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser runner
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Compare the explicit-consent QA pages
+        run: |
+          node <<'JS'
+          const { chromium }=require('playwright');
+          const assert=require('node:assert/strict');
+          const origin='https://ssstage.sparksprint.ca',qa='2604072176756631',prod='288910914152185';
+          const wait=ms=>new Promise(r=>setTimeout(r,ms));
+          function classified(r){
+            const u=new URL(r.url());
+            const meta=/(^|\.)facebook\.(com|net)$/.test(u.hostname);
+            if(meta&&/\/tr\/?$/.test(u.pathname)){
+              const body=r.method()==='POST'?new URLSearchParams(r.postData()||''):new URLSearchParams();
+              const id=u.searchParams.get('id')||body.get('id'),ev=u.searchParams.get('ev')||body.get('ev');
+              return {kind:'event',qa:id===qa,prod:id===prod,pageview:ev==='PageView',method:r.method()};
+            }
+            if(meta&&/fbevents\.js/.test(u.pathname))return {kind:'sdk'};
+            if(meta&&/\/signals\/config\//.test(u.pathname))return {kind:'config',qa:u.pathname.includes(qa),prod:u.pathname.includes(prod)};
+            if(meta)return {kind:'other-meta'};
+            if(/(^|\.)(google-analytics\.com|googletagmanager\.com|clarity\.ms)$/.test(u.hostname))return {kind:'other-tracker'};
+            return null;
+          }
+          (async()=>{
+            const b=await chromium.launch(), results=[];
+            try{
+              for(const mode of ['official','adapter']){
+                const c=await b.newContext({viewport:{width:1280,height:800}}),p=await c.newPage(),req=[],responses=[];
+                p.on('request',r=>{const x=classified(r);if(x)req.push(x)});
+                p.on('response',r=>{const x=classified(r.request());if(x)responses.push({kind:x.kind,status:r.status(),qa:x.qa,pageview:x.pageview})});
+                try{
+                  const url=origin+'/ss-meta-qa-'+mode+'/';
+                  const res=await p.goto(url,{waitUntil:'domcontentloaded'});
+                  const route=p.url()===url&&res&&res.ok()&&await p.getByRole('heading',{name:'Meta PageView QA - '+mode,exact:true}).count()===1;
+                  const state=()=>p.evaluate(()=>({sdk:typeof window.fbq==='function',ready:typeof window.fbq?.callMethod==='function',queue:Array.isArray(window.fbq?.queue)?window.fbq.queue.length:null,api:typeof window.wp_has_consent==='function',allowed:typeof window.SSCMMeta?.allowed==='function'?window.SSCMMeta.allowed():null}));
+                  await wait(2500);
+                  const before={route,status:res?.status(),requests:req.length,state:route?await state():null,cookie:(await c.cookies()).some(x=>['_fbp','_fbc'].includes(x.name))};
+                  console.log(mode,'before',JSON.stringify(before));
+                  if(!route||before.requests||before.cookie||before.state?.sdk){results.push({mode,pass:false,reason:'isolation preflight failed'});continue;}
+                  if(mode==='adapter'&&!before.state.api){results.push({mode,pass:false,reason:'Consent API missing'});continue;}
+                  await p.getByRole('button',{name:'Allow QA marketing PageView',exact:true}).click();
+                  if(mode==='adapter')await p.waitForLoadState('domcontentloaded');
+                  await wait(12000);
+                  const after={state:await state(),sdk:req.filter(x=>x.kind==='sdk').length,config:req.filter(x=>x.kind==='config'&&x.qa).length,events:req.filter(x=>x.kind==='event').length,qaPageViews:req.filter(x=>x.kind==='event'&&x.qa&&x.pageview).length,unexpected:req.filter(x=>x.prod||x.kind==='other-tracker'||(x.kind==='event'&&!x.qa)).length,accepted:responses.filter(x=>x.kind==='event'&&x.qa&&x.pageview&&x.status>=200&&x.status<300).length,cookies:(await c.cookies()).filter(x=>['_fbp','_fbc'].includes(x.name)).map(x=>({name:x.name,domain:x.domain,path:x.path,secure:x.secure}))};
+                  console.log(mode,'after',JSON.stringify(after));
+                  results.push({mode,pass:after.qaPageViews===1&&after.accepted===1&&after.unexpected===0});
+                }catch(e){results.push({mode,pass:false,reason:'browser step failed'});console.log(mode,e.name)}
+                finally{await c.close();}
+              }
+              console.log('Comparison',JSON.stringify(results));assert.equal(results.filter(x=>x.pass).length,2,'Both modes must deliver one isolated QA PageView');
+            }finally{await b.close();}
+          })().catch(e=>{console.error(e.message);process.exit(1)});
+          JS
