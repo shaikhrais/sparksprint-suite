@@ -72,7 +72,7 @@ try{
    const nav=page.waitForNavigation({waitUntil:'domcontentloaded',timeout:20000});
    await page.getByRole('button',{name:'Save preferences',exact:true}).click();
    const response=await nav;if(!response?.ok()||nonOk)throw Error('Production unavailable; stop');
-   item.marketingChoice=await consent();assert.deepEqual(item.marketingChoice,{policy:'3',flags:[false,false,true]});
+   item.marketingChoice=await consent();assert.deepEqual(item.marketingChoice,{policy:'4',flags:[false,false,true]});
    try{await page.locator('#sscm-meta-loader').waitFor({state:'attached',timeout:10000});await page.waitForRequest(req=>{const m=classifyMetaRequest(req);return m?.kind==='pixel'&&m.pageView&&m.correctPixel;},{timeout:18000}).catch(()=>{});}catch{}
    const sdkState=await page.evaluate(()=>{let count=null,correct=null;try{const pixels=window.fbq?.getState?.()?.pixels;if(Array.isArray(pixels)){count=pixels.length;correct=pixels.some(p=>String(p?.id)==='288910914152185');}}catch{}return {present:typeof window.fbq==='function',callMethod:typeof window.fbq?.callMethod==='function',queueLength:Array.isArray(window.fbq?.queue)?window.fbq.queue.length:null,allowed:window.SSCMMeta?.allowed()===true,registeredCount:count,correctPixelRegistered:correct};});
    item.marketing={sdkState,diagnostics:diagnostics.slice(),providerResponses:providerResponses.slice(),providerFailures:providerFailures.slice(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='marketing')};
@@ -82,7 +82,7 @@ try{
    await page.getByRole('button',{name:'Reject all',exact:true}).click();
    const response2=await nav2;if(!response2?.ok()||nonOk)throw Error('Production unavailable; stop');
    item.withdrawal={selection:await consent(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='withdrawal')};
-   assert.deepEqual(item.withdrawal.selection,{policy:'3',flags:[false,false,false]});
+   assert.deepEqual(item.withdrawal.selection,{policy:'4',flags:[false,false,false]});
    assert.equal(item.withdrawal.loaderCount,0);assert.equal(item.withdrawal.cookies.length,0);assert.equal(item.withdrawal.events.filter(e=>e.kind==='pixel').length,0);
    assert.equal(item.marketing.loaderCount,1);assert.equal(item.marketing.events.filter(e=>e.kind==='pixel'&&e.pageView&&e.correctPixel).length,1);
   });
