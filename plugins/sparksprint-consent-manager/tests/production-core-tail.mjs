@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
 const {cookieMetadata,requestMetadata}=require('../tools/browser-inventory.cjs');
-const mode=process.argv[2],origin='https://sparksprint.ca',version=mode==='meta-live'?'0.1.11':'0.1.9',path='/cookie-policy/';
+const mode=process.argv[2],origin='https://sparksprint.ca',version=mode==='meta-live'?'0.1.12':'0.1.9',path='/cookie-policy/';
 if(!['receipt-outage','cold-cache','inventory','normal-choices','granular-reload','statistics-reload','marketing-reload','meta-baseline','meta-live'].includes(mode))throw Error('Choose a documented, bounded mode.');
 const browser=await chromium.launch();
 const result={environment:origin,version,mode,phase:'production-acceptance',timestamp:new Date().toISOString(),observations:[],complete:false};
@@ -61,7 +61,7 @@ try{
    const response=await nav;if(!response?.ok()||nonOk)throw Error('Production unavailable; stop');
    item.marketingChoice=await consent();assert.deepEqual(item.marketingChoice,{policy:'2',flags:[false,false,true]});
    try{await page.locator('#sscm-meta-loader').waitFor({state:'attached',timeout:10000});await page.waitForRequest(req=>{const u=new URL(req.url());return metaHosts(u.hostname)&&['/tr','/tr/'].includes(u.pathname)&&u.searchParams.get('ev')==='PageView';},{timeout:18000}).catch(()=>{});}catch{}
-   const sdkState=await page.evaluate(()=>({present:typeof window.fbq==='function',callMethod:typeof window.fbq?.callMethod==='function',queueLength:Array.isArray(window.fbq?.queue)?window.fbq.queue.length:null,allowed:window.SSCMMeta?.allowed()===true}));
+   const sdkState=await page.evaluate(()=>{let count=null,correct=null;try{const pixels=window.fbq?.getState?.()?.pixels;if(Array.isArray(pixels)){count=pixels.length;correct=pixels.some(p=>String(p?.id)==='288910914152185');}}catch{}return {present:typeof window.fbq==='function',callMethod:typeof window.fbq?.callMethod==='function',queueLength:Array.isArray(window.fbq?.queue)?window.fbq.queue.length:null,allowed:window.SSCMMeta?.allowed()===true,registeredCount:count,correctPixelRegistered:correct};});
    item.marketing={sdkState,diagnostics:diagnostics.slice(),providerResponses:providerResponses.slice(),providerFailures:providerFailures.slice(),loaderCount:await page.locator('#sscm-meta-loader').count(),cookies:await cookies(),events:events.filter(e=>e.phase==='marketing')};
    // Always withdraw after a positive test; no lead or actual form submission.
    await page.getByRole('button',{name:'Privacy preferences',exact:true}).click();phase='withdrawal';
