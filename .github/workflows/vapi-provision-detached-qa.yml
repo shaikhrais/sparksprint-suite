@@ -1,0 +1,65 @@
+name: SparkSprint detached Vapi QA assistants
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: sparksprint-vapi-qa-provision
+  cancel-in-progress: false
+jobs:
+  provision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      VAPI_API_KEY: ${{ secrets.VAPI_API_KEY }}
+    steps:
+      - name: Create and verify only the seven detached QA assistants
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          key=os.environ.get("VAPI_API_KEY")
+          if not key: sys.exit("API key missing")
+          base="https://api.vapi.ai"
+          def api(method,path,payload=None):
+              req=urllib.request.Request(base+path,data=json.dumps(payload).encode() if payload is not None else None,method=method,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  sys.exit(f"Vapi {method} failed: HTTP {e.code}; no retry")
+          profiles=[
+            ("Receptionist","Ask what the caller needs. Recognize a named staff member or extension and clarify if unclear. Explain that live forwarding and directory access are not available in QA."),
+            ("Sales","Explain general SparkSprint website development, search optimization, digital advertising, social media and design services without invented pricing or promises. Do not claim an inquiry is saved."),
+            ("Booking","Ask about a preferred consultation time using fictional details only. Never promise a booking or availability."),
+            ("Support","Ask what help is needed. Do not claim to create tickets or access accounts."),
+            ("Billing","Provide only general billing assistance. Do not access or request payment or identity details."),
+            ("Technical","Ask about a fictional website issue. Never request credentials or access any system."),
+            ("Callback","Explain that callback requests are not dispatched in this QA configuration. Never initiate contact.")
+          ]
+          existing=api("GET","/assistant")
+          if not isinstance(existing,list): sys.exit("Unexpected assistant inventory shape")
+          phones=api("GET","/phone-number")
+          if not isinstance(phones,list) or len(phones)!=1: sys.exit("Unexpected phone inventory; stop for review")
+          before=[(x.get("id"),x.get("assistantId"),x.get("squadId"),x.get("workflowId")) for x in phones]
+          common="You are a detached test AI assistant for SparkSprint Media Inc. Use English, brief natural turns, ask one question at a time, and allow corrections and interruptions. Do not collect real personal information, passwords, account information, payment data or confidential records. Use fictional examples only. No live CRM, actual calendar, staff directory, human transfer, telephony routing or outreach is connected. Do not pretend to perform an external action. When the caller is done, ask if they need anything else; if no or a clear goodbye, invoke endCall. Do not end when asked to wait or repeat."
+          done=0
+          for label,role in profiles:
+              name="SparkSprint QA "+label
+              matches=[x for x in existing if x.get("name")==name]
+              if len(matches)>1: sys.exit("Duplicate QA assistant name; stop")
+              prompt=common+" "+role
+              config={"name":name,"firstMessage":"Hello, this is SparkSprint's AI test assistant. Please use fictional details only. How may I help?","firstMessageMode":"assistant-speaks-first","model":{"provider":"openai","model":"gpt-4o-mini","messages":[{"role":"system","content":prompt}],"tools":[{"type":"endCall","messages":[{"type":"request-start","content":"Thank you. Goodbye."}]}]},"voice":{"provider":"vapi","voiceId":"Elliot","version":2},"transcriber":{"provider":"openai","model":"gpt-4o-mini-transcribe"}}
+              if matches:
+                  saved=api("GET","/assistant/"+matches[0]["id"])
+              else:
+                  created=api("POST","/assistant",config)
+                  if not created.get("id"): sys.exit("No ID returned")
+                  saved=api("GET","/assistant/"+created["id"])
+              model=saved.get("model",{})
+              if saved.get("name")!=name or model.get("model")!="gpt-4o-mini" or not any(x.get("type")=="endCall" for x in model.get("tools",[])) or not any(x.get("content")==prompt for x in model.get("messages",[])): sys.exit("Assistant verification mismatch; stop")
+              done+=1
+              print("Verified detached QA assistant: "+label)
+          after=[(x.get("id"),x.get("assistantId"),x.get("squadId"),x.get("workflowId")) for x in api("GET","/phone-number")]
+          if after!=before: sys.exit("Unexpected phone routing change; review immediately")
+          print(f"Verified {done}/7 detached QA assistants; phone routing unchanged")
+          PY
