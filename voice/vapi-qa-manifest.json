@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "environment": "qa",
+  "deploymentEnabled": false,
+  "provider": "vapi",
+  "profiles": [
+    {
+      "id": "reception",
+      "name": "SparkSprint QA Receptionist",
+      "tools": [
+        "directory_lookup",
+        "request_callback"
+      ],
+      "phoneAssignment": null
+    },
+    {
+      "id": "sales",
+      "name": "SparkSprint QA Sales",
+      "tools": [
+        "service_catalogue",
+        "create_lead_draft"
+      ],
+      "phoneAssignment": null
+    },
+    {
+      "id": "booking",
+      "name": "SparkSprint QA Booking",
+      "tools": [
+        "availability_read",
+        "request_consultation"
+      ],
+      "phoneAssignment": null
+    },
+    {
+      "id": "support",
+      "name": "SparkSprint QA Support",
+      "tools": [
+        "create_ticket_draft"
+      ],
+      "phoneAssignment": null
+    },
+    {
+      "id": "billing",
+      "name": "SparkSprint QA Billing",
+      "tools": [
+        "request_billing_callback"
+      ],
+      "phoneAssignment": null
+    },
+    {
+      "id": "technical",
+      "name": "SparkSprint QA Technical",
+      "tools": [
+        "service_catalogue",
+        "create_ticket_draft"
+      ],
+      "phoneAssignment": null
+    },
+    {
+      "id": "callback",
+      "name": "SparkSprint QA Callback",
+      "tools": [
+        "request_callback",
+        "contact_preference"
+      ],
+      "phoneAssignment": null
+    }
+  ],
+  "functions": [
+    {
+      "name": "directory_lookup",
+      "mode": "read",
+      "erpTarget": "directory",
+      "requiresConsent": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "lookup": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "lookup"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "service_catalogue",
+      "mode": "read",
+      "erpTarget": "services",
+      "requiresConsent": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "service": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "availability_read",
+      "mode": "read",
+      "erpTarget": "calendar",
+      "requiresConsent": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "create_lead_draft",
+      "mode": "draft",
+      "erpTarget": "leads",
+      "requiresConsent": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "request_consultation",
+      "mode": "draft",
+      "erpTarget": "booking",
+      "requiresConsent": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "create_ticket_draft",
+      "mode": "draft",
+      "erpTarget": "support",
+      "requiresConsent": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "request_billing_callback",
+      "mode": "draft",
+      "erpTarget": "workflows",
+      "requiresConsent": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "request_callback",
+      "mode": "draft",
+      "erpTarget": "workflows",
+      "requiresConsent": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    },
+    {
+      "name": "contact_preference",
+      "mode": "review",
+      "erpTarget": "preferences",
+      "requiresConsent": true,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "preference": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "preference"
+        ],
+        "additionalProperties": false
+      },
+      "serverUrl": null,
+      "credentialId": null
+    }
+  ],
+  "native": {
+    "endCall": {
+      "enabledForDetachedQA": true
+    },
+    "handoff": {
+      "entry": "reception",
+      "destinations": [
+        "sales",
+        "booking",
+        "support",
+        "billing",
+        "technical",
+        "callback"
+      ],
+      "enabled": false
+    },
+    "transferCall": {
+      "enabled": false,
+      "destinations": []
+    }
+  },
+  "releaseGates": [
+    "api-permission-restored",
+    "verified-assistant-ids",
+    "authenticated-qa-webhook",
+    "approved-staff-destinations",
+    "qa-call-crm-evidence",
+    "approved-number-cutover"
+  ]
+}
