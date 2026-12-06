@@ -9,12 +9,19 @@ jobs:
     env:
       VAPI_API_KEY: ${{ secrets.VAPI_API_KEY }}
     steps:
-      - name: Verify Vapi authentication without logging key or response body
+      - name: Verify API and count returned resources without logging credentials or records
         shell: bash
         run: |
           if [ -z "$VAPI_API_KEY" ]; then
             echo 'VAPI_API_KEY is missing'; exit 1
           fi
-          status=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' --header "Authorization: Bearer $VAPI_API_KEY" https://api.vapi.ai/assistant)
-          echo "Vapi HTTP status: $status"
-          test "$status" = 200
+          temp=$(mktemp)
+          trap 'rm -f "$temp"' EXIT
+          for resource in assistant tool squad phone-number; do
+            status=$(curl --silent --show-error --max-time 20 --output "$temp" --write-out '%{http_code}' --header "Authorization: Bearer $VAPI_API_KEY" "https://api.vapi.ai/$resource")
+            echo "$resource HTTP status: $status"
+            test "$status" = 200
+            count=$(jq -er 'if type == "array" then length else error("unexpected response shape") end' "$temp")
+            echo "$resource returned count: $count (one API response, not guaranteed full inventory)"
+          done
+          echo 'Read-only authentication and inventory check passed'
