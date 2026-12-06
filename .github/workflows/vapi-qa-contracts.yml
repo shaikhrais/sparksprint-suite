@@ -1,0 +1,38 @@
+name: Vapi QA contract integrity
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'voice/vapi-qa-manifest.json'
+      - '.github/workflows/vapi-qa-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify agent count, tool bindings and non-live gates
+        run: |
+          python - <<'PY'
+          import json
+          p=json.load(open("voice/vapi-qa-manifest.json"))
+          assert p["environment"]=="qa" and p["deploymentEnabled"] is False
+          roles=p["profiles"]; tools=p["functions"]
+          assert len(roles)==7 and len({r["id"] for r in roles})==7
+          assert len(tools)==9 and len({t["name"] for t in tools})==9
+          names={t["name"] for t in tools}
+          assert all(set(r["tools"])<=names and r["phoneAssignment"] is None for r in roles)
+          assert all(t["serverUrl"] is None and t["credentialId"] is None for t in tools)
+          assert all(t["parameters"]["additionalProperties"] is False for t in tools)
+          assert all(t["requiresConsent"] for t in tools if t["mode"]!="read")
+          assert {t["erpTarget"] for t in tools if t["mode"]=="draft"}=={"leads","booking","support","workflows"}
+          assert p["native"]["endCall"]["enabledForDetachedQA"]
+          assert p["native"]["handoff"]["enabled"] is False and len(p["native"]["handoff"]["destinations"])==6
+          assert p["native"]["transferCall"]=={"enabled":False,"destinations":[]}
+          assert len(p["releaseGates"])==6
+          print("7 agents, 9 function contracts, 3 native tools and 6 release gates validated; no provider access or live writes")
+          PY
