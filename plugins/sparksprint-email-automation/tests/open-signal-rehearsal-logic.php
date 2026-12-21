@@ -1,0 +1,45 @@
+<?php
+// Offline synthetic-only fixtures. No actual image, endpoint, or addresses.
+define('ABSPATH',__DIR__.'/');
+require dirname(__DIR__).'/includes/open-signal-rehearsal.php';
+$assert=static function($condition,$label){if(!$condition)throw new RuntimeException($label);echo 'PASS: '.$label."\n";};
+$class='SparkSprint_Email_Open_Signal_Rehearsal';
+$context=array('mode'=>'synthetic','enabled'=>false,'measurement_opt_in'=>false,'campaign_id'=>'fixture-campaign','message_id'=>'fixture-message','recipient_key'=>'fixture-recipient');
+$r=$class::issue($context,1000,500);
+$assert($r['ok']&&$r['status']==='not_measured'&&$r['state']===null&&!isset($r['fixture_token']),'Default off; no token issued');
+$context['enabled']=true;
+$r=$class::issue($context,1000,500);
+$assert($r['status']==='not_measured'&&!isset($r['fixture_token']),'Separate measurement opt-in mandatory');
+$context['measurement_opt_in']=true;
+$r=$class::issue($context,1000,500);
+$assert($r['ok']&&strlen($r['fixture_token'])===64&&$r['state']['token_hash']===hash('sha256',$r['fixture_token']),'Opaque random token; only token hash retained');
+$token=$r['fixture_token'];$state=$r['state'];
+$assert(strpos(json_encode($state),'fixture-recipient')===false&&strpos(json_encode($state),$token)===false,'No raw identity or raw token in state');
+$r2=$class::issue($context,1000,500);
+$assert($r2['fixture_token']!==$token,'Independent fixture token randomness');
+$r=$class::observe($context,$state,$token,1001);
+$assert($r['ok']&&$r['status']==='image_load_signal_observed'&&$r['state']['first_signal_at']===1001&&!$r['action_candidate']&&$r['read_status']==='unknown_not_proof_of_reading','Image load remains signal, not reading or action');
+$r2=$class::observe($context,$r['state'],$token,1002);
+$assert($r2['status']==='duplicate_signal_ignored'&&$r2['state']===$r['state'],'Repeat observation idempotent');
+$assert(!$class::observe($context,$state,str_repeat('0',64),1001)['ok'],'Incorrect token rejected');
+$other=$context;$other['message_id']='fixture-different';
+$assert(!$class::observe($other,$state,$token,1001)['ok'],'Scope mismatch rejected');
+$assert(!$class::observe($context,$state,$token,999)['ok'],'Pre-issue event rejected');
+$assert(!$class::observe($context,$r['state'],$token,1000)['ok'],'Out-of-order repeat rejected');
+$r2=$class::observe($context,$state,$token,1500);
+$assert($r2['ok']&&$r2['status']==='expired_discard_state'&&$r2['state']===null,'Expiry inclusive, state discarded');
+$off=$context;$off['measurement_opt_in']=false;
+$r2=$class::observe($off,$r['state'],$token,1003);
+$assert($r2['status']==='not_measured_withdrawn_or_disabled'&&$r2['state']===null,'Withdrawal discards signal state');
+$real=$context;$real['mode']='verified';
+$assert(!$class::issue($real,1000,500)['ok'],'Real/verified mode rejected');
+$extra=$context;$extra['ip']='fixture-not-allowed';
+$assert(!$class::issue($extra,1000,500)['ok'],'Additional metadata rejected');
+$bad=$context;$bad['recipient_key']='synthetic-but-unqualified';
+$assert(!$class::issue($bad,1000,500)['ok'],'Only explicit synthetic fixture keys accepted');
+$assert(!$class::issue($context,1000,604801)['ok'],'Retention TTL bounded to seven days');
+$descriptor=$class::descriptor();
+$assert(!$descriptor['default_enabled']&&!$descriptor['production_enabled']&&$descriptor['synthetic_only'],'Descriptor confirms no production tracking');
+
+$png=$class::static_image_fixture();
+$assert(is_string($png)&&substr($png,0,8)==="\x89PNG\r\n\x1a\n"&&unpack("Nwidth/Nheight",substr($png,16,8))===array("width"=>1,"height"=>1),"Static transparent PNG fixture is exactly one pixel");

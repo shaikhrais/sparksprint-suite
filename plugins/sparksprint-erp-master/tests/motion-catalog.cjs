@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const map={"Accordion":"disclosures","Alert":"feedback","App bar":"navigation","Autocomplete":"forms","Avatars":"media","Backdrop":"dialogs","Badges":"badges","Bottom navigation":"navigation","Box":"layout","Breadcrumbs":"navigation","Button group":"buttons","Buttons":"buttons","Cards":"cards","Checkboxes":"forms","Chips":"badges","Container":"layout","Dialogs":"dialogs","Dividers":"layout","Drawers":"disclosures","Floating action button":"buttons","Grid":"layout","Grid legacy":"layout","Image list":"media","Links":"navigation","Lists":"tables","Masonry":"layout","Menus":"disclosures","Modal":"dialogs","Number field":"forms","Pagination":"navigation","Paper":"cards","Popover":"disclosures","Popper":"disclosures","Progress":"charts","Radio buttons":"forms","Rating":"forms","Selects":"forms","Skeleton":"loading","Slider":"forms","Snackbars":"feedback","Speed dial":"disclosures","Stack":"layout","Steppers":"tables","Switches":"forms","Table":"tables","Tabs":"navigation","Text fields":"forms","Timeline":"tables","Toggle button":"buttons","Tooltips":"feedback","Transfer list":"forms","Transitions":"page","Typography":"layout"};
+const kernel=fs.readFileSync(path.join(root,'../sparksprint-portal/kitchen-sink.php'),'utf8').split('static function examples()')[1].split('static function charts()')[0];
+const names=[...kernel.matchAll(/^\s*'([^']+)'\s*=>/gm)].map(m=>m[1]);
+assert.equal(names.length,53);assert.deepEqual(names.sort(),Object.keys(map).sort());
+const settings=fs.readFileSync(path.join(root,'assets/motion-settings.js'),'utf8');
+for(const group of new Set(Object.values(map)))assert(settings.includes("'"+group+"'"),group);
+const css=fs.readFileSync(path.join(root,'assets/tabler-ui.css'),'utf8');
+for(const name of names)assert(css.includes('[data-ssks-family="'+name+'"]'),name);
+console.log('Motion catalog: all 53 reference component families assigned to centrally configurable groups.');

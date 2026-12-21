@@ -1,0 +1,16 @@
+.ss-sign-viewer{margin:1rem 0;padding:.75rem;border:1px solid #dce1e9;border-radius:6px}
+.ss-sign-viewer-toolbar{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;justify-content:space-between;margin:.5rem 0}
+.ss-sign-viewer-sheet{position:relative;margin:auto;max-width:900px;overflow:hidden;box-shadow:0 1px 5px #0002}
+.ss-sign-viewer-sheet canvas{display:block;width:100%;height:auto}
+.ss-sign-viewer-overlay{position:absolute;inset:0}
+.ss-sign-locked-mark{position:absolute;box-sizing:border-box;border:2px dashed #254a9b!important;background:rgba(255,222,0,.30)!important;color:#14367d!important;overflow:hidden;font-size:clamp(9px,1vw,14px);font-weight:600;text-shadow:0 0 2px white,0 0 2px white;cursor:pointer;padding:1px}
+.ss-sign-locked-mark[aria-pressed=true]{border-style:solid!important;border-color:#177245!important;color:#125938!important}
+.ss-sign-locked-mark:focus-visible{outline:3px solid #0f172a;outline-offset:1px}
+
+.ss-draw-pad{margin:.75rem 0;padding:.75rem;border:1px solid #dce1e9;border-radius:6px}
+.ss-draw-pad canvas[data-ss-draw-canvas]{display:block;width:100%;height:auto;max-width:500px;box-sizing:border-box;border:1px dashed #5370a6;background:transparent;touch-action:none;cursor:crosshair}
+.ss-sign-locked-mark .ss-sign-drawn-preview{display:block;width:100%;height:100%;background:transparent}
+
+.ss-script-pad{margin:.75rem 0;padding:.75rem;border:1px solid #dce1e9;border-radius:6px}
+.ss-script-sample{font-family:SSAllura,cursive;font-size:2.2rem;color:#0c235f;min-height:60px;padding:.25rem;overflow-wrap:anywhere}
+.ss-sign-locked-mark.ss-sign-script-mark{font-family:SSAllura,cursive;font-weight:400;font-size:clamp(12px,2vw,25px);text-shadow:0 0 1px #fff}

@@ -16,3 +16,29 @@ node_modules/
 # Generated, guarded module bundle (rebuild from source)
 plugins/sparksprint-manager/bundles/
 plugins/sparksprint-manager/bundle-sha.php
+
+# Private environment and business material (never publish)
+*.p12
+*.pfx
+*.crt
+*.credentials
+credentials*.json
+secrets*.json
+secrets*.php
+config.local.php
+*.local.php
+*.local.json
+*.bak
+*.tar
+*.tar.gz
+*.7z
+*.sqlite
+*.sqlite3
+*.db
+private/
+private-data/
+attachments/
+restore/
+logs/
+*.log
+outputs/

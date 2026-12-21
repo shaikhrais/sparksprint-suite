@@ -36,6 +36,39 @@ $subscriber=wp_insert_user(array('user_login'=>$ref,'user_pass'=>wp_generate_pas
 ss_smoke_voip_assert(!is_wp_error($subscriber),'Synthetic VoIP subscriber');
 require_once ABSPATH.'wp-admin/includes/user.php';
 try {
+    // Synthetic read-only provider response; no actual provider communication.
+    $fixture_account='AC'.str_repeat('a',32);$fixture_key='SK'.str_repeat('b',32);
+    $fixture_number='+15005550006';
+    $vars=['SS_TWILIO_ACCOUNT_SID'=>$fixture_account,'SS_TWILIO_API_KEY'=>$fixture_key,'SS_TWILIO_API_SECRET'=>str_repeat('c',32),'SS_TWILIO_PHONE_NUMBER'=>$fixture_number];
+    foreach($vars as $name=>$value)putenv($name.'='.$value);
+    $mock=static function($pre,$args,$url)use($fixture_account,$fixture_number){
+        if(strpos($url,'https://api.twilio.com/2010-04-01/Accounts/'.$fixture_account.'/IncomingPhoneNumbers.json?')!==0)return new WP_Error('synthetic_only','No outbound request');
+        return ['response'=>['code'=>200],'body'=>wp_json_encode(['incoming_phone_numbers'=>[['account_sid'=>$fixture_account,'phone_number'=>$fixture_number,'capabilities'=>['voice'=>true,'sms'=>true,'mms'=>false]]]])];
+    };
+    add_filter('pre_http_request',$mock,10,3);
+    try {
+        $check=SparkSprint_Twilio_Readiness::check();
+        ss_smoke_voip_assert($check===['state'=>'verified_number','voice'=>true,'sms'=>true,'mms'=>false],'Read-only number readiness with synthetic provider receipt');
+        ss_smoke_voip_assert(!SparkSprint_VoIP::provider_adapter()->status()['ready'],'Readiness does not enable calling');
+        $previous_designated=get_option(SparkSprint_Twilio_Readiness::DESIGNATED,false);
+        try {
+            ss_smoke_voip_assert(ss_smoke_voip_action('ss_twilio_designate',['number'=>$fixture_number,'confirm'=>'1'])==='redirect','Owner may designate existing number');
+            ss_smoke_voip_assert(SparkSprint_Twilio_Readiness::designated()===$fixture_number,'Designated number saved');
+            ss_smoke_voip_assert(ss_smoke_voip_action('ss_twilio_designate',['number'=>'+15005550009','confirm'=>'1'])==='redirect','Change protected designation');
+            ss_smoke_voip_assert(SparkSprint_Twilio_Readiness::check()===['state'=>'designated_mismatch'],'Different configured number fails closed');
+            wp_set_current_user($subscriber);
+            ss_smoke_voip_assert(ss_smoke_voip_action('ss_twilio_designate',['number'=>$fixture_number,'confirm'=>'1'])==='denied','Subscriber cannot designate number');
+            ss_smoke_voip_assert(SparkSprint_VoIP_Extensions::own_extension()==='','Subscriber has no extension');
+            wp_set_current_user($original_user);
+        } finally {
+            wp_set_current_user($original_user);
+            if($previous_designated===false)delete_option(SparkSprint_Twilio_Readiness::DESIGNATED);
+            else update_option(SparkSprint_Twilio_Readiness::DESIGNATED,$previous_designated,false);
+        }
+
+    } finally {
+        remove_filter('pre_http_request',$mock,10);foreach($vars as $name=>$value)putenv($name);
+    }
     $payload=array('reference'=>$ref,'direction'=>'outbound','outcome'=>'answered','duration'=>'30','evidence'=>'','notes'=>'Synthetic historical record');
     ss_smoke_voip_assert(ss_smoke_voip_action('ss_voip_log',$payload)==='saved','Manual call log action');
     $ids=get_posts(array('post_type'=>SparkSprint_VoIP::TYPE,'post_status'=>'private','fields'=>'ids','numberposts'=>-1,'meta_key'=>'_ssv_reference','meta_value'=>$ref));

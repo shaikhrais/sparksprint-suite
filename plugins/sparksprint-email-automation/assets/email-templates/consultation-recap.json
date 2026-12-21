@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Consultation recap",
+  "subject": "Your next steps with SparkSprint",
+  "preheader": "Your next steps with SparkSprint",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Your next steps with SparkSprint"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, thank you for meeting. We discussed {{approved_business_goal}}. Our suggested next step is {{approved_next_step}}. Let us know if anything needs clarification."
+    },
+    {
+      "type": "visual",
+      "asset": "planning"
+    },
+    {
+      "type": "feature",
+      "symbol": "document",
+      "label": "Business priorities",
+      "text": "Review the goals discussed during the consultation."
+    },
+    {
+      "type": "feature",
+      "symbol": "arrow",
+      "label": "Next step",
+      "text": "Confirm the suggested next step or tell us what needs changing."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ],
+  "design": "editorial"
+}

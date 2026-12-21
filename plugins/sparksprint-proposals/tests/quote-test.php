@@ -36,4 +36,7 @@ reject(fn() => Quote::tax_bps('100.01'));
 reject(fn() => Quote::totals(-1, 1300));
 reject(fn() => Quote::allowed_status('sent'));
 eq('review', Quote::allowed_status('review'));
+eq(['items'=>[['label'=>'Discovery','amount_cents'=>600000],['label'=>'Development','amount_cents'=>1700000]],'subtotal_cents'=>2300000], Quote::items("Discovery | 6000\nDevelopment | 17000"));
+eq(['items'=>[],'subtotal_cents'=>0], Quote::items(''));
+foreach (['No separator',' | 10','Design | -1','One | 1000000'.PHP_EOL.'Two | 1','Design | 100 | 20',str_repeat("Item | 1\n",31)] as $bad) { reject(fn()=>Quote::items($bad)); }
 echo "PASS: quote arithmetic and validation\n";

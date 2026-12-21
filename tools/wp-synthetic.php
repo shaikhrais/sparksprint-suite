@@ -17,11 +17,13 @@ define('WP_SITEURL','http://localhost.invalid');
 define('WP_ENVIRONMENT_TYPE','local');
 define('WP_HTTP_BLOCK_EXTERNAL',true);
 define('DISABLE_WP_CRON',true);
+define('SPARKSPRINT_CONTRACT_PDF_TEST_SIGNING',true);
 define('WP_DEBUG',true);
 define('WP_DEBUG_DISPLAY',true);
 if(!defined('ABSPATH')) define('ABSPATH',__DIR__.'/');
 require_once ABSPATH.'wp-settings.php';
 CFG;
+$cfg=str_replace("define('WP_ENVIRONMENT_TYPE','local');","define('WP_ENVIRONMENT_TYPE','local');\ndefine('SPARKSPRINT_CONTRACT_STORAGE_KEY','".base64_encode(random_bytes(32))."');",$cfg);
 if (false === file_put_contents($root.'/wp-config.php',$cfg,LOCK_EX)) { exit(4); }
 $_SERVER['HTTP_HOST']='localhost.invalid'; $_SERVER['REQUEST_URI']='/'; $_SERVER['REQUEST_METHOD']='GET'; $_SERVER['SERVER_PROTOCOL']='HTTP/1.1';
 define('SPARKSPRINT_SYNTHETIC_CI',true);
@@ -36,7 +38,7 @@ wp_installing(false);
 wp_set_current_user((int)$installation['user_id']);
 $dependency=activate_plugin('wp-consent-api/wp-consent-api.php','',false,false);
 if(is_wp_error($dependency)||!is_plugin_active('wp-consent-api/wp-consent-api.php'))throw new RuntimeException('Official WP Consent API dependency failed activation');
-$expected=array('analytics','consent-manager','audit','backup','booking','campaigns','commerce','content','customers','integrations','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','visitors','voip','website-manager','workflows');
+$expected=array('erp-master','analytics','consent-manager','audit','backup','booking','campaigns','commerce','content','customers','integrations','leads','mail','manager','notifications','partners','portal','projects','proposals','reporting','sales','seo','services','subscriptions','support','team','visitors','voip','website-manager','workflows','kanban','email-automation','messaging','meta-leads','role-dashboards','contracts');
 foreach($expected as $module){
   $slug='sparksprint-'.$module;
   $file=$slug.'/'.$slug.'.php';
@@ -48,7 +50,7 @@ foreach($expected as $module){
 }
 $failures=array(); $passed=0;
 foreach($expected as $module){
-  if($module==='consent-manager')continue; // verified in a fresh WordPress process so WP Consent API hooks load.
+  if($module==='consent-manager')continue; // verify in a fresh process with the official Consent API.
   wp_set_current_user((int)$installation['user_id']);
   $test=WP_PLUGIN_DIR.'/sparksprint-'.$module.'/tests/wp-smoke.php';
   try {
@@ -66,4 +68,4 @@ switch_theme('sparksprint-agency');
 if(get_stylesheet()!=='sparksprint-agency'){throw new RuntimeException('Theme activation failed');}
 echo "Synthetic runtime results: $passed/".count($expected)." smoke suites passed. Failures: ".implode(', ',$failures)."\n";
 if($failures || $passed !== count($expected)-1) exit(1);
-echo "Synthetic WordPress: 29 module activations, 28 runtime smoke files and theme registration verified; consent runtime deferred to fresh process.\n";
+echo "Synthetic WordPress: 36 module activations, 35 runtime smoke files and theme registration verified; consent runtime deferred to fresh process.\n";

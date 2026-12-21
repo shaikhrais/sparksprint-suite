@@ -2,13 +2,14 @@
 /**
  * Plugin Name: SparkSprint Social Media Integration Manager
  * Description: Private agency/customer marketing account connection registry and authorized provider onboarding workflow.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.6
  * Requires PHP: 7.4
  * Author: Spark Sprint Media Inc.
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
+require_once __DIR__.'/client-evidence.php';
 
 final class SparkSprint_Integrations {
     const CAP='manage_options';
@@ -32,10 +33,13 @@ final class SparkSprint_Integrations {
             'youtube'=>array('YouTube Studio','https://studio.youtube.com/','Invite an appropriate channel manager; do not share passwords.'),
             'google_analytics'=>array('Google Analytics 4','https://analytics.google.com/','Select the existing property and stream; validate consent and real-time collection.'),
             'google_search'=>array('Google Search Console','https://search.google.com/search-console/','Verify ownership/authorized access to the correct website property.'),
+            'bing_webmaster'=>array('Bing Webmaster Tools','https://www.bing.com/webmasters/','Verify the correct site and authorized reporting access; confirm imported sitemap status separately.'),
             'google_tags'=>array('Google Tag Manager','https://tagmanager.google.com/','Verify authorized container access and correct site; avoid duplicate tag sources.'),
             'google_business'=>array('Google Business Profile','https://business.google.com/','The business owner grants manager access to the correct location.'),
             'google_ads'=>array('Google Ads','https://ads.google.com/','Link the client-owned Ads account via agency manager access; no paid campaign without approval.'),
             'pinterest'=>array('Pinterest Business','https://business.pinterest.com/','Verify account and partner permissions if applicable.'),
+            'x'=>array('X profile','https://x.com/','Verify authorized access to the exact client-owned profile and native organic posting permissions; never share credentials.'),
+            'threads'=>array('Threads profile','https://www.threads.com/','Verify the exact client-owned profile, approved access and native organic posting permissions; business portfolio access alone is not proof.'),
             'whatsapp'=>array('WhatsApp Business','https://business.facebook.com/','Verify approved business account and sender before any messaging; obtain channel permissions.'),
         );
     }
@@ -43,6 +47,7 @@ final class SparkSprint_Integrations {
         return array('not_started'=>'Not started','requested'=>'Access requested by owner','authorized'=>'Authorized, not checked','manual_verified'=>'Access manually verified','needs_review'=>'Needs review / expired','revoked'=>'Access revoked','not_applicable'=>'Not applicable');
     }
     static function boot(){
+        SparkSprint_Integration_Evidence::boot();
         add_action('admin_menu',array(__CLASS__,'menu'));
         add_action('admin_post_ss_integration_save',array(__CLASS__,'save'));
     }
@@ -89,12 +94,25 @@ final class SparkSprint_Integrations {
         $in=isset($_POST['connection'])&&is_array($_POST['connection'])?wp_unslash($_POST['connection']):array();
         $record=self::normalize($in);
         if($target===false||!$record)wp_die('Invalid target, platform, permission or verification attestation.','',array('response'=>400));
-        $all=self::records($target);
-        $all[$record['provider']]=$record;
-        if($target===0)update_option(self::AGENCY,$all,false);else update_post_meta($target,self::META,$all);
+        if($target===0){
+            $all=self::records($target);$all[$record['provider']]=$record;update_option(self::AGENCY,$all,false);
+        }else{
+            $rev=$in['revision']??'';
+            if(!is_string($rev)||!preg_match('/^(?:0|[1-9][0-9]{0,7})$/D',$rev)||!SparkSprint_Integration_Evidence::save_client($target,$in,(int)$rev))
+                wp_die('Exact client evidence was not saved. Verify mapping, provider scope, identifier, expiry, evidence and current revision.','',array('response'=>400));
+        }
         wp_safe_redirect(admin_url('admin.php?page='.self::PAGE.'&target='.$target.'&saved=1'));exit;
     }
+    static function client_readiness($business,$provider,$required_scope){
+        return SparkSprint_Integration_Evidence::client_readiness($business,$provider,$required_scope);
+    }
     static function state_label($record){
+        if(is_array($record)&&isset($record['evidence_version'],$record['business_id'],$record['provider'])){
+            $v=SparkSprint_Integration_Evidence::verified_row($record,$record['business_id'],$record['provider']);
+            if(!$v)return 'Needs review (invalid client evidence)';
+            if(SparkSprint_Integration_Evidence::current_owner($record['business_id'])!==$v['owner_id'])return 'Needs review (customer owner changed)';
+            return SparkSprint_Integration_Evidence::label($v);
+        }
         $key=$record['status']??'not_started';
         if(!isset(self::states()[$key]))$key='not_started';
         if($key==='manual_verified'){
@@ -118,8 +136,9 @@ final class SparkSprint_Integrations {
         $records=self::records($target);
         $scopes=array('none'=>'Not confirmed','read_only'=>'Read-only reporting','content'=>'Content management','lead_access'=>'Authorized lead access','ads_management'=>'Ads management (no spend approval)','business_manager'=>'Business manager access');
         foreach(self::providers() as $key=>$p){
-            $row=$records[$key]??array();
-            printf('<details style="background:white;border:1px solid #ccd0d4;padding:12px;margin:8px 0"><summary><strong>%s</strong> — %s</summary><p>%s</p><p><a href="%s" target="_blank" rel="noopener noreferrer">Open authorized provider setup ↗</a></p>',esc_html($p[0]),esc_html(self::state_label($row)),esc_html($p[2]),esc_url($p[1]));
+            $row=$records[$key]??array();if(!is_array($row))$row=array();
+            $label=$target!==0&&$row&&!isset($row['evidence_version'])?'Legacy status only (current owner and expiry not reviewed)':self::state_label($row);
+            printf('<details style="background:white;border:1px solid #ccd0d4;padding:12px;margin:8px 0"><summary><strong>%s</strong> — %s</summary><p>%s</p><p><a href="%s" target="_blank" rel="noopener noreferrer">Open authorized provider setup ↗</a></p>',esc_html($p[0]),esc_html($label),esc_html($p[2]),esc_url($p[1]));
             echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ss_integration_save"><input type="hidden" name="target" value="'.esc_attr((string)$target).'"><input type="hidden" name="connection[provider]" value="'.esc_attr($key).'">';
             wp_nonce_field('ss_integration_save');
             echo '<p><label>Connection status <select name="connection[status]">';
@@ -127,9 +146,10 @@ final class SparkSprint_Integrations {
             echo '</select></label></p>';
             printf('<p><label>Business asset ID or short account label <input name="connection[asset_id]" maxlength="100" value="%s"></label> (no passwords, access tokens, email addresses or personal data)</p>',esc_attr($row['asset_id']??''));
             echo '<p><label>Approved permission scope <select name="connection[scope]">';
-            foreach($scopes as $s=>$label)printf('<option value="%s" %s>%s</option>',esc_attr($s),selected($row['scope']??'none',$s,false),esc_html($label));
+            foreach($scopes as $s=>$label){if($target!==0&&$s!=='none'&&!in_array($s,SparkSprint_Integration_Evidence::provider_scopes($key),true))continue;printf('<option value="%s" %s>%s</option>',esc_attr($s),selected($row['scope']??'none',$s,false),esc_html($label));}
             echo '</select></label></p><p><label><input type="checkbox" name="connection[confirmed]" value="1"> I checked the correct asset, authorized access, and provider permissions directly today.</label></p>';
             if(!empty($row['checked_utc']))printf('<p>Last verified: %s UTC</p>',esc_html($row['checked_utc']));
+            if($target!==0) SparkSprint_Integration_Evidence::admin_fields($target,$key,$row);
             submit_button('Save connection record','secondary','submit',false);echo '</form></details>';
         }
         echo '<p>For actual automated account connections, each platform requires its official API authorization and applicable app registration/review. Keep client assets separate and obtain explicit permission before syncing lead data, publishing content or spending.</p></div>';

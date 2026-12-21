@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Customers
  * Description: Private business profiles and service status linked to existing WordPress accounts.
- * Version: 0.1.0
+ * Version: 0.4.7
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: SparkSprint Media Inc.
@@ -10,15 +10,17 @@
  */
 
 defined('ABSPATH') || exit;
+require_once __DIR__.'/brand.php';
 
 final class SparkSprint_Customers {
-    const VERSION = '0.1.0';
+    const VERSION = '0.4.7';
     const POST_TYPE = 'ss_customer_business';
     const USER_META = '_ss_customer_user_id';
     const STATUS_META = '_ss_customer_service_status';
     const SERVICE_META = '_ss_customer_current_service';
 
     public static function boot() {
+        SparkSprint_Customer_Brand::boot();
         add_action('init', array(__CLASS__, 'register_post_type'));
         add_action('add_meta_boxes', array(__CLASS__, 'add_box'));
         add_action('save_post_' . self::POST_TYPE, array(__CLASS__, 'save'), 10, 2);
@@ -116,12 +118,13 @@ final class SparkSprint_Customers {
         $user_id = self::parse_user_id(get_post_meta($post->ID, self::USER_META, true));
         $status = get_post_meta($post->ID, self::STATUS_META, true);
         $service = self::normalize_service(get_post_meta($post->ID, self::SERVICE_META, true));
+        if($post->ID) printf('<p><a href="%s">Review private brand preferences</a></p>',esc_url(admin_url('admin.php?page=ss-customer-brand&business='.(int)$post->ID)));
         wp_nonce_field('ss_customer_save_' . $post->ID, 'ss_customer_nonce');
         ?>
         <p><?php esc_html_e('Use the title as the business name. Enter only a short business service label and overall status. Do not enter contact, health, identity, or billing information.', 'sparksprint-customers'); ?></p>
         <p><label for="ss-customer-user"><?php esc_html_e('Existing WordPress user ID (optional)', 'sparksprint-customers'); ?></label><br>
         <input id="ss-customer-user" name="ss_customer_user_id" type="text" inputmode="numeric" pattern="[0-9]*" value="<?php echo esc_attr($user_id ? (string) $user_id : ''); ?>">
-        <span class="description"><?php esc_html_e('Confirm the exact customer account in Users before assigning. Leave blank to remove access. One account can be linked to one business profile.', 'sparksprint-customers'); ?></span></p>
+        <span class="description"><?php esc_html_e('Confirm the exact customer account in Users before assigning. To access the dedicated portal, use the SparkSprint Customer role. Leave blank to remove access. One account can be linked to one business profile.', 'sparksprint-customers'); ?></span></p>
         <p><label for="ss-customer-status"><?php esc_html_e('Current service status', 'sparksprint-customers'); ?></label><br>
         <select id="ss-customer-status" name="ss_customer_status">
             <?php foreach (self::statuses() as $key => $label) : ?>
@@ -258,7 +261,7 @@ final class SparkSprint_Customers {
     }
 
     /** Resolve from authenticated identity only. Never use shortcode or URL IDs. */
-    public static function current_business() {
+    private static function current_business_post() {
         if (!is_user_logged_in()) {
             return null;
         }
@@ -275,6 +278,30 @@ final class SparkSprint_Customers {
             || !in_array($post->post_status, array('publish', 'private'), true)
             || $post->post_password !== ''
             || self::exact_assigned_user($post->ID) !== $user_id) {
+            return null;
+        }
+        $status = get_post_meta($post->ID, self::STATUS_META, true);
+        if (!self::valid_status($status)) {
+            return null;
+        }
+        return $post;
+    }
+
+    /**
+     * Canonical business ID for the authenticated account, or zero if unresolved.
+     * Callers must separately enforce their purpose-specific roles and actions.
+     */
+    public static function current_business_id() {
+        $post = self::current_business_post();
+        return $post ? (int) $post->ID : 0;
+    }
+
+    public static function brand_state($business_id) {return SparkSprint_Customer_Brand::state($business_id);}
+    public static function approved_brand_fingerprint($business_id) {return SparkSprint_Customer_Brand::approved_fingerprint($business_id);}
+
+    public static function current_business() {
+        $post = self::current_business_post();
+        if (!$post) {
             return null;
         }
         $status = get_post_meta($post->ID, self::STATUS_META, true);
@@ -306,3 +333,10 @@ final class SparkSprint_Customers {
 }
 
 SparkSprint_Customers::boot();
+require_once __DIR__.'/onboarding.php';
+SparkSprint_Customer_Onboarding::boot();
+
+require_once __DIR__.'/handover.php';
+SparkSprint_Customer_Handover::boot();
+
+require_once __DIR__.'/account-management.php';

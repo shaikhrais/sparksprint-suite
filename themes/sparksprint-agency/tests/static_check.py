@@ -8,9 +8,9 @@ class ThemeChecks(unittest.TestCase):
         data=json.loads((ROOT/'theme.json').read_text())
         self.assertEqual(data["version"],3)
         palette={x["slug"]:x["color"] for x in data["settings"]["color"]["palette"]}
-        self.assertEqual(palette["ink"],"#132536")
-        self.assertEqual(palette["accent"],"#007e79")
-        self.assertEqual(palette["surface"],"#f1f8f7")
+        self.assertEqual(palette["ink"],"#3D4459")
+        self.assertEqual(palette["accent"],"#4632DA")
+        self.assertEqual(palette["surface"],"#f5f3ff")
         sizes={x["slug"] for x in data["settings"]["typography"]["fontSizes"]}
         self.assertTrue({"hero","heading","large","small"} <= sizes)
     def test_block_comments(self):
@@ -60,6 +60,6 @@ class ThemeChecks(unittest.TestCase):
         def contrast(a,b):
             x,y=sorted((luminance(a),luminance(b)))
             return (y+.05)/(x+.05)
-        for colors in [("#132536","#ffffff"),("#456175","#ffffff"),("#00635f","#ffffff"),("#132536","#efb64a"),("#e4eeef","#132536"),("#456175","#f1f8f7")]:
+        for colors in [("#3D4459","#ffffff"),("#535971","#ffffff"),("#4632DA","#ffffff"),("#3D4459","#06D9FA"),("#eeefff","#3D4459"),("#535971","#f5f3ff")]:
             self.assertGreaterEqual(contrast(*colors),4.5,colors)
 if __name__=="__main__": unittest.main(verbosity=2)

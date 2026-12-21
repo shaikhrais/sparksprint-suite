@@ -1,0 +1,607 @@
+[
+  {
+    "url": "https://sparksprint.ca/sample-page/",
+    "http": "200",
+    "ttfb": 4.062782,
+    "seconds": 4.540482,
+    "bytes": 85893,
+    "title": [
+      "Sample Page \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/sample-page/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Sample Page \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 4,
+    "alt_blank": 3,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/privacy-policy/",
+    "http": "200",
+    "ttfb": 4.090845,
+    "seconds": 4.550634,
+    "bytes": 96666,
+    "title": [
+      "Privacy Policy \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/privacy-policy/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Privacy Policy \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 4,
+    "alt_blank": 3,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/",
+    "http": "200",
+    "ttfb": 4.164034,
+    "seconds": 4.59164,
+    "bytes": 183915,
+    "title": [
+      "Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 7,
+    "images": 17,
+    "alt_blank": 6,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/about/",
+    "http": "200",
+    "ttfb": 2.931322,
+    "seconds": 3.395974,
+    "bytes": 124657,
+    "title": [
+      "About \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/about/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "About \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 13,
+    "alt_blank": 5,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/services/",
+    "http": "200",
+    "ttfb": 2.907168,
+    "seconds": 3.395159,
+    "bytes": 168440,
+    "title": [
+      "Services \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/services/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Services \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 10,
+    "images": 7,
+    "alt_blank": 6,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/clients/",
+    "http": "200",
+    "ttfb": 2.868106,
+    "seconds": 3.357594,
+    "bytes": 113570,
+    "title": [
+      "Clients \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/clients/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Clients \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 26,
+    "alt_blank": 6,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/contact-us/",
+    "http": "200",
+    "ttfb": 3.706429,
+    "seconds": 4.180405,
+    "bytes": 119840,
+    "title": [
+      "Contact Us \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/contact-us/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Contact Us \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 5,
+    "alt_blank": 4,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/content-marketing/",
+    "http": "200",
+    "ttfb": 3.710022,
+    "seconds": 4.218279,
+    "bytes": 151334,
+    "title": [
+      "Content Marketing\u200b \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/content-marketing/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Content Marketing\u200b \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/shop/",
+    "http": "200",
+    "ttfb": 3.68884,
+    "seconds": 4.141014,
+    "bytes": 87815,
+    "title": [
+      "Shop \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 6,
+    "alt_blank": 3,
+    "schema": 1
+  },
+  {
+    "url": "https://sparksprint.ca/cart/",
+    "http": "200",
+    "ttfb": 2.309344,
+    "seconds": 2.875481,
+    "bytes": 339679,
+    "title": [
+      "Cart \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/cart/"
+    ],
+    "robots": [
+      "max-image-preview:large, noindex, follow"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Cart \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 6,
+    "alt_blank": 5,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/checkout/",
+    "http": "200",
+    "ttfb": 2.740999,
+    "seconds": 3.263526,
+    "bytes": 339679,
+    "title": [
+      "Cart \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/cart/"
+    ],
+    "robots": [
+      "max-image-preview:large, noindex, follow"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Cart \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 6,
+    "alt_blank": 5,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/my-account/",
+    "http": "200",
+    "ttfb": 2.207786,
+    "seconds": 2.675134,
+    "bytes": 86932,
+    "title": [
+      "My account \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/my-account/"
+    ],
+    "robots": [
+      "max-image-preview:large, noindex, follow"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "My account \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 1,
+    "images": 4,
+    "alt_blank": 3,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/seo/",
+    "http": "200",
+    "ttfb": 2.605393,
+    "seconds": 3.132097,
+    "bytes": 151369,
+    "title": [
+      "SEO \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/seo/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "SEO \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/ppc/",
+    "http": "200",
+    "ttfb": 2.423549,
+    "seconds": 2.977756,
+    "bytes": 151202,
+    "title": [
+      "PPC \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/ppc/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "PPC \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/strategy-2/",
+    "http": "200",
+    "ttfb": 2.133363,
+    "seconds": 2.61234,
+    "bytes": 151250,
+    "title": [
+      "Strategy \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/strategy-2/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Strategy \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/strategy/",
+    "http": "200",
+    "ttfb": 4.169603,
+    "seconds": 4.712322,
+    "bytes": 150874,
+    "title": [
+      "Strategy \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/strategy/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Strategy \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/web-design/",
+    "http": "200",
+    "ttfb": 4.081415,
+    "seconds": 4.602186,
+    "bytes": 151278,
+    "title": [
+      "Web Design\u200b \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/web-design/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Web Design\u200b \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/graphic-design/",
+    "http": "200",
+    "ttfb": 4.160172,
+    "seconds": 4.718044,
+    "bytes": 151328,
+    "title": [
+      "Graphic Design\u200b\u200b \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/graphic-design/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Graphic Design\u200b\u200b \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/research/",
+    "http": "200",
+    "ttfb": 2.796995,
+    "seconds": 3.330372,
+    "bytes": 151242,
+    "title": [
+      "Research \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/research/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Research \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/social-media/",
+    "http": "200",
+    "ttfb": 2.702684,
+    "seconds": 3.23343,
+    "bytes": 151276,
+    "title": [
+      "Social Media \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/social-media/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Social Media \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 4,
+    "images": 8,
+    "alt_blank": 7,
+    "schema": 0
+  },
+  {
+    "url": "https://sparksprint.ca/terms-and-conditions/",
+    "http": "200",
+    "ttfb": 2.372596,
+    "seconds": 2.822466,
+    "bytes": 92685,
+    "title": [
+      "Terms and Conditions \u2013 Spark Sprint Media"
+    ],
+    "description": [],
+    "canonical": [
+      "https://sparksprint.ca/terms-and-conditions/"
+    ],
+    "robots": [
+      "max-image-preview:large"
+    ],
+    "viewport": [
+      "width=device-width, initial-scale=1"
+    ],
+    "og_title": [
+      "Terms and Conditions \u2013 Spark Sprint Media"
+    ],
+    "og_description": [],
+    "og_image": [],
+    "h1": 2,
+    "images": 4,
+    "alt_blank": 3,
+    "schema": 0
+  }
+]

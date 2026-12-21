@@ -1,0 +1,143 @@
+ID,Area,Feature,Priority,Current status,Acceptance criteria
+EM-001,Audience & CRM,Contact profiles and companies,P0,Partial,Reuse CRM lead/customer IDs and verified contact fields; never duplicate master records.
+EM-002,Audience & CRM,Contact create/edit/archive,P0,Partial,"Respect ownership, permissions and retention."
+EM-003,Audience & CRM,Import CSV with mapping and validation,P1,Not verified,"Preview, deduplicate, verify permission provenance; no automatic enrollment."
+EM-004,Audience & CRM,Export and portability,P1,Not verified,Role-scoped export and audit.
+EM-005,Audience & CRM,Custom fields and data types,P1,Not verified,Typed fields and safe defaults.
+EM-006,Audience & CRM,Lists and groups,P0,Missing,Marketing subscription lists by purpose and brand.
+EM-007,Audience & CRM,Tags and labels,P1,Missing,Managed lifecycle and interest tags.
+EM-008,Audience & CRM,Static segments,P1,Missing,Save exact eligible audience filters.
+EM-009,Audience & CRM,Dynamic segments,P1,Missing,Refresh based on approved CRM / order events.
+EM-010,Audience & CRM,Advanced AND/OR segmentation,P2,Missing,Nested rule groups; preview size and eligibility.
+EM-011,Audience & CRM,Lead scoring,P1,Missing,"Transparent, configurable scores tied to verified behavior."
+EM-012,Audience & CRM,Contact timeline and event history,P1,Partial,"Combine actual CRM, mail and order history, not invented events."
+EM-013,Audience & CRM,Duplicate/contact merge management,P0,Partial,Resolve identity without restoring revoked permissions.
+EM-014,Audience & CRM,Business/industry and lifecycle segments,P1,Partial,Use actual customer/account data with tenant boundaries.
+EM-015,Audience & CRM,Preference centre,P0,Missing,"Granular topics, channels, unsubscribe all."
+EM-016,Email design & content,Responsive drag-and-drop email editor,P1,Missing,"Reusable blocks, mobile fallback and safe HTML compilation."
+EM-017,Email design & content,Native HTML import and sanitization,P1,Missing,"Allowlist safe HTML; refuse scripts, tracking injections and unsafe URLs."
+EM-018,Email design & content,Plain-text alternative,P0,Draft sample,Generate and freeze text together with HTML.
+EM-019,Email design & content,Contact and company personalization,P1,Missing,Validated merge tags and fallback values.
+EM-020,Email design & content,Conditional content blocks,P2,Missing,Safe criteria and explicit fallback.
+EM-021,Email design & content,"Preheader, subject and preview",P0,Partial,"Review exact subject, sender, preheader and content."
+EM-022,Email design & content,Brand kits and reusable layouts,P1,Draft sample,"Store business branding, colors, approved images and footer."
+EM-023,Email design & content,Template gallery and categories,P1,Draft sample,"Save versioned, reusable templates."
+EM-024,Email design & content,Desktop/tablet/mobile preview,P1,Missing,"Render at 320, 390, 768 and desktop widths."
+EM-025,Email design & content,Gmail/Outlook/Apple Mail compatibility,P0,Missing,"Real client tests, not just browser emulation."
+EM-026,Email design & content,Accessibility and color contrast,P0,Missing,"Alt text, reading order, legibility, touch targets."
+EM-027,Email design & content,Asset manager and image sizing,P1,Partial,"Use authorized creative assets, compressed images, alt text."
+EM-028,Email design & content,Test message preview / sandbox address,P0,Partial,Only explicitly approved controlled recipient; no campaign send.
+EM-029,Email design & content,Template revision/hash,P0,Partial,"Freeze exact campaign content, track edits."
+EM-030,Email design & content,AI-assisted content suggestions,P2,Missing,"Draft only; owner approval, no personal data leaked to AI."
+EM-031,Campaign management,One-time newsletter campaign,P0,Missing,"Draft, validate, approve exact audience and content."
+EM-032,Campaign management,Scheduled campaign,P0,Missing,Respect local timezone and opt-out at send time.
+EM-033,Campaign management,Recurring newsletter,P1,Missing,"Frequency cap, manual pause and content approval."
+EM-034,Campaign management,"Campaign categories, folders and calendar",P1,Partial,Reuse campaign planning module.
+EM-035,Campaign management,Campaign draft/approval/publish lifecycle,P0,Partial,Reviewed rehearsal is not live approval; immutable approved version.
+EM-036,Campaign management,Test send and recipient preview,P0,Partial,Controlled test account; never infer successful delivery.
+EM-037,Campaign management,Sender profiles and reply-to,P0,Partial,"Verified mailbox identity, domain and sender approval."
+EM-038,Campaign management,Audience exclusions,P0,Missing,Preview inclusion/exclusion and suppression.
+EM-039,Campaign management,Duplicate prevention and frequency capping,P0,Missing,Idempotent enrollment and delivery limits.
+EM-040,Campaign management,"Cancel, pause, resume",P0,Missing,"Stop pending dispatch immediately, audited controls."
+EM-041,Campaign management,Campaign cloning and archival,P1,Partial,No copying of recipient approval or stale consent.
+EM-042,Campaign management,Send time by recipient timezone,P2,Missing,Do not extrapolate timezones from sensitive data.
+EM-043,Campaign management,Campaign budget and cost limits,P1,Missing,Track authorized usage and spend without automatic purchases.
+EM-044,Visual automation & journey logic,Visual drag/reorder and flow map,P0,Candidate,Browser save/rehearsal navigation observed; full CI retest pending.
+EM-045,Visual automation & journey logic,If/else branching,P0,Candidate,CRM stage yes/no paths; both alternatives tested in disposable PHP.
+EM-046,Visual automation & journey logic,"Forward jump, end node and loop prevention",P0,Candidate,Reject backward/dangling/unreachable routes.
+EM-047,Visual automation & journey logic,Wait duration,P0,Candidate,Relative simulation only; real timer missing.
+EM-048,Visual automation & journey logic,Wait until condition/date,P1,Missing,Versioned event-driven waits or deadline.
+EM-049,Visual automation & journey logic,Automatic enrollment,P0,Missing,Verified event hooks + consent/identity/dedup checks.
+EM-050,Visual automation & journey logic,"Event triggers (lead created, reply, form, order)",P0,Partial,Manual rehearsal triggers only; authoritative event listeners missing.
+EM-051,Visual automation & journey logic,CRM status/owner change,P1,Partial,Condition exists; actual action requires authorized workflow task.
+EM-052,Visual automation & journey logic,Goals and early exit,P0,Missing,"Stop when paid, booked, opted out or deal closed."
+EM-053,Visual automation & journey logic,Task assignment and escalation,P1,Partial,Task suggestion exists; actual assignment integration missing.
+EM-054,Visual automation & journey logic,Tag/score change actions,P1,Missing,Safe configured internal actions.
+EM-055,Visual automation & journey logic,Conditional split and A/B paths,P2,Missing,Randomized cohorts under exact audience consent.
+EM-056,Visual automation & journey logic,Webhook integration,P1,Missing,"Authenticated allowlisted event source, retry and dedup."
+EM-057,Visual automation & journey logic,"Journey versions, activation and rollback",P0,Partial,Immutable flow drafts exist; live activation not implemented.
+EM-058,Visual automation & journey logic,Run history and debug timeline,P0,Candidate,Draft results logged; live execution history missing.
+EM-059,Visual automation & journey logic,Retry and error recovery,P0,Missing,"Bounded retry, dead-letter review, no duplicate messages."
+EM-060,Visual automation & journey logic,Enrollment rules and re-entry policies,P0,Missing,Once-only or explicitly repeated with limits.
+EM-061,Visual automation & journey logic,Global suppression / exit checks,P0,Partial,Rehearsal checks current CRM consent; every real step must recheck.
+EM-062,Lifecycle campaign library,Welcome / onboarding,P1,Draft sample,Use opt-in welcome or separate service transaction.
+EM-063,Lifecycle campaign library,Free audit request and audit-ready,P0,Draft sample,"Approved actual report, product relevance and reply stop."
+EM-064,Lifecycle campaign library,Consultation follow-up,P1,Draft sample,Stop on booked/declined/answered.
+EM-065,Lifecycle campaign library,Proposal follow-up,P1,Draft sample,Stop on accepted/rejected/expired.
+EM-066,Lifecycle campaign library,Discount offer and expiry reminder,P1,Draft sample,Owner-approved offer and WooCommerce coupon constraints.
+EM-067,Lifecycle campaign library,Incomplete checkout recovery,P1,Draft sample,Verified consent and unpaid cart; no spam.
+EM-068,Lifecycle campaign library,Order confirmation / receipts,P0,Partial,"Transactional notices, separate from promotions."
+EM-069,Lifecycle campaign library,Project kickoff / document reminders,P1,Partial,Connect existing delivery and contract workflow.
+EM-070,Lifecycle campaign library,Monthly performance report,P1,Partial,Reviewed account-specific evidence.
+EM-071,Lifecycle campaign library,Renewal reminders,P1,Draft sample,Correct renewal dates and price terms.
+EM-072,Lifecycle campaign library,Win-back and reactivation,P1,Draft sample,"Eligibility, frequency cap and prior opt-out honor."
+EM-073,Lifecycle campaign library,Upsell / cross-sell,P1,Draft sample,Relevant verified need; clear terms.
+EM-074,Lifecycle campaign library,Newsletter / education,P1,Draft sample,Consent-specific monthly helpful content.
+EM-075,Lifecycle campaign library,Referral and loyalty program,P2,Partial,Use partner records; approval and attribution.
+EM-076,Lead capture & conversion,Signup forms and consent capture,P0,Partial,"Timestamp, exact disclosure/version, purpose and source."
+EM-077,Lead capture & conversion,Double opt-in confirmation,P1,Missing,Verify only consent request; no marketing until confirmed.
+EM-078,Lead capture & conversion,Embedded forms and landing pages,P1,Partial,"Reuse public WordPress pages, accessible mobile design."
+EM-079,Lead capture & conversion,Popups and exit-intent offers,P2,Missing,"Nonintrusive, consent-aware, accessible dismissal."
+EM-080,Lead capture & conversion,Lead magnets and gated download,P1,Partial,Free audit with independent opt-in; avoid forced marketing consent.
+EM-081,Lead capture & conversion,Booking / appointment integration,P1,Partial,Reuse booking module and verified events.
+EM-082,Lead capture & conversion,Lead source and UTM attribution,P1,Partial,Privacy-aware campaign/source ID and CRM record.
+EM-083,Lead capture & conversion,Lead conversion definitions,P0,Missing,"Separate lead, qualified, proposal, accepted and paid."
+EM-084,Lead capture & conversion,WooCommerce orders and purchase events,P0,Partial,Verified order reconciliation; marketing hooks not proven.
+EM-085,Lead capture & conversion,Abandoned checkout / cart state,P1,Missing,"Use eligible cart and verified status, not mere email capture."
+EM-086,Lead capture & conversion,Coupon management and restrictions,P1,Missing,"Use native WooCommerce codes; expiry, max uses, eligible products, no stacking."
+EM-087,Lead capture & conversion,Revenue and conversion attribution,P1,Missing,Provider event + verified paid order; transparent attribution window.
+EM-088,Lead capture & conversion,A/B landing page and CTA testing,P2,Missing,Random assignment and privacy-respecting outcome measurement.
+EM-089,Delivery & deliverability,Marketing delivery provider adapter,P0,Missing,Separate from Hostinger one-to-one mailbox; verified approved provider.
+EM-090,Delivery & deliverability,"SPF, DKIM and DMARC readiness",P0,Partial,Verify DNS and actual aligned authenticated send; no assumed readiness.
+EM-091,Delivery & deliverability,TLS and sender identity alignment,P0,Missing,Provider evidence and secure sender configuration.
+EM-092,Delivery & deliverability,Mail queue and scheduled worker,P0,Missing,"Atomic claim, durable state, no uncontrolled email delivery."
+EM-093,Delivery & deliverability,Idempotency and duplicate send protection,P0,Missing,Unique delivery key + reconciliation.
+EM-094,Delivery & deliverability,Rate limits and backoff,P0,Missing,"Provider limits, gradual volume, halt on anomaly."
+EM-095,Delivery & deliverability,Bounce detection and suppression,P0,Missing,Verified hard bounce and retry rules for soft bounce.
+EM-096,Delivery & deliverability,Complaint handling,P0,Missing,Provider complaint events and immediate suppression.
+EM-097,Delivery & deliverability,One-click unsubscribe header,P0,Missing,RFC-compatible signed link + visible body unsubscribe; test.
+EM-098,Delivery & deliverability,Unsubscribe endpoint and preference audit,P0,Missing,Verify recipient scope and honor withdrawals.
+EM-099,Delivery & deliverability,Transactional versus marketing stream,P0,Missing,Separate templates and purpose; no promotional add-ons to service notices.
+EM-100,Delivery & deliverability,Delivery receipt and provider callback,P0,Missing,"Authenticity verification, idempotent receipt logging."
+EM-101,Delivery & deliverability,"Inbox preview, domain health and spam tests",P1,Missing,Controlled recipient test across actual mail clients.
+EM-102,Delivery & deliverability,Provider failover and diagnostics,P2,Missing,No unexpected resends; require authorized provider.
+EM-103,Delivery & deliverability,Budget / usage counters and stop switch,P0,Missing,"Hard limits, explicit release, emergency global pause."
+EM-104,"Analytics, reporting & experiments",Campaign sent/accepted/delivered counts,P0,Missing,Source from provider receipts; don't conflate with inbox placement.
+EM-105,"Analytics, reporting & experiments","Bounce, complaint and unsubscribe rates",P0,Missing,"Correct denominator, dedup provider events."
+EM-106,"Analytics, reporting & experiments",Open and click reports,P1,Missing,Privacy-aware tracking; explain machine-generated opens.
+EM-107,"Analytics, reporting & experiments",Reply tracking,P1,Partial,Use verified mailbox message relationships; no guessed reply.
+EM-108,"Analytics, reporting & experiments",Unique click and conversion attribution,P1,Missing,"Consent-aware, controlled campaign links and paid event reconciliation."
+EM-109,"Analytics, reporting & experiments",Lead funnel dashboard,P1,Partial,"Reuse reporting, distinguish verified versus sample."
+EM-110,"Analytics, reporting & experiments","Revenue, campaign cost and ROI",P1,Missing,Net paid revenue less actual delivery/campaign costs; no double counting.
+EM-111,"Analytics, reporting & experiments",Offer redemption and margin reports,P1,Missing,Actual WooCommerce redemptions; calculate contribution.
+EM-112,"Analytics, reporting & experiments",A/B subject or content test,P2,Missing,Random groups with reviewed variants; minimum sample safeguards.
+EM-113,"Analytics, reporting & experiments",Multivariate testing,P2,Missing,"Predefined metrics, avoid false statistical claims."
+EM-114,"Analytics, reporting & experiments",Segment performance and cohort retention,P2,Missing,"Opt-in aggregate measurements, tenant isolation."
+EM-115,"Analytics, reporting & experiments",Report exports and scheduled summaries,P1,Partial,Reuse report framework; provider data not present.
+EM-116,"Analytics, reporting & experiments",Attribution windows and source comparison,P2,Missing,Specify click/date windows and unknown-source handling.
+EM-117,Channels & integration,Email campaigns,P0,Missing,"Approved delivery provider, not just draft rehearsals."
+EM-118,Channels & integration,Transactional email,P0,Partial,Existing Mail draft/approval is separate from verified transport.
+EM-119,Channels & integration,SMS campaigns,P2,External gate,"Twilio compliance and channel-specific consent, no sending assumed."
+EM-120,Channels & integration,WhatsApp messages,P2,External gate,"Approved sender, templates and opt-in; no sending assumed."
+EM-121,Channels & integration,Social calendar and campaign linkage,P1,Partial,Reuse existing content/campaign modules; publishing approvals separate.
+EM-122,Channels & integration,Google Analytics and conversion events,P1,Partial,Consent-aware GA setup and verified event collection.
+EM-123,Channels & integration,Meta lead intake,P1,Partial,Existing synthetic fixture passed; external live intake verification pending.
+EM-124,Channels & integration,CRM and WooCommerce connectors,P0,Partial,Reuse current source records and verified events.
+EM-125,Channels & integration,Mail provider webhooks,P1,Missing,Validate authenticated events and isolate retries.
+EM-126,Channels & integration,API and app integrations,P2,Missing,Least-privilege access and explicit permissions.
+EM-127,Channels & integration,Data import/export integrations,P2,Missing,Validated mappings and consent lineage.
+EM-128,Governance & compliance,CASL express consent evidence,P0,Partial,Record consent per recipient/purpose and exact version.
+EM-129,Governance & compliance,"Sender identity, mailing address and contact",P0,Partial,Draft footer placeholders must resolve before sends.
+EM-130,Governance & compliance,Audit history and approval log,P0,Partial,"Record verified actor, exact campaign version and timestamp."
+EM-131,Governance & compliance,Role-based access,P0,Partial,Current draft builder admin-only; account manager scope planned.
+EM-132,Governance & compliance,Client/brand tenant separation,P0,Partial,Reuse customer account ownership; prohibit cross-client audience access.
+EM-133,Governance & compliance,"Data retention, deletion and privacy requests",P0,Missing,Defined retention and deletion without losing necessary suppression.
+EM-134,Governance & compliance,Consent withdrawal across channels/sources,P0,Missing,Synchronize source-of-truth suppression; don't re-import unsubscribed.
+EM-135,Governance & compliance,Access token and secret management,P0,Partial,"Server-only credentials, least privilege, redacted logs."
+EM-136,Governance & compliance,Test vs. production settings,P0,Partial,Isolated QA; no accidental access to real recipients.
+EM-137,Governance & compliance,Security and backup recovery,P0,Partial,Existing encrypted backup rehearsal; test email data specifically.
+EM-138,Governance & compliance,Approval and publishing checklist,P0,Missing,"Exact content and authorized audience approval, verified send and rollback."
+EM-139,Governance & compliance,"Complaint, abuse, and compliance monitoring",P0,Missing,"Review signals, global pause on anomaly."
+EM-140,Governance & compliance,"Accessibility, localization and language preferences",P1,Missing,Respect audience language and accessible layouts.
+EM-141,Governance & compliance,Agency client dashboard and campaign permissions,P1,Partial,Use existing customer and account-manager views; separate campaign access.
+EM-142,Governance & compliance,Business-level usage quotas and billing,P2,Missing,Per-brand authorized usage; no accidental surprise charges.

@@ -1,0 +1,22 @@
+<?php
+define('ABSPATH',__DIR__);
+require __DIR__.'/../editorial-planning-data.php';
+$c='SparkSprint_Editorial_Planning_Data';
+$check=static function($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS $label\n";};
+$deny=static function($fn,$label)use($check){try{$fn();}catch(InvalidArgumentException $e){$check(true,$label);return;}throw new RuntimeException('Expected rejection: '.$label);};
+$minimal=array('topic'=>'Synthetic content concept','objective'=>'Explain the review process','format'=>'blog');
+$d=$c::normalize($minimal);
+$check($d['sources']===array()&&$d['copy']==='','Incomplete draft accepted, not ready');
+$deny(static function()use($c,$d){$c::readiness($d,'1','Synthetic review');},'Incomplete readiness blocked');
+$full=array_merge($minimal,array('audience'=>'Synthetic audience','copy'=>'Illustrative plain text','claims_note'=>'No factual claims; fixture only','claim_mode'=>'none','accessibility'=>'Plain text, no visual','rights_mode'=>'no-visual','rights_note'=>'No visual included'));
+$d=$c::normalize($full);
+$check($c::readiness($d,'1','Synthetic review')==='Synthetic review','Text-only draft may receive internal review');
+$deny(static function()use($c,$d){$c::readiness($d,'0','Synthetic review');},'Explicit confirmation required');
+$deny(static function()use($c,$d){$c::readiness($d,'1','');},'Evidence note required');
+$full['claim_mode']='sources';$full['claims_note']='Illustrative source mapping';
+$deny(static function()use($c,$full){$c::readiness($c::normalize($full),'1','Synthetic review');},'Source-backed claim requires evidence rows');
+$full['sources_raw']='https://example.invalid/example%20source | 2026-11-29 | Synthetic evidence only';
+$d=$c::normalize($full);
+$check($d['sources'][0]['url']==='https://example.invalid/example%20source'&&$c::readiness($d,'1','Synthetic review')==='Synthetic review','Exact encoded source URL preserved');
+foreach(array('https://user:password@example.invalid/a | 2026-11-29 | note','ftp://example.invalid/a | 2026-11-29 | note','https://example.invalid/a?access_token=SECRET | 2026-11-29 | note','https://example.invalid/a | 2026-02-30 | note','https://example.invalid/a | 2026-11-29','https://example.invalid/a | 2026-11-29 | ') as $raw)$deny(static function()use($c,$raw){$c::sources($raw);},'Malformed or credential source rejected');
+$deny(static function()use($c,$full){$c::sources($full['sources_raw']."\n".$full['sources_raw']);},'Exact duplicate source row rejected');

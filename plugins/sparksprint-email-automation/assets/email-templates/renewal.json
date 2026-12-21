@@ -1,0 +1,49 @@
+{
+  "brand": {
+    "name": "SparkSprint",
+    "primary": "#4632da",
+    "background": "#f1f0fa",
+    "text": "#353535",
+    "logo": "spark-logo"
+  },
+  "sender": {
+    "name": "Spark Sprint Media Inc.",
+    "address": "PREVIEW ONLY: replace with approved mailing address",
+    "email": "info@sparksprint.ca"
+  },
+  "unsubscribe_url": "{{unsubscribe_url}}",
+  "title": "Renewal",
+  "subject": "Your upcoming subscription renewal",
+  "preheader": "Your upcoming subscription renewal",
+  "blocks": [
+    {
+      "type": "heading",
+      "text": "Your upcoming subscription renewal"
+    },
+    {
+      "type": "text",
+      "text": "Hi {{first_name}}, your subscription renewal is scheduled for {{renewal_date}}. Please review your plan and terms in your private account. Contact your account manager if you need help."
+    },
+    {
+      "type": "visual",
+      "asset": "planning"
+    },
+    {
+      "type": "feature",
+      "symbol": "calendar",
+      "label": "Renewal details",
+      "text": "Check the scheduled date and current terms in your account."
+    },
+    {
+      "type": "feature",
+      "symbol": "question",
+      "label": "Questions about your plan?",
+      "text": "Ask your account manager before making decisions."
+    },
+    {
+      "type": "footer",
+      "text": "Draft example. Marketing sends require verified consent and an approved sender and unsubscribe mechanism."
+    }
+  ],
+  "design": "minimal"
+}

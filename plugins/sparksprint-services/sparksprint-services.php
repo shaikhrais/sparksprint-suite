@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Services
  * Description: Independent service-package catalog with administrator-managed pricing, public listing, and consultation links.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Author: SparkSprint Media Inc.
@@ -12,7 +12,7 @@
 defined('ABSPATH') || exit;
 
 final class SparkSprint_Services {
-    const VERSION = '0.1.0';
+    const VERSION = '0.2.0';
     const POST_TYPE = 'ss_service_package';
     const PRICE_META = '_ss_services_price_cents';
     const CADENCE_META = '_ss_services_billing_cadence';
@@ -32,6 +32,7 @@ final class SparkSprint_Services {
         add_action('manage_' . self::POST_TYPE . '_posts_custom_column', array(__CLASS__, 'column_content'), 10, 2);
         add_action('wp_enqueue_scripts', array(__CLASS__, 'public_style'));
         add_shortcode('sparksprint_services', array(__CLASS__, 'shortcode'));
+        add_shortcode('sparksprint_social_landing', array(__CLASS__, 'social_landing'));
     }
 
     public static function register_post_type() {
@@ -337,8 +338,24 @@ final class SparkSprint_Services {
 
     public static function public_style() {
         wp_enqueue_style('sparksprint-services', plugin_dir_url(__FILE__) . 'assets/catalog.css', array(), self::VERSION);
+        $page=get_queried_object();
+        if(is_object($page) && isset($page->post_content) && has_shortcode($page->post_content,'sparksprint_social_landing')) self::social_assets();
     }
 
+    private static function social_assets() {
+        wp_enqueue_style('sparksprint-social-landing',plugin_dir_url(__FILE__).'assets/social-landing.css',array(),self::VERSION);
+        wp_enqueue_script('sparksprint-social-landing',plugin_dir_url(__FILE__).'assets/social-landing.js',array(),self::VERSION,true);
+    }
+    public static function social_landing($atts=array(),$content=null) {
+        static $rendered=false;
+        if($rendered)return '';
+        $rendered=true;
+        self::social_assets();
+        $template=require __DIR__.'/social-landing.php';
+        $assets=esc_url(trailingslashit(plugin_dir_url(__FILE__).'assets/social'));
+        $form=shortcode_exists('sparksprint_lead_form')?do_shortcode('[sparksprint_lead_form social_plan="1"]'):'<p>Online inquiries are temporarily unavailable. Contact SparkSprint directly.</p>';
+        return str_replace(array('{{asset}}','{{lead_form}}'),array($assets,$form),$template);
+    }
     public static function shortcode($atts = array(), $content = null) {
         $posts = get_posts(array(
             'post_type' => self::POST_TYPE,
@@ -378,3 +395,5 @@ final class SparkSprint_Services {
 }
 
 SparkSprint_Services::boot();
+require_once __DIR__.'/service-requests.php';
+SparkSprint_Service_Requests::boot();

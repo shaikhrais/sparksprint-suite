@@ -2,7 +2,7 @@
 /**
  * Plugin Name: SparkSprint Proposals
  * Description: Private admin-only proposal and quotation drafts with CAD calculations, immutable versions and printable internal copies.
- * Version: 0.1.0
+ * Version: 0.3.3
  * Requires at least: 6.5
  * Requires PHP: 8.0
  * Author: Spark Sprint Media Inc.
@@ -123,6 +123,19 @@ final class Plugin {
             throw new \InvalidArgumentException('Title and business must contain 1–160 characters; scope must contain 1–8,000 characters.');
         }
         $subtotal = Quote::money_cents(self::text_field('ss_subtotal'));
+        $item_text = self::text_field('ss_items', true);
+        $itemized = Quote::items($item_text);
+        if ($itemized['items']) {
+            $subtotal = $itemized['subtotal_cents'];
+        }
+        $milestones = self::text_field('ss_milestones', true);
+        $ongoing = self::text_field('ss_ongoing', true);
+        $assumptions = self::text_field('ss_assumptions', true);
+        foreach ([$milestones, $ongoing, $assumptions] as $section) {
+            if (self::length($section) > 4000) {
+                throw new \InvalidArgumentException('Additional sections must be at most 4,000 characters.');
+            }
+        }
         $rate = Quote::tax_bps(self::text_field('ss_tax'));
         $status = Quote::allowed_status(self::text_field('ss_status'));
         return array_merge([
@@ -131,6 +144,11 @@ final class Plugin {
             'scope' => $scope,
             'tax_bps' => $rate,
             'status' => $status,
+            'items' => $itemized['items'],
+            'item_text' => $item_text,
+            'milestones' => $milestones,
+            'ongoing' => $ongoing,
+            'assumptions' => $assumptions,
         ], Quote::totals($subtotal, $rate));
     }
 
@@ -216,7 +234,7 @@ final class Plugin {
         $can_edit = !$base_id || ($latest && (int) $latest['post']->ID === $base_id);
         $defaults = [
             'title' => '', 'business' => '', 'scope' => '', 'subtotal_cents' => 0,
-            'tax_bps' => 0, 'status' => 'draft',
+            'tax_bps' => 0, 'status' => 'draft', 'item_text' => '', 'milestones' => '', 'ongoing' => '', 'assumptions' => '',
         ];
         $data = $base ? array_merge($defaults, $base['data']) : $defaults;
         echo '<div class="wrap"><h1>SparkSprint Proposals</h1>';
@@ -233,7 +251,11 @@ final class Plugin {
             self::input('ss_title', 'Proposal title', (string) $data['title'], 'text', 160);
             self::input('ss_business', 'Customer business name', (string) $data['business'], 'text', 160);
             echo '<p><label for="ss_scope">Scope and deliverables</label><br><textarea id="ss_scope" name="ss_scope" rows="8" cols="80" maxlength="8000" required>' . esc_textarea((string) $data['scope']) . '</textarea></p>';
-            self::input('ss_subtotal', 'Subtotal (CAD)', Quote::decimal((int) $data['subtotal_cents']), 'text', 12);
+            self::textarea('ss_items', 'Itemized one-time fees (one description | CAD amount per line; overrides subtotal)', (string) $data['item_text'], 8000);
+            self::textarea('ss_milestones', 'Milestones and acceptance criteria', (string) $data['milestones'], 4000);
+            self::textarea('ss_ongoing', 'Optional ongoing support and recurring fees (not in total)', (string) $data['ongoing'], 4000);
+            self::textarea('ss_assumptions', 'Assumptions, exclusions and dependencies', (string) $data['assumptions'], 4000);
+            self::input('ss_subtotal', 'Subtotal (CAD; used when no itemized fees)', Quote::decimal((int) $data['subtotal_cents']), 'text', 12);
             self::input('ss_tax', 'Tax rate (%)', Quote::decimal((int) $data['tax_bps']), 'text', 6);
             echo '<p><label for="ss_status">Status</label><br><select id="ss_status" name="ss_status">';
             foreach (Quote::STATUSES as $status => $label) {
@@ -278,6 +300,10 @@ final class Plugin {
         echo '<p><label for="' . esc_attr($name) . '">' . esc_html($label) . '</label><br><input class="regular-text" id="' . esc_attr($name) . '" name="' . esc_attr($name) . '" type="' . esc_attr($type) . '" maxlength="' . esc_attr($max) . '" value="' . esc_attr($value) . '" required></p>';
     }
 
+    private static function textarea(string $name, string $label, string $value, int $max): void {
+        echo '<p><label for="' . esc_attr($name) . '">' . esc_html($label) . '</label><br><textarea class="large-text" id="' . esc_attr($name) . '" name="' . esc_attr($name) . '" rows="4" maxlength="' . esc_attr($max) . '">' . esc_textarea($value) . '</textarea></p>';
+    }
+
     public static function print_quote(): void {
         self::require_admin();
         $id = self::post_id($_GET['quote'] ?? 0);
@@ -293,9 +319,33 @@ final class Plugin {
         echo '<!doctype html><html lang="en-CA"><head><meta charset="' . esc_attr(get_bloginfo('charset')) . '"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Private proposal</title><style>body{font:16px/1.55 system-ui,sans-serif;color:#183243;max-width:760px;margin:2rem auto;padding:1rem}h1{line-height:1.2}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.7rem;border-bottom:1px solid #bbb}td{text-align:right}.scope{white-space:pre-wrap;overflow-wrap:anywhere}.note{color:#444}@media print{.no-print{display:none}body{margin:0}}</style></head><body>';
         echo '<p class="no-print"><a href="' . esc_url(self::page(['base' => $id])) . '">Back to proposals</a> | Use your browser’s Print command to print or save PDF.</p>';
         echo '<h1>' . esc_html($d['title']) . '</h1><p>' . esc_html('Reference: SS-' . $r['root'] . ' / version ' . $d['version']) . '</p><p>For: ' . esc_html($d['business']) . '</p><p>Status: ' . esc_html(Quote::STATUSES[$d['status']] ?? 'Unknown') . '</p><h2>Scope and deliverables</h2><div class="scope">' . esc_html($d['scope']) . '</div>';
+        foreach (['milestones' => 'Milestones and acceptance', 'assumptions' => 'Assumptions and exclusions'] as $key => $heading) {
+            if (!empty($d[$key])) {
+                echo '<h2>' . esc_html($heading) . '</h2><div class="scope">' . esc_html($d[$key]) . '</div>';
+            }
+        }
+        if (!empty($d['items']) && is_array($d['items'])) {
+            echo '<h2>One-time fees (CAD)</h2><table><thead><tr><th scope="col">Deliverable</th><th scope="col">Amount</th></tr></thead><tbody>';
+            foreach ($d['items'] as $item) {
+                echo '<tr><th scope="row">' . esc_html($item['label']) . '</th><td>' . esc_html(Quote::decimal((int) $item['amount_cents'])) . '</td></tr>';
+            }
+            echo '</tbody></table>';
+        }
         echo '<h2>Quotation (CAD)</h2><table><tbody><tr><th scope="row">Subtotal</th><td>' . esc_html(Quote::decimal((int) $d['subtotal_cents'])) . '</td></tr><tr><th scope="row">Tax (' . esc_html(Quote::decimal((int) $d['tax_bps'])) . '%)</th><td>' . esc_html(Quote::decimal((int) $d['tax_cents'])) . '</td></tr><tr><th scope="row">Total</th><td><strong>' . esc_html(Quote::decimal((int) $d['total_cents'])) . '</strong></td></tr></tbody></table>';
+        if (!empty($d['ongoing'])) {
+            echo '<h2>Optional ongoing services (excluded from total)</h2><div class="scope">' . esc_html($d['ongoing']) . '</div>';
+        }
         echo '<p class="note">Private working copy. No customer delivery or acceptance has been established.</p></body></html>';
         exit;
     }
 }
 Plugin::boot();
+
+require_once __DIR__ . '/includes/customer-review.php';
+CustomerReview::boot();
+
+require_once __DIR__ . '/tenders/class-tender-tracker.php';
+\SparkSprint\Proposals\Tenders\TenderTracker::boot();
+
+require_once __DIR__ . '/includes/showcase.php';
+Showcase::boot();

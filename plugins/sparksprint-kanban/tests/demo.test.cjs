@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict');
+const createState = require('../assets/demo.js');
+const initial = [['demo-a','New'],['demo-b','Won']];
+const state = createState(initial, ['New','Qualified','Won']);
+assert.equal(state.count('New'),1);
+assert.equal(state.move('demo-a','Qualified'),true);
+assert.equal(state.stage('demo-a'),'Qualified');
+assert.equal(state.count('New'),0);
+assert.equal(state.count('Qualified'),1);
+assert.equal(state.move('real-id','Won'),false);
+assert.equal(state.move('demo-a','Invalid'),false);
+assert.equal(state.stage('demo-a'),'Qualified');
+state.reset();
+assert.equal(state.stage('demo-a'),'New');
+assert.equal(state.count('Won'),1);
+assert.equal(createState(initial,['New','Qualified','Won']).stage('demo-a'),'New');
+console.log('PASS: 11 demo state assertions.');

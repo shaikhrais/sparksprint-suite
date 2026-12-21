@@ -1,0 +1,8 @@
+.ss-subscription-review{display:grid;gap:1rem}.ss-subscription-review h2,.ss-subscription-review h3{margin:0}
+.ss-subscription-review article{border:1px solid #d8dced;border-left:4px solid #4632da;padding:1rem;border-radius:10px;background:#fff;overflow-wrap:anywhere}
+.ss-subscription-review form{display:grid;gap:.7rem}.ss-subscription-review label{display:grid;gap:.35rem;font-weight:650}
+.ss-subscription-review textarea,.ss-subscription-review input:not([type=checkbox]){border:1px solid #cbd1e5;padding:.65rem;border-radius:8px;max-width:100%}
+.ss-subscription-review button{justify-self:start;background:#4632da;color:#fff;border:0;padding:.7rem 1rem;border-radius:8px;cursor:pointer}
+.ss-subscription-review button[value=changes],.ss-subscription-review button[value=decline]{background:#fff;color:#4632da;border:1px solid #4632da}
+.ss-subscription-review code{overflow-wrap:anywhere;word-break:break-word}.ss-subscription-review :focus-visible{outline:3px solid #06d9fa;outline-offset:2px}
+@media(max-width:550px){.ss-subscription-review button{width:100%}}

@@ -1,0 +1,202 @@
+[
+  {
+    "id": "clinic",
+    "brand": "Juniper Movement",
+    "label": "Healthcare website",
+    "initial": "JM",
+    "tag": "MOVEMENT • WELLNESS",
+    "headline": "A little more room to move.",
+    "intro": "A calm, practical website concept for a fictional movement and wellness clinic. Make services easier to understand and appointments easier to explore.",
+    "cta": "Explore services",
+    "nav": [
+      "Services",
+      "Your visit",
+      "Contact"
+    ],
+    "theme": "clinic",
+    "items": [
+      [
+        "01",
+        "Movement assessment",
+        "A clear starting point for understanding your movement needs."
+      ],
+      [
+        "02",
+        "Rehabilitation support",
+        "A space to explore personalized pathways with a qualified provider."
+      ],
+      [
+        "03",
+        "Wellness education",
+        "Simple resources to support informed conversations."
+      ]
+    ],
+    "process": [
+      "Choose a service",
+      "Learn what to expect",
+      "Request a consultation"
+    ],
+    "visual": "leaf",
+    "note": "Illustrative healthcare design; no clinical advice, treatment claims, provider credentials or medical booking."
+  },
+  {
+    "id": "restaurant",
+    "brand": "Ember & Olive",
+    "label": "Restaurant website",
+    "initial": "EO",
+    "tag": "A TABLE TO SHARE",
+    "headline": "Good food. Better company.",
+    "intro": "A fictional neighbourhood restaurant concept, built around a memorable menu, warm hospitality and an easy path to explore the dining experience.",
+    "cta": "Explore the menu",
+    "nav": [
+      "Menu",
+      "Experience",
+      "Contact"
+    ],
+    "theme": "restaurant",
+    "items": [
+      [
+        "01",
+        "Garden flatbread",
+        "Roasted seasonal vegetables, herbs and lemon olive oil."
+      ],
+      [
+        "02",
+        "Ember bowl",
+        "Warm grains, charred vegetables and a bright dressing."
+      ],
+      [
+        "03",
+        "Citrus dessert",
+        "A sweet finish inspired by seasonal fruit."
+      ]
+    ],
+    "process": [
+      "Browse dishes",
+      "Explore the space",
+      "Plan a visit"
+    ],
+    "visual": "plate",
+    "note": "Sample menu only. No real venue, hours, reservations, nutritional or allergen assurances."
+  },
+  {
+    "id": "real-estate",
+    "brand": "Northline Homes",
+    "label": "Real estate website",
+    "initial": "NH",
+    "tag": "FIND ROOM FOR WHAT’S NEXT",
+    "headline": "A home for your next chapter.",
+    "intro": "A fictional property discovery concept, designed around calm imagery, transparent listing information and a simple path to an inquiry.",
+    "cta": "Explore the collection",
+    "nav": [
+      "Collection",
+      "How it works",
+      "Contact"
+    ],
+    "theme": "real",
+    "items": [
+      [
+        "01",
+        "City loft concept",
+        "An illustrative open-concept floor plan with urban character."
+      ],
+      [
+        "02",
+        "Garden home concept",
+        "An example family layout with a small outdoor room."
+      ],
+      [
+        "03",
+        "Modern terrace concept",
+        "An illustrative multi-level layout with light-filled rooms."
+      ]
+    ],
+    "process": [
+      "Choose preferences",
+      "Review sample information",
+      "Ask a question"
+    ],
+    "visual": "house",
+    "note": "No real listings, MLS data, brokerage, available properties or financial advice."
+  },
+  {
+    "id": "retail",
+    "brand": "Brim & Birch",
+    "label": "Retail website",
+    "initial": "BB",
+    "tag": "LESS, BUT THOUGHTFULLY CHOSEN",
+    "headline": "Everyday objects worth keeping.",
+    "intro": "A fictional lifestyle shop concept that presents considered products through a tidy collection, clear details and a restrained brand experience.",
+    "cta": "Browse the collection",
+    "nav": [
+      "Collection",
+      "Our approach",
+      "Contact"
+    ],
+    "theme": "retail",
+    "items": [
+      [
+        "01",
+        "Studio mug",
+        "An illustrative ceramic piece in a warm neutral tone."
+      ],
+      [
+        "02",
+        "Everyday tote",
+        "A sample carryall with a simple, functional silhouette."
+      ],
+      [
+        "03",
+        "Desk collection",
+        "Example objects for a calmer everyday workspace."
+      ]
+    ],
+    "process": [
+      "Explore a collection",
+      "Review product details",
+      "Make an inquiry"
+    ],
+    "visual": "bag",
+    "note": "Concept shop only. No stock, prices, checkout, product certification or orders."
+  },
+  {
+    "id": "professional",
+    "brand": "Clearpath Advisory",
+    "label": "Professional services website",
+    "initial": "CA",
+    "tag": "CLARITY FOR YOUR NEXT DECISION",
+    "headline": "Make complex work feel manageable.",
+    "intro": "A fictional business services concept that makes expertise understandable with clear service areas, an organized process and a low-friction introduction.",
+    "cta": "Explore the process",
+    "nav": [
+      "Services",
+      "Process",
+      "Contact"
+    ],
+    "theme": "pro",
+    "items": [
+      [
+        "01",
+        "Operations review",
+        "A concept for understanding priorities, processes and gaps."
+      ],
+      [
+        "02",
+        "Project planning",
+        "Illustrative work breakdowns, deliverables and milestones."
+      ],
+      [
+        "03",
+        "Practical support",
+        "A sample structure for ongoing documentation and coordination."
+      ]
+    ],
+    "process": [
+      "Understand priorities",
+      "Agree a clear scope",
+      "Review next steps"
+    ],
+    "visual": "chart",
+    "note": "Fictional business name and example services. No regulated advice, credentials, engagement or guaranteed results."
+  }
+]

@@ -1,0 +1,3 @@
+# Legacy branch integration — 2026-12-21
+
+Rollback checkpoint: 87ce80902b99422184ae5e477e25ba6dd47bf5c5 (pre-integration main). Stacked legacy ERP candidate: 1e5ee644eecc81e831d6d137f2a1e7db47db5ba0; independent branding: 278a3567b31ac24c480238765f0d067a86f87a96. The full three-way blob inventory identified 664 candidate-only changes, 12 identical files and 12 conflicts. Retained current main's later analytics/consent protections and tracking documentation. Combined package and smoke tooling retains the consent manager plus the expanded legacy modules. No production Worker, DNS, credentials, billing, migrations, or live carrier routing changes are authorized by this legacy integration. This repository's WordPress package is not the current public Cloudflare Worker.

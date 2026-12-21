@@ -95,6 +95,14 @@ if (PHP_SAPI !== 'cli' || !defined('SPARKSPRINT_SYNTHETIC_CI') || !SPARKSPRINT_S
         $assert($data['version']===2 && $data['paid_cents']===5000 && $data['balance_cents']===6300 && (int)$data['confirmed_by']===$admin,'Updated ledger version and actor persisted');
         $assert(get_post_meta($root,'_ss_ledger_data',true)['paid_cents']===0,'Original version unchanged');
         $assert($invoke('ss_ledger_save',$fields)[0]==='die' && count($lookup())===2,'Stale update rejected without additional version');
+        $reserved=array_replace($fields,['ss_base'=>'0','ss_reference'=>'WC-ORDER-12345']);
+        $assert($invoke('ss_ledger_save',$reserved)[0]==='die','Native order reference cannot be manually fabricated in ledger form');
+        if(!\SparkSprint\Commerce\WooReconciliation::available()) {
+            $assert(\SparkSprint\Commerce\WooReconciliation::preview(12345,12345)===null,'Missing WooCommerce is safely optional');
+            $woo=['ss_wc_order'=>'12345','ss_wc_business'=>'12345','ss_wc_digest'=>str_repeat('a',64),
+                'ss_wc_transaction'=>'ch_FICTIONAL1234','ss_wc_confirm'=>'1','ss_wc_description'=>'Synthetic no-Woo fixture'];
+            $assert($invoke('ss_wc_reconcile',$woo)[0]==='die','Absent WooCommerce cannot generate an owner-imported payment');
+        }
 
     } finally {
         wp_set_current_user($admin);

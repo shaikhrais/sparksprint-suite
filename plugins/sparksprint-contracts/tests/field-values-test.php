@@ -1,0 +1,27 @@
+<?php
+define('ABSPATH',__DIR__);
+require dirname(__DIR__).'/includes/field-values.php';
+use SparkSprint\Contracts\FieldValues;
+$assert=static function($ok,$label){if(!$ok)throw new RuntimeException($label);echo "PASS: $label\n";};
+$f=fn($id,$type,$role='client',$required=true)=>compact('id','type','role','required');
+$fields=[$f('name','name'),$f('price','currency','client',false),$f('date','date'),$f('checked','checkbox'),$f('owner','signature','agency'),$f('time','signing-time','system')];
+$values=['name'=>'  Fictional Person  ','date'=>'2024-02-29','checked'=>false,'price'=>'123.45'];
+$expected=$values;$expected['name']='Fictional Person';
+$assert(FieldValues::validate($fields,'client',$values)===$expected || FieldValues::validate($fields,'client',$values)==['name'=>'Fictional Person','price'=>'123.45','date'=>'2024-02-29','checked'=>false],'Assigned values normalized; optional fields and false checkbox are meaningful');
+$assert(FieldValues::validate($fields,'client',$values+['owner'=>'Other signer'])===null,'Other role field denied');
+$assert(FieldValues::validate($fields,'client',$values+['time'=>'12:00'])===null,'System value cannot be submitted');
+$assert(FieldValues::validate($fields,'system',[])===null,'System role is not a signer');
+$bad=$values;unset($bad['name']);$assert(FieldValues::validate($fields,'client',$bad)===null,'Required field must be present');
+$bad=$values;$bad['date']='2025-02-29';$assert(FieldValues::validate($fields,'client',$bad)===null,'Nonexistent date rejected');
+$bad=$values;$bad['price']='1e6';$assert(FieldValues::validate($fields,'client',$bad)===null,'Exponent not accepted for currency');
+$bad=$values;$bad['price']='1.001';$assert(FieldValues::validate($fields,'client',$bad)===null,'Currency precision bounded');
+$bad=$values;$bad['checked']='true';$assert(FieldValues::validate($fields,'client',$bad)===null,'Checkbox takes Boolean only');
+$bad=$values;$bad['name']="bad\nname";$assert(FieldValues::validate($fields,'client',$bad)===null,'Control characters denied in one-line text');
+$assert(FieldValues::validate([$f('a','multiline')],'client',['a'=>"A\r\nB"])===['a'=>"A\nB"],'Multiline text normalized');
+$assert(FieldValues::validate([$f('a','multiline')],'client',['a'=>"A\x00B"])===null,'Multiline control bytes rejected');
+$assert(FieldValues::validate([$f('a','percentage')],'client',['a'=>'100.001'])===null,'Percentage upper bound');
+$assert(FieldValues::validate([$f('a','percentage')],'client',['a'=>'-0.1'])===null,'Percentage lower bound');
+$assert(FieldValues::validate([$f('a','time')],'client',['a'=>'24:00'])===null,'Invalid clock time rejected');
+$assert(FieldValues::validate([$f('a','email')],'client',['a'=>'fake'])===null,'Valid email required');
+$assert(FieldValues::validate([$f('a','dropdown')],'client',['a'=>'value'])===null,'Unreviewed options schema blocked');
+$assert(FieldValues::validate([$f('a','attachment')],'client',['a'=>'file'])===null,'Unreviewed attachment pipeline blocked');

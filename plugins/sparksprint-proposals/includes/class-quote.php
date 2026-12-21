@@ -26,6 +26,33 @@ final class Quote {
         return $cents;
     }
 
+    /** Parse bounded itemized one-time costs; recurring costs are intentionally separate. */
+    public static function items(string $text): array {
+        if (strlen($text) > 8000) {
+            throw new \InvalidArgumentException('Item list is too long.');
+        }
+        $rows = preg_split('/\r\n|\r|\n/', trim($text));
+        $items = [];
+        $sum = 0;
+        foreach ($rows as $row) {
+            if (trim($row) === '') { continue; }
+            if (count($items) >= 30 || substr_count($row, '|') !== 1) {
+                throw new \InvalidArgumentException('Use up to 30 lines: description | CAD amount.');
+            }
+            [$label, $money] = array_map('trim', explode('|', $row, 2));
+            if ($label === '' || strlen($label) > 240) {
+                throw new \InvalidArgumentException('Each item must have a description of up to 240 bytes.');
+            }
+            $amount = self::money_cents($money);
+            $sum += $amount;
+            if ($sum > 100000000) {
+                throw new \InvalidArgumentException('Combined items exceed the proposal limit.');
+            }
+            $items[] = ['label' => $label, 'amount_cents' => $amount];
+        }
+        return ['items' => $items, 'subtotal_cents' => $sum];
+    }
+
     public static function tax_bps(string $value): int {
         return self::money_cents($value, 10000);
     }
