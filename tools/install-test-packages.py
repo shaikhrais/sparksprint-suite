@@ -16,9 +16,16 @@ if root!=runner/'wordpress' or packages!=runner/'sparksprint-packages' or not (r
     raise SystemExit('A fresh disposable WordPress tree and its CI packages are required')
 manifest=json.loads((packages/'manifest.json').read_text())
 assert isinstance(manifest,list) and len(manifest)==37
-expected={p.name for p in (source/'plugins').iterdir() if (p/(p.name+'.php')).is_file() and p.name!='sparksprint-clarity-consent'}
+# These two modules predate the bundle and remain independently managed source.
+# CF7 guard deliberately targets four live legacy forms; Forms is an independent
+# controller registry without a reviewed package README/runtime bundle contract.
+# Keep their source on main, but never silently add them to the installable bundle.
+source_only={'sparksprint-clarity-consent','sparksprint-cf7-duplicate-guard','sparksprint-forms'}
+expected={p.name for p in (source/'plugins').iterdir() if (p/(p.name+'.php')).is_file() and p.name not in source_only}
 expected.add('sparksprint-agency')
-assert len(expected)==37 and len({r['module'] for r in manifest})==37 and {r['module'] for r in manifest}==expected
+assert len(expected)==37, f'Unexpected package module inventory: {sorted(expected)}'
+actual={r['module'] for r in manifest}
+assert len(actual)==37 and actual==expected, f'Package mismatch: missing {sorted(expected-actual)}; unexpected {sorted(actual-expected)}'
 for row in manifest:
     slug=row['module']; version=row['version']; name=row['archive']
     assert re.fullmatch(r'sparksprint-[a-z-]+',slug) and re.fullmatch(r'[0-9]+(?:\.[0-9]+)+',version)
