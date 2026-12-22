@@ -35,3 +35,9 @@ add_shortcode('sparksprint_agency_audit_cta', static function ($attributes = arr
     }
     return '<a class="ss-button" href="' . esc_url($url) . '">' . esc_html($attributes['label']) . '</a>';
 });
+
+// Shared Spark Sprint brand mark; only the public, local theme asset is used.
+add_shortcode('sparksprint_canada_emblem', static function () {
+    $uri = get_template_directory_uri() . '/assets/brand/made-in-canada-gold-v1.webp';
+    return '<img class="ss-canada-emblem" src="' . esc_url($uri) . '" alt="' . esc_attr__('Made in Canada', 'sparksprint-agency') . '" width="52" height="52" decoding="async">';
+});

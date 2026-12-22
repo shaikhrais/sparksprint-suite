@@ -134,3 +134,7 @@ img { max-width: 100%; height: auto; }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; }
 }
+
+/* Spark Sprint Canadian product identity; not a government certification. */
+.ss-header .ss-canada-emblem{display:block;flex:none;width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px #0003)}
+@media(max-width:480px){.ss-header .ss-canada-emblem{width:42px;height:42px}}
