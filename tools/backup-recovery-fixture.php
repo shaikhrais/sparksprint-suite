@@ -16,6 +16,10 @@ $file=WP_CONTENT_DIR.'/uploads/ss-recovery-fixture.txt';
 if(!is_dir(dirname($file)))wp_mkdir_p(dirname($file));
 if(file_exists($file)||file_put_contents($file,$sentinel,LOCK_EX)!==strlen($sentinel))exit(8);
 $expected=array('post_id'=>(int)$post,'title'=>$sentinel,'file_sha256'=>hash_file('sha256',$file),'file_rel'=>'wp-content/uploads/ss-recovery-fixture.txt');
+// Capture the exact active set from the independently validated synthetic installation.
+$active_plugins=get_option('active_plugins',array());
+if(!is_array($active_plugins)||count($active_plugins)!==37||!in_array('wp-consent-api/wp-consent-api.php',$active_plugins,true)||!in_array('sparksprint-consent-manager/sparksprint-consent-manager.php',$active_plugins,true))throw new RuntimeException('Expected 36 modules plus official Consent API before backup');
+sort($active_plugins,SORT_STRING);$expected['active_plugins']=$active_plugins;
 // Exercise actual retained encrypted contract bytes using the independently supplied
 // disposable key. Never print it or include it in the archive/package artifact.
 if(!defined('SPARKSPRINT_CONTRACT_STORAGE_KEY')||!\SparkSprint\Contracts\PdfDrafts::ready()||!\SparkSprint\Contracts\PdfSigner::ready())exit(14);
