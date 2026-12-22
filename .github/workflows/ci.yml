@@ -94,6 +94,7 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 1
           python3 tools/wp-consent-http-test.py
+          php "$SS_CI_WP_ROOT/wp-consent-runtime.php" --restore-fixture
       - name: Capture actual role dashboards in disposable WordPress
         env:
           SS_CI_WP_ROOT: ${{ runner.temp }}/wordpress
